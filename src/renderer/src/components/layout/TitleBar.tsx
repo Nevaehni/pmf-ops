@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Search, Minus, Square, Copy, X, Compass } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+import { NotificationBell } from './NotificationBell'
 import { useShortcutHint } from '../../hooks/useShortcutHint'
 import { bridgeOn } from '../../lib/bridge'
 import { useT } from '../../lib/i18n'
@@ -52,6 +53,8 @@ export function TitleBar(): React.JSX.Element {
           </span>
         </button>
       </div>
+
+      <NotificationBell />
 
       {!isMac && (
         <div className="win-controls">

@@ -360,6 +360,13 @@ export interface AppSettings {
    * ever shipped as a value would outrank a later change.
    */
   hiddenSidebarSections?: SidebarSection[]
+  /**
+   * Notices the user dismissed from the bell in the title bar, by id (see
+   * lib/notices.ts). Pruned to what is still in force whenever one is
+   * dismissed, and a notice seen to clear loses its dismissal, so this stays
+   * as short as what is on screen.
+   */
+  dismissedNotices?: string[]
   // Command used to open remote files. Empty means the OS default handler.
   externalEditorCommand: string
   // Double-clicking a file opens it externally rather than in the inline editor.

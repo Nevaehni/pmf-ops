@@ -81,7 +81,7 @@ Settings → **Backup & Restore** exports everything — workspaces, servers, da
 
 Credentials on disk are sealed with your OS keychain, which is tied to that machine and user, so a copied config folder is useless elsewhere. The backup unseals them and re-encrypts everything under your passphrase, which makes it **portable to any machine**.
 
-A red **Backup out of date** indicator appears whenever your connections change, so you know when the last export no longer reflects reality.
+A red **Backup out of date** indicator appears in the status bar, and as an entry under the bell at the top right, whenever your connections change, so you know when the last export no longer reflects reality.
 
 ## Settings
 

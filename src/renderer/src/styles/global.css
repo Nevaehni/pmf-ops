@@ -210,6 +210,141 @@ button {
   color: var(--danger-ink);
 }
 
+/* The bell: what wants attention, and why. See NotificationBell.tsx. */
+.notice-bell {
+  position: relative;
+  -webkit-app-region: no-drag;
+}
+.notice-trigger {
+  position: relative;
+}
+.notice-trigger.open {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.notice-count {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 3px);
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  color: var(--danger-ink);
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--bg-sidebar);
+}
+.notice-count.tone-warn {
+  background: var(--warn);
+}
+.notice-count.tone-info {
+  background: var(--info);
+}
+.notice-panel {
+  top: 32px;
+  right: 0;
+  width: min(380px, 90vw);
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+.notice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: var(--sp-2);
+}
+.notice-link {
+  color: var(--accent-ink);
+  font-size: var(--fs-body);
+  padding: 2px var(--sp-1);
+  border-radius: var(--r-sm);
+}
+.notice-link:hover {
+  background: var(--bg-hover);
+}
+.notice-restore {
+  display: block;
+  margin: var(--sp-1) auto 2px;
+}
+.notice-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  color: var(--text-muted);
+}
+.notice-empty svg {
+  color: var(--ok);
+}
+.notice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  border-radius: var(--r-sm);
+}
+.notice:hover {
+  background: var(--bg-hover);
+}
+.notice-body {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-2);
+  text-align: left;
+  color: var(--text);
+}
+.notice-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.notice.tone-danger .notice-icon {
+  color: var(--danger);
+}
+.notice.tone-warn .notice-icon {
+  color: var(--warn);
+}
+.notice.tone-info .notice-icon {
+  color: var(--info);
+}
+.notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.notice-title {
+  font-weight: 600;
+}
+.notice-detail {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+.notice-dismiss {
+  flex: none;
+  margin: var(--sp-2) var(--sp-1) 0 0;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--text-faint);
+}
+.notice-dismiss:hover {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
 /* Workspace switcher trigger */
 .ws-trigger {
   -webkit-app-region: no-drag;
@@ -2983,7 +3118,8 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 .statusbar .backup-warn:hover {
   background: var(--danger-soft);
 }
-/* Unread-style dot marking a pending backup on the Settings button. */
+/* Unread-style dot on an activity-bar button: the bug report's recording
+   indicator. What used to sit on Settings is the title bar's bell now. */
 /* Offset from the CENTRE rather than from the right edge: the button is wider
    than its icon now, and `right: 7px` put the dot in empty space a third of the
    button away from the thing it is marking. */

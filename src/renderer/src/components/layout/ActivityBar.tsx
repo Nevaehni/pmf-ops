@@ -61,9 +61,9 @@ export const ACTIVITY_ITEMS: {
  *
  * `aria-hidden`, and every button carries an `aria-label` with its full
  * sentence, so adding this text changed no accessible name. It matters most on
- * the two buttons whose tooltip explains a red dot: a screen reader gets
- * "Settings — backup out of date: …" rather than the word "Settings" beside an
- * unnamed decoration.
+ * the bug-report button, whose tooltip explains its red dot: a screen reader
+ * gets the recording sentence rather than a short label beside an unnamed
+ * decoration.
  */
 function RailLabel({ children }: { children: string }): React.JSX.Element {
   return (
@@ -134,7 +134,6 @@ export function ActivityBar(): React.JSX.Element {
   const activity = useApp((s) => s.activity)
   const setActivity = useApp((s) => s.setActivity)
   const toggleSidebar = useApp((s) => s.toggleSidebar)
-  const backupDirty = useApp((s) => s.settings.backupDirty)
   // Same source the Settings toggle writes, so the rail cannot claim a capture
   // that is not running or stay quiet about one that is.
   const recording = useApp((s) => s.settings.debugLogEnabled === true)
@@ -312,22 +311,15 @@ export function ActivityBar(): React.JSX.Element {
       </button>
       <button
         className={clsx('activity-btn', activity === 'settings' && 'active')}
-        // The dot's meaning lives on the button, not on the dot. Every control
-        // in this rail says what it is through `title` and nothing else, and a
-        // `title` covers its descendants — so hovering the dot answers "what is
-        // this red thing" without the dot needing a tooltip of its own, and a
-        // screen reader gets the same sentence as the button's name rather than
-        // an unnamed decoration next to a button called "Settings". A bare dot
-        // reads equally as "update available" or "something is broken"; naming
-        // the export is the whole fix. It does NOT promise to open Backup &
-        // Restore — this button opens Settings where it left off, and the
-        // status-bar chip is the one that lands on the page.
-        title={t(backupDirty ? 'layout.activity.settingsBackupDirty' : 'common.settings')}
-        aria-label={t(backupDirty ? 'layout.activity.settingsBackupDirty' : 'common.settings')}
+        // No dot. One used to sit here for an out-of-date backup, and even with
+        // its meaning in the tooltip, a red dot on a button that opens fourteen
+        // sections read as "something somewhere is wrong". The title bar's bell
+        // says what, says why, and goes to the page that fixes it.
+        title={t('common.settings')}
+        aria-label={t('common.settings')}
         onClick={() => setActivity('settings')}
       >
         <Settings size={20} />
-        {backupDirty && <span className="activity-badge" aria-hidden />}
         <RailLabel>{t('layout.activity.settingsRail')}</RailLabel>
       </button>
     </div>
