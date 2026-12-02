@@ -128,3 +128,32 @@ describe('the fork release workflow', () => {
     expect(publish).toBeGreaterThan(upload)
   })
 })
+
+describe('CI in the fork', () => {
+  const ci = load(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
+    concurrency?: { group: string; 'cancel-in-progress': unknown }
+    jobs: Record<string, Job & { strategy?: { matrix?: { os?: string[]; exclude?: Record<string, string>[] } } }>
+  }
+  const UPSTREAM_ONLY = "github.repository == 'OpsMaxx/OpsMaxx'"
+
+  it('cancels a run that a newer push has made moot, outside upstream', () => {
+    expect(ci.concurrency?.group).toMatch(/github\.ref/)
+    expect(String(ci.concurrency?.['cancel-in-progress'])).toMatch(/github\.repository != 'OpsMaxx\/OpsMaxx'/)
+  })
+
+  it('packs no macOS build, which it does not ship, while upstream still does', () => {
+    const matrix = ci.jobs.pack.strategy?.matrix
+    expect(matrix?.os).toContain('macos-latest')
+    expect(matrix?.exclude).toContainEqual({ os: 'macos-latest', fork: 'true' })
+  })
+
+  it('leaves upstream’s winget check to upstream', () => {
+    expect(ci.jobs.winget.if).toBe(UPSTREAM_ONLY)
+  })
+
+  it('cross-compiles the sidecar only for what it ships', () => {
+    const step = (ci.jobs.check.steps ?? []).find((s) => /build:sidecar/.test(s.run ?? ''))
+    expect(step?.run).toContain('win32-x64 linux-x64')
+    expect(step?.run).toContain('"$GITHUB_REPOSITORY" = "OpsMaxx/OpsMaxx"')
+  })
+})
