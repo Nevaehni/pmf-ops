@@ -11,6 +11,7 @@ import {
   markQuitting,
   resetTrayForTests,
   revealWindow,
+  hideMinimizedToTray,
   shouldHideOnClose,
   shouldHideOnMinimize
 } from '../src/main/services/tray'
@@ -65,6 +66,20 @@ describe('bringing the window back', () => {
   it('restores a minimized one', () => {
     const w = fakeWindow({ minimized: true, visible: true })
     revealWindow(w as never)
+    expect(w.restore).toHaveBeenCalled()
+    expect(w.focus).toHaveBeenCalled()
+  })
+
+  it('restores a window minimized to the tray even though, hidden, it no longer reports minimized', async () => {
+    vi.useFakeTimers()
+    const state = { minimized: true, visible: true }
+    const w = { ...fakeWindow(state), hide: vi.fn(() => ((state.visible = false), (state.minimized = false))) }
+    hideMinimizedToTray(w as never)
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(w.hide).toHaveBeenCalled()
+    revealWindow(w as never)
+    expect(w.show).toHaveBeenCalled()
     expect(w.restore).toHaveBeenCalled()
     expect(w.focus).toHaveBeenCalled()
   })

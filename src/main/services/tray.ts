@@ -45,9 +45,42 @@ export function shouldHideOnMinimize(prefs: TrayBehaviour): boolean {
 /** Bring the window back from wherever it went: hidden, minimized or behind. */
 export function revealWindow(win: BrowserWindow | null): void {
   if (!win || win.isDestroyed()) return
+  // A window hidden by "minimize to tray" was minimized first, and a hidden
+  // window reports isMinimized() false. Showing it without restoring left
+  // Windows holding it as minimized: it painted, took no clicks, and stayed
+  // behind whatever had focus. So a window that went to the tray from a
+  // minimize is always restored after it is shown.
+  const fromTray = minimizedToTray.has(win)
+  minimizedToTray.delete(win)
   if (win.isMinimized()) win.restore()
   if (!win.isVisible()) win.show()
+  if (fromTray || win.isMinimized()) win.restore()
+  // Windows hands the foreground only to a window that is topmost for a
+  // moment; focus() alone flashes the taskbar button instead.
+  if (process.platform === 'win32') {
+    win.setAlwaysOnTop?.(true)
+    win.setAlwaysOnTop?.(false)
+  }
+  win.moveTop?.()
   win.focus()
+  // The page was hidden while minimized; make sure it repaints and takes
+  // input again rather than showing the last frame it drew.
+  win.webContents?.invalidate?.()
+  win.webContents?.focus?.()
+}
+
+const minimizedToTray = new WeakSet<BrowserWindow>()
+
+/**
+ * Hide a window that was just minimized, for "minimize to tray". Deferred a
+ * tick so the minimize finishes before the hide, and remembered so the
+ * reveal restores it.
+ */
+export function hideMinimizedToTray(win: BrowserWindow): void {
+  minimizedToTray.add(win)
+  setImmediate(() => {
+    if (!win.isDestroyed()) win.hide()
+  })
 }
 
 function trayImage(iconPath: string | undefined): NativeImage {
