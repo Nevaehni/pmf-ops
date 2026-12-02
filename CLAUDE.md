@@ -38,6 +38,24 @@ version bump can. Do not write or validate a manifest, do not open or update a P
 there, and do not offer it as a next step after a tag. If it is ever revived, the
 manifest traps are still in `packaging/winget/README.md`.
 
+### This fork (`Nevaehni/OpsMaxx`)
+
+The fork publishes its own releases and its builds update from them, not from
+upstream. `src/shared/releaseSource.ts`, the `publish` block of
+`electron-builder.yml` and `dev-app-update.yml` all name the fork, and
+`tests/forkRelease.test.ts` keeps them equal. Do not point them back upstream
+while resolving a sync conflict.
+
+A release here is **a green push to `main`, and nothing else**.
+`.github/workflows/fork-release.yml` runs after CI passes, builds Windows and
+Linux, and publishes `v<version>`, where `scripts/fork-version.mjs` chooses the
+version: one patch past the newest fork release, or upstream's `package.json`
+version once a sync moves past that, skipping any tag that already exists
+(the fork carries upstream's tags). `package.json` keeps upstream's number on
+purpose. Do not bump it, and do not push tags: a tag push here starts
+upstream's `release.yml`, which fails without the macOS signing secrets. The
+fork has no signing identity, so it ships no macOS build.
+
 ### What the release workflow does
 
 Builds all three platforms, scans (ClamAV over every artifact, Defender over every

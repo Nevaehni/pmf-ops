@@ -2,9 +2,11 @@ appId: com.opsmaxx.app
 productName: OpsMaxx
 copyright: Copyright © 2026 OpsMaxx contributors
 
+# This fork's own releases, which is where its builds look for updates. See
+# src/shared/releaseSource.ts; tests/forkRelease.test.ts keeps the two equal.
 publish:
   provider: github
-  owner: OpsMaxx
+  owner: Nevaehni
   repo: OpsMaxx
 
 directories:
