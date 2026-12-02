@@ -6904,3 +6904,36 @@ body.popout-window {
   color: var(--text);
   font-weight: 600;
 }
+
+/* A folding Monitor card. */
+.monitor-section {
+  margin-bottom: 16px;
+}
+.monitor-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.monitor-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.monitor-section-toggle .chev {
+  transition: transform 0.12s;
+  color: var(--text-muted);
+}
+.monitor-section-toggle .chev.open {
+  transform: rotate(90deg);
+}
+.monitor-section-body {
+  margin-top: 12px;
+}
+.monitor-section.folded {
+  padding-block: var(--sp-2);
+}

@@ -6742,6 +6742,7 @@
   "panel.monitor.filesystems": "Filesystems",
   "panel.monitor.usedOf": "{{used}} of {{total}}",
   "panel.monitor.systemInfo": "System information",
+  "panel.monitor.usage": "Usage",
   "panel.view.terminal": "Terminal",
   "panel.view.monitor": "Monitor",
   "panel.view.files": "Files",

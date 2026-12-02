@@ -1,5 +1,6 @@
 import { Cpu, MemoryStick, HardDrive, ArrowDown, ArrowUp, Loader2, AlertTriangle } from 'lucide-react'
 import { useServerMetrics } from '../../hooks/useServerMetrics'
+import { MonitorSection } from './MonitorSection'
 import { Sparkline } from '../common/Sparkline'
 import { rate, bytes, clsx } from '../../lib/format'
 import { useEffect, useState } from 'react'
@@ -238,21 +239,15 @@ export function MonitorView({
           server overview, and "which address is this box on, and who resolves
           its names" is the part an administrator otherwise opens a shell for. */}
       {net !== null && 'error' in net && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="sidebar-title" style={{ marginBottom: 8 }}>
-            {t('panel.monitor.network')}
-          </div>
+        <MonitorSection id="network" title={t('panel.monitor.network')}>
           <span className="faint" style={{ fontSize: 11 }}>
             {t('panel.monitor.readFailed', { error: net.error })}
           </span>
-        </div>
+        </MonitorSection>
       )}
 
       {net !== null && 'interfaces' in net && (net.interfaces.length > 0 || net.dns.length > 0) && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="sidebar-title" style={{ marginBottom: 12 }}>
-            {t('panel.monitor.network')}
-          </div>
+        <MonitorSection id="network" title={t('panel.monitor.network')}>
           <div className="col" style={{ gap: 8 }}>
             {net.interfaces.map((iface) => (
               <div className="row" key={iface.name} style={{ alignItems: 'baseline', gap: 'var(--sp-3)' }}>
@@ -292,7 +287,7 @@ export function MonitorView({
               </div>
             )}
           </div>
-        </div>
+        </MonitorSection>
       )}
 
       {/* What is listening, and who owns it. The other half of "which address
@@ -302,22 +297,20 @@ export function MonitorView({
           the probe fails is indistinguishable from a host with nothing
           listening, and those are opposite facts. */}
       {ports !== null && 'error' in ports && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="sidebar-title" style={{ marginBottom: 8 }}>
-            {t('panel.monitor.listeningPorts')}
-          </div>
+        <MonitorSection id="listeningPorts" title={t('panel.monitor.listeningPorts')}>
           <span className="faint" style={{ fontSize: 11 }}>
             {t('panel.monitor.readFailed', { error: ports.error })}
           </span>
-        </div>
+        </MonitorSection>
       )}
 
       {ports !== null && 'ports' in ports && ports.ports.length > 0 && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="row" style={{ marginBottom: 12, alignItems: 'baseline', gap: 'var(--sp-3)' }}>
-            <span className="sidebar-title">{t('panel.monitor.listeningPorts')}</span>
-            {/* Every count on screen, so the filter says what it is hiding
-                rather than implying there is nothing there. */}
+        <MonitorSection
+          id="listeningPorts"
+          title={t('panel.monitor.listeningPorts')}
+          extra={
+            /* Every count on screen, so the filter says what it is hiding
+               rather than implying there is nothing there. */
             <div className="segment" style={{ marginLeft: 'auto' }}>
               {(['tcp', 'udp', 'all'] as const).map((f) => (
                 <button
@@ -330,8 +323,8 @@ export function MonitorView({
                 </button>
               ))}
             </div>
-          </div>
-          <div className="col" style={{ gap: 4 }}>
+          }
+        >          <div className="col" style={{ gap: 4 }}>
             {filterByProto(ports.ports, proto).length === 0 && (
               <span className="faint" style={{ fontSize: 11 }}>
                 {proto === 'all'
@@ -376,7 +369,7 @@ export function MonitorView({
               </span>
             )}
           </div>
-        </div>
+        </MonitorSection>
       )}
     </>
   )
@@ -423,7 +416,24 @@ export function MonitorView({
           </span>
         </div>
       )}
-      <div className="monitor" style={{ marginBottom: 16 }}>
+      {/* What this machine is, first: the facts people open this view to
+          read. It does not fold. */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="sidebar-title" style={{ marginBottom: 12 }}>
+          {t('panel.monitor.systemInfo')}
+        </div>
+        <div className="info-grid">
+          {info.map(([k, v]) => (
+            <div className="info-item" key={k}>
+              <span className="k">{k}</span>
+              <span className="v selectable">{v}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <MonitorSection id="usage" title={t('panel.monitor.usage')}>
+      <div className="monitor">
         <Metric
             label={t('panel.monitorStrip.cpu')}
             icon={<Cpu size={13} />}
@@ -459,6 +469,7 @@ export function MonitorView({
           <Sparkline data={m.rxHistory} color="var(--info)" height={40} />
         </div>
       </div>
+      </MonitorSection>
 
       {/* Every other filesystem, because the cards above are the root one and
           a server's full disk is very often not root. A media box with `/` at
@@ -466,10 +477,7 @@ export function MonitorView({
           says everything is fine. Percentages are df's own, taken from its
           Capacity column rather than recomputed. */}
       {mounts.length > 0 && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="sidebar-title" style={{ marginBottom: 12 }}>
-            {t('panel.monitor.filesystems')}
-          </div>
+        <MonitorSection id="filesystems" title={t('panel.monitor.filesystems')}>
           <div className="col" style={{ gap: 6 }}>
             {mounts.map((mt) => (
               <div className="row" key={mt.mount} style={{ alignItems: 'center', gap: 'var(--sp-3)' }}>
@@ -485,24 +493,11 @@ export function MonitorView({
               </div>
             ))}
           </div>
-        </div>
+        </MonitorSection>
       )}
 
       {hostReads}
 
-      <div className="card">
-        <div className="sidebar-title" style={{ marginBottom: 12 }}>
-          {t('panel.monitor.systemInfo')}
-        </div>
-        <div className="info-grid">
-          {info.map(([k, v]) => (
-            <div className="info-item" key={k}>
-              <span className="k">{k}</span>
-              <span className="v selectable">{v}</span>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }

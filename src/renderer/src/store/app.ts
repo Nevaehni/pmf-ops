@@ -161,6 +161,8 @@ export interface AppSettings {
   aiCommandEngine?: 'claude' | 'codex'
   /** Record commands typed at a terminal prompt for the History view. On unless false. */
   commandHistory?: boolean
+  /** Monitor sections folded on this device, by id. */
+  monitorCollapsed?: string[]
   /** Keep each recorded command's output with it. On unless false. */
   commandHistoryOutput?: boolean
   sshAgentForwardSource?: 'system' | 'vault'
