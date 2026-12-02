@@ -60,6 +60,7 @@ export function SetupCard(): React.JSX.Element | null {
   const t = useT()
   const open = useOnboarding((s) => s.setupOpen)
   const finishSetup = useOnboarding((s) => s.finishSetup)
+  const skipAll = useOnboarding((s) => s.skipAll)
   const settings = useApp((s) => s.settings)
   const setSettings = useApp((s) => s.setSettings)
   const setTheme = useApp((s) => s.setTheme)
@@ -89,6 +90,18 @@ export function SetupCard(): React.JSX.Element | null {
     // into the blob. Skipped entirely when untouched: see setupPatch.
     if (Object.keys(patch.update).length > 0) setUpdatePrefs(patch.update)
     finishSetup()
+  }
+
+  /**
+   * Leave now, with the defaults, and no walkthrough after.
+   *
+   * On every screen, because "Skip" used to mean only "skip this question",
+   * and someone who wanted none of it had to find Escape. The defaults are
+   * the read-only set a fresh install starts from, whatever was picked so far.
+   */
+  const skip = (): void => {
+    setSettings({ modules: applySetupAnswers(settings.modules, defaultSetupAnswers()) })
+    skipAll()
   }
 
   const goNext = (): void => {
@@ -188,7 +201,12 @@ export function SetupCard(): React.JSX.Element | null {
               {t('onboarding.setup.stepCount', { step: step + 1, total: LAST + 1 })}
             </span>
           </span>
+          <button type="button" className="btn ghost sm setup-skip" title={t('onboarding.setup.skipAllTitle')} onClick={skip}>
+            {t('onboarding.setup.skipAll')}
+          </button>
         </header>
+
+        <p className="setup-lead">{t('onboarding.setup.lead')}</p>
 
         <div className="setup-step">
           {step === 0 && (
@@ -242,10 +260,10 @@ export function SetupCard(): React.JSX.Element | null {
               </>
             ) : (
               <>
-                {/* Skip, not Next, while nothing has been picked -- the persona is
-                    optional and the button should say so rather than implying an
-                    answer is owed. */}
-                {step === 0 && persona === null ? t('common.skip') : t('common.next')}
+                {/* Always Next. It said Skip on the first screen while no role
+                    was picked, beside a card titled "Set up", and people read it
+                    as skipping setup. That is the header's button now. */}
+                {t('common.next')}
                 <ArrowRight size={14} />
               </>
             )}
@@ -324,8 +342,12 @@ function QuestionStep({
       <h1 id="setup-title" className="setup-step-title" ref={headingRef} tabIndex={-1}>
         {question}
       </h1>
-      <p className="setup-q-detail">{t(detailKey)}</p>
-      <p className="setup-q-cost">{t(costKey)}</p>
+      <p className="setup-q-detail">
+        <b className="setup-q-label">{t('onboarding.setup.adds')}</b> {t(detailKey)}
+      </p>
+      <p className="setup-q-cost">
+        <b className="setup-q-label">{t('onboarding.setup.keepInMind')}</b> {t(costKey)}
+      </p>
       <div className="setup-yesno" role="radiogroup" aria-label={question}>
         <button
           type="button"

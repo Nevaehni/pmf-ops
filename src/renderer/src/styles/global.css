@@ -5775,6 +5775,17 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   font-weight: 600;
   color: var(--text);
 }
+/* What the card is for, on every screen. */
+.setup-lead {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-6) 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.setup-q-label {
+  font-weight: 600;
+  color: var(--text-muted);
+}
 .setup-steps {
   display: flex;
   gap: var(--sp-3);

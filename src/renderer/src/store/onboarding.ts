@@ -47,6 +47,9 @@ interface OnboardingState {
   start: () => void
   /** Records the answers as asked and hands off to the walkthrough. */
   finishSetup: () => void
+  /** Skip setup AND the walkthrough: the caller has applied the defaults.
+   *  Neither is offered again; both stay in Settings. */
+  skipAll: () => void
   next: () => void
   back: () => void
   goTo: (i: number) => void
@@ -106,6 +109,15 @@ export const useOnboarding = create<OnboardingState>((set, get) => ({
       seen = false
     }
     set({ setupOpen: false, open: !seen, step: 0, full: false })
+  },
+  skipAll: () => {
+    try {
+      localStorage.setItem(SETUP_KEY, '1')
+      localStorage.setItem(SEEN_KEY, '1')
+    } catch {
+      /* see readTips: worst case it is offered once more */
+    }
+    set({ setupOpen: false, open: false, step: 0, full: false })
   },
   next: () => set({ step: get().step + 1 }),
   back: () => set({ step: Math.max(0, get().step - 1) }),
