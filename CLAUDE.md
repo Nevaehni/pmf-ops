@@ -73,9 +73,10 @@ A release here is **a green push to `main`, and nothing else**.
 Linux, and publishes `v<version>`, where `scripts/fork-version.mjs` chooses the
 version: PMF Ops numbers its own releases, 0.1.0 first and then one patch past
 the newest release, skipping any tag that already exists. Upstream's `v*` tags
-are not pushed here, since they name upstream commits on those same numbers;
-the one kept is `opsmaxx-v0.65.0`, where PMF Ops started, which the first
-release's notes compare against. `package.json` keeps upstream's number on
+are not pushed here, since they name upstream commits on those same numbers.
+Where PMF Ops started (upstream 0.65.0) is `STARTED_FROM` in
+`scripts/release-notes.mjs`, a commit, which the first release's notes compare
+against. `package.json` keeps upstream's number on
 purpose. Do not bump it, and do not push tags: a tag push here starts
 upstream's `release.yml`, which fails without the macOS signing secrets. The
 fork has no signing identity, so it ships no macOS build.

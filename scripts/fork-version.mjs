@@ -15,8 +15,7 @@
 //
 // Upstream's tags (v0.1.0 to v0.65.0 and on) name upstream commits on the same
 // numbers, so they are not pushed to this repository. Where PMF Ops started
-// from upstream is the one tag kept, as `opsmaxx-v0.65.0`, which no version
-// here can collide with.
+// from upstream is kept as a commit, STARTED_FROM in scripts/release-notes.mjs.
 //
 // Plain x.y.z only. A prerelease suffix would put the build on electron-
 // updater's beta channel and mark it as a beta in the status bar.

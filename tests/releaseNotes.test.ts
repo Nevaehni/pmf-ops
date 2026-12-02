@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { classify, clip, describe as describeBody, releaseNotes, scopeLabel } from '../scripts/release-notes.mjs'
+import {
+  STARTED_FROM,
+  classify,
+  clip,
+  describe as describeBody,
+  releaseNotes,
+  scopeLabel
+} from '../scripts/release-notes.mjs'
 
 const c = (subject: string, body = '', sha = 'a'.repeat(40)): { sha: string; subject: string; body: string } => ({
   sha,
@@ -67,7 +74,9 @@ describe('release notes', () => {
   })
 
   it('says what PMF Ops adds when compared with the upstream release it started from', () => {
-    expect(notes([c('feat: one')], 'opsmaxx-v0.65.0')).toContain('What PMF Ops adds to OpsMaxx 0.65.0: 1 new feature.')
+    expect(notes([c('feat: one')], STARTED_FROM.commit)).toContain(
+      'What PMF Ops adds to OpsMaxx 0.65.0: 1 new feature.'
+    )
   })
 
   it('spells common scopes the usual way', () => {
