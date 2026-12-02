@@ -58,6 +58,10 @@ interface RefreshRecord {
   tokenHash: string
   clientId: string
   sessionId: string
+  /** When the person consented. Carried through every rotation, so a grant
+   *  ends REFRESH_GRANT_DAYS after it was given however often it refreshes.
+   *  Absent on records from before this existed; dated on their next use. */
+  grantedAt?: string
 }
 
 interface Persisted {
@@ -374,10 +378,13 @@ function verifyPkce(verifier: string, challenge: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-function issueRefresh(clientId: string, sessionId: string): string {
+/** How long a client may keep refreshing before it has to be connected again. */
+export const REFRESH_GRANT_DAYS = 30
+
+function issueRefresh(clientId: string, sessionId: string, grantedAt = new Date().toISOString()): string {
   const raw = randomBytes(32).toString('hex')
   const state = load()
-  state.refreshTokens.push({ tokenHash: hashToken(raw), clientId, sessionId })
+  state.refreshTokens.push({ tokenHash: hashToken(raw), clientId, sessionId, grantedAt })
   persist()
   return raw
 }
@@ -442,6 +449,12 @@ export function refresh(params: {
   if (!session || session.revoked) {
     return { ok: false, error: 'invalid_grant', description: 'This session has been revoked in PMF Ops.' }
   }
+  // A refresh token used to be good forever, so one lifted from a client's
+  // config outlived any expiry the session had. Now a grant ends with its age.
+  const grantedAt = record.grantedAt ?? new Date().toISOString()
+  if (Date.now() - new Date(grantedAt).getTime() > REFRESH_GRANT_DAYS * 86_400_000) {
+    return { ok: false, error: 'invalid_grant', description: 'This connection has expired. Connect the client to PMF Ops again.' }
+  }
   const rotated = rotateSessionToken(record.sessionId, ACCESS_TOKEN_MINUTES)
   if (!rotated) return { ok: false, error: 'invalid_grant', description: 'This session is gone.' }
   return {
@@ -450,7 +463,7 @@ export function refresh(params: {
       access_token: rotated.token,
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_MINUTES * 60,
-      refresh_token: issueRefresh(record.clientId, record.sessionId)
+      refresh_token: issueRefresh(record.clientId, record.sessionId, grantedAt)
     }
   }
 }

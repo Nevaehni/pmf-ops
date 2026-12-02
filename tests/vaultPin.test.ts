@@ -25,6 +25,7 @@ vi.mock('electron', () => ({
 }))
 vi.mock('../src/main/services/secretsBackend', () => ({
   secretsAvailable: () => store.available,
+  secretsWritable: () => store.available && store.backend !== 'basic_text',
   secretsBackend: () => store.backend
 }))
 vi.mock('../src/main/services/secrets', () => ({ getSecret: () => null }))

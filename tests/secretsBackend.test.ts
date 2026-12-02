@@ -142,3 +142,25 @@ describe('the projection stays a projection', () => {
     expect(specifiers).toEqual(['electron'])
   })
 })
+
+// Audit finding: on Linux with no keyring Electron falls back to basic_text,
+// which "encrypts" with a key every copy of Chromium shares. New credentials
+// must not be written there (reading what is stored still works).
+describe('writing a new secret', () => {
+  it('is refused on the basic_text fallback', async () => {
+    vi.resetModules()
+    vi.doMock('electron', () => ({
+      safeStorage: { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => 'basic_text' }
+    }))
+    const original = process.platform
+    Object.defineProperty(process, 'platform', { value: 'linux' })
+    try {
+      const m = await import('../src/main/services/secretsBackend')
+      expect(m.secretsAvailable()).toBe(true)
+      expect(m.secretsWritable()).toBe(false)
+    } finally {
+      Object.defineProperty(process, 'platform', { value: original })
+      vi.doUnmock('electron')
+    }
+  })
+})

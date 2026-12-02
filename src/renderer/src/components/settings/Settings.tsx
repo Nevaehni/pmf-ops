@@ -36,6 +36,7 @@ import { WebhookAlertSettings } from './WebhookAlertSettings'
 import { CredProxyPanel } from './CredProxyPanel'
 import { MachineGrants } from './MachineGrants'
 import { VaultPinPreference } from './VaultPinPreference'
+import { MasterPasswordPrompt } from './MasterPasswordPrompt'
 import { alertCoverageText } from './alertCoverage'
 import { MODULES, isPromotedModule, moduleEnabled, type ModuleDef } from '../../../../shared/modules'
 
@@ -775,19 +776,35 @@ function VaultWindowsSessionPreference(): React.JSX.Element | null {
   const unlocked = useVault((s) => s.unlocked)
   const windowsSession = useVault((s) => s.windowsSession)
 
-  const setWindowsSession = async (enabled: boolean): Promise<void> => {
+  // Turning it on takes the master password (main checks it).
+  const [asking, setAsking] = useState(false)
+  const setWindowsSession = async (enabled: boolean, masterPassword?: string): Promise<void> => {
     if (enabled && !unlocked && !(await useVaultPrompt.getState().request(t('settingsPage.vault.unlockReason')))) return
-    await useVault.getState().setWindowsSession(enabled)
+    if (enabled && !masterPassword) {
+      setAsking(true)
+      return
+    }
+    if (await useVault.getState().setWindowsSession(enabled, masterPassword)) setAsking(false)
   }
 
   if (!exists || !windowsSession) return null
   return (
-    <SettingSwitch
-      label={t('settingsPage.vault.windowsSession.title')}
-      desc={t('settingsPage.vault.windowsSession.desc')}
-      checked={windowsSession.enabled}
-      onChange={(enabled) => void setWindowsSession(enabled)}
-    />
+    <>
+      <SettingSwitch
+        label={t('settingsPage.vault.windowsSession.title')}
+        desc={t('settingsPage.vault.windowsSession.desc')}
+        checked={windowsSession.enabled}
+        onChange={(enabled) => void setWindowsSession(enabled)}
+      />
+      {asking && (
+        <MasterPasswordPrompt
+          title={t('settingsPage.vault.windowsSession.title')}
+          subtitle={t('settings.masterPrompt.lastingWhy')}
+          onSubmit={(pw) => void setWindowsSession(true, pw)}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
   )
 }
 

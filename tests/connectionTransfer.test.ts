@@ -9,7 +9,7 @@ import { dialog } from 'electron'
 // leave only with the vault's master password (a PIN is not enough), and an
 // imported credential lands under the record it was imported as.
 
-vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true }))
+vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true, secretsWritable: () => true }))
 
 const vault = vi.hoisted(() => ({
   exists: true,

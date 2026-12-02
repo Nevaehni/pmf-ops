@@ -292,6 +292,35 @@ where no counter applies, and 4 to 12 digits do not survive that. So the PIN ope
 the vault on this device and does nothing more: setting or changing it, and every
 export that carries credentials, still asks for the master password.
 
+### What needs the master password, whatever opened the vault
+
+A PIN, a fingerprint or a vault left open in an unattended window can use the vault on this
+device. None of them can carry a credential off it, or create a way back in for later. These need
+the master password even while the vault is open:
+
+- exporting a backup, and adding or changing a backup destination (one check covers further
+  destination edits for ten minutes; removing one never asks);
+- exporting connections with their credentials, and exporting an SSH private key from the vault;
+- setting a PIN, keeping the vault unlocked for the Windows session, and keeping a biometric key
+  across restarts.
+
+While the vault is **secured** (closed on screen after idle or a screen lock), background work keeps
+using its credentials, but nothing new can be bound to a vault secret: no credential-proxy rule, no
+`.env` value written to a server, and no local process definition that names a vault secret.
+
+### Where a secret may not go
+
+- On Linux with no keyring, Electron falls back to `basic_text`, which encrypts with a key every copy
+  of Chromium shares. PMF Ops writes no new credential there; it offers the vault instead, and what
+  was stored before is still read.
+- An AI agent that points a saved database somewhere else (host, port, engine, SSH carrier, or TLS
+  off) without giving a new credential clears the stored one, so the old password is never sent to
+  the new destination. The same address fence as for servers applies.
+- An OAuth-connected agent can refresh its access for 30 days from the moment you approved it; after
+  that it has to be connected again.
+- The temporary folder holding an alert handoff's session token is removed when that session is
+  revoked, deleted or found expired.
+
 ### Local terminal
 
 OpsMaxx can open a shell on the machine it is running on — your own zsh or

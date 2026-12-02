@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { KeychainOnly } from './KeychainOnly'
 import { SshKeyTools } from './SshKeyTools'
+import { MasterPasswordPrompt } from '../settings/MasterPasswordPrompt'
 import {
   Check,
   Circle,
@@ -531,6 +532,7 @@ function VaultBrowser(): React.JSX.Element {
   const addEntry = useVault((s) => s.addEntry)
   const error = useVault((s) => s.error)
   const [changing, setChanging] = useState(false)
+  const [askKeep, setAskKeep] = useState(false)
 
   const draftNew = useVault((s) => s.draftNew)
   const isNew = !!draftNew && draftNew.id === selectedId
@@ -572,11 +574,8 @@ function VaultBrowser(): React.JSX.Element {
           <button
             className="btn sm"
             title={t('vault.browser.keepTitle', { method: BIO_LABEL[bioKind] ?? t('vault.gate.biometrics') })}
-            onClick={() =>
-              void setBiometrics(true, 'persistent').then(
-                (ok) => ok && toast(t('vault.browser.keySaved'), 'ok')
-              )
-            }
+            // Keeping the key across restarts takes the master password.
+            onClick={() => setAskKeep(true)}
           >
             {t('vault.browser.keep')}
           </button>
@@ -592,6 +591,20 @@ function VaultBrowser(): React.JSX.Element {
         </button>
       </div>
 
+      {askKeep && (
+        <MasterPasswordPrompt
+          title={t('vault.browser.keep')}
+          subtitle={t('settings.masterPrompt.lastingWhy')}
+          onSubmit={(pw) =>
+            void setBiometrics(true, 'persistent', pw).then((ok) => {
+              if (!ok) return
+              setAskKeep(false)
+              toast(t('vault.browser.keySaved'), 'ok')
+            })
+          }
+          onClose={() => setAskKeep(false)}
+        />
+      )}
       <BiometricOffer />
       <KeychainOnly />
 

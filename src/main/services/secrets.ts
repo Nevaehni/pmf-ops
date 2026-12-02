@@ -1,7 +1,8 @@
 import { app, safeStorage } from 'electron'
 import { join } from 'node:path'
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { secretsAvailable } from './secretsBackend'
+import { readFileSync, existsSync } from 'node:fs'
+import { secretsAvailable, secretsWritable } from './secretsBackend'
+import { atomicWriteFileSync } from './atomicWrite'
 import type { MachineGrant, MachineGrantSubject } from '../../shared/machineGrants'
 
 // Credentials are encrypted with the OS secure store (safeStorage) and the
@@ -41,8 +42,10 @@ function read(): SecretMap {
   return {}
 }
 
+// Through a temp file and a rename: a plain write with a mode follows a
+// symlink planted at the path and only sets the mode on a file it creates.
 function write(map: SecretMap): void {
-  writeFileSync(FILE, JSON.stringify(map), { mode: 0o600 })
+  atomicWriteFileSync(FILE, JSON.stringify(map), 0o600)
 }
 
 function readGrants(): Record<string, string> {
@@ -56,7 +59,7 @@ function readGrants(): Record<string, string> {
 
 function writeGrants(map: Record<string, string>): void {
   try {
-    writeFileSync(GRANTS_FILE, JSON.stringify(map), { mode: 0o600 })
+    atomicWriteFileSync(GRANTS_FILE, JSON.stringify(map), 0o600)
   } catch {
     /* as above: never fail a `setSecret` because the bookkeeping would not write */
   }
@@ -64,7 +67,7 @@ function writeGrants(map: Record<string, string>): void {
 
 // Re-exported so every existing caller (`secrets:available`, inspect.ts) keeps
 // importing it from the module it has always imported it from.
-export { secretsAvailable }
+export { secretsAvailable, secretsWritable }
 
 /**
  * Secrets that must never leave this machine — not even inside a backup.
@@ -91,7 +94,7 @@ export const isMachineOnlySecret = (id: string): boolean =>
   id.startsWith(MACHINE_ONLY_SECRET_PREFIX)
 
 export function setSecret(id: string, value: string): boolean {
-  if (!secretsAvailable()) return false
+  if (!secretsWritable()) return false
   const map = read()
   map[id] = safeStorage.encryptString(value).toString('base64')
   write(map)

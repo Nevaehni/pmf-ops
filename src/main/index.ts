@@ -227,7 +227,7 @@ import {
 import type { PackageManager } from '../shared/hostFacts'
 import type { DbConnectConfig } from '../shared/db'
 import { notableDbEvents } from '../shared/dbOps'
-import { setSecret, getSecret, deleteSecret, secretsAvailable, listMachineGrants } from './services/secrets'
+import { setSecret, getSecret, deleteSecret, secretsWritable, listMachineGrants } from './services/secrets'
 import {
   vaultStatus,
   vaultCreate,
@@ -552,7 +552,7 @@ import {
   armAllPendingApprovals
 } from './services/approvals'
 import { onCliPairingEvent, cancelCliPairing } from './services/cliPairing'
-import { HANDOFF_TTL_MINUTES, handoffPrompt, prepareHandoffLaunch } from './services/agentHandoff'
+import { HANDOFF_TTL_MINUTES, cleanHandoffDirs, handoffPrompt, prepareHandoffLaunch } from './services/agentHandoff'
 import { APP_ID, PRODUCT_NAME } from '../shared/productIdentity'
 import { generateSshKey, importSshKey, toPpk } from './services/vaultKeys'
 import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
@@ -3969,6 +3969,10 @@ ipcMain.handle(
     ref: { vaultEntryId: string; slot: 'password' | 'privateKey' | 'username' | 'field'; fieldKey?: string },
     opts?: { sudo?: boolean }
   ): Promise<ComposeEnvWriteResult> => {
+    // A person's action, so it needs the vault OPEN, not merely secured: a
+    // window left alone long enough to secure the vault must not be able to
+    // write a vault secret to a server. Background resolution is unaffected.
+    if (vaultStatus().stage !== 'open') return { ok: false, reason: 'Unlock the vault before writing a value from it.' }
     let value: string | null
     try {
       value = resolveVaultField(ref)
@@ -4315,7 +4319,13 @@ if (credProxy.status().enabled) {
 ipcMain.handle('credproxy:status', (): CredProxyStatus => credProxy.status())
 ipcMain.handle('credproxy:rules', () => credProxy.rules())
 ipcMain.handle('credproxy:calls', (_e, limit?: number): CredProxyCall[] => credProxy.calls(limit))
-ipcMain.handle('credproxy:save-rule', (_e, draft: unknown) => credProxy.saveRule(draft))
+// A rule decides where a vault secret is sent, so creating or changing one
+// needs the vault open, not just secured (see compose:write-env-value).
+ipcMain.handle('credproxy:save-rule', (_e, draft: unknown) =>
+  vaultStatus().stage === 'open'
+    ? credProxy.saveRule(draft)
+    : { ok: false, error: 'Unlock the vault to add or change a rule.' }
+)
 ipcMain.handle('credproxy:remove-rule', (_e, id: string) => credProxy.removeRule(String(id)))
 ipcMain.handle('credproxy:start', async (_e, port?: number) => {
   const res = await credProxy.start(typeof port === 'number' ? port : undefined)
@@ -4447,7 +4457,14 @@ const processService = ((): ProcessService => {
 
 ipcMain.handle('processes:list', () => processService.list())
 ipcMain.handle('processes:status', (): ProcessStatus[] => processService.status())
-ipcMain.handle('processes:create', (_e, draft: ProcessDraft) => processService.create(draft))
+// A definition can name vault secrets for its environment, so it is created
+// only with the vault open; starting a saved one stays a background matter.
+ipcMain.handle('processes:create', (_e, draft: ProcessDraft) => {
+  if (vaultStatus().stage !== 'open' && JSON.stringify(draft ?? {}).includes('vaultEntryId')) {
+    throw new Error('Unlock the vault to save a process that uses vault secrets.')
+  }
+  return processService.create(draft)
+})
 ipcMain.handle('processes:remove', (_e, id: string) => processService.remove(String(id)))
 ipcMain.handle('processes:start', (_e, id: string) => processService.start(String(id)))
 ipcMain.handle('processes:stop', (_e, id: string) => processService.stop(String(id)))
@@ -5032,7 +5049,19 @@ ipcMain.handle('notify:show', (_e, title: string, body: string) => {
 })
 
 // ---- Backup ----
-ipcMain.handle('backup:export', (_e, password: string) => backupExport(password))
+// A backup carries every stored credential, so with a vault it takes the
+// master password, as every other export does: a PIN, a fingerprint or an
+// unattended open window must not be enough to carry the estate away.
+async function masterPasswordOk(masterPassword: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!vaultStatus().exists) return { ok: true }
+  const r = await vaultEntriesWithPassword(typeof masterPassword === 'string' ? masterPassword : '')
+  return r.ok ? { ok: true } : { ok: false, error: r.error }
+}
+ipcMain.handle('backup:export', async (_e, password: string, masterPassword?: string) => {
+  const gate = await masterPasswordOk(masterPassword)
+  if (!gate.ok) return { ok: false, error: gate.error, needsMasterPassword: true }
+  return backupExport(password)
+})
 ipcMain.handle('backup:inspect', (_e, password: string, path?: string) => backupInspect(password, path))
 ipcMain.handle('backup:import', (_e, password: string, path: string) =>
   backupImport(password, path, closeHistoryNow)
@@ -5567,9 +5596,22 @@ ipcMain.handle('backup:hasMachinePassphrase', (_e, id: string): boolean =>
 )
 
 ipcMain.handle('backup:destinations', () => readTargets())
-ipcMain.handle('backup:saveDestinations', (_e, destinations: BackupDestination[]) =>
-  saveDestinations(destinations)
-)
+// Adding or changing a destination decides where every future backup, and so
+// every stored credential, is sent. With a vault that takes the master
+// password; one check covers further edits for ten minutes, so a schedule
+// toggle does not ask each time. Removing a destination never needs it.
+let destinationsGrantUntil = 0
+ipcMain.handle('backup:saveDestinations', async (_e, destinations: BackupDestination[], masterPassword?: string) => {
+  const current = readTargets().destinations
+  const byId = new Map(current.map((d) => [d.id, JSON.stringify(d)]))
+  const widens = destinations.some((d) => byId.get(d.id) !== JSON.stringify(d))
+  if (widens && vaultStatus().exists && Date.now() > destinationsGrantUntil) {
+    const gate = await masterPasswordOk(masterPassword)
+    if (!gate.ok) return { needsMasterPassword: true, error: masterPassword ? gate.error : undefined }
+    destinationsGrantUntil = Date.now() + 10 * 60_000
+  }
+  return saveDestinations(destinations)
+})
 ipcMain.handle('backup:runDestination', async (_e, id: string, password: string) => {
   const dest = readTargets().destinations.find((d) => d.id === id)
   if (!dest) {
@@ -5878,7 +5920,16 @@ ipcMain.handle('vault:status', () => ({
   windowsSession: vaultWindowsSessionStatus(),
   pin: vaultPinStatus()
 }))
-ipcMain.handle('vault:set-windows-session', (_e, enabled: boolean) => setVaultWindowsSession(enabled === true))
+// Turning it ON keeps the vault openable without any password for the rest of
+// the Windows session, so it takes the master password: a PIN unlock must not
+// be able to mint lasting unlock material (as vault:pin-set already refuses).
+ipcMain.handle('vault:set-windows-session', async (_e, enabled: boolean, masterPassword?: string) => {
+  if (enabled === true) {
+    const gate = await masterPasswordOk(masterPassword)
+    if (!gate.ok) return { ok: false, error: gate.error, needsMasterPassword: true }
+  }
+  return setVaultWindowsSession(enabled === true)
+})
 ipcMain.handle('vault:continue-windows-session', () => continueVaultWindowsSession())
 // What is configured that cannot run while the vault is shut, one phrase per
 // surface. For the launch prompt in docs/plans/vault-ux.md §5.1 — the point of
@@ -6029,9 +6080,15 @@ ipcMain.handle('vault:destroy', () => {
 // ---- Vault: biometric unlock ----
 ipcMain.handle('vault:bio-support', () => biometricSupport())
 ipcMain.handle('vault:bio-enabled', () => biometricEnabled())
-ipcMain.handle('vault:bio-enable', (_e, scope: 'session' | 'persistent' = 'session') =>
-  enableBiometricUnlock(scope)
-)
+// A persistent biometric key outlives a restart; same rule as the Windows
+// session above.
+ipcMain.handle('vault:bio-enable', async (_e, scope: 'session' | 'persistent' = 'session', masterPassword?: string) => {
+  if (scope === 'persistent') {
+    const gate = await masterPasswordOk(masterPassword)
+    if (!gate.ok) return { ok: false, error: gate.error, needsMasterPassword: true }
+  }
+  return enableBiometricUnlock(scope)
+})
 ipcMain.handle('vault:bio-scope', () => biometricScope())
 ipcMain.handle('vault:set-auto-lock', (_e, minutes: number) => setVaultAutoLock(minutes))
 ipcMain.handle('vault:bio-disable', () => disableBiometricUnlock())
@@ -6159,7 +6216,9 @@ ipcMain.handle('wslock:delete', (_e, id: string) => wsLockDelete(id))
 
 // ---- Secrets ----
 
-ipcMain.handle('secrets:available', () => secretsAvailable())
+// Writable, not merely present: a Linux machine with no keyring has a store
+// that encrypts with a public key, and the UI should offer the vault instead.
+ipcMain.handle('secrets:available', () => secretsWritable())
 /**
  * What `secrets:set` does with a credential the window hands over. Also how an
  * imported transfer file's credentials are stored, so the two cannot drift.
@@ -6402,7 +6461,8 @@ ipcMain.handle('aiMcp:startHandoff', async (_e, input: unknown): Promise<Handoff
       token,
       port,
       bridgeCommand: bridge.command,
-      bridgeArgs: bridge.args
+      bridgeArgs: bridge.args,
+      sessionId: session.id
     })
     return { ok: true, sessionId: session.id, command: launch.command }
   } catch (err) {
@@ -6416,6 +6476,7 @@ ipcMain.handle('aiMcp:startHandoff', async (_e, input: unknown): Promise<Handoff
 // process.
 ipcMain.handle('aiMcp:revokeSession', (_e, id: string) => {
   clearSessionElevations(id)
+  cleanHandoffDirs(() => true, id)
   // A refresh token outlives its access token by design, so revoking without
   // this would leave a client able to mint a fresh one straight afterwards --
   // a revoke that does not revoke.
@@ -6424,6 +6485,7 @@ ipcMain.handle('aiMcp:revokeSession', (_e, id: string) => {
 })
 ipcMain.handle('aiMcp:deleteSession', (_e, id: string) => {
   clearSessionElevations(id)
+  cleanHandoffDirs(() => true, id)
   forgetOAuthSession(id)
   return deleteSession(id)
 })
@@ -6898,6 +6960,11 @@ app.whenReady().then(() => {
   }
   installCsp()
   restoreVaultWindowsSession()
+  // Alert-handoff folders for sessions that have since ended.
+  cleanHandoffDirs((sid) => {
+    const sess = getSession(sid)
+    return !!sess && !sess.revoked && !(sess.expiresAt && new Date(sess.expiresAt).getTime() <= Date.now())
+  })
   // Agents connected before an upgrade renamed the executable still name the
   // old path in their stdio config. Repointed only when that path is gone,
   // and only in a packaged build: a development run would point them at

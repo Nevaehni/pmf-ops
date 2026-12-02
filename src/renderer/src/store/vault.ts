@@ -76,7 +76,8 @@ export interface VaultState {
   create: (password: string) => Promise<boolean>
   unlock: (password: string) => Promise<boolean>
   lock: () => Promise<void>
-  setWindowsSession: (enabled: boolean) => Promise<void>
+  /** False when the master password was wrong or missing. */
+  setWindowsSession: (enabled: boolean, masterPassword?: string) => Promise<boolean>
   continueWindowsSession: () => Promise<boolean>
   changePassword: (current: string, next: string) => Promise<boolean>
   destroy: () => Promise<boolean>
@@ -104,7 +105,7 @@ export interface VaultState {
   refreshBiometrics: () => Promise<void>
   unlockWithBiometrics: () => Promise<boolean>
   bioScope: 'session' | 'persistent' | null
-  setBiometrics: (on: boolean, scope?: 'session' | 'persistent') => Promise<boolean>
+  setBiometrics: (on: boolean, scope?: 'session' | 'persistent', masterPassword?: string) => Promise<boolean>
   unlockWithPin: (pin: string) => Promise<boolean>
   /** Needs the master password even when the vault is open. Opens it. */
   setPin: (masterPassword: string, pin: string) => Promise<boolean>
@@ -165,10 +166,10 @@ export const useVault = create<VaultState>((set, get) => ({
     return true
   },
 
-  setBiometrics: async (on, scope = 'session') => {
+  setBiometrics: async (on, scope = 'session', masterPassword) => {
     const v = window.opsmaxx?.vault
     if (typeof v?.bioEnable !== 'function') return false
-    const r = on ? await v.bioEnable(scope) : await v.bioDisable()
+    const r = on ? await v.bioEnable(scope, masterPassword) : await v.bioDisable()
     await get().refreshBiometrics()
     if (!r?.ok) set({ error: r?.error ?? t('store.vault.error.bioChangeFailed') })
     return !!r?.ok
@@ -229,10 +230,11 @@ export const useVault = create<VaultState>((set, get) => ({
     if (result?.error) toast(result.error, 'error')
   },
 
-  setWindowsSession: async (enabled) => {
-    const result = await window.opsmaxx?.vault?.setWindowsSession?.(enabled)
+  setWindowsSession: async (enabled, masterPassword) => {
+    const result = await window.opsmaxx?.vault?.setWindowsSession?.(enabled, masterPassword)
     if (result?.error) toast(result.error, 'error')
     await get().refresh()
+    return !!result?.ok
   },
 
   continueWindowsSession: async () => {

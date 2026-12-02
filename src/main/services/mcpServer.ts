@@ -4352,6 +4352,27 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       }
       if (changes.length === 0) return errorText('Nothing to change: pass at least one field to update.')
 
+      // A stored password must not follow the record to a new destination.
+      // Repointed with the old credential kept, a database could be sent to a
+      // host the agent controls, with TLS off, and the next connection would
+      // hand that host the password (a cleartext-auth Postgres, Redis AUTH).
+      // So moving it without a new credential clears the stored one, and the
+      // person enters it again.
+      const repointed =
+        args.host !== undefined ||
+        args.port !== undefined ||
+        args.kind !== undefined ||
+        args.sshServer !== undefined ||
+        args.ssl === false
+      const clearsCredential = repointed && !uri && args.password === undefined
+      if (clearsCredential) changes.push('saved credential cleared')
+      // The same fence update_server applies: not this machine, not a No AI
+      // Access box under another name.
+      if (args.host !== undefined && !carrierId) {
+        const fence = fenceForTarget(session, args.host, args.port ?? target.port ?? 0, null)
+        if (fence?.decision === 'deny') return errorText(fence.reason)
+      }
+
       const ctx: AuditContext = {
         session,
         workspaceId: target.workspaceId,
@@ -4386,14 +4407,22 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         kind: 'database.update',
         databaseId: target.id,
         patch,
-        secret: uri ? { uri } : args.password !== undefined ? { password: args.password } : undefined
+        secret: uri
+          ? { uri }
+          : args.password !== undefined
+            ? { password: args.password }
+            : clearsCredential
+              ? { password: '' }
+              : undefined
       })
       if (!result.ok) {
         recordAudit({ ...auditBase(ctx), approval: gated.approval, result: 'error', error: result.error ?? 'unknown error' })
         return errorText(`Could not change the database: ${result.error ?? 'unknown error'}`)
       }
       auditSuccess(ctx, gated.approval)
-      const base = `Changed "${target.name}": ${changes.join(', ')}.`
+      const base =
+        `Changed "${target.name}": ${changes.join(', ')}.` +
+        (clearsCredential ? ' It now points somewhere else, so its saved credential was cleared; the user has to enter it again.' : '')
       if (!args.verify) return text(base)
       return probeSaved(target.id, base, `"${patch.name ?? target.name}" was still changed.`)
     }

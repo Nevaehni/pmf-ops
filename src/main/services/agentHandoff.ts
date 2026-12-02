@@ -18,7 +18,7 @@
 // to a 0600 file in a fresh 0700 temp directory, and the command typed into the
 // terminal names only a launcher script in that directory.
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { LocalShellKind } from '../../shared/local'
@@ -68,6 +68,8 @@ export interface LaunchInput {
   platform?: NodeJS.Platform
   /** Where the files go. A fresh private temp directory when absent. */
   dir?: string
+  /** The session the files belong to, so they can be removed with it. */
+  sessionId?: string
 }
 
 export interface Launch {
@@ -152,7 +154,7 @@ export function prepareHandoffLaunch(input: LaunchInput): Launch {
   if (input.shellKind === 'wsl') throw new Error('Open the agent from PowerShell, cmd or Git Bash, not WSL.')
   // A .cmd needs cmd or PowerShell to run it; every other shell gets a .sh.
   const cmdScript = win && (input.shellKind === 'cmd' || input.shellKind === 'powershell' || input.shellKind === 'pwsh')
-  const dir = input.dir ?? mkdtempSync(join(tmpdir(), 'opsmaxx-handoff-'))
+  const dir = input.dir ?? mkdtempSync(join(tmpdir(), `${HANDOFF_DIR_PREFIX}${input.sessionId ?? 'x'}-`))
   const script = join(dir, cmdScript ? 'launch.cmd' : 'launch.sh')
 
   let program: string
@@ -183,4 +185,35 @@ export function prepareHandoffLaunch(input: LaunchInput): Launch {
   }
   writeFileSync(script, launcherScript(program, args, cmdScript), { mode: 0o700 })
   return { command: typedCommand(input.shellKind, script), dir }
+}
+
+/** Temp folders hold a session's token; named by the session they serve. */
+export const HANDOFF_DIR_PREFIX = 'opsmaxx-handoff-'
+
+/**
+ * Remove handoff folders whose session is no longer live (revoked, deleted or
+ * expired), or the one for `onlySession`. The token in them is useless by then,
+ * but a bearer token should not outlive what it opens.
+ */
+export function cleanHandoffDirs(isLive: (sessionId: string) => boolean, onlySession?: string, root = tmpdir()): number {
+  let removed = 0
+  let names: string[] = []
+  try {
+    names = readdirSync(root)
+  } catch {
+    return 0
+  }
+  for (const name of names) {
+    if (!name.startsWith(HANDOFF_DIR_PREFIX)) continue
+    const sid = /^opsmaxx-handoff-(sess-[0-9a-f]+)-/.exec(name)?.[1]
+    if (!sid) continue
+    if (onlySession ? sid !== onlySession : isLive(sid)) continue
+    try {
+      rmSync(join(root, name), { recursive: true, force: true })
+      removed++
+    } catch {
+      /* best effort */
+    }
+  }
+  return removed
 }

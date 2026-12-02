@@ -9,6 +9,7 @@ import type { HistoryEntry } from '../src/shared/httpHistory'
 const keyring = { available: true, backend: null as string | null }
 vi.mock('../src/main/services/secretsBackend', () => ({
   secretsAvailable: () => keyring.available,
+  secretsWritable: () => keyring.available && keyring.backend !== 'basic_text',
   secretsBackend: () => keyring.backend
 }))
 

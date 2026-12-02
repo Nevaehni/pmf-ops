@@ -192,3 +192,19 @@ describe('launching the agent', () => {
     expect(() => prepareHandoffLaunch({ ...base, agent: 'claude', shellKind: 'wsl', dir: tmpdir() })).toThrow(/WSL/)
   })
 })
+
+describe('the handoff token folder', () => {
+  it('goes when its session ends, and only then', async () => {
+    const { mkdirSync, existsSync } = await import('node:fs')
+    const { cleanHandoffDirs, HANDOFF_DIR_PREFIX } = await import('../src/main/services/agentHandoff')
+    const root = mkdtempSync(join(tmpdir(), 'handoff-root-'))
+    const live = join(root, `${HANDOFF_DIR_PREFIX}sess-aa11-x1`)
+    const dead = join(root, `${HANDOFF_DIR_PREFIX}sess-bb22-x2`)
+    mkdirSync(live)
+    mkdirSync(dead)
+    expect(cleanHandoffDirs((sid) => sid === 'sess-aa11', undefined, root)).toBe(1)
+    expect([existsSync(live), existsSync(dead)]).toEqual([true, false])
+    expect(cleanHandoffDirs(() => true, 'sess-aa11', root)).toBe(1)
+    expect(existsSync(live)).toBe(false)
+  })
+})

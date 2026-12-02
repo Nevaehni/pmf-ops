@@ -1769,7 +1769,9 @@ const api = {
     discard: (token: string): Promise<void> => ipcRenderer.invoke('transfer:discard', token)
   },
   backup: {
-    export: (password: string): Promise<BackupResult> => ipcRenderer.invoke('backup:export', password),
+    /** With a vault, `masterPassword` is required; see main. */
+    export: (password: string, masterPassword?: string): Promise<BackupResult & { needsMasterPassword?: boolean }> =>
+      ipcRenderer.invoke('backup:export', password, masterPassword),
     inspect: (password: string, path?: string): Promise<BackupResult> =>
       ipcRenderer.invoke('backup:inspect', password, path),
     import: (password: string, path: string): Promise<BackupResult> =>
@@ -1824,8 +1826,13 @@ const api = {
     hasMachinePassphrase: (id: string): Promise<boolean> =>
       ipcRenderer.invoke('backup:hasMachinePassphrase', id),
     alarms: (): Promise<BackupAlarm[]> => ipcRenderer.invoke('backup:alarms'),
-    saveDestinations: (destinations: BackupDestination[]): Promise<BackupTargetsFile> =>
-      ipcRenderer.invoke('backup:saveDestinations', destinations),
+    /** Adding or changing a destination takes the master password when a
+     *  vault exists; the answer then says `needsMasterPassword`. */
+    saveDestinations: (
+      destinations: BackupDestination[],
+      masterPassword?: string
+    ): Promise<BackupTargetsFile | { needsMasterPassword: true; error?: string }> =>
+      ipcRenderer.invoke('backup:saveDestinations', destinations, masterPassword),
     runDestination: (id: string, password: string): Promise<BackupRunReport> =>
       ipcRenderer.invoke('backup:runDestination', id, password),
     listRemote: (id: string): Promise<RemoteListResult> => ipcRenderer.invoke('backup:listRemote', id),
@@ -2147,7 +2154,9 @@ const api = {
     waiting: (): Promise<string[]> => ipcRenderer.invoke('vault:waiting'),
     create: (password: string): Promise<VaultResult> => ipcRenderer.invoke('vault:create', password),
     unlock: (password: string): Promise<VaultResult> => ipcRenderer.invoke('vault:unlock', password),
-    setWindowsSession: (enabled: boolean): Promise<VaultResult> => ipcRenderer.invoke('vault:set-windows-session', enabled),
+    /** Turning it on takes the master password. */
+    setWindowsSession: (enabled: boolean, masterPassword?: string): Promise<VaultResult & { needsMasterPassword?: boolean }> =>
+      ipcRenderer.invoke('vault:set-windows-session', enabled, masterPassword),
     continueWindowsSession: (): Promise<VaultResult> => ipcRenderer.invoke('vault:continue-windows-session'),
     lock: (): Promise<VaultResult> => ipcRenderer.invoke('vault:lock'),
     list: (): Promise<VaultListResult> => ipcRenderer.invoke('vault:list'),
@@ -2158,8 +2167,9 @@ const api = {
     bioSupport: (): Promise<{ available: boolean; kind: string; reason?: string }> =>
       ipcRenderer.invoke('vault:bio-support'),
     bioEnabled: (): Promise<boolean> => ipcRenderer.invoke('vault:bio-enabled'),
-    bioEnable: (scope: 'session' | 'persistent' = 'session'): Promise<VaultResult> =>
-      ipcRenderer.invoke('vault:bio-enable', scope),
+    /** `persistent` takes the master password. */
+    bioEnable: (scope: 'session' | 'persistent' = 'session', masterPassword?: string): Promise<VaultResult & { needsMasterPassword?: boolean }> =>
+      ipcRenderer.invoke('vault:bio-enable', scope, masterPassword),
     bioScope: (): Promise<'session' | 'persistent' | null> => ipcRenderer.invoke('vault:bio-scope'),
     setAutoLock: (minutes: number): Promise<void> => ipcRenderer.invoke('vault:set-auto-lock', minutes),
     onAutoLocked: (cb: () => void): (() => void) => {

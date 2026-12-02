@@ -5,6 +5,7 @@ import { BackupDestinations } from './BackupDestinations'
 import { toast } from '../../store/toast'
 import { MIN_PASSPHRASE } from '../../../../shared/backup'
 import type { BackupResult, BackupSummary } from '../../../../shared/backup'
+import { MasterPasswordPrompt } from './MasterPasswordPrompt'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import type { Translate } from '../../../../shared/i18n'
@@ -56,11 +57,18 @@ export function BackupPanel(): React.JSX.Element {
     return !r.ok
   }
 
-  const runExport = async (): Promise<void> => {
+  // With a vault, main asks for the master password before anything else.
+  const [askMaster, setAskMaster] = useState<{ error?: string } | null>(null)
+  const runExport = async (masterPassword?: string): Promise<void> => {
     if (!exportReady || busy) return
     setBusy('export')
-    const r = await window.opsmaxx?.backup.export(exportPw)
+    const r = await window.opsmaxx?.backup.export(exportPw, masterPassword)
     setBusy(null)
+    if (r?.needsMasterPassword) {
+      setAskMaster({ error: masterPassword ? r.error : undefined })
+      return
+    }
+    setAskMaster(null)
     if (r?.cancelled) return
     if (failed(r)) {
       setError({
@@ -241,6 +249,14 @@ export function BackupPanel(): React.JSX.Element {
         <ShieldCheck size={12} /> {t('settings.backupPanel.download.passphraseNote')}
       </div>
       {errorFor('export')}
+      {askMaster && (
+        <MasterPasswordPrompt
+          title={t('settings.masterPrompt.exportTitle')}
+          error={askMaster.error}
+          onSubmit={(pw) => void runExport(pw)}
+          onClose={() => setAskMaster(null)}
+        />
+      )}
 
       <h3 className="backup-h">{t('settings.backupPanel.restore.heading')}</h3>
       <p className="s-desc" style={{ marginBottom: 10 }}>

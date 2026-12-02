@@ -41,6 +41,19 @@ export function secretsAvailable(): boolean {
 }
 
 /**
+ * Whether a NEW secret may be written to secure storage.
+ *
+ * Not when Linux fell back to `basic_text`: Electron then "encrypts" with a
+ * key built into every copy of Chromium, so a copied secrets file opens on any
+ * machine. Reading what is already stored still works; new credentials go to
+ * the vault, which is encrypted with the master password, or wait for a
+ * keyring. vaultPin.ts refuses the same backend for the same reason.
+ */
+export function secretsWritable(): boolean {
+  return secretsAvailable() && secretsBackend() !== 'basic_text'
+}
+
+/**
  * Linux: which password store the desktop session offered — `gnome_libsecret`,
  * `kwallet6`, `basic_text` and so on. `null` on every other platform.
  *
