@@ -3,12 +3,12 @@ import {
   Plus,
   Trash2,
   Save,
-  SlidersHorizontal,
   FolderTree,
   ChevronRight,
   TriangleAlert,
   X,
-  ShieldAlert
+  ShieldAlert,
+  Info
 } from 'lucide-react'
 import { toast } from '../../store/toast'
 import { useNav } from '../../store/nav'
@@ -19,7 +19,6 @@ import { summariseAccessGroup, summariseFilePolicies } from './accessGroupSummar
 import type { AccessGroupSummary } from './accessGroupSummary'
 import type { MessageKey } from '../../../../shared/i18n'
 import { useT } from '../../lib/i18n'
-import { Trans } from '../../lib/Trans'
 import type {
   AccessGroup,
   AiCapability,
@@ -54,7 +53,7 @@ function PermSegment({
       {PERM_OPTIONS.map((p) => (
         <button
           key={p}
-          className={`seg-btn ${value === p ? 'active' : ''}`}
+          className={clsx('seg-btn', value === p && `active perm-${p}`)}
           onClick={() => onChange(p)}
           type="button"
         >
@@ -110,12 +109,10 @@ function TierMatrix({ groups }: { groups: AccessGroup[] }): React.JSX.Element | 
   const t = useT()
   if (groups.length < 2) return null
   return (
-    <details className="settings-section" style={{ marginTop: 12 }}>
-      <summary className="disclosure-head">
+    <details className="disclosure ag-compare">
+      <summary className="disclosure-head" title={t('ai.accessGroups.compareDesc')}>
+        <ChevronRight size={14} className="chev" />
         {t('ai.accessGroups.compareAll', { count: groups.length })}
-        <span className="s-desc" style={{ marginLeft: 8 }}>
-          {t('ai.accessGroups.compareDesc')}
-        </span>
       </summary>
       <div className="inv-scroll">
         <table className="table inv-table">
@@ -156,42 +153,57 @@ function TierMatrix({ groups }: { groups: AccessGroup[] }): React.JSX.Element | 
   )
 }
 
-function GroupCard({
+/**
+ * One group in the list: its name and how many capabilities it allows, asks
+ * about and refuses. The generated sentences that used to fill a card are the
+ * tooltip: the counts answer "how open is this one", the editor the rest.
+ */
+function GroupListItem({
   group,
   summary,
   selected,
+  dirty,
   onSelect
 }: {
   group: AccessGroup
   summary: AccessGroupSummary
   selected: boolean
+  dirty: boolean
   onSelect: () => void
 }): React.JSX.Element {
   const t = useT()
   return (
-    <button type="button" className={`ag-card ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
-      <div className="ag-card-head">
-        <span className="ag-card-name">{group.name}</span>
-        {group.builtIn && <span className="chip">{t('ai.accessGroups.builtIn')}</span>}
-        {group.confirmRisky !== false && <span className="chip warn">{t('ai.accessGroups.confirmsRisky')}</span>}
-        {summary.elevated.length > 0 && (
-          <span className="chip danger">
-            <TriangleAlert size={10} /> {t('ai.accessGroups.noPrompt')}
-          </span>
-        )}
-      </div>
-      {summary.clauses.map((clause) => (
-        <span className="ag-card-line" key={clause}>
-          {clause}
+    <button
+      type="button"
+      className={clsx('ag-item', selected && 'selected')}
+      aria-pressed={selected}
+      onClick={onSelect}
+      title={summary.clauses.join('\n\n')}
+    >
+      <span className="ag-item-head">
+        <span className="ag-item-name">
+          {group.name}
+          {dirty && ' *'}
         </span>
-      ))}
+        {summary.elevated.length > 0 && (
+          <TriangleAlert size={12} className="ag-item-warn" aria-label={t('ai.accessGroups.noPrompt')} />
+        )}
+      </span>
+      <span className="ag-item-counts">
+        <span className="ag-n allow">{t('ai.accessGroups.countAllow', { count: summary.counts.allow })}</span>
+        <span className="ag-n ask">{t('ai.accessGroups.countAsk', { count: summary.counts.ask })}</span>
+        <span className="ag-n deny">{t('ai.accessGroups.countDeny', { count: summary.counts.deny })}</span>
+      </span>
     </button>
   )
 }
 
-function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
+const PERM_SELECT_KEYS: Record<PermissionValue, MessageKey> = PERM_WORD_KEYS
+
+function GroupEditor({ group, summary, dirty, onChange, onSave, onDelete }: {
   group: AccessGroup
   summary: AccessGroupSummary
+  dirty: boolean
   onChange: (g: AccessGroup) => void
   onSave: () => void
   onDelete: () => void
@@ -199,7 +211,7 @@ function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
   // Passing the capabilities in is what lets this header say which rules grant
   // MORE than the grid above does. evaluateFilePath returns the most specific
   // matching rule before it ever looks at the blanket capability, so that
-  // number is not a footnote — it is the set of rules that outrank the grid.
+  // number is not a footnote: it is the set of rules that outrank the grid.
   const files = summariseFilePolicies(group.filePolicies, group.capabilities)
   const t = useT()
   const setCap = (cap: AiCapability, value: PermissionValue): void => {
@@ -214,9 +226,8 @@ function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
     onChange({
       ...group,
       // Not Date.now(): two rules added inside the same millisecond shared an
-      // id, and both setRule and removeRule match on it — so editing one
-      // pattern rewrote the other, and deleting one deleted both. React keyed
-      // the rows on it too, which is how it looked like a rendering glitch.
+      // id, and both setRule and removeRule match on it, so editing one
+      // pattern rewrote the other, and deleting one deleted both.
       filePolicies: [
         ...group.filePolicies,
         { id: `fp-${crypto.randomUUID()}`, pattern: '/path/**', write: 'ask' }
@@ -229,48 +240,47 @@ function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
   }
 
   return (
-    <div>
-      <div className="setting-row">
-        <div className="s-info">
-          <div className="s-title">{t('ai.accessGroups.name')}</div>
-        </div>
-        <input
-          className="input"
-          value={group.name}
-          disabled={group.builtIn}
-          onChange={(e) => onChange({ ...group, name: e.target.value })}
-        />
+    <div className="ag-editor">
+      <div className="ag-editor-head">
+        {group.builtIn ? (
+          <h3 className="ag-editor-name">{group.name}</h3>
+        ) : (
+          <input
+            className="input ag-editor-name"
+            value={group.name}
+            aria-label={t('ai.accessGroups.name')}
+            onChange={(e) => onChange({ ...group, name: e.target.value })}
+          />
+        )}
+        {group.builtIn && <span className="chip">{t('ai.accessGroups.builtIn')}</span>}
+        <span className="grow" />
+        {!group.builtIn && (
+          <button className="btn sm danger" onClick={onDelete}>
+            <Trash2 size={13} /> {t('ai.accessGroups.deleteGroup')}
+          </button>
+        )}
+        <button className="btn sm primary" disabled={!dirty} onClick={onSave}>
+          <Save size={13} /> {t('ai.accessGroups.saveGroup')}
+        </button>
       </div>
 
       {summary.elevated.length > 0 && (
         // An elevated capability at ALLOW is the one setting on this screen
-        // that can be reached by accident and never announces itself again —
+        // that can be reached by accident and never announces itself again:
         // there is no prompt to notice, only a command that silently succeeds.
-        <div className="setting-row" style={{ alignItems: 'flex-start' }}>
-          <div className="s-info">
-            <div className="s-title">
-              <TriangleAlert size={13} /> {t('ai.accessGroups.elevatedTitle')}
-            </div>
-            <div className="s-desc">{t('ai.accessGroups.elevatedDesc')}</div>
-          </div>
+        <div className="ag-alert" title={t('ai.accessGroups.elevatedDesc')}>
+          <TriangleAlert size={13} /> {t('ai.accessGroups.elevatedTitle')}
         </div>
       )}
 
-      <div className="setting-row" style={{ alignItems: 'flex-start' }}>
+      <div className="setting-row">
         <div className="s-info">
-          <div className="s-title">{t('ai.accessGroups.confirmRisky')}</div>
-          <div className="s-desc">{t('ai.accessGroups.confirmRiskyDesc')}</div>
-          <details className="disclosure" style={{ marginTop: 6 }}>
-            <summary className="disclosure-head">
-              <ChevronRight size={14} className="chev" />
-              {t('ai.accessGroups.whatIsRisky')}
-            </summary>
-            <ul className="s-desc" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
-              {RISKY_ACTIONS.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
-          </details>
+          <div className="s-title" title={RISKY_ACTIONS.join('\n')}>
+            {t('ai.accessGroups.confirmRisky')} <Info size={12} className="ag-info" />
+          </div>
+          <div className="s-desc" title={t('ai.accessGroups.confirmRiskyTip')}>
+            {t('ai.accessGroups.confirmRiskyDesc')}
+          </div>
         </div>
         <Switch
           checked={group.confirmRisky !== false}
@@ -279,87 +289,64 @@ function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
         />
       </div>
 
-      <details className="disclosure" style={{ marginTop: 18 }}>
-        <summary className="disclosure-head">
-          <ChevronRight size={14} className="chev" />
-          <SlidersHorizontal size={13} />
-          {t('ai.accessGroups.capabilitiesHeading', { count: AI_CAPABILITIES.length })}
-          <span className="ag-counts">
-            {/* A zero is noise here: "0 ask" makes the reader look for
-                something that is not there. */}
-            {summary.counts.allow > 0 && (
-              <span className="chip ok">{t('ai.accessGroups.countAllow', { count: summary.counts.allow })}</span>
-            )}
-            {summary.counts.ask > 0 && (
-              <span className="chip warn">{t('ai.accessGroups.countAsk', { count: summary.counts.ask })}</span>
-            )}
-            {summary.counts.deny > 0 && (
-              <span className="chip">{t('ai.accessGroups.countDeny', { count: summary.counts.deny })}</span>
-            )}
-          </span>
-        </summary>
-        <div className="disclosure-body" style={{ gap: 0 }}>
-          {AI_CAPABILITIES.map(({ id, label, detail }) => (
-            <div className="setting-row" key={id}>
-              <div className="s-info">
-                <div className="s-title">{label}</div>
-                {/* The label alone is not enough to consent to. "Server metrics"
-                    read as CPU and memory while the tool behind it also returned
-                    the host's failed units and its whole listening-port table —
-                    a grant nobody was asked about a second time, because the row
-                    still said what it had always said. */}
-                <div className="s-desc">{detail}</div>
-              </div>
-              {/* Absent means denied to the policy engine, so show DENY rather
-                  than an empty segment on a group that predates a capability. */}
-              <PermSegment value={group.capabilities[id] ?? 'deny'} onChange={(v) => setCap(id, v)} />
-            </div>
-          ))}
-        </div>
-      </details>
+      <h4 className="ag-sub">{t('ai.accessGroups.capabilitiesHeading')}</h4>
+      <div className="ag-caps">
+        {AI_CAPABILITIES.map(({ id, label, detail }) => (
+          // The detail is the tooltip, not dropped: "Server metrics" once read
+          // as CPU and memory while the tool behind it also returned the
+          // host's failed units and listening ports. Hover is where to check.
+          <div className="ag-cap" key={id}>
+            <span className="ag-cap-label" title={detail}>
+              {label}
+            </span>
+            {/* Absent means denied to the policy engine, so show DENY rather
+                than an empty segment on a group that predates a capability. */}
+            <PermSegment value={group.capabilities[id] ?? 'deny'} onChange={(v) => setCap(id, v)} />
+          </div>
+        ))}
+      </div>
 
-      <details className="disclosure" style={{ marginTop: 10 }}>
-        <summary className="disclosure-head">
+      <details className="disclosure ag-paths">
+        <summary className="disclosure-head" title={t('ai.accessGroups.fileRulesDesc')}>
           <ChevronRight size={14} className="chev" />
           <FolderTree size={13} />
-          {t('ai.accessGroups.fileRulesHeading', { summary: files.sentence })}
+          {t('ai.accessGroups.fileRulesHeading', { count: group.filePolicies.length })}
+          <span className="s-desc ag-paths-summary" title={files.sentence}>
+            {files.sentence}
+          </span>
         </summary>
-        <div className="disclosure-body" style={{ gap: 0 }}>
-          <div className="s-desc">{t('ai.accessGroups.fileRulesDesc')}</div>
+        <div className="disclosure-body" style={{ gap: 'var(--sp-2)' }}>
           {group.filePolicies.map((rule) => (
-            <div className="setting-row" key={rule.id}>
+            <div className="ag-path" key={rule.id}>
               <input
                 className="input mono"
-                style={{ flex: 1 }}
                 value={rule.pattern}
                 aria-label={t('ai.accessGroups.pathPattern')}
                 onChange={(e) => setRule(rule.id, { pattern: e.target.value })}
               />
               <select
                 className="input"
-                style={{ width: 110 }}
                 aria-label={t('ai.accessGroups.readPermissionFor', { pattern: rule.pattern })}
                 value={rule.read ?? ''}
                 onChange={(e) => setRule(rule.id, { read: (e.target.value || undefined) as PermissionValue | undefined })}
               >
-                <option value="">read:</option>
+                <option value="">{t('ai.accessGroups.readInherit')}</option>
                 {PERM_OPTIONS.map((p) => (
                   <option key={p} value={p}>
-                    read: {p}
+                    {t('ai.accessGroups.readAs', { perm: t(PERM_SELECT_KEYS[p]) })}
                   </option>
                 ))}
               </select>
               <select
                 className="input"
-                style={{ width: 110 }}
                 aria-label={t('ai.accessGroups.writePermissionFor', { pattern: rule.pattern })}
                 value={rule.write ?? ''}
                 onChange={(e) => setRule(rule.id, { write: (e.target.value || undefined) as PermissionValue | undefined })}
               >
-                <option value="">write:</option>
+                <option value="">{t('ai.accessGroups.writeInherit')}</option>
                 {PERM_OPTIONS.map((p) => (
                   <option key={p} value={p}>
-                    write: {p}
+                    {t('ai.accessGroups.writeAs', { perm: t(PERM_SELECT_KEYS[p]) })}
                   </option>
                 ))}
               </select>
@@ -368,22 +355,11 @@ function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
               </button>
             </div>
           ))}
-          <button className="btn sm" style={{ marginTop: 12, alignSelf: 'flex-start' }} onClick={addRule}>
+          <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={addRule}>
             <Plus size={13} /> {t('ai.accessGroups.addPathRule')}
           </button>
         </div>
       </details>
-
-      <div className="setting-row" style={{ marginTop: 18 }}>
-        <button className="btn sm primary" onClick={onSave}>
-          <Save size={13} /> {t('ai.accessGroups.saveGroup')}
-        </button>
-        {!group.builtIn && (
-          <button className="btn sm danger" onClick={onDelete}>
-            <Trash2 size={13} /> {t('ai.accessGroups.deleteGroup')}
-          </button>
-        )}
-      </div>
     </div>
   )
 }
@@ -493,21 +469,23 @@ function ServerAssignment({ groups }: { groups: AccessGroup[] }): React.JSX.Elem
     )
   }
 
-  return (
-    <div id="ai-assignments">
-      <h2>{t('ai.accessGroups.assignmentTitle')}</h2>
-      <div className="sub">
-        <Trans i18nKey="ai.accessGroups.assignmentIntro" components={{ i: <i /> }} />
-      </div>
-      <div className="sub">
-        <Trans i18nKey="ai.accessGroups.protectedIntro" components={{ b: <b /> }} />
-      </div>
+  const groupOptions = groups.map((g) => (
+    <option key={g.id} value={g.id}>
+      {g.name}
+    </option>
+  ))
+  const workspaceName = workspaces.find((w) => w.id === activeWorkspaceId)?.name ?? t('ai.accessGroups.workspaceFallback')
 
-      <div className="setting-row">
-        <div className="s-info">
-          <div className="s-title">{t('ai.accessGroups.workspace')}</div>
-        </div>
-        <select className="input" value={activeWorkspaceId} onChange={(e) => setActiveWorkspaceId(e.target.value)}>
+  return (
+    <div id="ai-assignments" className="ag-assign">
+      <div className="ag-section-head">
+        <h3>{t('ai.accessGroups.assignmentTitle')}</h3>
+        <select
+          className="input"
+          aria-label={t('ai.accessGroups.workspace')}
+          value={activeWorkspaceId}
+          onChange={(e) => setActiveWorkspaceId(e.target.value)}
+        >
           {workspaces.map((w) => (
             <option key={w.id} value={w.id}>
               {w.name}
@@ -515,88 +493,85 @@ function ServerAssignment({ groups }: { groups: AccessGroup[] }): React.JSX.Elem
           ))}
         </select>
       </div>
-      <div className="setting-row">
-        <div className="s-info">
-          <div className="s-title">{t('ai.accessGroups.workspaceDefault')}</div>
-          <div className="s-desc">{t('ai.accessGroups.workspaceDefaultDesc')}</div>
-        </div>
-        <select
-          className="input"
-          value={workspaceAssignment ? (workspaceAssignment.groupId ?? '') : '__none'}
-          onChange={(e) => {
-            if (e.target.value === '__none') return clearWorkspaceAssignment()
-            return setWorkspaceGroup(e.target.value || null)
-          }}
-        >
-          <option value="__none">{t('ai.accessGroups.noRestriction')}</option>
-          <option value="">{t('ai.connect.noAccess')}</option>
-          {groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
+      <div className="sub" title={t('ai.accessGroups.assignmentTip')}>
+        {t('ai.accessGroups.assignmentIntro')}
       </div>
 
-      <div className="setting-row">
-        <div className="s-info">
-          <div className="s-title">
-            {t('ai.accessGroups.protectedFromAgents')} {isProtected(workspaceScope) && protectedBadge}
-          </div>
-          <div className="s-desc">{t('ai.accessGroups.protectedDesc')}</div>
-        </div>
-        <Switch
-          checked={isProtected(workspaceScope)}
-          disabled={!activeWorkspaceId}
-          onChange={(on) => void setProtected(workspaceScope, on)}
-          label={t('ai.accessGroups.protectedLabel', {
-            name: workspaces.find((w) => w.id === activeWorkspaceId)?.name ?? t('ai.accessGroups.workspaceFallback')
-          })}
-        />
-      </div>
-
-      <h3 style={{ marginTop: 16 }}>{t('ai.accessGroups.serverOverrides')}</h3>
-      {serversHere.length === 0 && <div className="s-desc">{t('ai.accessGroups.noServers')}</div>}
-      {serversHere.map((s) => {
-        const override = assignments.find((a) => a.scope.level === 'server' && a.scope.serverId === s.id)
-        const scope: PolicyScope = { level: 'server', serverId: s.id }
-        return (
-          <div className="setting-row" key={s.id}>
-            <div className="s-info">
-              <div className="s-title">
-                {s.name} {isProtected(scope) && protectedBadge}
-              </div>
-              {isProtected(workspaceScope) && !isProtected(scope) && (
-                <div className="s-desc">{t('ai.accessGroups.protectedViaWorkspace')}</div>
-              )}
-            </div>
-            <label className="row" style={{ gap: 6, alignItems: 'center' }}>
-              <span className="s-desc">{t('ai.accessGroups.protectedFromAgents')}</span>
+      <table className="table ag-assign-table">
+        <thead>
+          <tr>
+            <th>{t('ai.accessGroups.colTarget')}</th>
+            <th title={t('ai.accessGroups.workspaceDefaultDesc')}>{t('ai.accessGroups.colLimit')}</th>
+            <th title={t('ai.accessGroups.protectedDesc')}>{t('ai.accessGroups.protectedFromAgents')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="ag-assign-ws">
+            <td>
+              <span className="ag-assign-name">{workspaceName}</span>
+              <span className="s-desc"> {t('ai.accessGroups.workspaceWord')}</span>
+            </td>
+            <td>
+              <select
+                className="input"
+                aria-label={t('ai.accessGroups.workspaceDefault')}
+                value={workspaceAssignment ? (workspaceAssignment.groupId ?? '') : '__none'}
+                onChange={(e) => {
+                  if (e.target.value === '__none') return clearWorkspaceAssignment()
+                  return setWorkspaceGroup(e.target.value || null)
+                }}
+              >
+                <option value="__none">{t('ai.accessGroups.noRestriction')}</option>
+                <option value="">{t('ai.connect.noAccess')}</option>
+                {groupOptions}
+              </select>
+            </td>
+            <td>
               <Switch
-                checked={isProtected(scope)}
-                onChange={(on) => void setProtected(scope, on)}
-                label={t('ai.accessGroups.protectedLabel', { name: s.name })}
+                checked={isProtected(workspaceScope)}
+                disabled={!activeWorkspaceId}
+                onChange={(on) => void setProtected(workspaceScope, on)}
+                label={t('ai.accessGroups.protectedLabel', { name: workspaceName })}
               />
-            </label>
-            <select
-              className="input"
-              value={override ? override.groupId ?? '' : '__inherit'}
-              onChange={(e) => {
-                if (e.target.value === '__inherit') return clearServerOverride(s.id)
-                return setServerOverride(s.id, e.target.value || null)
-              }}
-            >
-              <option value="__inherit">{t('ai.accessGroups.workspaceDefaultOption')}</option>
-              <option value="">{t('ai.connect.noAccess')}</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )
-      })}
+            </td>
+          </tr>
+          {serversHere.map((s) => {
+            const override = assignments.find((a) => a.scope.level === 'server' && a.scope.serverId === s.id)
+            const scope: PolicyScope = { level: 'server', serverId: s.id }
+            const viaWorkspace = isProtected(workspaceScope) && !isProtected(scope)
+            return (
+              <tr key={s.id}>
+                <td className="ag-assign-server">
+                  {s.name} {(isProtected(scope) || viaWorkspace) && protectedBadge}
+                </td>
+                <td>
+                  <select
+                    className="input"
+                    aria-label={t('ai.accessGroups.serverLimitFor', { name: s.name })}
+                    value={override ? override.groupId ?? '' : '__inherit'}
+                    onChange={(e) => {
+                      if (e.target.value === '__inherit') return clearServerOverride(s.id)
+                      return setServerOverride(s.id, e.target.value || null)
+                    }}
+                  >
+                    <option value="__inherit">{t('ai.accessGroups.workspaceDefaultOption')}</option>
+                    <option value="">{t('ai.connect.noAccess')}</option>
+                    {groupOptions}
+                  </select>
+                </td>
+                <td title={viaWorkspace ? t('ai.accessGroups.protectedViaWorkspace') : undefined}>
+                  <Switch
+                    checked={isProtected(scope)}
+                    onChange={(on) => void setProtected(scope, on)}
+                    label={t('ai.accessGroups.protectedLabel', { name: s.name })}
+                  />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {serversHere.length === 0 && <div className="s-desc">{t('ai.accessGroups.noServers')}</div>}
     </div>
   )
 }
@@ -764,40 +739,50 @@ export function AiAccessGroups(): React.JSX.Element {
 
   return (
     <div className="settings-section">
-      <h2>{t('nav.ai.groups')}</h2>
-      <div className="sub">
-        <Trans i18nKey="ai.accessGroups.intro" components={{ b: <b /> }} />
+      <div className="ag-section-head">
+        <h2>{t('nav.ai.groups')}</h2>
+        <button className="btn sm" onClick={() => setNewName('')}>
+          <Plus size={13} /> {t('ai.accessGroups.newGroup')}
+        </button>
+      </div>
+      <div className="sub" title={t('ai.accessGroups.introTip')}>
+        {t('ai.accessGroups.intro')}
       </div>
 
-      <div className="ag-grid">
-        {groups.map((g) => (
-          <GroupCard
-            key={g.id}
-            group={g}
-            // The card for the group being edited reads from the draft, so the
-            // sentence answers "what did that change actually do" while the
-            // grid below is still open — before anything is saved.
-            summary={summariseAccessGroup(draft?.id === g.id ? draft : g)}
-            selected={selectedId === g.id}
-            onSelect={() => selectGroup(g.id)}
+      {newName !== null && (
+        <div className="ag-new">
+          <input
+            className="input"
+            autoFocus
+            placeholder={t('ai.accessGroups.namePlaceholder')}
+            aria-label={t('ai.accessGroups.nameNew')}
+            title={t('ai.accessGroups.nameNewDesc')}
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void createGroup()
+              if (e.key === 'Escape') setNewName(null)
+            }}
           />
-        ))}
-      </div>
-
-      <TierMatrix groups={groups} />
+          <button className="btn sm primary" disabled={!newName.trim()} onClick={() => void createGroup()}>
+            {t('ai.accessGroups.create')}
+          </button>
+          <button className="icon-btn" aria-label={t('common.cancel')} onClick={() => setNewName(null)}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {pendingId && draft && (
-        // Switching used to reset the draft from `groups` with no check at all.
-        // The card above has been showing the edits the whole time, which reads
-        // as "saved" — so losing them silently on the next click is the one
+        // Switching used to reset the draft from `groups` with no check at all,
+        // and the list has been showing the edits the whole time, which reads
+        // as "saved". Losing them silently on the next click is the one
         // outcome this screen cannot afford.
-        <div className="setting-row" style={{ alignItems: 'flex-start' }}>
-          <div className="s-info">
-            <div className="s-title">
-              <TriangleAlert size={13} /> {t('ai.accessGroups.unsaved', { name: draft.name })}
-            </div>
-            <div className="s-desc">{t('ai.accessGroups.unsavedDesc', { name: pendingName })}</div>
-          </div>
+        <div className="ag-alert ag-pending">
+          <TriangleAlert size={13} />
+          <span className="grow" title={t('ai.accessGroups.unsavedDesc', { name: pendingName })}>
+            {t('ai.accessGroups.unsaved', { name: draft.name })}
+          </span>
           <button
             className="btn sm primary"
             onClick={() => {
@@ -816,54 +801,36 @@ export function AiAccessGroups(): React.JSX.Element {
         </div>
       )}
 
-      <div className="setting-row">
-        <div className="s-info">
-          <div className="s-title">
-            {draft ? t('ai.accessGroups.editing', { name: draft.name }) : t('ai.accessGroups.pickToEdit')}
-          </div>
+      <div className="ag-layout">
+        <div className="ag-list" role="list">
+          {groups.map((g) => (
+            <GroupListItem
+              key={g.id}
+              group={g}
+              // The group being edited reads from the draft, so its counts
+              // answer "what did that change do" before anything is saved.
+              summary={summariseAccessGroup(draft?.id === g.id ? draft : g)}
+              selected={selectedId === g.id}
+              dirty={dirty && draft?.id === g.id}
+              onSelect={() => selectGroup(g.id)}
+            />
+          ))}
         </div>
-        <button className="btn sm" onClick={() => setNewName('')}>
-          <Plus size={13} /> {t('ai.accessGroups.newGroup')}
-        </button>
+        {draft ? (
+          <GroupEditor
+            group={draft}
+            summary={summariseAccessGroup(draft)}
+            dirty={dirty}
+            onChange={setDraft}
+            onSave={saveGroup}
+            onDelete={deleteGroup}
+          />
+        ) : (
+          <div className="ag-editor s-desc">{t('ai.accessGroups.pickToEdit')}</div>
+        )}
       </div>
 
-      {newName !== null && (
-        <div className="setting-row">
-          <div className="s-info">
-            <div className="s-title">{t('ai.accessGroups.nameNew')}</div>
-            <div className="s-desc">{t('ai.accessGroups.nameNewDesc')}</div>
-          </div>
-          <input
-            className="input"
-            autoFocus
-            placeholder={t('ai.accessGroups.namePlaceholder')}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void createGroup()
-              if (e.key === 'Escape') setNewName(null)
-            }}
-          />
-          <button className="btn sm primary" disabled={!newName.trim()} onClick={() => void createGroup()}>
-            {t('ai.accessGroups.create')}
-          </button>
-          <button className="icon-btn" aria-label={t('common.cancel')} onClick={() => setNewName(null)}>
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
-      {draft && (
-        <GroupEditor
-          group={draft}
-          summary={summariseAccessGroup(draft)}
-          onChange={setDraft}
-          onSave={saveGroup}
-          onDelete={deleteGroup}
-        />
-      )}
-
-      <hr style={{ margin: '28px 0', border: 'none', borderTop: '1px solid var(--border)' }} />
+      <TierMatrix groups={groups} />
 
       <ServerAssignment groups={groups} />
     </div>

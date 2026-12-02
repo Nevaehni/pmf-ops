@@ -567,7 +567,7 @@ does — see [Permission profiles](#permission-profiles).
 
 **The session's group is the grant; an assignment is an optional restriction.** The session's
 group — its profile's baseline, or the Custom group chosen for it — decides what it may do. A group assigned to a server or workspace
-under **Server & workspace assignment** can only narrow that: `serverCheck`/`workspaceCheck`
+under **Limits** can only narrow that: `serverCheck`/`workspaceCheck`
 (`mcpServer.ts`) evaluate both and take whichever is stricter (`mostRestrictive`,
 `policyEngine.ts`). Assigning **No AI Access** takes the target out of every session's reach.
 A restriction group's answer is a permission like any other, so Bypass lifts it; No AI Access is
@@ -580,7 +580,7 @@ one rule matches a path, **the longest pattern string wins** (`evaluateFilePath`
 `policyEngine.ts`) — not "most specific" in any deeper sense, just the longest string. A path
 matching no rule falls back to the blanket capability.
 
-**Server & workspace assignment** is optional. With nothing assigned, the session's own group
+**Limits** is optional. With nothing assigned, the session's own group
 applies as written. The **Effective access** panel on a session lists every restriction in its
 reach, with a **Remove** button on each, and groups the capabilities by what they resolve to. Assign a group to a workspace, or override one server, to hold that target
 below what a session's group allows; a server with no override inherits its workspace's
@@ -1048,7 +1048,7 @@ gets when no default profile or default group is configured. Give it a group, or
 switch it to a predefined profile, under **AI & MCP → AI Agents**.
 
 **"This target is set to No AI Access."** — Someone assigned No AI Access to that server or its
-workspace under **AI & MCP → Access Groups → Server & workspace assignment**. No profile reaches past
+workspace under **AI & MCP → Access Groups → Limits**. No profile reaches past
 it; remove the assignment to lift it.
 
 **"Read-only mode: …" or every command asks.** — The session is on the Read only or Ask first
