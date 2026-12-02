@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useVault, newField, bioBlockedReason } from '../../store/vault'
 import { VaultReset } from './VaultReset'
+import { PinInput } from './PinInput'
 import { useBioRecheck } from '../../hooks/useBioRecheck'
 import { toast } from '../../store/toast'
 import { clsx } from '../../lib/format'
@@ -24,6 +25,7 @@ import { t as translate, useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import {
   VAULT_MIN_PASSWORD,
+  vaultPinValid,
   VAULT_KIND_LABEL,
   VAULT_KIND_FIELDS,
   VAULT_SECRET_LABEL,
@@ -135,6 +137,14 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
+  const [pinValue, setPinValue] = useState('')
+  const [preferPassword, setPreferPassword] = useState(false)
+  // Which way the last failed try went, so a PIN error is not followed by the
+  // hint about master passwords.
+  const [pinTried, setPinTried] = useState(false)
+  const pinOn = useVault((s) => s.pin?.enabled === true && s.pin.available)
+  const unlockWithPin = useVault((s) => s.unlockWithPin)
+  const pinMode = mode === 'unlock' && pinOn && !preferPassword
 
   const bioAvailable = useVault((s) => s.bioAvailable)
   const bioEnabled = useVault((s) => s.bioEnabled)
@@ -184,13 +194,24 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
   // kind of wrong that sends them looking for a fault.
   const secured = !creating && stage === 'secured'
   const mismatch = creating && confirm.length > 0 && password !== confirm
-  const canSubmit =
-    password.length >= (creating ? MIN_PASSWORD : 1) && !mismatch && (!creating || confirm.length > 0)
+  const canSubmit = pinMode
+    ? vaultPinValid(pinValue)
+    : password.length >= (creating ? MIN_PASSWORD : 1) && !mismatch && (!creating || confirm.length > 0)
 
   const passwordRef = useRef<HTMLInputElement>(null)
+  const pinRef = useRef<HTMLInputElement>(null)
 
   const submit = async (): Promise<void> => {
     if (!canSubmit || busy) return
+    if (pinMode) {
+      setPinTried(true)
+      const ok = await unlockWithPin(pinValue)
+      setPinValue('')
+      if (ok) toast(t('vault.gate.unlocked'))
+      else pinRef.current?.focus()
+      return
+    }
+    setPinTried(false)
     const ok = creating ? await create(password) : await unlock(password)
     if (!ok) {
       // The only place this can be fixed is the field the user just typed in,
@@ -254,6 +275,20 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
           </div>
         )}
 
+        {pinMode ? (
+          <div className="row" style={{ gap: 6, marginTop: 4 }}>
+            <PinInput
+              ref={pinRef}
+              autoFocus
+              value={pinValue}
+              onChange={(v) => {
+                clearError()
+                setPinValue(v)
+              }}
+              onEnter={() => void submit()}
+            />
+          </div>
+        ) : (
         <div className="row" style={{ gap: 6, marginTop: 4 }}>
           <input
             className="input"
@@ -281,6 +316,20 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
             {show ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
+        )}
+
+        {mode === 'unlock' && pinOn && (
+          <button
+            className="btn sm ghost"
+            style={{ marginTop: 6 }}
+            onClick={() => {
+              clearError()
+              setPreferPassword((v) => !v)
+            }}
+          >
+            {pinMode ? t('vault.pin.usePassword') : t('vault.pin.usePin')}
+          </button>
+        )}
 
         {/**
          * The requirement, while it is being typed against.
@@ -356,7 +405,7 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
         {error && <div className="vault-error">{error}</div>}
         {/* There is no reset link to offer, so say that plainly instead of
             leaving someone hunting for one. Caps lock is the usual culprit. */}
-        {error && !creating && (
+        {error && !creating && !pinMode && !pinTried && (
           <div className="s-desc" style={{ marginTop: 6 }}>
             {canUseBio
               ? t('vault.gate.wrongPasswordHintBio', { method: BIO_LABEL[bioKind] ?? t('vault.gate.biometrics') })
@@ -568,6 +617,7 @@ function ChangePassword({ onDone }: { onDone: () => void }): React.JSX.Element {
   const busy = useVault((s) => s.busy)
   const bioEnabled = useVault((s) => s.bioEnabled)
   const bioKind = useVault((s) => s.bioKind)
+  const pinOn = useVault((s) => s.pin?.enabled === true)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const currentRef = useRef<HTMLInputElement>(null)
@@ -582,7 +632,9 @@ function ChangePassword({ onDone }: { onDone: () => void }): React.JSX.Element {
   const save = async (): Promise<void> => {
     if (!ready) return
     if (await changePassword(current, next)) {
-      toast(t('vault.changePassword.changed'), 'ok')
+      // Main turned PIN unlock off: the key it held was for the old password.
+      toast(pinOn ? t('vault.changePassword.changedPinOff') : t('vault.changePassword.changed'), 'ok')
+      void useVault.getState().refresh()
       close()
       return
     }

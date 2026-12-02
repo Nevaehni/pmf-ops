@@ -54,6 +54,7 @@ exclusion.
 | SSH passwords, key paths, key passphrases; credential-proxy token values; **the traffic inspector's CA private key** | `opsmaxx-secrets.json` | Electron `safeStorage` — DPAPI / Keychain / libsecret. Machine and user bound, with one Linux exception: the backend is whichever password store the desktop session offers, and `basic_text` is Electron's name for *no system keyring was recognised*. There `safeStorage` reports no encryption available, and the app refuses to persist rather than store in the clear — so on such a desktop a credential does not survive a restart and has to be entered again; the diagnostics payload names the store as `secretStoreBackend`, beside `secretStore.available`. This is the only file of `safeStorage`-sealed **credentials** — not the only thing the app seals, because the biometric unlock key two rows down is the vault's derived key under the same `safeStorage`, and not everything it persists is sealed at all, because the MCP client configs further down this table hold a live bearer token in plaintext. What is in here includes the root CA the traffic inspector mints: that key can impersonate any site to a machine that trusts the certificate, and it is only ever written sealed — if the OS store is unavailable it is kept in memory for the session and a new authority is minted next launch rather than written in plaintext. **New credentials default to the vault instead**: a server or database password, an SSH key's *material* rather than a path to it, and a whole database connection string. This file remains the fallback — for anything the user chooses not to put in the vault, and for what cannot be vault-backed because it is needed before a master password has been typed. Records written before that keep working untouched. |
 | Vault entries | `opsmaxx-vault.json` | AES-256-GCM, key from the master password via scrypt (N=32768). Password never stored. Decrypted entries are sent to the renderer while the vault is **open**, so they live in the renderer's memory too — not only in the main process. The idle timer moves the vault to **secured**, which drops that renderer copy and keeps the key and entries in main so unattended work can still resolve a credential; **locked** is the state where the key is zeroed and nothing resolves. *Why the vault has two shut stages* below is the argument for that split. |
 | Biometric unlock key (opt-in, off by default) | main-process memory, or `opsmaxx-vault-bio.json` | The vault's **derived key**, wrapped with Electron `safeStorage`. By default this is held in memory only and dies with the process, so nothing is written to disk. The file exists only if you explicitly choose to keep biometric unlock across restarts. |
+| PIN unlock key (opt-in, off by default) | `opsmaxx-vault-pin.json` | The vault's **derived key**, encrypted with AES-256-GCM under a key scrypt derives from a 4 to 12 digit PIN, then wrapped with Electron `safeStorage`. Beside it, a count of wrong PINs, written before each try is checked; the fifth in a row deletes the file. Neither the PIN nor the master password is stored. |
 | Workspace passwords | `opsmaxx-wslocks.json` | scrypt verifier with a random salt, compared with `timingSafeEqual`. Not reversible. |
 | Trusted SSH host keys | `opsmaxx-known-hosts.json` | SHA-256 fingerprints, plaintext (not secret). |
 | Trusted RDP server certificates | `opsmaxx-rdp-certs.json` | SHA-256 fingerprints, plaintext (not secret). Trust-on-first-use, and a changed pin is refused — the same policy as SSH host keys, because RDP servers are self-signed by default. |
@@ -278,6 +279,19 @@ Two consequences worth being concrete about:
 It remains a real barrier against someone who picks up an unlocked laptop, and it
 is why the feature exists. It is not a barrier against code running as you.
 
+### What PIN unlock protects
+
+The same trade as keeping biometric unlock across restarts, with a PIN in place of
+the prompt. The key on disk is encrypted under the PIN and then wrapped by
+`safeStorage`, so the file is useless on another machine or OS account, and someone
+at the keyboard gets five tries before the file deletes itself. Each try is counted
+on disk before it is checked, so quitting in the middle of one still spends it.
+
+Code running as you can unwrap the `safeStorage` layer and try every PIN offline,
+where no counter applies, and 4 to 12 digits do not survive that. So the PIN opens
+the vault on this device and does nothing more: setting or changing it, and every
+export that carries credentials, still asks for the master password.
+
 ### Local terminal
 
 OpsMaxx can open a shell on the machine it is running on — your own zsh or
@@ -303,6 +317,8 @@ read — with no prompt, no elevation and no OpsMaxx involvement:
   restarts. It holds the vault's **derived key**, and `safeStorage` unwraps it
   for anything running as you. (This is the same point the section above makes;
   it is repeated here because the terminal is where it becomes convenient.)
+- `opsmaxx-vault-pin.json`, if you set a PIN. Once `safeStorage` unwraps it, the
+  vault's derived key is protected only by the PIN, and every PIN can be tried.
 - `opsmaxx-secrets.json` — SSH passwords, key paths and key passphrases. On
   Windows (DPAPI) and Linux (libsecret) `safeStorage` is scoped to the user, not
   to the application, so any process running as you decrypts it.

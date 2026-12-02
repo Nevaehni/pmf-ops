@@ -271,6 +271,38 @@ export async function vaultUnlock(password: string): Promise<VaultResult> {
   }
 }
 
+/**
+ * The entries as the master password opens them, read from the file.
+ *
+ * For exports, which carry credentials off this machine and so ask for the
+ * master password even while the vault is open: a PIN or a fingerprint opens
+ * the vault here, and must not be enough to take it away. Changes nothing,
+ * so a wrong password leaves an open vault open.
+ */
+export async function vaultEntriesWithPassword(
+  password: string
+): Promise<{ ok: true; entries: VaultEntry[] } | { ok: false; error: string }> {
+  const file = readFile()
+  if (!file) {
+    return {
+      ok: false,
+      error: existsSync(FILE) ? `The vault file could not be read: ${FILE}.` : 'No vault has been created yet.'
+    }
+  }
+  if (!password) return { ok: false, error: 'Enter the master password.' }
+  const params = kdfOf(file)
+  if (!kdfAllowed(params)) return { ok: false, error: KDF_REFUSED }
+  let k: Buffer | null = null
+  try {
+    k = await derive(password, Buffer.from(file.salt, 'base64'), params)
+    return { ok: true, entries: decrypt(file, k) }
+  } catch {
+    return { ok: false, error: 'Incorrect master password.' }
+  } finally {
+    k?.fill(0)
+  }
+}
+
 // The derived key, for biometric unlock to hold on the user's behalf. Only
 // ever readable while the vault is already unlocked — this cannot be used to
 // obtain a key the caller did not already have — and never leaves the main

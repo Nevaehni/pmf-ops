@@ -252,7 +252,7 @@ import {
   setVaultWindowsSession,
   vaultWindowsSessionStatus
 } from './services/vaultWindowsSession'
-import { VAULT_LOCKED } from '../shared/vault'
+import { VAULT_LOCKED, VAULT_PIN_MAX, VAULT_PIN_MIN, vaultPinValid } from '../shared/vault'
 import { wsLockIds, wsLockSet, wsLockVerify, wsLockRemove, wsLockDelete } from './services/wslock'
 import { tunnelStart, tunnelStop, tunnelList, tunnelDisposeAll } from './services/tunnel'
 import { rdpAdvisory, rdpLastError, rdpMintTicket, stopRdpRelay } from './services/rdpRelay'
@@ -577,6 +577,13 @@ import {
   forgetSessionKey,
   biometricUnlock
 } from './services/biometrics'
+import {
+  clearVaultPinFailures,
+  disableVaultPin,
+  enableVaultPin,
+  vaultPinStatus,
+  vaultPinUnlock
+} from './services/vaultPin'
 import { listAudit, auditAppendFailure, verifyAuditLog } from './services/auditLog'
 import { recordJobApproval } from './services/approvalLog'
 import { planCronEditOnHost, writeCronEdit } from './services/cronEdit'
@@ -5855,14 +5862,24 @@ setVpnPrompter((req) => {
 })
 
 // ---- Vault ----
-ipcMain.handle('vault:status', () => ({ ...vaultStatus(), windowsSession: vaultWindowsSessionStatus() }))
+ipcMain.handle('vault:status', () => ({
+  ...vaultStatus(),
+  windowsSession: vaultWindowsSessionStatus(),
+  pin: vaultPinStatus()
+}))
 ipcMain.handle('vault:set-windows-session', (_e, enabled: boolean) => setVaultWindowsSession(enabled === true))
 ipcMain.handle('vault:continue-windows-session', () => continueVaultWindowsSession())
 // What is configured that cannot run while the vault is shut, one phrase per
 // surface. For the launch prompt in docs/plans/vault-ux.md §5.1 — the point of
 // which is that nothing ever ASKED, so four subsystems sat dead from launch.
 ipcMain.handle('vault:waiting', () => vaultWaiting())
-ipcMain.handle('vault:create', (_e, password: string) => vaultCreate(password))
+ipcMain.handle('vault:create', async (_e, password: string) => {
+  const r = await vaultCreate(password)
+  // A PIN file can only be left over from a vault deleted outside the app, and
+  // it wraps that vault's key.
+  if (r.ok) disableVaultPin()
+  return r
+})
 // Every unlock path re-arms background checking.
 //
 // The sampler stops when the vault locks — correctly, it cannot resolve a
@@ -5906,7 +5923,10 @@ const resumeChecksAfterUnlock = (r: { ok: boolean }): { ok: boolean } => {
 
 ipcMain.handle('vault:unlock', async (_e, password: string) => {
   const r = await vaultUnlock(password)
-  if (r.ok) renewVaultWindowsSession()
+  if (r.ok) {
+    renewVaultWindowsSession()
+    clearVaultPinFailures()
+  }
   return resumeChecksAfterUnlock(r)
 })
 
@@ -5975,6 +5995,9 @@ ipcMain.handle('vault:change-password', async (_e, current: string, next: string
   const result = await vaultChangePassword(current, next)
   if (result.ok) {
     disableBiometricUnlock()
+    // Wraps the old key, and the PIN that would re-wrap the new one is not
+    // stored anywhere. The window says to set it again.
+    disableVaultPin()
     renewVaultWindowsSession()
   }
   return result
@@ -5983,6 +6006,7 @@ ipcMain.handle('vault:destroy', () => {
   // A stored biometric key opens a vault that no longer exists; leaving it
   // behind is dead material on disk.
   disableBiometricUnlock()
+  disableVaultPin()
   revokeVaultWindowsSession()
   const r = vaultDestroy()
   // Sync paused for this vault would otherwise wait for an unlock that can no
@@ -6001,6 +6025,31 @@ ipcMain.handle('vault:bio-scope', () => biometricScope())
 ipcMain.handle('vault:set-auto-lock', (_e, minutes: number) => setVaultAutoLock(minutes))
 ipcMain.handle('vault:bio-disable', () => disableBiometricUnlock())
 ipcMain.handle('vault:bio-unlock', async () => resumeChecksAfterUnlock(await biometricUnlock()))
+
+// ---- Vault: PIN unlock ----
+// Setting a PIN takes the master password even while the vault is open, so a
+// PIN (or someone at an open vault) can never mint a way back in for later.
+// Typing it opens the vault, as it would anywhere else.
+ipcMain.handle('vault:pin-set', async (_e, masterPassword: unknown, pin: unknown) => {
+  if (typeof masterPassword !== 'string' || masterPassword === '') {
+    return { ok: false, error: 'Enter the master password.' }
+  }
+  if (typeof pin !== 'string' || !vaultPinValid(pin)) {
+    return { ok: false, error: `A PIN is ${VAULT_PIN_MIN} to ${VAULT_PIN_MAX} digits.` }
+  }
+  const opened = await vaultUnlock(masterPassword)
+  if (!opened.ok) return opened
+  renewVaultWindowsSession()
+  resumeChecksAfterUnlock(opened)
+  return enableVaultPin(pin)
+})
+ipcMain.handle('vault:pin-disable', () => disableVaultPin())
+ipcMain.handle('vault:pin-unlock', async (_e, pin: unknown) => {
+  const r = await vaultPinUnlock(typeof pin === 'string' ? pin : '')
+  if (r.ok) renewVaultWindowsSession()
+  resumeChecksAfterUnlock(r)
+  return r
+})
 
 // ---- Workspace locks ----
 ipcMain.handle('wslock:ids', () => wsLockIds())

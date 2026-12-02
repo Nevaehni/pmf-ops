@@ -6,8 +6,9 @@ import { useVault, bioBlockedReason } from '../../store/vault'
 import { VaultReset } from './VaultReset'
 import { useVaultPrompt } from '../../store/vaultPrompt'
 import { useBioRecheck } from '../../hooks/useBioRecheck'
-import { VAULT_MIN_PASSWORD } from '../../../../shared/vault'
+import { VAULT_MIN_PASSWORD, vaultPinValid } from '../../../../shared/vault'
 import { useT } from '../../lib/i18n'
+import { PinInput } from './PinInput'
 
 const BIO_LABEL: Record<string, string> = {
   'touch-id': 'Touch ID',
@@ -65,6 +66,8 @@ export function VaultUnlockModal(): React.JSX.Element | null {
   const bioKind = useVault((s) => s.bioKind)
   const refreshBiometrics = useVault((s) => s.refreshBiometrics)
   const unlockWithBiometrics = useVault((s) => s.unlockWithBiometrics)
+  const pinOn = useVault((s) => s.pin?.enabled === true && s.pin.available)
+  const unlockWithPin = useVault((s) => s.unlockWithPin)
   /**
    * The operator's own switch, shared with the Vault screen.
    *
@@ -77,6 +80,10 @@ export function VaultUnlockModal(): React.JSX.Element | null {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
+  const [pinValue, setPinValue] = useState('')
+  // The PIN is offered first where one is set; this is the way back to the
+  // master password, for this opening of the dialog only.
+  const [preferPassword, setPreferPassword] = useState(false)
 
   // THREE states, not two. `exists` is `boolean | null` and the null means the
   // probe has not answered yet — so `!exists` would read "still checking" as
@@ -88,6 +95,7 @@ export function VaultUnlockModal(): React.JSX.Element | null {
   const creating = exists === false
   const canUseBio = bioAvailable && bioEnabled && !creating && !checking
   const bioBlocked = useVault(bioBlockedReason)
+  const pinMode = pinOn && !creating && !checking && !preferPassword
 
   // Only meaningful while creating, and only once the user has typed something
   // into the second field — showing "does not match" against an empty box is a
@@ -99,7 +107,11 @@ export function VaultUnlockModal(): React.JSX.Element | null {
   const ready =
     !busy &&
     !checking &&
-    (creating ? password.length >= VAULT_MIN_PASSWORD && confirm === password : password.length > 0)
+    (pinMode
+      ? vaultPinValid(pinValue)
+      : creating
+        ? password.length >= VAULT_MIN_PASSWORD && confirm === password
+        : password.length > 0)
 
   useEffect(() => {
     if (!open) return
@@ -127,6 +139,8 @@ export function VaultUnlockModal(): React.JSX.Element | null {
     (ok: boolean): void => {
       setPassword('')
       setConfirm('')
+      setPinValue('')
+      setPreferPassword(false)
       finish(ok)
     },
     [finish]
@@ -177,6 +191,12 @@ export function VaultUnlockModal(): React.JSX.Element | null {
 
   const submit = async (): Promise<void> => {
     if (!ready) return
+    if (pinMode) {
+      const done = await unlockWithPin(pinValue)
+      if (done) close(true)
+      else setPinValue('')
+      return
+    }
     const done = creating ? await createVault(password) : await unlock(password)
     if (done) close(true)
   }
@@ -266,6 +286,19 @@ export function VaultUnlockModal(): React.JSX.Element | null {
         </div>
       )}
 
+      {pinMode ? (
+        <div className="row" style={{ gap: 6 }}>
+          <PinInput
+            autoFocus
+            value={pinValue}
+            onChange={(v) => {
+              clearError()
+              setPinValue(v)
+            }}
+            onEnter={() => void submit()}
+          />
+        </div>
+      ) : (
       <div className="row" style={{ gap: 6 }}>
         <input
           className="input"
@@ -288,6 +321,20 @@ export function VaultUnlockModal(): React.JSX.Element | null {
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
+      )}
+
+      {pinOn && !creating && !checking && (
+        <button
+          className="btn sm ghost"
+          style={{ marginTop: 6 }}
+          onClick={() => {
+            clearError()
+            setPreferPassword((v) => !v)
+          }}
+        >
+          {pinMode ? t('vault.pin.usePassword') : t('vault.pin.usePin')}
+        </button>
+      )}
 
       {/* The field that was missing. Without it a typo becomes the key to
           everything and is discovered on the next unlock, by which time the

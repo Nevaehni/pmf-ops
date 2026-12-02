@@ -187,7 +187,7 @@ export interface SshPromptRequest {
 import type { DbConnectConfig, DbInfo, DbQueryResult, DbTestResult } from '../shared/db'
 import type { DbShellResult } from '../shared/dbshell'
 import type { DbOpsReport } from '../shared/dbOps'
-import type { VaultEntry, VaultListResult, VaultResult, VaultStatus } from '../shared/vault'
+import type { VaultEntry, VaultListResult, VaultPinUnlockResult, VaultResult, VaultStatus } from '../shared/vault'
 import type { KernelStatus } from '../shared/kernelStatus'
 import type { StorageLayout } from '../shared/storageLayout'
 import type { NetworkInfo } from '../shared/network'
@@ -2197,7 +2197,12 @@ const api = {
       return () => ipcRenderer.removeListener('vault:replaced', h)
     },
     bioDisable: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-disable'),
-    bioUnlock: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-unlock')
+    bioUnlock: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-unlock'),
+    /** Takes the master password even when the vault is open; see main. */
+    pinSet: (masterPassword: string, pin: string): Promise<VaultResult> =>
+      ipcRenderer.invoke('vault:pin-set', masterPassword, pin),
+    pinDisable: (): Promise<VaultResult> => ipcRenderer.invoke('vault:pin-disable'),
+    pinUnlock: (pin: string): Promise<VaultPinUnlockResult> => ipcRenderer.invoke('vault:pin-unlock', pin)
   },
   workspaceLock: {
     ids: (): Promise<string[]> => ipcRenderer.invoke('wslock:ids'),

@@ -86,6 +86,7 @@ const WRITES_TO_USERDATA = [
   'opsmaxx-sync-trust.json',
   'opsmaxx-addy-clipboard-seen.json',
   'opsmaxx-vault-bio.json',
+  'opsmaxx-vault-pin.json',
   'opsmaxx-vault-windows-session.json',
   'opsmaxx-vault.json',
   'opsmaxx-wslocks.json',

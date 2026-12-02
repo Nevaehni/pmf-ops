@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useVault } from '../../../store/vault'
+import { useVaultPrompt } from '../../../store/vaultPrompt'
 import { useApp } from '../../../store/app'
 import { vaultReference } from '../../../../../shared/apiSecrets'
 import { VAULT_MIN_PASSWORD } from '../../../../../shared/vault'
@@ -11,6 +12,10 @@ import '../nav.css'
  * Move a typed credential into the vault in one step (UX-M14): the same
  * dialog creates the vault when there is none, unlocks it when it is locked,
  * then stores the value and hands back a `vault:<id>#password` reference.
+ *
+ * A locked vault is opened through the app's own unlock prompt rather than a
+ * password field here, so a PIN, a fingerprint or the Windows session works
+ * the same as everywhere else.
  */
 export function MoveToVaultDialog({
   defaultName,
@@ -45,13 +50,13 @@ export function MoveToVaultDialog({
   const ready =
     !!name.trim() &&
     !busy &&
-    (creating ? password.length >= VAULT_MIN_PASSWORD && again === password : locked ? !!password : true)
+    (creating ? password.length >= VAULT_MIN_PASSWORD && again === password : true)
 
   const move = async (): Promise<void> => {
     setError(null)
     const vault = useVault.getState()
     if (creating && !(await vault.create(password))) return
-    if (locked && !(await vault.unlock(password))) return
+    if (locked && !(await useVaultPrompt.getState().request(t('http.moveToVault.unlockReason')))) return
     const id = await useVault.getState().createEntry('login', {
       name: name.trim(),
       password: value,
@@ -94,11 +99,6 @@ export function MoveToVaultDialog({
             <input className="input" type="password" value={again} onChange={(e) => setAgain(e.target.value)} />
           </Field>
         </>
-      )}
-      {locked && (
-        <Field label={t('http.moveToVault.vaultPassword')} hint={t('http.moveToVault.vaultPasswordHint')}>
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
       )}
     </Modal>
   )

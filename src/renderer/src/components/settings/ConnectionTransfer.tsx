@@ -96,13 +96,21 @@ function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   const [withCredentials, setWithCredentials] = useState(false)
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
+  const [master, setMaster] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const vaultExists = useVault((s) => s.exists)
+  useEffect(() => {
+    void useVault.getState().refresh()
+  }, [])
 
   const chosen = workspaces.filter((w) => picked[w.id] && accessible(w.id)).map((w) => w.id)
   const sealing = withCredentials || pw !== ''
   const pwOk = !sealing || (pw.length >= MIN_PASSPHRASE && pw === pw2)
-  const ready = chosen.length > 0 && pwOk && !busy
+  // Credentials leave the machine, so a vault's master password is asked for
+  // even when the vault is open: a PIN must not be enough. Main checks it.
+  const needsMaster = withCredentials && vaultExists !== false
+  const ready = chosen.length > 0 && pwOk && (!needsMaster || master !== '') && !busy
 
   const run = async (): Promise<void> => {
     const api = window.opsmaxx?.transfer
@@ -111,7 +119,12 @@ function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
     setError(null)
     try {
       const records = exportRecords(useApp.getState(), chosen, withSettings)
-      const r = await api.export({ records, withCredentials, passphrase: sealing ? pw : '' })
+      const r = await api.export({
+        records,
+        withCredentials,
+        passphrase: sealing ? pw : '',
+        ...(needsMaster ? { masterPassword: master } : {})
+      })
       if (!r.ok) {
         if (!('cancelled' in r)) setError(r.error)
         return
@@ -186,6 +199,22 @@ function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
         checked={withCredentials}
         onChange={setWithCredentials}
       />
+
+      {needsMaster && (
+        <input
+          className="input"
+          style={{ width: '100%', marginTop: 10 }}
+          type="password"
+          autoComplete="current-password"
+          aria-label={t('settingsPage.transfer.export.masterPassword')}
+          placeholder={t('settingsPage.transfer.export.masterPassword')}
+          value={master}
+          onChange={(e) => {
+            setError(null)
+            setMaster(e.target.value)
+          }}
+        />
+      )}
 
       <div className="row" style={{ gap: 8, marginTop: 10 }}>
         <input

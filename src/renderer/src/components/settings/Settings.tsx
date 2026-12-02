@@ -38,6 +38,7 @@ import { SshSessions } from './SshSessions'
 import { WebhookAlertSettings } from './WebhookAlertSettings'
 import { CredProxyPanel } from './CredProxyPanel'
 import { MachineGrants } from './MachineGrants'
+import { VaultPinPreference } from './VaultPinPreference'
 import { alertCoverageText } from './alertCoverage'
 import { MODULES, isPromotedModule, moduleEnabled, type ModuleDef } from '../../../../shared/modules'
 
@@ -1509,6 +1510,7 @@ export function Settings(): React.JSX.Element {
                   <option value={0}>{t('common.never')}</option>
                 </select>
               </div>
+              <VaultPinPreference />
               <VaultWindowsSessionPreference />
               <SettingSwitch
                 label={t('settingsPage.vault.touchId.title')}

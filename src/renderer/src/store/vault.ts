@@ -3,7 +3,7 @@ import { useApp } from './app'
 import { bridgeOn } from '../lib/bridge'
 import { toast } from './toast'
 import { t } from '../lib/i18n'
-import type { VaultEntry, VaultField, VaultKind, VaultStage, VaultStatus } from '../../../shared/vault'
+import type { VaultEntry, VaultField, VaultKind, VaultPinStatus, VaultStage, VaultStatus } from '../../../shared/vault'
 
 let seq = 0
 const uid = (p: string): string => `${p}-${Date.now().toString(36)}-${seq++}`
@@ -69,6 +69,8 @@ export interface VaultState {
   error: string | null
   busy: boolean
   windowsSession: VaultStatus['windowsSession']
+  /** PIN unlock on this device; null until main has said. */
+  pin: VaultPinStatus | null
 
   refresh: () => Promise<void>
   create: (password: string) => Promise<boolean>
@@ -99,6 +101,10 @@ export interface VaultState {
   unlockWithBiometrics: () => Promise<boolean>
   bioScope: 'session' | 'persistent' | null
   setBiometrics: (on: boolean, scope?: 'session' | 'persistent') => Promise<boolean>
+  unlockWithPin: (pin: string) => Promise<boolean>
+  /** Needs the master password even when the vault is open. Opens it. */
+  setPin: (masterPassword: string, pin: string) => Promise<boolean>
+  disablePin: () => Promise<boolean>
 }
 
 // Entries only ever live here while the vault is unlocked; locking drops them.
@@ -113,6 +119,7 @@ export const useVault = create<VaultState>((set, get) => ({
   error: null,
   busy: false,
   windowsSession: undefined,
+  pin: null,
   bioAvailable: false,
   bioKind: 'none',
   bioReason: null,
@@ -171,7 +178,14 @@ export const useVault = create<VaultState>((set, get) => ({
     // `unlocked: true` here would light up every picker and sidebar as though
     // the entries were in hand.
     const open = st.stage === 'open'
-    set({ exists: st.exists, damaged: st.damaged === true, unlocked: open, stage: st.stage, windowsSession: st.windowsSession })
+    set({
+      exists: st.exists,
+      damaged: st.damaged === true,
+      unlocked: open,
+      stage: st.stage,
+      windowsSession: st.windowsSession,
+      pin: st.pin ?? null
+    })
     if (open) {
       const r = await window.opsmaxx?.vault.list()
       if (r?.ok && r.entries) set({ entries: r.entries })
@@ -308,6 +322,47 @@ export const useVault = create<VaultState>((set, get) => ({
     const entries = get().entries.filter((e) => e.id !== id)
     set({ entries, selectedId: get().selectedId === id ? null : get().selectedId })
     await persist(entries, set)
+  },
+
+  unlockWithPin: async (pin) => {
+    const v = window.opsmaxx?.vault
+    if (typeof v?.pinUnlock !== 'function') return false
+    set({ busy: true, error: null })
+    const r = await v.pinUnlock(pin)
+    set({ busy: false })
+    if (!r?.ok) {
+      set({ error: r?.error ?? t('store.vault.error.unlockFailed') })
+      // Tries left, or PIN unlock gone after the last one.
+      await get().refresh()
+      return false
+    }
+    set({ unlocked: true, stage: 'open' })
+    await get().refresh()
+    return true
+  },
+
+  setPin: async (masterPassword, pin) => {
+    const v = window.opsmaxx?.vault
+    if (typeof v?.pinSet !== 'function') return false
+    set({ busy: true, error: null })
+    const r = await v.pinSet(masterPassword, pin)
+    set({ busy: false })
+    await get().refresh()
+    if (!r?.ok) {
+      set({ error: r?.error ?? t('store.vault.error.pinFailed') })
+      return false
+    }
+    return true
+  },
+
+  disablePin: async () => {
+    const r = await window.opsmaxx?.vault?.pinDisable?.()
+    await get().refresh()
+    if (!r?.ok) {
+      set({ error: r?.error ?? t('store.vault.error.pinFailed') })
+      return false
+    }
+    return true
   },
 
   clearError: () => set({ error: null })

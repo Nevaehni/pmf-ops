@@ -81,6 +81,16 @@ your master password. Locked still means nothing in this process can resolve a c
 it stops meaning that the key exists nowhere but your memory. The session-only setting,
 which is the default, keeps that copy in memory and loses it when the app quits.
 
+**PIN unlock** under **Settings → Security** opens the vault on this device with a PIN of
+4 to 12 digits instead of the master password. Setting or changing the PIN asks for the
+master password, and so does exporting connections with credentials. Five wrong PINs in a
+row turn PIN unlock off, and so does changing the master password; set the PIN again
+afterwards. The vault's derived key is kept on disk, encrypted under the PIN and wrapped by
+the OS keychain, so a copy of the file is useless on another machine or account. A program
+running as you on this machine can try every PIN, which is why the PIN unlocks the vault
+here and does nothing more. It needs the OS secure store, so it is not offered on a Linux
+desktop without a keyring.
+
 This split is deliberate and the reasoning is in [SECURITY.md](../SECURITY.md): the
 thing an idle timer can actually protect is the decrypted entries in the window, and
 stopping a monitoring tool from monitoring bought nothing for that.
