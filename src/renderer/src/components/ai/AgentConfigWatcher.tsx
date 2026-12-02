@@ -388,6 +388,18 @@ export function AgentConfigWatcher(): null {
               // change, and before anything is written so a refusal is whole.
               const moving = req.patch.folderId !== undefined
               if (moving) checkServerFolder(before.workspaceId, req.patch.folderId ?? null)
+              // The credential below is rewritten whole, in the shape the
+              // sign-in method reads, so one that does not fit it would be
+              // stored as nothing. Main refuses that before asking anyone; this
+              // is the same rule again, here because it must hold before
+              // anything is written.
+              const authAfter = req.patch.auth ?? before.auth
+              const fits =
+                authAfter === 'password'
+                  ? !!password && !keyPath && !passphrase
+                  : (authAfter === 'key' || authAfter === 'certificate') && !!keyPath && !password
+              if ((password || keyPath || passphrase) && !fits)
+                throw new Error('That credential does not fit how this server signs in.')
               // A move alone is not an edit: updateServer bumps the revision and
               // retires every live connection to the server, which is right for
               // a new host or credential and wrong for a sidebar reshuffle.

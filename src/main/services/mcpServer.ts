@@ -751,10 +751,23 @@ function workspaceCheck(
   const found = resolveRestriction(listAssignments(), '', workspaceId)
   if (found.kind === 'no-ai-access') return NO_AI_ACCESS
   const restriction = found.kind === 'group' ? getGroup(found.groupId) : null
+  // The server the act rides on has an assignment of its own, and it counts
+  // here too. Only the workspace's used to be read, so a tunnel or database
+  // carried by a server somebody had set to No AI Access, or held below the
+  // session with a group of its own, still had that server dialled for the
+  // agent. resolveJumpHosts refuses the same thing for a jump host.
+  const carrier = protectServerId ? resolveGroups(session, protectServerId) : null
+  if (carrier?.shut) return NO_AI_ACCESS
+  const carrierGroup =
+    carrier?.restriction && carrier.restriction.id !== restriction?.id ? carrier.restriction : null
   const decided = withRestriction(
-    evaluate(grant),
-    restriction ? evaluate(restriction) : null,
-    `the workspace's access group ("${restriction?.name}")`
+    withRestriction(
+      evaluate(grant),
+      restriction ? evaluate(restriction) : null,
+      `the workspace's access group ("${restriction?.name}")`
+    ),
+    carrierGroup ? evaluate(carrierGroup) : null,
+    `the access group of the server it goes through ("${carrierGroup?.name}")`
   )
   if (opts.beforeMode) return decided
   return applyMode(decided, {
@@ -762,6 +775,15 @@ function workspaceCheck(
     protectedTarget: isProtected(protectServerId, workspaceId),
     mutating
   })
+}
+
+/**
+ * Whether a READ may retry as root with `sudo -n`. Not where the session's
+ * sudo is deny: that is a human saying "never as root", and a read is not an
+ * exception to it. list_cron decided this first; every reader here follows.
+ */
+function readsAsRoot(session: McpAgentSession, serverId: string): boolean {
+  return effectiveCapability(session, serverId, 'sudo', { mutating: false }).decision !== 'deny'
 }
 
 function effectiveCapability(
@@ -3593,7 +3615,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
           exec: (target, command, timeoutMs) =>
             sshExec(target as Parameters<typeof sshExec>[0], command, timeoutMs)
         })
-        const probe = await reader.read(cfg)
+        const probe = await reader.read(cfg, { sudo: readsAsRoot(auth.session, s.id) })
         if (!probe.ok) {
           recordAudit({
             ...auditBase(ctx),
@@ -3791,6 +3813,10 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
     const resolved = resolveServerOrError(session, sshServer)
     if ('error' in resolved) return resolved
     const server = resolved.match.server
+    // As for a jump host: resolving does not confirm a server this session
+    // may not see, and it is not dialled on the session's behalf.
+    if (effectiveCapability(session, server.id, 'viewServer').decision === 'deny')
+      return { error: errorText(`No server matching "${sshServer}" is available to this session.`) }
     if (server.workspaceId !== workspaceId)
       return { error: errorText(`"${server.name}" is in a different workspace from this database.`) }
     return { server }
@@ -4938,7 +4964,10 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         patch.username = args.username.trim() || 'root'
         changes.push(`user to ${patch.username}`)
       }
-      if (args.os !== undefined) patch.os = args.os
+      if (args.os !== undefined) {
+        patch.os = args.os
+        changes.push(`OS to ${args.os}`)
+      }
 
       if (args.auth !== undefined) {
         if (args.auth === 'password' && !args.password) return errorText('auth "password" requires a password.')
@@ -4947,6 +4976,20 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         patch.auth = args.auth
         changes.push(`auth to ${args.auth}`)
       }
+      // The stored credential is rewritten whole, in the shape the auth method
+      // reads, because the window cannot read the old one back to merge into.
+      // A field that method does not use was therefore saved as nothing: a
+      // password sent to a key server stored `{}` over the key and reported
+      // success, and a passphrase alone stored a key credential with no key.
+      const authAfter = args.auth ?? target.auth
+      if (authAfter === 'password' && (args.keyPath !== undefined || args.passphrase !== undefined))
+        return errorText('keyPath and passphrase only apply to auth "key" or "certificate". This server signs in with a password.')
+      if ((authAfter === 'key' || authAfter === 'certificate') && args.password !== undefined)
+        return errorText(`password only applies to auth "password". This server signs in with ${authAfter}; send keyPath.`)
+      if (authAfter === 'agent' && (args.password !== undefined || args.keyPath !== undefined || args.passphrase !== undefined))
+        return errorText('auth "agent" signs with the SSH agent on this machine and stores no credential.')
+      if (args.passphrase !== undefined && args.keyPath === undefined)
+        return errorText('passphrase needs keyPath sent with it: the key credential is saved whole.')
       // Only when one was actually sent. An update that changes a port must not
       // quietly wipe the key the connection has been authenticating with.
       if (args.password !== undefined) patch.password = args.password
@@ -5026,8 +5069,8 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
 
       // A move between folders and nothing else touches no connection detail,
       // so it is gated as a folder edit (create_folder's grade) rather than as
-      // a rewrite of the connection. `os` changes no `changes` entry, so the
-      // test is on the patch itself.
+      // a rewrite of the connection. The test is on the patch itself, which
+      // holds every field being written.
       const folderOnly = Object.keys(patch).length === 1 && 'folderId' in patch
       const ctx: AuditContext = {
         session,
@@ -5680,6 +5723,10 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       const resolved = resolveServerOrError(session, args.serverName)
       if ('error' in resolved) return resolved.error
       const { server: carrier, workspace } = resolved.match
+      // As for a jump host: resolving does not confirm a server this session
+      // may not see, and no listener is defined on it for the session.
+      if (effectiveCapability(session, carrier.id, 'viewServer').decision === 'deny')
+        return errorText(`No server matching "${args.serverName}" is available to this session.`)
 
       const name = args.name.trim()
       if (!name) return errorText('A tunnel name is required.')
@@ -6024,7 +6071,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
 
       try {
         const cfg = preparedSshTarget(serverToSshConfig(s))
-        const probe = await dockerReader.list(cfg, { autoSudo: true })
+        const probe = await dockerReader.list(cfg, { autoSudo: readsAsRoot(auth.session, s.id) })
         if (!probe.ok) {
           recordAudit({
             ...auditBase(ctx),
@@ -6143,7 +6190,10 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       try {
         let result = await readLogs(false)
         let usedSudo = false
-        if (!result.ok || /permission denied|cannot connect to the docker daemon/i.test(result.out)) {
+        if (
+          readsAsRoot(auth.session, s.id) &&
+          (!result.ok || /permission denied|cannot connect to the docker daemon/i.test(result.out))
+        ) {
           const asRoot = await readLogs(true)
           if (asRoot.ok) {
             result = asRoot
@@ -6918,6 +6968,28 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         let result = await run(false)
         let usedSudo = false
         if (!result.ok && /permission denied|cannot connect to the docker daemon/i.test(result.out)) {
+          // Root is the session's sudo setting to give, not this tool's. The
+          // approval above was for the action and said nothing about root, and
+          // `sudo -n` succeeding is not consent (docker.ts). So the retry is a
+          // question of its own, answered by the session's sudo as a `sudo
+          // docker ...` through execute_command would be: refused where sudo
+          // is deny, asked for where it asks, run where it allows.
+          const root = await gate(
+            { ...ctx, action: `container_action ${action} ${container} (as root)`, capability: 'sudo' },
+            effectiveCapability(auth.session, s.id, 'sudo'),
+            {
+              toolName: 'container_action',
+              level: 'high',
+              because: `Docker on this server refused the account OpsMaxx signs in as, so it runs "sudo -n docker ${action} ${container}" as root`,
+              intent,
+              perCall: true
+            },
+            extra
+          )
+          if (!root.ok) {
+            auditError(ctx, gated.approval, 'Docker refused this account, and running it as root was not allowed')
+            return root.result
+          }
           const asRoot = await run(true)
           if (asRoot.ok) {
             result = asRoot
@@ -7235,7 +7307,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         // use too and which cannot prompt. Dropped from the command entirely
         // where the session's sudo is deny: that is a human saying "never as
         // root", and a read is not an exception to it.
-        const sudo = effectiveCapability(auth.session, s.id, 'sudo', { mutating: false }).decision !== 'deny'
+        const sudo = readsAsRoot(auth.session, s.id)
         const cfg = preparedSshTarget(serverToSshConfig(s))
         const r = await sshExec(cfg, buildCronCollectCommand({ sudo }), 20_000, false)
         if (!r.ok) {
@@ -7578,7 +7650,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         const cfg = preparedSshTarget(serverToSshConfig(s))
         // Same read as the container list — no second command, and therefore no
         // second thing that can be true of the host at a different moment.
-        const probe = await dockerReader.list(cfg, { autoSudo: true })
+        const probe = await dockerReader.list(cfg, { autoSudo: readsAsRoot(auth.session, s.id) })
         if (!probe.ok) {
           recordAudit({
             ...auditBase(ctx),
@@ -7695,7 +7767,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
 
       try {
         const cfg = preparedSshTarget(serverToSshConfig(s))
-        const probe = await dockerReader.images(cfg, { autoSudo: true })
+        const probe = await dockerReader.images(cfg, { autoSudo: readsAsRoot(auth.session, s.id) })
         if (!probe.ok) {
           recordAudit({
             ...auditBase(ctx),
