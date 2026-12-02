@@ -382,14 +382,14 @@ function reportOnlyStores(ctx: TrustContext): InspectTrustStore[] {
       label: 'Node.js',
       state: 'unknown',
       installable: false,
-      hint: `Node ignores the system store. Set NODE_EXTRA_CA_CERTS=${ctx.certPath} — sessions OpsMaxx starts get this automatically.`
+      hint: `Node ignores the system store. Set NODE_EXTRA_CA_CERTS=${ctx.certPath}: sessions OpsMaxx starts get this automatically.`
     },
     {
       id: 'python',
       label: 'Python requests',
       state: 'unknown',
       installable: false,
-      hint: `requests uses its own bundle. Set REQUESTS_CA_BUNDLE=${ctx.certPath} — sessions OpsMaxx starts get this automatically.`
+      hint: `requests uses its own bundle. Set REQUESTS_CA_BUNDLE=${ctx.certPath}: sessions OpsMaxx starts get this automatically.`
     },
     {
       id: 'java',
@@ -699,7 +699,7 @@ async function installDarwinTrust(ctx: TrustContext): Promise<TrustChangeResult>
     // rejected the write or the user closed the dialog — claiming the former
     // when it was the latter would be the app telling the user a small lie.
     message:
-      'The trust setting was not written, machine-wide or for your account. Run this in Terminal — it works where OpsMaxx cannot, because a terminal keeps your login session — then press Install again.'
+      'The trust setting was not written, machine-wide or for your account. Run this in Terminal (it works where OpsMaxx cannot, because a terminal keeps your login session) then press Install again.'
   }
 }
 

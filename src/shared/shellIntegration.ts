@@ -81,7 +81,7 @@ const ZSH = `
 # OpsMaxx shell integration (OSC 133). Injected per session; not installed.
 #
 # ZDOTDIR points here, which means zsh reads THIS file instead of the user's
-# ~/.zshrc — so the first thing it must do is read theirs, and restore ZDOTDIR
+# ~/.zshrc, so the first thing it must do is read theirs, and restore ZDOTDIR
 # so anything in it that references ZDOTDIR still resolves to their directory.
 if [ -n "$OPSMAXX_USER_ZDOTDIR" ]; then
   ZDOTDIR="$OPSMAXX_USER_ZDOTDIR"
@@ -121,7 +121,7 @@ __om_precmd() {
   printf '${OSC('133;A')}'
   printf '${OSC('7;file://%s')}' "$PWD"
 }
-# Prepended, keeping anything already there — a bare assignment would silently
+# Prepended, keeping anything already there. A bare assignment would silently
 # disable another tool's prompt hook.
 PROMPT_COMMAND="__om_precmd\${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 PS0='\\e]133;C\\a'
@@ -196,7 +196,7 @@ export type IntegrationShell = 'zsh' | 'bash' | 'fish'
 export function zshPassthrough(file: '.zshenv' | '.zprofile' | '.zlogin'): string {
   return `# OpsMaxx shell integration: hand back to this user's own ${file}.
 # ZDOTDIR points at OpsMaxx's directory, which redirects zsh's ENTIRE startup
-# chain — so without this file, ${file} would simply never be read.
+# chain, so without this file, ${file} would simply never be read.
 [ -f "\${OPSMAXX_USER_ZDOTDIR:-$HOME}/${file}" ] && . "\${OPSMAXX_USER_ZDOTDIR:-$HOME}/${file}"
 `
 }

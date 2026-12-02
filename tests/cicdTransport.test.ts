@@ -139,7 +139,7 @@ describe('addresses', () => {
     expect(isLinkLocalHost('[FEBF::1]')).toBe(true)
   })
 
-  it('does not refuse a private address — that is the normal CI install', async () => {
+  it('does not refuse a private address. That is the normal CI install', async () => {
     // 127.0.0.1 is how a Jenkins behind a local tunnel is reached, and this
     // server is on it.
     const res = await get(`${aUrl}/echo`)

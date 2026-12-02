@@ -215,7 +215,7 @@ describe('the projection, against inputs whose answer is arithmetic', () => {
     const row = capacityRow(trendOf(report({ cpu: ramp(20, 3) }), 'cpu'))
     expect(row.rank).toBe('quiet')
     expect(row.threshold).toBeNull()
-    expect(row.headline).toBe('No ceiling — a CPU does not fill up')
+    expect(row.headline).toBe('No ceiling: a CPU does not fill up')
   })
 })
 
@@ -446,7 +446,7 @@ describe('a filesystem too large for its stored percentage to move', () => {
     )
   }
 
-  it('the percentage series really does read as flat — that is the premise', () => {
+  it('the percentage series really does read as flat. That is the premise', () => {
     // Asserted, not assumed. If df's column ever became precise enough to fit,
     // the promotion below would be papering over a fit that worked.
     expect(trendOf(withBytes(), 'diskPct').forecast).toMatchObject({

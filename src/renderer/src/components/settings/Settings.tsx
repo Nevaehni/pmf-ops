@@ -617,7 +617,7 @@ function FleetSamplerLine(): React.JSX.Element | null {
 }
 
 function sweepDuration(ms: number | undefined): string {
-  if (ms === undefined) return '—'
+  if (ms === undefined) return '-'
   return ms < 1000 ? `${ms} ms` : `${Math.round(ms / 1000)}s`
 }
 

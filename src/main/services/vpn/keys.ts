@@ -97,7 +97,7 @@ export async function storeKeypair(req: StoreKeypairRequest): Promise<VpnKeygenR
     if (isVaultLockedError(e)) {
       return {
         ok: false,
-        error: 'Unlock the vault before saving this key — this is where it will be stored.',
+        error: 'Unlock the vault before saving this key. This is where it will be stored.',
         errorCode: 'vault-locked'
       }
     }

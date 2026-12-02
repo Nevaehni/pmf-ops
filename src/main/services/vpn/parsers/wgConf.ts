@@ -89,11 +89,11 @@ function drop(ctx: Ctx, directive: string, reason: string): void {
 
 function reject(ctx: Ctx, directive: string, reason: string, lineNo: number, raw: string): never {
   ctx.stripped.push({ directive, reason, severity: 'rejected' })
-  throw new VpnError('config-rejected', `Line ${lineNo}: ${raw.trim()} — ${reason}`)
+  throw new VpnError('config-rejected', `Line ${lineNo}: ${raw.trim()}: ${reason}`)
 }
 
 function invalid(lineNo: number, raw: string, why: string): never {
-  throw new VpnError('config-invalid', `Line ${lineNo}: ${raw.trim()} — ${why}`)
+  throw new VpnError('config-invalid', `Line ${lineNo}: ${raw.trim()}: ${why}`)
 }
 
 /** Everything after the first `#` or `;` is a comment. Neither character can

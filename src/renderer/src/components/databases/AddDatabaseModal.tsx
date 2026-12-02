@@ -650,7 +650,7 @@ export function AddDatabaseModal(): React.JSX.Element {
                   {options.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name}
-                      {e.sub ? ` — ${e.sub}` : ''}
+                      {e.sub ? ` · ${e.sub}` : ''}
                     </option>
                   ))}
                 </select>

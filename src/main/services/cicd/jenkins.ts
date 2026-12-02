@@ -105,12 +105,12 @@ const LOGIN_REDIRECT = /commenceLogin|securityRealm|\/login\b|oauth|saml|openid|
 function expectOk(res: CicdResponse, what: string): CicdResponse {
   if (res.status >= 200 && res.status < 300) return res
   if (res.status === 403) throw new Error(`${what}: ${FORBIDDEN}`)
-  if (res.status === 404) throw new Error(`${what}: Jenkins returned 404 — nothing at that path.`)
+  if (res.status === 404) throw new Error(`${what}: Jenkins returned 404. Nothing at that path.`)
   if (res.status >= 300 && res.status < 400) {
     const to = header(res, 'location') ?? ''
     if (LOGIN_REDIRECT.test(to)) {
       throw new Error(
-        `${what}: Jenkins redirected to a login page, so it did not accept the API token for this request. That is what an instance behind SSO does instead of answering 401 — the realm has to be configured to accept API tokens, or the token belongs to an account the realm does not know.`
+        `${what}: Jenkins redirected to a login page, so it did not accept the API token for this request. That is what an instance behind SSO does instead of answering 401. The realm has to be configured to accept API tokens, or the token belongs to an account the realm does not know.`
       )
     }
     // Still worth distinguishing from a 4xx: a redirect means Jenkins is there
@@ -132,7 +132,7 @@ function asJson(res: CicdResponse, what: string): any {
     return JSON.parse(res.body) as any
   } catch {
     throw new Error(
-      `${what}: Jenkins answered ${res.status} but the body was not JSON — something in front of it (an SSO proxy?) replied instead.`
+      `${what}: Jenkins answered ${res.status} but the body was not JSON. Something in front of it (an SSO proxy?) replied instead.`
     )
   }
 }
@@ -200,7 +200,7 @@ export function createJenkinsAdapter(http: CicdHttp, opts: JenkinsAdapterOptions
       const identity = typeof me?.name === 'string' ? me.name : ''
       if (me?.authenticated !== true || !identity || identity === 'anonymous') {
         throw new Error(
-          'Jenkins answered as `anonymous`. The credential did not reach it — a reverse proxy in front of Jenkins may be stripping the Authorization header for SSO.'
+          'Jenkins answered as `anonymous`. The credential did not reach it. A reverse proxy in front of Jenkins may be stripping the Authorization header for SSO.'
         )
       }
       // Harmless: whoAmI is read-only, and a POST to it changes nothing. It

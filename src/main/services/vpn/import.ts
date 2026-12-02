@@ -114,7 +114,7 @@ export async function vpnCommitImport(
     if (isVaultLockedError(e)) {
       return {
         ok: false,
-        error: 'Unlock the vault before importing a VPN profile — its key material is stored there.',
+        error: 'Unlock the vault before importing a VPN profile. Its key material is stored there.',
         errorCode: 'vault-locked'
       }
     }

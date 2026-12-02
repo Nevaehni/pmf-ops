@@ -400,7 +400,7 @@ export class ComposeReader {
           ok: false,
           refusal: 'backup-denied',
           reason:
-            'a OpsMaxx backup is beside this compose file and this account may not read it. There may well be a tag to go back to — this is not a report that there is none.'
+            'a OpsMaxx backup is beside this compose file and this account may not read it. There may well be a tag to go back to. This is not a report that there is none.'
         }
       }
       backupText = read.state === 'present' ? read.text : null
@@ -443,7 +443,7 @@ export class ComposeReader {
       return {
         ok: false,
         reason:
-          'the compose file on the server is not the one this edit was planned against — it has changed since it was read. Nothing was written.'
+          'the compose file on the server is not the one this edit was planned against. It has changed since it was read. Nothing was written.'
       }
     }
 

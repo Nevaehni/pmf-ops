@@ -207,7 +207,7 @@ export async function vaultUnlock(password: string): Promise<VaultResult> {
         ok: false,
         error:
           `The vault file could not be read: ${FILE}. No master password will open it. ` +
-          'Restore it from a backup, or move that file aside to start a new vault — ' +
+          'Restore it from a backup, or move that file aside to start a new vault' +
           'nothing overwrites it while it is there.'
       }
     }

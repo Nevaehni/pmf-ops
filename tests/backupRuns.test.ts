@@ -812,7 +812,7 @@ describe('describeRun', () => {
         failedStage: 'verify',
         error: 'Permission denied'
       })
-    ).toBe('Off-site bucket: failed while reading the bundle back — Permission denied')
+    ).toBe('Off-site bucket: failed while reading the bundle back: Permission denied')
   })
 
   it('says what it proved when it succeeded', () => {
@@ -956,7 +956,7 @@ describe('databaseDumpTarget', () => {
     saveDatabases([{ ...direct, sshServerId: 'srv-bastion' }])
     expect(databaseDumpTarget('db-orders')).toEqual({
       error:
-        'This database is reached through a bastion or a VPN, and a dump runs from this machine directly — so it would be pointed at an address it cannot reach.'
+        'This database is reached through a bastion or a VPN, and a dump runs from this machine directly, so it would be pointed at an address it cannot reach.'
     })
   })
 

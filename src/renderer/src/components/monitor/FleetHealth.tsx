@@ -69,7 +69,7 @@ function PortTable({ rows }: { rows: PortListener[] }): React.JSX.Element {
             <td className="mono">{l.address}</td>
             {/* An em dash rather than "not visible" on every row: the reason is
                 said once below the table instead of seventy-five times. */}
-            <td className="mono">{l.process ?? <span className="faint">—</span>}</td>
+            <td className="mono">{l.process ?? <span className="faint">-</span>}</td>
           </tr>
         ))}
       </tbody>

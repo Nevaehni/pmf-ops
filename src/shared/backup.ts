@@ -428,7 +428,7 @@ export interface BackupRunReport {
 export function describeRun(r: BackupRunReport): string {
   if (!r.ok) {
     const stage = r.failedStage ? BACKUP_STAGE_LABEL[r.failedStage] : 'running the backup'
-    return `${r.destinationName}: failed while ${stage} — ${r.error ?? 'no reason given'}`
+    return `${r.destinationName}: failed while ${stage}: ${r.error ?? 'no reason given'}`
   }
   const parts = [`${r.destinationName}: wrote ${r.name}`]
   parts.push(r.restoreTested ? 'read back and test-restored' : 'read back and matched')

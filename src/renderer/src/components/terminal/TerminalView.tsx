@@ -26,7 +26,7 @@ import { resolveScheme } from '../../../../shared/terminalTheme'
 const MOCK: Record<string, string> = {
   ls: 'app  config  docker-compose.yml  logs  node_modules  package.json  src',
   uname: 'Linux',
-  date: 'Live shell — connect a backend to run real commands',
+  date: 'Live shell: connect a backend to run real commands',
   help: 'Simulated shell. Try: ls, pwd, whoami, uptime, echo <text>, clear'
 }
 

@@ -120,7 +120,7 @@ describe('what it says before you press anything', () => {
     // true the moment any button was pressed.
     withConflicts([conflict()])
     render(<ConflictChooser />)
-    expect(await screen.findByText(/deleted from the.*relay and cannot be brought back/s)).toBeTruthy()
+    expect(await screen.findByText(/deleted from the relay for good/)).toBeTruthy()
   })
 
   it('labels the buttons by what they do', async () => {
@@ -150,7 +150,7 @@ describe('what it says before you press anything', () => {
     // second one.
     withConflicts([conflict()])
     render(<ConflictChooser />)
-    expect(await screen.findByText(/Nothing is lost yet/)).toBeTruthy()
+    expect(await screen.findByText(/Nothing is lost or written until you press a button/)).toBeTruthy()
   })
 })
 

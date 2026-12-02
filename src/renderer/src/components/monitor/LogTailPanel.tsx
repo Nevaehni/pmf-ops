@@ -654,7 +654,7 @@ export function LogTailPanel({ servers, jump }: { servers: Server[]; jump?: LogT
                 // quiet host unless it says what it is 12 of.
                 t('monitor.logTail.linesMatch', { shown: shown.length, total: lines.length })
               )}
-              {paused && ` — ${t('monitor.logTail.paused')}`}
+              {paused && ` · ${t('monitor.logTail.paused')}`}
             </span>
             <label className="row" style={{ gap: 6 }}>
               <Switch checked={follow} onChange={setFollow} style={{ transform: 'scale(0.8)' }} />

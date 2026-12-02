@@ -259,10 +259,10 @@ export function AiAuditLog(): React.JSX.Element {
                           answered at all. Truncated for width; the full id is
                           in the title and in the export. */}
                       <td className="mono" title={e.sessionId}>
-                        {e.sessionId ? e.sessionId.slice(0, 8) : '—'}
+                        {e.sessionId ? e.sessionId.slice(0, 8) : '-'}
                       </td>
                       <td>
-                        {e.workspaceName ?? '—'} / {e.serverName ?? '—'}
+                        {e.workspaceName ?? '-'} / {e.serverName ?? '-'}
                       </td>
                       <td className="mono">
                         {e.action}

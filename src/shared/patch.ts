@@ -372,7 +372,7 @@ export function verifyReboot(
       reason:
         'The server is answering again, but it does not expose a boot id, so OpsMaxx cannot ' +
         'prove it actually restarted rather than merely dropping the connection' +
-        (up === null ? '.' : ` — its uptime is ${up}s, which is the only evidence available.`)
+        (up === null ? '.' : `its uptime is ${up}s, which is the only evidence available.`)
     }
   }
   if (before === after.bootId) {
@@ -1083,7 +1083,7 @@ export function evaluateGate(
   const unverified = hosts.filter((h) => h.failedUnits === null).map((h) => h.serverName)
   const nodeNote =
     nodes.pressure.length > 0
-      ? ` ${nodes.pressure.join('; ')} — reported rather than blocked, because pressure is usually a condition the node already had.`
+      ? ` ${nodes.pressure.join('; ')}: reported rather than blocked, because pressure is usually a condition the node already had.`
       : ''
   return {
     ok: true,

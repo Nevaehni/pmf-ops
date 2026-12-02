@@ -85,7 +85,7 @@ function tokenRejected(err: unknown): string | null {
   } catch {
     /* fall through to the generic wording */
   }
-  return 'OpsMaxx refused this client\'s token — the session was revoked, expired or replaced. In OpsMaxx, use AI & MCP > Overview > Connect for this client again, then restart the client.'
+  return 'OpsMaxx refused this client\'s token. The session was revoked, expired or replaced. In OpsMaxx, use AI & MCP > Overview > Connect for this client again, then restart the client.'
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
       error: {
         code: ErrorCode.ConnectionClosed,
         message:
-          'OpsMaxx closed the connection before this call finished — most likely the app quit or restarted. The call may already have run: check AI & MCP > Audit Log in OpsMaxx before trying it again.'
+          'OpsMaxx closed the connection before this call finished. Most likely the app quit or restarted. The call may already have run: check AI & MCP > Audit Log in OpsMaxx before trying it again.'
       }
     })
   }
@@ -275,7 +275,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
         code: ErrorCode.ConnectionClosed,
         message:
           rejected ??
-          `OpsMaxx is not reachable on port ${port} — check the desktop app is running, and that its MCP port (AI & MCP > Security) is still ${port}; if it changed, connect this client again. The bridge stays up and reconnects on its own, so retrying usually just works.`
+          `OpsMaxx is not reachable on port ${port}: check the desktop app is running, and that its MCP port (AI & MCP > Security) is still ${port}; if it changed, connect this client again. The bridge stays up and reconnects on its own, so retrying usually just works.`
       }
     })
   }

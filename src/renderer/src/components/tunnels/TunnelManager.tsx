@@ -326,7 +326,7 @@ export function TunnelManager(): React.JSX.Element {
               {on && st.forwardFailures ? (
                 <div className="r-sub warn">
                   {tr('tunnels.row.forwardFailures', { count: st.forwardFailures })}
-                  {st.lastForwardError ? ` — ${st.lastForwardError}` : ''}
+                  {st.lastForwardError ? ` · ${st.lastForwardError}` : ''}
                 </div>
               ) : null}
             </div>

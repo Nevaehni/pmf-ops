@@ -154,7 +154,7 @@ export class BroadcastRunner {
         const r = await this.stallGuard(
           this.deps.exec(t.cfg, req.command, timeoutMs),
           timeoutMs + (this.deps.stallGraceMs ?? BROADCAST_STALL_GRACE_MS),
-          `${t.serverName} never answered — giving up so the rest of the run can finish`
+          `${t.serverName} never answered: giving up so the rest of the run can finish`
         )
         const out = cap(r.stdout)
         const err = cap(r.stderr)

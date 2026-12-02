@@ -200,7 +200,7 @@ export function AiAuthorizations(): React.JSX.Element {
                     it can be picked afterwards under Active Sessions. */}
                 {SESSION_MODES.filter((m) => m.id !== 'custom' && m.id !== 'bypass').map((m) => (
                   <option key={m.id} value={`${PROFILE}${m.id}`}>
-                    {m.label} — {m.detail}
+                    {m.label}  · {m.detail}
                   </option>
                 ))}
                 <optgroup label={t('ai.authorizations.customGroup')}>

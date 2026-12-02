@@ -273,7 +273,7 @@ export function writeClaudeDesktopConfig(token: string, port: number, running = 
       ok: false,
       path: file,
       reason: 'desktop-running',
-      error: 'Claude Desktop is open. It rewrites its config file from memory and would drop OpsMaxx again — quit it completely first, then connect.'
+      error: 'Claude Desktop is open. It rewrites its config file from memory and would drop OpsMaxx again. Quit it completely first, then connect.'
     }
   }
   return writeClaudeDesktopConfigTo(file, token, port)
@@ -308,7 +308,7 @@ export function writeClaudeDesktopConfigTo(file: string, token: string, port: nu
           path: file,
           error:
             `${file} is not valid JSON (${(err as Error).message}), so it was left untouched. ` +
-            `Fix or move the file and try again, or add the entry by hand — see docs/AI-MCP.md.`
+            `Fix or move the file and try again, or add the entry by hand, see docs/AI-MCP.md.`
         }
       }
     }

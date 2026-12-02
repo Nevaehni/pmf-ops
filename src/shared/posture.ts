@@ -1443,7 +1443,7 @@ export function buildPostureCommand(opts: PostureCollectOptions = {}): string {
     // hypervisor security group in front of the NIC. "There is nothing here to
     // ask" is true; "there is no firewall" is not, and this build cannot tell
     // them apart.
-    'sp_note firewall unsupported - "this server has none of ufw, firewalld, nft or iptables installed, so nothing here can be asked what the kernel is filtering — which is NOT the same as nothing being filtered"',
+    'sp_note firewall unsupported - "this server has none of ufw, firewalld, nft or iptables installed, so nothing here can be asked what the kernel is filtering, which is NOT the same as nothing being filtered"',
     'elif [ "$SP_FW_READ" = 1 ] && [ "$SP_FW_MISS" = 0 ]; then',
     'sp_note firewall ok "$SP_FW_W" "$SP_FW_D"',
     'elif [ "$SP_FW_READ" = 1 ]; then',
@@ -2437,13 +2437,13 @@ export function judgeSshd(
   }
   if (raw === null) {
     if (opts.sourceStatus === 'denied' || opts.sourceStatus === 'absent') {
-      return unknown('sshd’s configuration could not be read on this server, so this is unchecked — not passing.')
+      return unknown('sshd’s configuration could not be read on this server, so this is unchecked, not passing.')
     }
     if (opts.effective) {
       return unknown('sshd reported its effective configuration and this directive was not in it, which this build cannot explain.')
     }
     return unknown(
-      'not set in the files that were read, so sshd’s compiled-in default applies — and which default that is depends on the OpenSSH version, which reading files cannot see. Passwordless sudo lets `sshd -T` answer exactly.'
+      'not set in the files that were read, so sshd’s compiled-in default applies, and which default that is depends on the OpenSSH version, which reading files cannot see. Passwordless sudo lets `sshd -T` answer exactly.'
     )
   }
 

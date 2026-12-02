@@ -45,7 +45,7 @@ export const VPN_ERROR_HINT: Record<VpnErrorCode, string> = {
   // Empty for the reason `binary-missing` is: the detail names the version
   // found, the version needed and how to get it on this platform.
   'binary-outdated': '',
-  'binary-untrusted': 'Reinstall OpsMaxx — antivirus software sometimes alters bundled files.',
+  'binary-untrusted': 'Reinstall OpsMaxx: antivirus software sometimes alters bundled files.',
   // The engine is one this app attaches to rather than starts, so the action is
   // in the engine's own client and not anywhere in here.
   'engine-stopped': 'Start it from its own app or service, then connect again.',

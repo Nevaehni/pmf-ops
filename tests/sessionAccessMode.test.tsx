@@ -149,6 +149,6 @@ describe('the Effective access panel', () => {
     expect((await screen.findByTestId('restrictions')).textContent).toMatch(/lifted while this agent is in Bypass/)
     expect(screen.queryByTestId('restriction-note')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /why, per capability/ }))
-    expect(screen.getByText(/Prod’s restriction says Ask — Bypass lifts it/)).toBeTruthy()
+    expect(screen.getByText(/Prod’s restriction says Ask. Bypass lifts it/)).toBeTruthy()
   })
 })

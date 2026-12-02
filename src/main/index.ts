@@ -2801,7 +2801,7 @@ function deriveAccessPlan(
         serverId: t.serverId,
         serverName: t.serverName,
         user: t.user,
-        reason: `${t.serverName} has no collected authorized_keys to edit. A change is always an edit to a file that was READ, never to one that was assumed — collect it first.`
+        reason: `${t.serverName} has no collected authorized_keys to edit. A change is always an edit to a file that was READ, never to one that was assumed. Collect it first.`
       })
       continue
     }
@@ -2838,7 +2838,7 @@ function deriveAccessPlan(
           serverId: t.serverId,
           serverName: t.serverName,
           user: t.user,
-          reason: `the change would run as ${held.access.collectedAs} on ${t.serverName} and can only edit that account's own authorized_keys, not ${t.user}'s. ${held.access.collectedAs} does not have the passwordless sudo needed to act as ${t.user} either — the key inventory for that account was read without escalating. Connect as ${t.user} to change ${t.user}'s keys.`
+          reason: `the change would run as ${held.access.collectedAs} on ${t.serverName} and can only edit that account's own authorized_keys, not ${t.user}'s. ${held.access.collectedAs} does not have the passwordless sudo needed to act as ${t.user} either: the key inventory for that account was read without escalating. Connect as ${t.user} to change ${t.user}'s keys.`
         })
         continue
       }
@@ -4343,7 +4343,7 @@ ipcMain.handle('credproxy:create-token', (_e, name: unknown, expiresAt: unknown)
     const label = String(name ?? '').trim()
     // A token nobody can account for is a token nobody will ever revoke, so
     // the name is required rather than defaulted to "token 3".
-    if (label === '') return { ok: false, error: 'Give the token a name — what is it for.' }
+    if (label === '') return { ok: false, error: 'Give the token a name. What is it for.' }
     const iso = expiresAt === null || expiresAt === undefined ? null : String(expiresAt)
     if (iso !== null && !Number.isFinite(Date.parse(iso))) {
       return { ok: false, error: 'That end date could not be read.' }
@@ -4457,7 +4457,7 @@ function mintCredProxyToken(): { ok: boolean; token?: string; error?: string } {
   // anything and not shorter than the keys it stands in for.
   const token = `cpx_${randomBytes(32).toString('hex')}`
   if (!setSecret(CRED_PROXY_TOKEN_SECRET_ID, token)) {
-    return { ok: false, error: 'Could not store the token — OS encryption is unavailable.' }
+    return { ok: false, error: 'Could not store the token. OS encryption is unavailable.' }
   }
   return { ok: true, token }
 }

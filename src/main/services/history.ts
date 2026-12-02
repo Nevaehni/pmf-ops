@@ -674,7 +674,7 @@ async function loadSqlite(): Promise<SqliteModule> {
   if (typeof mod.DatabaseSync !== 'function' || typeof mod.backup !== 'function') {
     loadError =
       `History is unavailable on this machine: node:sqlite loaded but does not export ` +
-      `DatabaseSync/backup (got ${typeof mod.DatabaseSync}/${typeof mod.backup}) — the ` +
+      `DatabaseSync/backup (got ${typeof mod.DatabaseSync}/${typeof mod.backup}), the ` +
       `bundled SQLite module's shape is not what OpsMaxx expects. OpsMaxx is otherwise unaffected.`
     throw new Error(loadError)
   }
@@ -759,7 +759,7 @@ CREATE TABLE IF NOT EXISTS facts (
 ) WITHOUT ROWID;
 
 -- ---------------------------------------------------------------------------
--- Jobs — roadmap item B1.
+-- Jobs, roadmap item B1.
 --
 -- Three tables and a deliberate asymmetry between them: the two small ones are
 -- kept for a year and the big one for a month. A job row is a title, a spec and
@@ -801,7 +801,7 @@ CREATE TABLE IF NOT EXISTS job (
   --
   -- One column of JSON rather than three, for the detached column's reason: nothing
   -- queries inside it, it is read whole by one caller and written whole by one.
-  -- NULL for a row written before B3 — readable, never resumable.
+  -- NULL for a row written before B3. Readable, never resumable.
   approval TEXT,
   state TEXT NOT NULL,
   started_at INTEGER,
@@ -816,7 +816,7 @@ CREATE INDEX IF NOT EXISTS job_state ON job (state);
 
 -- One row per server. Field names are BroadcastHostResult's, exactly, so the
 -- renderer's existing result type can be pointed at a job without a
--- translation layer — ord and the four columns after it are the ones only a
+-- translation layer: ord and the four columns after it are the ones only a
 -- persisted run needs.
 CREATE TABLE IF NOT EXISTS job_target (
   job_id TEXT NOT NULL,
@@ -849,14 +849,14 @@ CREATE TABLE IF NOT EXISTS job_target (
 ) WITHOUT ROWID;
 -- Item 28's read: which jobs touched ONE server. The primary key leads with
 -- job_id, so without this "every job that ran on web-2" is a full scan of a
--- year of targets on every server — which is the read a runbook does on every
+-- year of targets on every server, which is the read a runbook does on every
 -- open, once per alert kind. A WITHOUT ROWID table's index entries carry the
 -- primary key rather than a rowid, so this costs the two ids and buys the
 -- scan back.
 CREATE INDEX IF NOT EXISTS job_target_server ON job_target (server_id);
 
 -- The output itself, in arrival order per server. seq is the runner's own
--- counter, so two chunks in the same millisecond keep their order — the same
+-- counter, so two chunks in the same millisecond keep their order, the same
 -- tie-break the events table needs and for the same reason.
 CREATE TABLE IF NOT EXISTS job_output (
   job_id TEXT NOT NULL,
@@ -2132,7 +2132,7 @@ function buildStore(
               ` (${doomed} of ${base} across the store)`
         console.error(
           `[history] retention skipped: one pass would drop ${where} (over ${pct}%). ` +
-            `That is a wrong clock, not a horizon — nothing was deleted.`
+            `That is a wrong clock, not a horizon. Nothing was deleted.`
         )
         return { ...nothing, skipped: 'blast-radius' }
       }

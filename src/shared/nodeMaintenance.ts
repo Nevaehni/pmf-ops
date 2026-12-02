@@ -155,7 +155,7 @@ export function planNodeMaintenance(req: NodeMaintenanceRequest): NodeMaintenanc
       ok: false,
       refusal: 'no-kubectl',
       reason:
-        'this node cannot run kubectl against its own cluster, which is normal for a worker node — it has a kubelet and no kubeconfig. The cordon and uncordon steps run ON the node, so this chain cannot manage it. Patch it as an ordinary server, and cordon it from wherever you already run kubectl.'
+        'this node cannot run kubectl against its own cluster, which is normal for a worker node. It has a kubelet and no kubeconfig. The cordon and uncordon steps run ON the node, so this chain cannot manage it. Patch it as an ordinary server, and cordon it from wherever you already run kubectl.'
     }
   }
 
@@ -171,7 +171,7 @@ export function planNodeMaintenance(req: NodeMaintenanceRequest): NodeMaintenanc
       steps: [cordon, ...req.patch, req.reboot, uncordon],
       rollback: [uncordon],
       cautions: [
-        `A cordon evicts nothing. The pods already running on ${req.node} keep running until the reboot kills them — this does not drain the node, and if you want them moved first that is a separate, heavier decision.`,
+        `A cordon evicts nothing. The pods already running on ${req.node} keep running until the reboot kills them. This does not drain the node, and if you want them moved first that is a separate, heavier decision.`,
         `If this run fails partway, ${req.node} stays cordoned. That is deliberate: a node whose patch did not finish should not be taking work. Putting it back is the rollback, and nothing runs that for you.`,
         'The cordon and uncordon run on the node itself, so they need its own kubeconfig.'
       ]

@@ -170,7 +170,7 @@ export function verifyAuditLog(): AuditIntegrity {
   if (!last || last.h !== head.h || last.seq !== head.seq) {
     return {
       state: 'broken',
-      reason: 'The most recent entry is not the one this machine last recorded — entries have been removed or replaced.'
+      reason: 'The most recent entry is not the one this machine last recorded. Entries have been removed or replaced.'
     }
   }
   const firstSeq = rows[firstChained]!.seq

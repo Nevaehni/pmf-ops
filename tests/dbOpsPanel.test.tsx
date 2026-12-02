@@ -69,7 +69,7 @@ const NO_STATEMENTS: DbAnswer<unknown> = {
     level: 'unknown',
     headline: 'pg_stat_statements is not installed in this database.',
     because:
-      'It is an extension, not a built-in view, and it is absent far more often than not. Without it Postgres keeps no per-statement history at all, so there is nothing to show — which is different from there being no slow statements.'
+      'It is an extension, not a built-in view, and it is absent far more often than not. Without it Postgres keeps no per-statement history at all, so there is nothing to show, which is different from there being no slow statements.'
   }
 }
 
@@ -98,7 +98,7 @@ const DENIED_REPLICATION: DbAnswer<unknown> = {
   detail: 'Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation',
   verdict: {
     level: 'unknown',
-    headline: 'Replication: not permitted. Reading it needs pg_monitor on PostgreSQL, or REPLICATION CLIENT on MySQL — this is NOT "replication is fine".',
+    headline: 'Replication: not permitted. Reading it needs pg_monitor on PostgreSQL, or REPLICATION CLIENT on MySQL. This is NOT "replication is fine".',
     because: 'This exists and the account OpsMaxx connected as was not allowed to read it.'
   }
 }
@@ -112,7 +112,7 @@ beforeEach(() => {
 
 const readButton = (): HTMLElement => screen.getByRole('button', { name: /Read server state/ })
 
-describe('DbOpsPanel — a missing pg_stat_statements', () => {
+describe('DbOpsPanel, a missing pg_stat_statements', () => {
   it('says it is not installed rather than showing an empty slow-query list', async () => {
     const user = userEvent.setup()
     render(<DbOpsPanel cfg={CFG} kind="postgres" />)
@@ -152,7 +152,7 @@ describe('DbOpsPanel — a missing pg_stat_statements', () => {
   })
 })
 
-describe('DbOpsPanel — Seconds_Behind_Source = NULL', () => {
+describe('DbOpsPanel, Seconds_Behind_Source = NULL', () => {
   beforeEach(() => {
     opsImpl = () => Promise.resolve(report('mysql', [brokenReplication()]))
   })
@@ -166,7 +166,7 @@ describe('DbOpsPanel — Seconds_Behind_Source = NULL', () => {
     // The detail cell. Both halves matter: the word NULL must be on screen, and
     // no cell in the "behind" column may contain a zero.
     const cells = [...document.querySelectorAll('td')].map((td) => td.textContent?.trim())
-    expect(cells).toContain('NULL — broken')
+    expect(cells).toContain('NULL, broken')
     expect(cells).not.toContain('0s')
     expect(cells).not.toContain('0')
   })
@@ -194,11 +194,11 @@ describe('DbOpsPanel — Seconds_Behind_Source = NULL', () => {
     expect(document.body.textContent).not.toMatch(/BROKEN/)
     const cells = [...document.querySelectorAll('td')].map((td) => td.textContent?.trim())
     expect(cells).toContain('0s')
-    expect(cells).not.toContain('NULL — broken')
+    expect(cells).not.toContain('NULL, broken')
   })
 })
 
-describe('DbOpsPanel — a denied answer', () => {
+describe('DbOpsPanel, a denied answer', () => {
   it('renders as "not permitted" with the engine\'s own words, not as healthy', async () => {
     opsImpl = () => Promise.resolve(report('postgres', [DENIED_REPLICATION]))
     const user = userEvent.setup()
@@ -214,7 +214,7 @@ describe('DbOpsPanel — a denied answer', () => {
   })
 })
 
-describe('DbOpsPanel — the read itself', () => {
+describe('DbOpsPanel, the read itself', () => {
   it('shows nothing until asked, so a stale answer cannot be mistaken for a fresh one', () => {
     render(<DbOpsPanel cfg={CFG} kind="postgres" />)
     expect(document.body.textContent).toMatch(/Nothing has been read yet/)
@@ -283,7 +283,7 @@ describe('DbOpsPanel — the read itself', () => {
 // The badge on the tab nobody has open
 // ===========================================================================
 
-describe('DbOpsPanel — reporting the worst verdict upward', () => {
+describe('DbOpsPanel: reporting the worst verdict upward', () => {
   it('hands the caller the level the tab badge shows', async () => {
     const levels: string[] = []
     opsImpl = () => Promise.resolve(report('mysql', [brokenReplication()]))
@@ -323,7 +323,7 @@ describe('DbOpsPanel — reporting the worst verdict upward', () => {
 // MongoDB and Redis, where the number that looks fine is a different number
 // ===========================================================================
 
-describe('DbOpsPanel — a MongoDB member that is down', () => {
+describe('DbOpsPanel: a MongoDB member that is down', () => {
   /** Built by the real parser and judge, from the real capture. */
   function downMembers(): DbAnswer<unknown> {
     const value = parseMongoReplication(fixture('mongodb', 'secondary-down').replSetGetStatus.result)
@@ -386,7 +386,7 @@ describe('DbOpsPanel — a MongoDB member that is down', () => {
   })
 })
 
-describe('DbOpsPanel — an oplog window', () => {
+describe('DbOpsPanel, an oplog window', () => {
   function oplog(file: string, uptime: number): DbAnswer<unknown> {
     const fx = fixture('mongodb', file)
     const b = (cap: { result?: Record<string, unknown> }): Record<string, unknown>[] =>
@@ -403,7 +403,7 @@ describe('DbOpsPanel — an oplog window', () => {
     opsImpl = () => Promise.resolve(report('mongodb', [oplog('replica-set-primary', 493)]))
     render(<DbOpsPanel cfg={{ ...CFG, kind: 'mongodb' }} kind="mongodb" />)
     await user.click(readButton())
-    await waitFor(() => expect(screen.getByText(/not yet — the window is still growing/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/not yet: the window is still growing/)).toBeTruthy())
   })
 
   it('says the opposite for the same small number when the oplog is rolling', async () => {
@@ -411,22 +411,22 @@ describe('DbOpsPanel — an oplog window', () => {
     opsImpl = () => Promise.resolve(report('mongodb', [oplog('oplog-saturated', 478)]))
     render(<DbOpsPanel cfg={{ ...CFG, kind: 'mongodb' }} kind="mongodb" />)
     await user.click(readButton())
-    await waitFor(() => expect(screen.getByText(/yes — this is the real window/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/yes: this is the real window/)).toBeTruthy())
   })
 })
 
-describe('DbOpsPanel — Redis maxmemory', () => {
+describe('DbOpsPanel, Redis maxmemory', () => {
   function memory(file: string): DbAnswer<unknown> {
     const value = parseRedisMemory(redisInfo(fixture('redis', file).infoMemory))
     return { id: 'memory', status: 'ok', value, verdict: judgeRedisMemory(value) }
   }
 
-  it('renders maxmemory 0 as "none — unlimited", never as 0 B and never as blank', async () => {
+  it('renders maxmemory 0 as "none. unlimited", never as 0 B and never as blank', async () => {
     const user = userEvent.setup()
     opsImpl = () => Promise.resolve(report('redis', [memory('replica')]))
     render(<DbOpsPanel cfg={{ ...CFG, kind: 'redis' }} kind="redis" />)
     await user.click(readButton())
-    await waitFor(() => expect(screen.getByText('none — unlimited')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('none, unlimited')).toBeTruthy())
     expect(screen.queryByText('0 B')).toBeNull()
   })
 
@@ -439,11 +439,11 @@ describe('DbOpsPanel — Redis maxmemory', () => {
     render(<DbOpsPanel cfg={{ ...CFG, kind: 'redis' }} kind="redis" />)
     await user.click(readButton())
     await waitFor(() => expect(screen.getByText('not reported')).toBeTruthy())
-    expect(screen.queryByText('none — unlimited')).toBeNull()
+    expect(screen.queryByText('none, unlimited')).toBeNull()
   })
 })
 
-describe('DbOpsPanel — a Redis replica that has lost its master', () => {
+describe('DbOpsPanel: a Redis replica that has lost its master', () => {
   it('writes "no measurement" where Redis sent -1', async () => {
     // FAILS FIRST, with the sentinel rendered as a duration, as:
     //   Unable to find an element with the text: no measurement.
@@ -459,7 +459,7 @@ describe('DbOpsPanel — a Redis replica that has lost its master', () => {
   })
 })
 
-describe('DbOpsPanel — the engine the tables are drawn for', () => {
+describe('DbOpsPanel: the engine the tables are drawn for', () => {
   it('comes from the report, so a MongoDB report is never drawn with MySQL columns', async () => {
     // The panel used to derive it from `kind`, which is the connection's kind
     // and not the report's. They agree today; they would stop agreeing the
@@ -487,7 +487,7 @@ describe('DbOpsPanel — the engine the tables are drawn for', () => {
 // Item 47's growth line, read back after the read that wrote to it.
 // ---------------------------------------------------------------------------
 
-describe('DbOpsPanel — database growth', () => {
+describe('DbOpsPanel, database growth', () => {
   const reading = (over: Record<string, unknown> = {}): unknown => ({
     perDay: 400 * 1024 ** 2,
     crossesAt: null,

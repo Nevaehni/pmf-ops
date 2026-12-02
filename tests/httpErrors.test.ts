@@ -52,7 +52,7 @@ describe('classifyTransportError', () => {
   })
 
   it('names the build-time classes', () => {
-    expect(presentError('route-missing', '').message).toBe('That server was removed — requests will not be sent')
+    expect(presentError('route-missing', '').message).toBe('That server was removed. Requests will not be sent')
     expect(presentError('route-missing', '').fix?.action).toBe('route-menu')
     expect(presentError('unresolved-variable', '`token` is not defined in staging').fix?.action).toBe('add-variable')
     expect(presentError('bridge-stale', '').fix?.action).toBe('restart')

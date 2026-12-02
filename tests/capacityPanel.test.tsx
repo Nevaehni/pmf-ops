@@ -358,7 +358,7 @@ describe('forecasting the whole estate', () => {
     // head of the sentence beside it, so the two halves are asserted apart.
     await userEvent.click(await screen.findByTestId('forecast-show-quiet'))
     await waitFor(() =>
-      expect(screen.getByText('no disk forecast — nothing was sampled in this window.')).toBeTruthy()
+      expect(screen.getByText('no disk forecast: nothing was sampled in this window.')).toBeTruthy()
     )
     expect(screen.getAllByText('bravo').length).toBeGreaterThan(0)
   })

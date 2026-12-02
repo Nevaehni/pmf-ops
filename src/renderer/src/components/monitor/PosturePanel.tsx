@@ -124,7 +124,7 @@ function gapCell(status: PostureStatus, detail?: string): Cell {
   return {
     text: tr(gapWords[status]),
     gap: status,
-    help: detail ? `${POSTURE_STATUS_HELP[status]} — ${detail}` : POSTURE_STATUS_HELP[status]
+    help: detail ? `${POSTURE_STATUS_HELP[status]}: ${detail}` : POSTURE_STATUS_HELP[status]
   }
 }
 
@@ -154,7 +154,7 @@ function firewallCell(posture: HostPosture): Cell {
           ? tr('monitor.posture.fw.onNotRead', { tool })
           : tr('monitor.posture.fw.nothingRead', { tool }),
       gap: s.status === 'ok' ? 'partial' : s.status,
-      help: `${POSTURE_STATUS_HELP[s.status === 'ok' ? 'partial' : s.status]}${s.detail ? ` — ${s.detail}` : ''}`
+      help: `${POSTURE_STATUS_HELP[s.status === 'ok' ? 'partial' : s.status]}${s.detail ? ` · ${s.detail}` : ''}`
     }
   }
   const words =
@@ -416,7 +416,7 @@ function updatesCell(facts: HostFacts | null): Cell {
     return {
       text: tr(gapWords[r.status === 'stale-metadata' ? 'ok' : r.status]),
       gap: r.status === 'stale-metadata' ? null : (r.status as PostureStatus),
-      help: `${FACT_STATUS_HELP[r.status]}${r.detail ? ` — ${r.detail}` : ''}`
+      help: `${FACT_STATUS_HELP[r.status]}${r.detail ? ` · ${r.detail}` : ''}`
     }
   }
   return {

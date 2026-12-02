@@ -281,7 +281,7 @@ export class CredProxy {
     if (clash) {
       return {
         ok: false,
-        error: `"${clash.name}" already covers ${rule.origin}. One origin, one rule — two would be an ambiguity about which credential leaves this machine.`
+        error: `"${clash.name}" already covers ${rule.origin}. One origin, one rule. Two would be an ambiguity about which credential leaves this machine.`
       }
     }
     const at = this.ruleCache.findIndex((r) => r.id === rule.id)

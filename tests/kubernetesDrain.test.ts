@@ -326,7 +326,7 @@ describe('a Forbidden list is not an empty list', () => {
       'cannot list resource "poddisruptionbudgets" in API group "policy"'
     )
     expect(a.unchecked[0].meaning).toContain(
-      'an empty budget list from a denied read looks exactly like a cluster that has none'
+      'An empty budget list from a denied read looks exactly like a cluster that has none'
     )
     expect(a.safe).toBe(false)
   })

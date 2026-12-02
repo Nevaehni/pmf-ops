@@ -136,7 +136,7 @@ describe('the report is read before it is written', () => {
     // may not, and the difference has to be on screen rather than in a comment.
     const said = document.body.textContent ?? ''
     expect(said).toMatch(/hostnames/i)
-    expect(said).toMatch(/a hostname cannot be/i)
+    expect(said).toMatch(/hostnames cannot be/i)
   })
 
   it('saves nothing and opens nothing until the button under the preview is pressed', async () => {

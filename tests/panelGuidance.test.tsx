@@ -127,7 +127,7 @@ describe('the panel the complaint named: Docker with nothing read', () => {
     // DIALLED rather than about what exists. Every saved server is still
     // selectable above, and the body says so.
     expect(screen.getByText(/No server in this workspace is connected/)).toBeTruthy()
-    expect(screen.getByText(/showing Docker on this machine/)).toBeTruthy()
+    expect(screen.getByText(/Showing Docker on this machine/)).toBeTruthy()
     expect(screen.getByText(/Connect a server from the sidebar/)).toBeTruthy()
   })
 
@@ -256,7 +256,7 @@ describe('a change log with an empty window', () => {
     render(<ChangeLogPanel servers={SERVERS} />)
 
     const empty = await screen.findByTestId('changelog-empty')
-    expect(empty.textContent).toContain('read the coverage above before reading that as a quiet period')
+    expect(empty.textContent).toContain('Read the coverage above before reading that as a quiet period')
     expect(within(empty).getByText(/Widening the time range/)).toBeTruthy()
   })
 })

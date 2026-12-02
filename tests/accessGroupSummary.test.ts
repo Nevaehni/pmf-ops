@@ -86,7 +86,7 @@ describe('capabilityDecisions', () => {
   })
 })
 
-describe('summariseAccessGroup — built-in groups', () => {
+describe('summariseAccessGroup, built-in groups', () => {
   it('Read Only says it can read and cannot write or escalate', () => {
     const s = summariseAccessGroup(
       group(allowAll({ writeFiles: 'deny', sftpUpload: 'deny', sshTunnel: 'deny', sudo: 'deny' }))
@@ -188,10 +188,10 @@ describe('summariseAccessGroup — built-in groups', () => {
   })
 })
 
-describe('summariseAccessGroup — edge cases', () => {
+describe('summariseAccessGroup, edge cases', () => {
   it('says so plainly when everything is denied', () => {
     const s = summariseAccessGroup(group(everything('deny')))
-    expect(s.sentence).toBe('Allows nothing — every AI request against the server is refused.')
+    expect(s.sentence).toBe('Allows nothing: every AI request against the server is refused.')
     expect(s.counts).toEqual({ allow: 0, ask: 0, deny: 21 })
     expect(s.elevated).toEqual([])
   })
@@ -199,7 +199,7 @@ describe('summariseAccessGroup — edge cases', () => {
   it('names the dangerous capabilities when everything is allowed', () => {
     const s = summariseAccessGroup(group(everything('allow')))
     expect(s.sentence).toBe(
-      'Can do everything without asking — including using sudo, adding, changing and removing servers in the workspace, starting and stopping VPNs, and listing reverse proxies, and starting and cancelling CI pipelines. ' +
+      'Can do everything without asking, including using sudo, adding, changing and removing servers in the workspace, starting and stopping VPNs, and listing reverse proxies, and starting and cancelling CI pipelines. ' +
         RISKY_CLAUSE
     )
     // Confirm risky actions (on by default) still asks before a VPN start, a
@@ -264,7 +264,7 @@ describe('summariseAccessGroup — edge cases', () => {
 describe('summariseFilePolicies', () => {
   it('explains the fallback when there are no rules', () => {
     const s = summariseFilePolicies([])
-    expect(s.sentence).toBe('No path rules — every file follows the read and write settings above.')
+    expect(s.sentence).toBe('No path rules: every file follows the read and write settings above.')
     expect(s.total).toBe(0)
   })
 
@@ -276,7 +276,7 @@ describe('summariseFilePolicies', () => {
       { id: '4', pattern: '/var/www/**', write: 'ask' },
       { id: '5', pattern: '/srv/**', write: 'allow' }
     ])
-    expect(s.sentence).toBe('5 path rules — 2 blocking access and 2 asking first.')
+    expect(s.sentence).toBe('5 path rules: 2 blocking access and 2 asking first.')
     expect({ total: s.total, denying: s.denying, asking: s.asking }).toEqual({
       total: 5,
       denying: 2,
@@ -286,7 +286,7 @@ describe('summariseFilePolicies', () => {
 
   it('counts a rule that denies only one direction as a blocking rule', () => {
     const s = summariseFilePolicies([{ id: '1', pattern: '/etc/**', read: 'allow', write: 'deny' }])
-    expect(s.sentence).toBe('1 path rule — 1 blocking access.')
+    expect(s.sentence).toBe('1 path rule: 1 blocking access.')
   })
 
   it('does not double-count a rule that both denies and asks', () => {
@@ -347,14 +347,14 @@ const SU = 'collect this server’s sudoers rules'
 const CIR = 'read CI pipelines and build output'
 const CIT = 'start and cancel CI pipelines'
 
-describe('summariseAccessGroup — path rules outrank the capability', () => {
+describe('summariseAccessGroup: path rules outrank the capability', () => {
   it('does not claim a group cannot read files when a rule allows a path', () => {
     // Read files = DENY plus the rule the editor offers at AiAccessGroups:190.
     // The old summary said "Cannot ... read files" while an agent read /var/log.
     const s = summariseAccessGroup(
       group(allowAll({ readFiles: 'deny' }), [{ id: '1', pattern: '/var/log/**', read: 'allow' }])
     )
-    expect(s.sentence).toContain('Cannot read files — except 1 path rule that allows it.')
+    expect(s.sentence).toContain('Cannot read files, except 1 path rule that allows it.')
     expect(s.overriddenByPath).toEqual(['readFiles'])
     // and it is not left sitting in the flat "Cannot" list as an absolute
     expect(s.clauses).toContain(
@@ -366,8 +366,8 @@ describe('summariseAccessGroup — path rules outrank the capability', () => {
     const s = summariseAccessGroup(
       group(allowAll(), [{ id: '1', pattern: '/etc/shadow', read: 'deny', write: 'deny' }])
     )
-    expect(s.sentence).toContain('Can read files without asking — except 1 path rule that blocks it.')
-    expect(s.sentence).toContain('Can write files without asking — except 1 path rule that blocks it.')
+    expect(s.sentence).toContain('Can read files without asking, except 1 path rule that blocks it.')
+    expect(s.sentence).toContain('Can write files without asking, except 1 path rule that blocks it.')
   })
 
   it('orders a widening exception ahead of a narrowing one', () => {
@@ -379,7 +379,7 @@ describe('summariseAccessGroup — path rules outrank the capability', () => {
       ])
     )
     expect(s.sentence).toContain(
-      'Asks you first before reading files — except 1 path rule that allows it and 2 that block it.'
+      'Asks you first before reading files, except 1 path rule that allows it and 2 that block it.'
     )
   })
 
@@ -410,7 +410,7 @@ describe('summariseAccessGroup — path rules outrank the capability', () => {
     // still wins — then falls through gate() to allow.
     const rule = { id: '1', pattern: '/var/log/**', read: null } as unknown as AccessGroup['filePolicies'][number]
     const s = summariseAccessGroup(group(allowAll({ readFiles: 'deny' }), [rule]))
-    expect(s.sentence).toContain('Cannot read files — except 1 path rule that allows it.')
+    expect(s.sentence).toContain('Cannot read files, except 1 path rule that allows it.')
   })
 
   it('stops the shipped Read Only group contradicting itself', () => {
@@ -426,8 +426,8 @@ describe('summariseAccessGroup — path rules outrank the capability', () => {
     expect(s.clauses).toEqual([
       'Can see server details, run commands, download files, query databases, read server metrics, list containers and read their logs, start and stop containers, see backup health, and read across the fleet without asking.',
       `Cannot use sudo, add, change and remove servers in the workspace, start and stop VPNs, and list reverse proxies, ${CIT}, upload files, define and open SSH tunnels, ${HF}, ${FW}, ${SU}, or ${CIR}.`,
-      'Can read files without asking — except 19 path rules that block it.',
-      'Cannot write files — except 2 path rules that ask you first.',
+      'Can read files without asking, except 19 path rules that block it.',
+      'Cannot write files, except 2 path rules that ask you first.',
       RISKY_CLAUSE
     ])
     // The grid still shows what the grid shows; the rules qualify it.
@@ -440,9 +440,9 @@ describe('summariseAccessGroup — path rules outrank the capability', () => {
       group(everything('deny'), [{ id: '1', pattern: '/var/log/**', read: 'allow' }])
     )
     expect(s.clauses[0]).toBe(
-      'Allows nothing except the file paths below — every other AI request against the server is refused.'
+      'Allows nothing except the file paths below. Every other AI request against the server is refused.'
     )
-    expect(s.clauses[1]).toBe('Cannot read files — except 1 path rule that allows it.')
+    expect(s.clauses[1]).toBe('Cannot read files, except 1 path rule that allows it.')
   })
 
   it('qualifies "everything" when a path rule takes something away', () => {
@@ -450,13 +450,13 @@ describe('summariseAccessGroup — path rules outrank the capability', () => {
       group(everything('allow'), [{ id: '1', pattern: '/etc/shadow', read: 'deny', write: 'deny' }])
     )
     expect(s.clauses[0]).toBe(
-      'Can do everything without asking except the file paths below — including using sudo, adding, changing and removing servers in the workspace, starting and stopping VPNs, and listing reverse proxies, and starting and cancelling CI pipelines.'
+      'Can do everything without asking except the file paths below, including using sudo, adding, changing and removing servers in the workspace, starting and stopping VPNs, and listing reverse proxies, and starting and cancelling CI pipelines.'
     )
     expect(s.elevated).toEqual(['sudo', 'manageServers'])
   })
 })
 
-describe('summariseAccessGroup — a value that is not a permission', () => {
+describe('summariseAccessGroup: a value that is not a permission', () => {
   const odd = (v: unknown): AiCapabilityPolicy =>
     ({ ...allowAll(), readFiles: v } as unknown as AiCapabilityPolicy)
 
@@ -520,7 +520,7 @@ describe('summariseAccessGroup — a value that is not a permission', () => {
   })
 })
 
-describe('summariseFilePolicies — rules that outrank the capabilities', () => {
+describe('summariseFilePolicies: rules that outrank the capabilities', () => {
   it('says how many rules grant more than the grid above does', () => {
     const s = summariseFilePolicies(
       [
@@ -531,7 +531,7 @@ describe('summariseFilePolicies — rules that outrank the capabilities', () => 
       allowAll({ readFiles: 'deny', writeFiles: 'deny' })
     )
     expect(s.sentence).toBe(
-      '3 path rules — 1 blocking access and 1 asking first. 2 grant more than the capabilities above, and the path rule wins.'
+      '3 path rules: 1 blocking access and 1 asking first. 2 grant more than the capabilities above, and the path rule wins.'
     )
     expect(s.widening).toBe(2)
   })
@@ -541,7 +541,7 @@ describe('summariseFilePolicies — rules that outrank the capabilities', () => 
       [{ id: '1', pattern: '/etc/shadow', read: 'deny', write: 'deny' }],
       allowAll()
     )
-    expect(s.sentence).toBe('1 path rule — 1 blocking access.')
+    expect(s.sentence).toBe('1 path rule: 1 blocking access.')
     expect(s.widening).toBe(0)
   })
 
@@ -553,7 +553,7 @@ describe('summariseFilePolicies — rules that outrank the capabilities', () => 
       missing as AiCapabilityPolicy
     )
     expect(s.sentence).toBe(
-      '1 path rule — 1 asking first. 1 grants more than the capabilities above, and the path rule wins.'
+      '1 path rule: 1 asking first. 1 grants more than the capabilities above, and the path rule wins.'
     )
   })
 

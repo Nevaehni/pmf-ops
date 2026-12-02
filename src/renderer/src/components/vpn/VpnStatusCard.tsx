@@ -408,10 +408,10 @@ export function VpnStatusCard({ profile, status }: VpnStatusCardProps): React.JS
                     <td className="strong">{p.name}</td>
                     <td>{p.type}</td>
                     <td style={p.err ? { color: 'var(--danger)' } : undefined}>
-                      {p.err ? `${p.status} — ${p.err}` : p.status}
+                      {p.err ? `${p.status}: ${p.err}` : p.status}
                     </td>
-                    <td className="mono">{p.localAddr ?? '—'}</td>
-                    <td className="mono">{p.remoteAddr ?? '—'}</td>
+                    <td className="mono">{p.localAddr ?? '-'}</td>
+                    <td className="mono">{p.remoteAddr ?? '-'}</td>
                   </tr>
                 ))}
               </tbody>

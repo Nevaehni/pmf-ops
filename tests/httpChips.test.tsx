@@ -136,7 +136,7 @@ describe('TlsChip', () => {
   it('a certificate change from another device is flagged on the request tab until it is reviewed', () => {
     const { tabId, col } = savedTab({ insecureTls: true, tlsReview: true })
     const { rerender } = render(<TlsChip tabId={tabId} compact={false} />)
-    const label = 'Connection settings for httpbin changed on another device — Review'
+    const label = 'Connection settings for httpbin changed on another device, Review'
     const chip = screen.getByRole('button', { name: label })
     expect(chip.textContent).toBe('Review TLS change')
     expect(chip.className).toContain('hc-chip-danger')

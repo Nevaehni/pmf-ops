@@ -344,12 +344,12 @@ describe('coverage stays honest about where these come from', () => {
 
   it('names the SECOND switch the other three sources do not have', () => {
     const row = alertCoverageLines(true, true).find((l) => l.source === 'posture-sweep')
-    expect(row, 'no posture-sweep row — this assertion checked nothing').toBeDefined()
+    expect(row, 'no posture-sweep row, this assertion checked nothing').toBeDefined()
     expect(row?.kinds.sort()).toEqual(['cert-expiry', 'error-rate', 'oom-kill'])
     expect(row?.text).toContain('Security posture module')
     // And it must not borrow the sampler's promise, which is the sentence this
     // whole file exists to keep honest.
-    expect(row?.text).toContain('not even while a monitor is on screen')
+    expect(row?.text).toContain('not even with a monitor open')
   })
 
   it('leaves the sampler row speaking only for the kinds the sampler produces', () => {

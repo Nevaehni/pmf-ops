@@ -329,7 +329,7 @@ describe('a failed poll ages the rows, it never clears them', () => {
     expect(b.refresh).toHaveBeenCalledWith('c1')
   })
 
-  it('calls a rate limit a watch, not an unknown — we know the data, we cannot refresh it', async () => {
+  it('calls a rate limit a watch, not an unknown. We know the data, we cannot refresh it', async () => {
     render(
       <CicdPanel
         connections={[CONN]}
@@ -480,7 +480,7 @@ describe('the connect modal is one modal, not a wizard', () => {
   it('admits a fine-grained GitHub token takes no scope parameters', () => {
     render(<CicdConnectModal onClose={vi.fn()} onSave={vi.fn()} bridge={bridge()} />)
     expect(screen.getByText('repo', { selector: '.cicd-scope-list .mono' })).toBeTruthy()
-    expect(screen.getByText(/the link cannot do the work/)).toBeTruthy()
+    expect(screen.getByText(/The link cannot do the work/)).toBeTruthy()
   })
 
   it('pre-ticks the GitLab scope in the deep link it offers', async () => {
@@ -1589,7 +1589,7 @@ describe('the locked-vault banner goes when the lock does', () => {
     expect(await screen.findByText('deploy')).toBeTruthy()
   })
 
-  it('keeps the banner when the unlock is cancelled — nothing changed', async () => {
+  it('keeps the banner when the unlock is cancelled, nothing changed', async () => {
     mounted(locked())
     expect(await screen.findByText(BANNER)).toBeTruthy()
 

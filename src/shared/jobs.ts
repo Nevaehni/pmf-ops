@@ -232,7 +232,7 @@ export const JOB_OUTCOME_LABEL: Record<JobHostOutcome, string> = Object.definePr
  * bug waiting for someone to reword a sentence.
  */
 export const JOB_ABANDONED_ERROR =
-  'OpsMaxx stopped while this server was running — the SSH channel closed and the remote ' +
+  'OpsMaxx stopped while this server was running: the SSH channel closed and the remote ' +
   'command was sent SIGHUP. If it was a package operation, the server may need `dpkg --configure -a`.'
 
 const ABANDONED = /OpsMaxx stopped while/i
@@ -719,7 +719,7 @@ export const JOB_RESUME_NOT_REAUTHORISED = (confirmedAt: number | null): string 
   (confirmedAt === null
     ? 'The job carries no confirmation this process could check.'
     : `The confirmation it was authorised with was given at ${new Date(confirmedAt).toISOString()}, ` +
-      'by a window that is gone — a server that never started needs a fresh one.')
+      'by a window that is gone. A server that never started needs a fresh one.')
 
 // ------------------------------------------------------------------ records
 
@@ -1520,7 +1520,7 @@ export function parseJobProbe(stdout: string): JobHostCapability {
   let reason: string | null = null
   if (!signed) {
     reason =
-      'the capability probe produced nothing this build understands — the remote shell may not ' +
+      'the capability probe produced nothing this build understands: the remote shell may not ' +
       'be a POSIX sh'
   } else if (root === null) {
     reason =
@@ -1606,7 +1606,7 @@ export function parseJobLaunch(stdout: string): JobLaunchResult {
   if (!stdout.includes('opsmaxx-launch/1')) {
     return {
       ok: false,
-      error: 'the launch produced nothing this build understands — the remote shell may not be a POSIX sh'
+      error: 'the launch produced nothing this build understands. The remote shell may not be a POSIX sh'
     }
   }
   const err = headerFields(stdout).get('error') || null
@@ -2004,7 +2004,7 @@ export function parseJobSignal(stdout: string): JobSignalOutcome {
 export const JOB_SIGNAL_UNVERIFIED_ERROR = (ms: number, dir: string): string =>
   `Command timed out after ${ms}ms. NOTHING WAS SIGNALLED: this server has no usable \`ps\`, so ` +
   'OpsMaxx could not confirm that the recorded pid is still this job rather than a process ' +
-  'that has since been given the same number — and sending SIGTERM on that basis could stop ' +
+  'that has since been given the same number, and sending SIGTERM on that basis could stop ' +
   `something unrelated. The command may still be running; its marker directory is left at ${dir} ` +
   'so it can be read, and stopped by hand.'
 
@@ -2272,5 +2272,5 @@ export const JOB_REBOOT_ACCEPTED_NOTE =
 /** The error a reboot step carries when the host never came back. */
 export const JOB_REBOOT_TIMEOUT_ERROR = (ms: number): string =>
   `The reboot was issued and the server has not answered in ${Math.round(ms / 1000)}s. It is NOT ` +
-  'recorded as unreachable in the ordinary sense — the disconnect was expected and asked for — ' +
+  'recorded as unreachable in the ordinary sense. The disconnect was expected and asked for' +
   'but it has now been gone long enough that somebody should look at it.'

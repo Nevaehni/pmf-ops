@@ -102,7 +102,7 @@ function sshCloseReason(info: SshCloseInfo): string {
     // A server-side idle timeout is by far the most common HUP, and it is
     // worth naming rather than leaving as a bare signal.
     return info.signal === 'HUP'
-      ? 'closed by server (SIGHUP — often an idle timeout)'
+      ? 'closed by server (SIGHUP. Often an idle timeout)'
       : `signal ${info.signal}`
   }
   if (info.code === 0) return 'shell exited'
@@ -236,16 +236,16 @@ function containerCloseReason(info: SshCloseInfo, ref: string): string {
     case 0:
       return 'shell exited'
     case 125:
-      return `docker could not run the command — the daemon refused it, or ${ref} is no longer running`
+      return `docker could not run the command: the daemon refused it, or ${ref} is no longer running`
     case 126:
       return `${ref} has a shell that could not be executed (permissions, or a broken interpreter)`
     case 127:
-      return `${ref} has neither /bin/bash nor /bin/sh — a distroless or scratch image has no shell to open`
+      return `${ref} has neither /bin/bash nor /bin/sh. A distroless or scratch image has no shell to open`
     case 1:
       // The most common real cause here, and it is a permission story rather
       // than a container story: the account could list containers because the
       // panel escalated, and this exec did not inherit that.
-      return `could not exec into ${ref} — usually the docker socket refusing this account`
+      return `could not exec into ${ref}: usually the docker socket refusing this account`
     default:
       return sshCloseReason(info)
   }

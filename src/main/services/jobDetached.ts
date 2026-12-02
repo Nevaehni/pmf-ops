@@ -449,7 +449,7 @@ export function detachedJobExecutor(deps: DetachedDeps): DetachedExecutor {
          */
         say(
           'detached',
-          `${VAULT_LOCKED}: Paused — this server's credential is in the vault, and the vault ` +
+          `${VAULT_LOCKED}: Paused: this server's credential is in the vault, and the vault ` +
             'is locked, so it cannot be polled. The job is still running on it and polling ' +
             'resumes when the vault is unlocked.'
         )

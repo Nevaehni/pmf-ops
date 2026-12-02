@@ -928,7 +928,7 @@ function loginPathCaveat(name: string): string {
   // would contradict the sentence next to it.
   if (!(name in SYSTEM_CANDIDATES) || process.platform === 'win32') return ''
   return (
-    'OpsMaxx searched the PATH it was started with, which is not your login shell’s — ' +
+    'OpsMaxx searched the PATH it was started with, which is not your login shell’s: ' +
     `a desktop launcher hands the app the session’s PATH, so a ${name} installed by nix, ` +
     `asdf or into a custom prefix answers \`which ${name}\` in a terminal and is not found ` +
     'here. Use “Set the path” to point at it.'
@@ -956,7 +956,7 @@ function frpcInstallAdvice(): string {
   }
   if (process.platform === 'win32') {
     return (
-      `Download frpc.exe from ${FRP_RELEASES} and use “Set the path” to point at it — ` +
+      `Download frpc.exe from ${FRP_RELEASES} and use “Set the path” to point at it` +
       `OpsMaxx does not look for frpc anywhere on Windows by itself. ${av}`
     )
   }
@@ -1114,7 +1114,7 @@ export async function coexistenceAdvisories(): Promise<string[]> {
   if (others.length) {
     out.push(
       `${others.join(', ')} ${others.length > 1 ? 'are' : 'is'} also installed. ` +
-        'Running the same profile in both at once will not work — stop one before starting the other.'
+        'Running the same profile in both at once will not work. Stop one before starting the other.'
     )
   }
   const up = await activeTunnelInterfaces()
@@ -1187,8 +1187,8 @@ async function checkExecutable(candidate: string, allowedRoots: string[]): Promi
     // user with nothing, while on macOS and Linux it is the answer.
     const instead =
       process.platform === 'win32'
-        ? 'Point this at the community `openvpn.exe` — usually ' +
-          'C:\\Program Files\\OpenVPN\\bin\\openvpn.exe — or clear the field to use an ' +
+        ? 'Point this at the community `openvpn.exe`: usually ' +
+          'C:\\Program Files\\OpenVPN\\bin\\openvpn.exe, or clear the field to use an ' +
           'allowlisted system install.'
         : 'Clear the field to use the copy OpsMaxx ships, or point this at a community ' +
           '`openvpn` such as the one `brew install openvpn` installs.'

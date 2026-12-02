@@ -45,7 +45,7 @@ function baseName(p: string): string {
 }
 
 function mtimeLabel(ms: number): string {
-  if (!ms) return '—'
+  if (!ms) return '-'
   const d = new Date(ms)
   return `${d.toLocaleString('en-US', { month: 'short' })} ${String(d.getDate()).padStart(2, '0')} ${d
     .toTimeString()
@@ -1199,7 +1199,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
                     </span>
                   )}
                 </td>
-                <td className="faint">{e.dir ? '—' : bytes(e.size)}</td>
+                <td className="faint">{e.dir ? '-' : bytes(e.size)}</td>
                 <td className="faint">{mtimeLabel(e.mtime)}</td>
                 <td className="mono faint">{e.perms}</td>
               </tr>
@@ -1441,7 +1441,7 @@ function DemoSftp(): React.JSX.Element {
                   {e.name}
                 </span>
               </td>
-              <td className="faint">{e.dir ? '—' : bytes(e.size)}</td>
+              <td className="faint">{e.dir ? '-' : bytes(e.size)}</td>
               <td className="faint">{e.mtime}</td>
               <td className="mono faint">{e.perms}</td>
             </tr>

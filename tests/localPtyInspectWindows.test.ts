@@ -284,7 +284,7 @@ describe('a shell is told what is true of it', () => {
     const { wc, sent } = fakeWebContents()
     await localConnect(wc, { sessionId: 'w', shellId: 'win32-wsl', cols: 80, rows: 24 })
     const text = output(sent, 'w')
-    expect(text).toContain('nothing you run here is captured')
+    expect(text).toContain('Nothing you run here is captured')
     expect(text).not.toContain('routed through OpsMaxx traffic capture')
   })
 

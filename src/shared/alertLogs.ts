@@ -61,11 +61,11 @@ export const ALERT_LOG_REFUSAL_HELP: Record<AlertLogRefusal, string> = {
   'no-unit':
     'This alert is about the host as a whole, not about one service, so there is no unit whose log would be about it. Opening the journal here would show everything that happened on the machine and nothing that explains the alert.',
   'host-down':
-    'The log for this alert is on a machine that is not answering — which is the alert. There is nothing to open until it is back.',
+    'The log for this alert is on a machine that is not answering, which is the alert. There is nothing to open until it is back.',
   'not-on-the-host':
     'This did not fail on the host, so the host’s journal has nothing to say about it. The output is in the record this app already keeps for it.',
   'not-a-unit-log':
-    'The evidence for this is in the kernel ring buffer, which `journalctl -k` reads and which is not a unit. This build’s tailer follows units, files and containers, and none of those is that — so it refuses rather than pointing at a file that may not exist on this distribution.',
+    'The evidence for this is in the kernel ring buffer, which `journalctl -k` reads and which is not a unit. This build’s tailer follows units, files and containers, and none of those is that, so it refuses rather than pointing at a file that may not exist on this distribution.',
   'no-log':
     'Nothing on the host records this. It is a fact this app worked out, not an event a service logged.'
 }

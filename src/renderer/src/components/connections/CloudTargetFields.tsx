@@ -385,7 +385,7 @@ export function CloudTargetFields({
               value: i.id,
               // The state is shown rather than the row being hidden: a stopped
               // machine is one you may well want to save a connection for.
-              label: i.name === i.id ? `${i.id} — ${i.state}` : `${i.name} (${i.id}) — ${i.state}`
+              label: i.name === i.id ? `${i.id}: ${i.state}` : `${i.name} (${i.id}): ${i.state}`
             }))}
             onChange={(v) => set({ instance: v })}
             disabled={!draft.location.trim()}

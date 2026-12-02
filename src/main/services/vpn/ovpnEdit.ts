@@ -115,7 +115,7 @@ export type OvpnEditRefusal =
 
 export const OVPN_EDIT_REFUSAL_HELP: Record<OvpnEditRefusal, string> = {
   'pasted-key':
-    'This edit contains an inline block. Replacing a certificate or a key is an import, not an edit — this screen never shows key material, and taking it back here would make that pointless. Import the new .ovpn instead.',
+    'This edit contains an inline block. Replacing a certificate or a key is an import, not an edit. This screen never shows key material, and taking it back here would make that pointless. Import the new .ovpn instead.',
   'unknown-placeholder':
     'This edit names a block the profile does not have. There is nothing to put back, and leaving the marker in the file would give openvpn a line it cannot read.',
   'duplicate-placeholder':

@@ -107,7 +107,7 @@ function execFailure(r: ExecLike): string | null {
   // MISSING ITS TAIL, and writing that back would delete every job past the
   // cut — silently, because cron reports nothing when a job stops existing.
   if (r.truncated) {
-    return 'this crontab is larger than a single command can return, so OpsMaxx will not edit it — the part it could not read is the part it would delete.'
+    return 'this crontab is larger than a single command can return, so OpsMaxx will not edit it. The part it could not read is the part it would delete.'
   }
   return null
 }
@@ -236,7 +236,7 @@ export async function writeCronEdit(
       ...host,
       ok: false,
       outcome: 'no-answer',
-      detail: `${r.error ?? 'the server could not be reached'}. The change may or may not have been applied — read the crontab again before doing anything else.`
+      detail: `${r.error ?? 'the server could not be reached'}. The change may or may not have been applied. Read the crontab again before doing anything else.`
     }
   }
   const result = parseCronWriteResult(r.stdout ?? '')

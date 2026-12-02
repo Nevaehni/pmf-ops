@@ -169,12 +169,12 @@ describe('how hard you have to press', () => {
     // believes a cordon moved the pods will cordon a node and walk away from a
     // machine that is still serving every request it was serving before.
     const p = target({ podCount: 6 })
-    expect(p.reasons).toContain('the 6 pod(s) already running here keep running — a cordon evicts nothing')
+    expect(p.reasons).toContain('the 6 pod(s) already running here keep running. A cordon evicts nothing')
   })
 
   it('still says it when the pod count was not read', () => {
     const p = target({ podCount: null })
-    expect(p.reasons).toContain('pods already running here keep running — a cordon evicts nothing')
+    expect(p.reasons).toContain('pods already running here keep running. A cordon evicts nothing')
   })
 
   it('warns that a cordon has no expiry', () => {

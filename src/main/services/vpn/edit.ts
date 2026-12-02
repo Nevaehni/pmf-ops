@@ -97,7 +97,7 @@ export async function vpnEditRead(profile: VpnProfile): Promise<VpnEditReadResul
     if (isVaultLockedError(e)) {
       return {
         ok: false,
-        error: 'Unlock the vault before editing a VPN profile — its configuration is stored there.',
+        error: 'Unlock the vault before editing a VPN profile. Its configuration is stored there.',
         errorCode: 'vault-locked'
       }
     }
@@ -181,7 +181,7 @@ export async function vpnEditCommit(
     if (isVaultLockedError(e)) {
       return {
         ok: false,
-        error: 'Unlock the vault before saving this edit — the configuration is stored there.',
+        error: 'Unlock the vault before saving this edit. The configuration is stored there.',
         errorCode: 'vault-locked'
       }
     }

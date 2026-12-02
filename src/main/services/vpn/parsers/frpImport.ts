@@ -308,7 +308,7 @@ function parseLegacyIni(text: string): Map<string, Map<string, string>> {
       continue
     }
     const eq = line.indexOf('=')
-    if (eq === -1) throw new VpnError('config-invalid', `Line ${i + 1}: ${line} — expected \`key = value\`.`)
+    if (eq === -1) throw new VpnError('config-invalid', `Line ${i + 1}: ${line}: expected \`key = value\`.`)
     const key = line.slice(0, eq).trim().toLowerCase()
     let value = line.slice(eq + 1).trim()
     if (value.length > 1 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
@@ -335,7 +335,7 @@ function reject(ctx: Ctx, id: string, directive: string): never {
   const rule = FRP_REJECT_RULES.find((r) => r.id === id)
   if (!rule) throw new VpnError('internal', `no reject rule "${id}"`)
   ctx.stripped.push({ directive, reason: rule.reason, severity: 'rejected' })
-  throw new VpnError('config-rejected', `${directive} — ${rule.reason}`)
+  throw new VpnError('config-rejected', `${directive}: ${rule.reason}`)
 }
 
 export function parseFrpConfig(text: string): VpnImportResultInternal {

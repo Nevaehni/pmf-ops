@@ -264,7 +264,7 @@ describe('a request OpsMaxx declined to ask', () => {
       expect(auditOutcome(denied).label).toBe('Denied')
       expect(refused).toMatchObject({ approval: 'not-asked', result: 'denied' })
       const outcome = auditOutcome(refused)
-      expect(outcome.label).toBe('Denied — not asked')
+      expect(outcome.label).toBe('Denied, not asked')
       expect(outcome.detail).not.toMatch(/You refused/)
       expect(outcome.detail).toMatch(/did not ask/)
     } finally {

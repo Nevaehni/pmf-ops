@@ -150,7 +150,7 @@ export function StatusBar(): React.JSX.Element {
               // ternary label every disk alert "Memory", and a hard-coded `%`
               // showed a load average of 3.2 per core as "3%" — a wrong number
               // rather than an ugly one.
-              .map((a) => `${a.serverName}: ${LABEL[a.kind]}${chipValue(a)}${a.detail ? ` — ${a.detail}` : ''}`)
+              .map((a) => `${a.serverName}: ${LABEL[a.kind]}${chipValue(a)}${a.detail ? ` · ${a.detail}` : ''}`)
               .join('\n')
           })}
           // The inbox, not merely the page it is on. The chip is the pointer to

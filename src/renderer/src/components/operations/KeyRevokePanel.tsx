@@ -475,7 +475,7 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
                         <b>
                           {b.serverName} · {b.user}
                         </b>{' '}
-                        — {b.reason}
+                         · {b.reason}
                       </li>
                     ))}
                     {pending.preview.refusals.map((r, i) => (
@@ -483,7 +483,7 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
                         <b>
                           {r.serverName} · {r.user}
                         </b>{' '}
-                        — {r.reason}
+                         · {r.reason}
                       </li>
                     ))}
                   </ul>

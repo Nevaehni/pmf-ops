@@ -198,12 +198,12 @@ export type LvGrowRefusal =
 
 export const LV_GROW_REFUSAL_HELP: Record<LvGrowRefusal, string> = {
   'no-lvm':
-    'This host reports no LVM volume groups, so there is nothing to extend. A plain partition cannot be grown this way — it has to be repartitioned first, which is not something this does.',
+    'This host reports no LVM volume groups, so there is nothing to extend. A plain partition cannot be grown this way. It has to be repartitioned first, which is not something this does.',
   'unknown-volume': 'That logical volume is not in this host’s own list of volumes.',
   'not-a-grow':
-    'This only grows. XFS CANNOT BE SHRUNK AT ALL — measured: `fsadm: Xfs filesystem shrinking is unsupported`. ext4 can be shrunk only while unmounted, and the tool asks INTERACTIVELY whether to unmount the live filesystem to do it. Answering that automatically is the one thing an unattended job must never do, so there is no shrink path here at all.',
+    'This only grows. XFS CANNOT BE SHRUNK AT ALL. Measured: `fsadm: Xfs filesystem shrinking is unsupported`. ext4 can be shrunk only while unmounted, and the tool asks INTERACTIVELY whether to unmount the live filesystem to do it. Answering that automatically is the one thing an unattended job must never do, so there is no shrink path here at all.',
   'insufficient-space':
-    'The volume group does not have that much free space. Measured, `lvextend` reports this as `Insufficient free space: N extents needed, but only M available` and exits 5 — the same exit code it uses for a refused shrink — so this is checked before anything runs rather than discovered afterwards.',
+    'The volume group does not have that much free space. Measured, `lvextend` reports this as `Insufficient free space: N extents needed, but only M available` and exits 5, the same exit code it uses for a refused shrink, so this is checked before anything runs rather than discovered afterwards.',
   'unknown-filesystem':
     'This build only grows ext2/3/4 and xfs, because those are the ones it has grown. Anything else would be running an unverified resize on somebody’s data.',
   unreadable:
@@ -267,7 +267,7 @@ export function planLvGrow(
     `${volume.vg} has ${group.freeBytes} bytes free and this takes ${addBytes} of them.`,
     volume.mountpoint !== null
       ? `${volume.name} is mounted at ${volume.mountpoint} and stays mounted: the resize is online.`
-      : `${volume.name} is not mounted. It is still grown — fsadm mounts it briefly to resize the filesystem, which was measured rather than assumed.`
+      : `${volume.name} is not mounted. It is still grown: fsadm mounts it briefly to resize the filesystem, which was measured rather than assumed.`
   ]
 
   return {

@@ -300,7 +300,7 @@ export function wsSend(id: string, data: string | ArrayBuffer, ownerId?: number)
   if (session.socket.bufferedAmount > HIGH_WATER_BYTES) {
     return {
       ok: false,
-      error: 'The connection is not keeping up — that frame was not sent.',
+      error: 'The connection is not keeping up. That frame was not sent.',
       reason: 'backpressure'
     }
   }

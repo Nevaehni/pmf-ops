@@ -109,7 +109,7 @@ export function resolveAgentSocket(raw: string | undefined, ctx: AgentEnv): Agen
       // of an agent-facing `execute_command`. Reporting what the user wrote is
       // what they need to fix it; reporting what it expanded to is a disclosure
       // of process environment that nobody asked for.
-      reason: `The agent location "${trimmed}" expanded to nothing — the variable it names is not set.`
+      reason: `The agent location "${trimmed}" expanded to nothing. The variable it names is not set.`
     }
   }
 

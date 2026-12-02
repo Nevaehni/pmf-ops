@@ -204,7 +204,7 @@ describe('the recovery phrase', () => {
     const words = PHRASE.split(' ')
     const asked = useAddyUi.getState().checkWords
     expect(asked).toHaveLength(3)
-    const done = screen.getByRole('button', { name: /Done — I have them/ }) as HTMLButtonElement
+    const done = screen.getByRole('button', { name: /Done, I have them/ }) as HTMLButtonElement
     // The list is hidden while they type.
     expect(screen.queryByText('twelve')).toBeNull()
     for (const i of asked) {
@@ -332,7 +332,7 @@ describe('the panel', () => {
 
   it('names the collection a sync failure was about, and keeps the code out of the sentence', async () => {
     expect(syncErrorText('knownHosts: the relay refused (500)')).toBe(
-      'could not carry your trusted SSH host keys — the relay refused (500)'
+      'could not carry your trusted SSH host keys: the relay refused (500)'
     )
     expect(syncErrorText('something else entirely')).toBe('something else entirely')
     const status: AddyStatus = {

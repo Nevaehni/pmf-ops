@@ -101,6 +101,6 @@ export function describeRevision(r: RolloutRevision): string {
   const what = r.images.length > 0 ? r.images.join(', ') : 'image not read'
   if (r.changeCause === '') return what
   return r.causeRepeated
-    ? `${what} — labelled “${r.changeCause}”, which an earlier revision also carries, so it was probably left over from that one`
-    : `${what} — “${r.changeCause}”`
+    ? `${what}: labelled “${r.changeCause}”, which an earlier revision also carries, so it was probably left over from that one`
+    : `${what}: “${r.changeCause}”`
 }

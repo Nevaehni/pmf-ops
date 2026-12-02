@@ -159,7 +159,7 @@ export function readCommitment(
     because:
       unbounded.length === 0
         ? head
-        : `${head} ${unbounded.length} workload(s) set no request at all, so their usage is not in that figure — the scheduler places them blind and the kubelet evicts them first.`
+        : `${head} ${unbounded.length} workload(s) set no request at all, so their usage is not in that figure. The scheduler places them blind and the kubelet evicts them first.`
   }
 }
 
@@ -267,6 +267,6 @@ export function pvcVerdict(
   }
   return {
     level: 'alarm',
-    because: `${pvc.namespace}/${pvc.name} is Pending on ${sc.name}, which binds immediately — so the provisioner (${sc.provisioner}) should have given it a volume and has not.`
+    because: `${pvc.namespace}/${pvc.name} is Pending on ${sc.name}, which binds immediately, so the provisioner (${sc.provisioner}) should have given it a volume and has not.`
   }
 }

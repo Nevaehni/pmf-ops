@@ -57,7 +57,7 @@ describe('AuthEditor', () => {
   it('a literal bearer token says it is not saved, with Move to vault', () => {
     const onMove = vi.fn()
     renderAuth({ type: 'bearer', token: 'eyJhbGciOi' }, { onMoveToVault: onMove })
-    expect(screen.getByText(/Not saved — kept for this session only/)).toBeTruthy()
+    expect(screen.getByText(/Not saved: kept for this session only/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Move to vault…' }))
     expect(onMove).toHaveBeenCalledWith('token', 'eyJhbGciOi')
   })
@@ -141,7 +141,7 @@ describe('HeadersEditor', () => {
         onMoveToVault={onMove}
       />
     )
-    expect(screen.getByRole('img', { name: /Not saved — kept for this session only/ })).toBeTruthy()
+    expect(screen.getByRole('img', { name: /Not saved: kept for this session only/ })).toBeTruthy()
     expect(screen.getByRole('img', { name: /Looks like a credential/ })).toBeTruthy()
     expect(screen.getAllByRole('img', { name: /credential|Not saved/ })).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: /^Actions for X-Api-Key/ }))

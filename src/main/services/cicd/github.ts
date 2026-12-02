@@ -873,7 +873,7 @@ export async function triggerGithub(
       ...(str(matched?.html_url) ? { webUrl: str(matched?.html_url) } : {}),
       note: correlation
         ? `Started run ${id}.`
-        : `Started run ${id} — matched by time and branch, so it could be another dispatch if two landed together.`
+        : `Started run ${id}: matched by time and branch, so it could be another dispatch if two landed together.`
     }
   }
   return {

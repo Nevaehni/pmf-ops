@@ -169,7 +169,7 @@ describe('a request nobody was asked about', () => {
     const o = auditOutcome(
       e({ approval: 'not-asked', result: 'denied', error: 'OpsMaxx did not ask: the same action was denied moments ago' })
     )
-    expect(o.label).toBe('Denied — not asked')
+    expect(o.label).toBe('Denied, not asked')
     expect(o.decidedBy).not.toBe('you')
     expect(o.detail).toContain('did not ask')
     expect(o.detail).not.toMatch(/You refused/)
@@ -179,7 +179,7 @@ describe('a request nobody was asked about', () => {
 describe('a request whose agent disconnected', () => {
   it('is neither a denial by you nor a timeout', () => {
     const o = auditOutcome(e({ approval: 'disconnected', result: 'denied' }))
-    expect(o.label).toBe('Cancelled — agent disconnected')
+    expect(o.label).toBe('Cancelled, agent disconnected')
     expect(o.decidedBy).toBeNull()
     expect(o.detail).not.toMatch(/You refused|timeout|clock/)
   })

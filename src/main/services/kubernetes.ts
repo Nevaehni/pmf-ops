@@ -285,7 +285,7 @@ export class KubernetesReader {
           // than a failed one: the command may well have reached the host and
           // run. Saying "it did not restart" would be a guess, and the wrong
           // guess makes someone click again.
-          detail: `${r.error ?? 'could not reach the server'} — the restart may or may not have been sent; re-read the workload before retrying`
+          detail: `${r.error ?? 'could not reach the server'}: the restart may or may not have been sent; re-read the workload before retrying`
         }
       }
       return parseK8sRolloutResult(merge(r), r.code ?? null)
@@ -341,7 +341,7 @@ export class KubernetesReader {
       const r = await this.deps.exec(cfg, cmd, 20_000)
       if (!r.ok) {
         return fail(
-          `${r.error ?? 'could not reach the server'} — the ${action} may or may not have been applied; re-read the node before retrying`
+          `${r.error ?? 'could not reach the server'}: the ${action} may or may not have been applied; re-read the node before retrying`
         )
       }
       return parseK8sCordonResult(action, target.node, merge(r), r.code ?? null)
@@ -424,7 +424,7 @@ export class KubernetesReader {
       const plan = planK8sDrain(assessment)
       if (plan.refusals.length > 0) {
         return fail(
-          `refusing to drain ${node}: ${plan.refusals.join(' — ')}`,
+          `refusing to drain ${node}: ${plan.refusals.join(' · ')}`,
           plan
         )
       }
@@ -435,7 +435,7 @@ export class KubernetesReader {
       const r = await this.deps.exec(cfg, buildK8sDrainCommand(node, context), 150_000)
       if (!r.ok) {
         return fail(
-          `${r.error ?? 'could not reach the server'} — the drain was sent and its outcome is unknown; the node has been cordoned and some pods may already have moved. Re-read the node before retrying.`,
+          `${r.error ?? 'could not reach the server'}: the drain was sent and its outcome is unknown; the node has been cordoned and some pods may already have moved. Re-read the node before retrying.`,
           plan
         )
       }
@@ -547,7 +547,7 @@ export class KubernetesReader {
           // leaves the exec in an UNKNOWN state: it may well have reached the
           // host and run, and telling somebody it did not is how a command that
           // is not idempotent gets run twice.
-          detail: `${r.error ?? 'could not reach the server'} — the command may or may not have run inside the container`
+          detail: `${r.error ?? 'could not reach the server'}: the command may or may not have run inside the container`
         }
       }
       return parseK8sExecResult(merge(r), r.code ?? null)

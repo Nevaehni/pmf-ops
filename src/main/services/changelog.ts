@@ -244,7 +244,7 @@ function fromApprovals(rows: JobApprovalEntry[]): ChangeLogEntry[] {
       ts,
       actor: 'human',
       kind: 'approval',
-      summary: `${SURFACE_LABEL[r.surface] ?? 'Approval'} ${field(r.event) || 'recorded'} — ${field(r.title) || 'untitled'}`,
+      summary: `${SURFACE_LABEL[r.surface] ?? 'Approval'} ${field(r.event) || 'recorded'}: ${field(r.title) || 'untitled'}`,
       detail,
       hostId: null,
       hosts

@@ -271,7 +271,7 @@ describe('the proxy refuses to be an open relay', () => {
     expect(body.error).toBe('no-rule')
     expect(body.message).toBe(
       'No rule covers that destination, so nothing was sent. This proxy never forwards a request ' +
-        'it has no rule for — not without the credential, not at all.'
+        'it has no rule for, not without the credential, not at all.'
     )
     // Not "forwarded without a credential". Not contacted.
     expect(uncovered.hits).toEqual([])
@@ -512,7 +512,7 @@ describe('a locked vault parks rather than forwarding bare', () => {
     expect(body.error).toBe('vault-locked')
     expect(body.message).toBe(
       'The vault is locked, so the credential for that rule could not be read. The request was ' +
-        'parked, not sent — an unauthenticated request would have failed at the far end and looked ' +
+        'parked, not sent: an unauthenticated request would have failed at the far end and looked ' +
         'like a permissions problem there.'
     )
     // The thing that would have been worst: a request going out unauthenticated.
@@ -730,7 +730,7 @@ describe('saving a rule', () => {
     expect(res.ok).toBe(false)
     if (res.ok) return
     expect(res.error).toBe(
-      '"First" already covers https://api.example.com. One origin, one rule — two would be an ' +
+      '"First" already covers https://api.example.com. One origin, one rule. Two would be an ' +
         'ambiguity about which credential leaves this machine.'
     )
   })

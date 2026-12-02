@@ -2770,7 +2770,7 @@ export function planAccessChange(req: AccessChangeRequest): AccessChangePlan {
       if (!t.access.sessionKeysCertain && t.access.collectedAs === t.user) {
         block(
           'session-key-unknown',
-          `${t.serverName} did not name every key this session authenticated with — either sshd's ExposeAuthInfo is off, or what it said could not be turned into a fingerprint exactly — and this would edit the keys of the very account OpsMaxx connects as. Without that fact nothing can prove the key being removed is not the one holding this connection open.`
+          `${t.serverName} did not name every key this session authenticated with. Either sshd's ExposeAuthInfo is off, or what it said could not be turned into a fingerprint exactly, and this would edit the keys of the very account OpsMaxx connects as. Without that fact nothing can prove the key being removed is not the one holding this connection open.`
         )
         continue
       }
@@ -2779,7 +2779,7 @@ export function planAccessChange(req: AccessChangeRequest): AccessChangePlan {
       if (matches.length === 0) {
         block(
           'not-present',
-          `that key is not on ${t.user}@${t.serverName}. It is left out rather than counted as removed — a revocation report that includes servers nothing happened on is not a revocation report.`
+          `that key is not on ${t.user}@${t.serverName}. It is left out rather than counted as removed. A revocation report that includes servers nothing happened on is not a revocation report.`
         )
         continue
       }
@@ -3560,7 +3560,7 @@ export function judgeAccessVerification(o: {
     return {
       commit: false,
       outcome: 'reverted-verification-failed',
-      reason: `the check ran over a pooled connection — the same already-authenticated transport that wrote the file — so it proves only that the writer can still write.`
+      reason: `the check ran over a pooled connection, the same already-authenticated transport that wrote the file, so it proves only that the writer can still write.`
     }
   }
 
@@ -3620,7 +3620,7 @@ export function describeAccessOutcome(o: {
       // operator reading this may be the one who has just been locked out.
       return `Reverted on ${o.serverName}: the check failed. ${o.reason} The server's rollback was armed and confirmed running before anything was replaced, and was left armed, so ${o.user}'s previous authorized_keys should be back within ${o.rollbackSeconds}s of the change. It is restored from ${o.backupPath}; if you can still reach the server, that is where to look.`
     case 'reverted-unconfirmed':
-      return `Reverted on ${o.serverName}: nothing confirmed it in time. ${o.reason} That is the dead-man's switch doing its job rather than the change failing — ${o.user}'s previous authorized_keys is back, the server is exactly as it was, and it can be staged again.`
+      return `Reverted on ${o.serverName}: nothing confirmed it in time. ${o.reason} That is the dead-man's switch doing its job rather than the change failing: ${o.user}'s previous authorized_keys is back, the server is exactly as it was, and it can be staged again.`
   }
 }
 

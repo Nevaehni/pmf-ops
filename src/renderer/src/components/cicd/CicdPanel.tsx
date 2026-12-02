@@ -309,7 +309,7 @@ export function CicdPanel({
       // modal now says so on the button rather than swallowing it.
       const vaultEntryId = await withVaultUnlock(
         t('cicd.panel.unlockToStore', { name: connection.name }),
-        () => bridge!.createSecret(`CI/CD — ${connection.name}`, token)
+        () => bridge!.createSecret(`CI/CD: ${connection.name}`, token)
       )
       record = { ...connection, vaultEntryId }
     }
@@ -750,7 +750,7 @@ function RunRow({ row, onOpen }: { row: CicdRow; onOpen: () => void }): React.JS
       )}
       <span className="faint cicd-row-age">
         {row.run.startedAt === undefined
-          ? '—'
+          ? '-'
           : t('cicd.common.ago', { duration: duration(row.run.startedAt) })}
       </span>
       {row.stale && <span className="state-unknown">{t('cicd.activity.notReread')}</span>}

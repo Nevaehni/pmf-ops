@@ -262,7 +262,7 @@ describe('a summary of "nothing" does not print the nothing N times', () => {
     // And the clause that stops an empty window reading as a quiet week is in
     // the first line rather than the third.
     expect(empty.querySelector('.panel-empty-title')!.textContent).toContain(
-      'read the coverage above'
+      'Read the coverage above'
     )
   })
 

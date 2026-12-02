@@ -1404,7 +1404,7 @@ export class JobRunner {
             onOutput: (stream, text) => this.pushOutput(req.jobId, serverId, out, stream, text, secrets, owns)
           }),
           timeoutMs + (this.deps.stallGraceMs ?? JOB_STALL_GRACE_MS),
-          `${serverName} never answered — giving up so the rest of the job can finish`
+          `${serverName} never answered: giving up so the rest of the job can finish`
         )
         result = r
         // An executor that returns the whole output instead of streaming it —

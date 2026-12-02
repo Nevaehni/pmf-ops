@@ -275,14 +275,14 @@ export function inspectNotice(kind: LocalShellKind): string {
   if (kind === 'wsl') {
     return notice(
       'Traffic capture is on, but WSL does not inherit this environment and 127.0.0.1 inside ' +
-        'the distribution is not this machine — nothing you run here is captured.'
+        'the distribution is not this machine. Nothing you run here is captured.'
     )
   }
   const routed = 'This terminal is routed through OpsMaxx traffic capture.'
   if (kind === 'powershell') {
     return notice(
       `${routed} Windows PowerShell's curl and wget are aliases for Invoke-WebRequest, which ` +
-        'ignores HTTP_PROXY — run curl.exe instead, or the request will not appear in Traffic.'
+        'ignores HTTP_PROXY, run curl.exe instead, or the request will not appear in Traffic.'
     )
   }
   return notice(routed)

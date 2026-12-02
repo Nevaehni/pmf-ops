@@ -420,7 +420,7 @@ export function JobsPanel({ servers, jump }: Props): React.JSX.Element {
     )
     const spec = {
       kind: 'command' as const,
-      title: `Roll back — ${j.title}`,
+      title: `Roll back: ${j.title}`,
       steps: j.spec.rollback
     }
     setPhrase('')

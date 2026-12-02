@@ -212,7 +212,7 @@ export function rotationHeadline(r: RotationReport): string {
     parts.push(
       r.journal.maxBytes !== null
         ? `the journal is at ${Math.round(r.journalPct ?? 0)}% of the ceiling journald reported`
-        : 'the journal size was read but journald has not announced its ceiling here, so how close it is cannot be said — it is not unlimited, it is unread'
+        : 'the journal size was read but journald has not announced its ceiling here, so how close it is cannot be said. It is not unlimited, it is unread'
     )
   }
   return `${parts.join('. ')}.`

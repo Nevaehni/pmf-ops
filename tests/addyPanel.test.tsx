@@ -178,7 +178,7 @@ describe('what the panel says on a build with no sync', () => {
     const { container } = render(<AddyPanel />)
     const values = [...container.querySelectorAll('.kpi-value')].map((e) => e.textContent)
     expect(values).not.toContain('0')
-    expect(values.filter((v) => v === '—').length).toBeGreaterThanOrEqual(2)
+    expect(values.filter((v) => v === '-').length).toBeGreaterThanOrEqual(2)
   })
 
   it('names the question each tile cannot answer', () => {

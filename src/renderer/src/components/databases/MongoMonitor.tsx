@@ -95,16 +95,16 @@ function refusal(error: string, command: string): { note: string; detail: string
 /** A per-second figure. Never "0.0" for a rate that was not measured — that is
  *  what the em dash is for. */
 function perSec(v: number | null | undefined): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return '—'
+  if (v === null || v === undefined || !Number.isFinite(v)) return '-'
   return v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1)
 }
 
 function gauge(v: number | null | undefined): string {
-  return v === null || v === undefined ? '—' : Math.round(v).toLocaleString('en-US')
+  return v === null || v === undefined ? '-' : Math.round(v).toLocaleString('en-US')
 }
 
 function bytesPerSec(v: number | null | undefined): string {
-  return v === null || v === undefined ? '—' : `${formatBytes(v)}/s`
+  return v === null || v === undefined ? '-' : `${formatBytes(v)}/s`
 }
 
 /** One labelled panel. `note` replaces the body when the server refused. */
@@ -427,7 +427,7 @@ export function MongoMonitor({
               label={t('databases.monitor.connections')}
               value={
                 now?.connectionsCurrent === null || now?.connectionsCurrent === undefined
-                  ? '—'
+                  ? '-'
                   : `${gauge(now.connectionsCurrent)}${now.connectionsAvailable !== null ? ` / ${gauge(now.connectionsCurrent + now.connectionsAvailable)}` : ''}`
               }
               history={gaugeSeries((s) => s.connectionsCurrent)}
@@ -441,8 +441,8 @@ export function MongoMonitor({
           detail={statusError ? refusal(statusError, 'serverStatus').detail : null}
         >
           <div className="db-mon-stats">
-            <Stat label={t('databases.monitor.resident')} value={now?.memResidentBytes === null || now?.memResidentBytes === undefined ? '—' : formatBytes(now.memResidentBytes)} history={gaugeSeries((s) => s.memResidentBytes)} />
-            <Stat label={t('databases.monitor.virtual')} value={now?.memVirtualBytes === null || now?.memVirtualBytes === undefined ? '—' : formatBytes(now.memVirtualBytes)} history={gaugeSeries((s) => s.memVirtualBytes)} />
+            <Stat label={t('databases.monitor.resident')} value={now?.memResidentBytes === null || now?.memResidentBytes === undefined ? '-' : formatBytes(now.memResidentBytes)} history={gaugeSeries((s) => s.memResidentBytes)} />
+            <Stat label={t('databases.monitor.virtual')} value={now?.memVirtualBytes === null || now?.memVirtualBytes === undefined ? '-' : formatBytes(now.memVirtualBytes)} history={gaugeSeries((s) => s.memVirtualBytes)} />
           </div>
         </Panel>
 
@@ -469,7 +469,7 @@ export function MongoMonitor({
                     <td className="mono">{perSec(r.opsPerSec)}</td>
                     <td className="mono">{perSec(r.readsPerSec)}</td>
                     <td className="mono">{perSec(r.writesPerSec)}</td>
-                    <td className="mono">{r.meanMs === null ? '—' : `${r.meanMs.toFixed(2)} ms`}</td>
+                    <td className="mono">{r.meanMs === null ? '-' : `${r.meanMs.toFixed(2)} ms`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -503,11 +503,11 @@ export function MongoMonitor({
                 <tbody>
                   {clientOps.slice(0, 8).map((o, i) => (
                     <tr key={`${String(o.opid)}-${i}`}>
-                      <td className="mono">{o.op ?? '—'}</td>
-                      <td className="mono">{o.ns ?? '—'}</td>
+                      <td className="mono">{o.op ?? '-'}</td>
+                      <td className="mono">{o.ns ?? '-'}</td>
                       <td className="mono">{formatSeconds(o.secondsRunning)}</td>
-                      <td className="mono">{o.planSummary ?? '—'}</td>
-                      <td className="mono">{o.waitingForLock === null ? '—' : o.waitingForLock ? t('databases.monitor.lockWaiting') : t('databases.monitor.lockNo')}</td>
+                      <td className="mono">{o.planSummary ?? '-'}</td>
+                      <td className="mono">{o.waitingForLock === null ? '-' : o.waitingForLock ? t('databases.monitor.lockWaiting') : t('databases.monitor.lockNo')}</td>
                     </tr>
                   ))}
                 </tbody>

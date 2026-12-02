@@ -226,7 +226,7 @@ export async function biometricUnlock(reason = 'unlock your OpsMaxx vault'): Pro
       return {
         ok: false,
         error:
-          'The saved biometric key no longer opens this vault — the master password was changed, ' +
+          'The saved biometric key no longer opens this vault: the master password was changed, ' +
           'or the vault file was replaced. Biometric unlock has been switched off: unlock with ' +
           'your master password and turn it back on.'
       }

@@ -290,7 +290,7 @@ export function isPassthroughHost(list: readonly string[], host: string): boolea
 export function describeFlow(flow: InspectFlow): string {
   const { method, host, path, query } = flow.request
   const suffix = query ? `${path}?${query}` : path
-  if (flow.state === 'pending') return `${method} ${host}${suffix} — in flight`
-  if (flow.state === 'failed') return `${method} ${host}${suffix} — failed`
+  if (flow.state === 'pending') return `${method} ${host}${suffix}: in flight`
+  if (flow.state === 'failed') return `${method} ${host}${suffix}: failed`
   return `${flow.status ?? ''} ${method} ${host}${suffix}`.trim()
 }

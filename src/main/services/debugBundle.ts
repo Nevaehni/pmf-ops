@@ -48,9 +48,9 @@ export function buildDebugBundle(probes: DiagnosticsProbes): DebugBundle {
     'OpsMaxx bug report',
     `generated: ${new Date().toISOString()}`,
     status.startedAt === null
-      ? 'debug trace: none — debug mode was not on for this report'
+      ? 'debug trace: none: debug mode was not on for this report'
       : `debug trace: from ${status.startedAt}, ${trace.length} events`,
-    ...(status.truncated ? ['                cut at the 8 MB cap — earliest events kept'] : []),
+    ...(status.truncated ? ['                cut at the 8 MB cap. Earliest events kept'] : []),
     ...(status.dropped > 0 ? [`                ${status.dropped} lines could not be written`] : []),
     ''
   ]

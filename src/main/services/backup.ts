@@ -898,7 +898,7 @@ export async function verifyBundle(bytes: Buffer, password: string): Promise<Bac
       bytes: 0,
       error: message.includes('OpsMaxx backup')
         ? message
-        : `The bundle at the destination did not decrypt — ${message}`
+        : `The bundle at the destination did not decrypt: ${message}`
     }
   }
 }

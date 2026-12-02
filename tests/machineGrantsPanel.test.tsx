@@ -138,7 +138,7 @@ describe('revoking', () => {
   it('states what stops working before the button is pressed', async () => {
     stubBridge(bridge([BACKUP]))
     render(<MachineGrants />)
-    const said = await screen.findByText(/the next scheduled run of “wasabi-nightly” stops/)
+    const said = await screen.findByText(/scheduled runs of “wasabi-nightly” stop/)
     expect(said).toBeTruthy()
     // And it is not merely somewhere on the page: it is in the same row as the
     // button, above it in the DOM.

@@ -277,7 +277,7 @@ describe('the MongoDB collector', () => {
     const op = byId(answers, 'currentop')
     expect(op.status).toBe('partial')
     expect(op.verdict.level).toBe('unknown')
-    expect(op.verdict.because).toMatch(/never treat it as the whole server/)
+    expect(op.verdict.because).toMatch(/never treat it as the whole server/i)
   })
 
   it('keeps the sizes answer when $indexStats is refused on the same collection', async () => {

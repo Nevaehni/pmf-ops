@@ -274,7 +274,7 @@ export function joinDnfSecurity(
     note:
       advisories === null || advisories === updates.length
         ? `${updates.length} package(s) will change.`
-        : `${updates.length} package(s) will change, covered by ${advisories} advisor${advisories === 1 ? 'y' : 'ies'} — one advisory can name several packages, and several can name one, so the two numbers are not the same measurement.`
+        : `${updates.length} package(s) will change, covered by ${advisories} advisor${advisories === 1 ? 'y' : 'ies'}: one advisory can name several packages, and several can name one, so the two numbers are not the same measurement.`
   }
 }
 
@@ -294,7 +294,7 @@ export function aptSecurityListing(
     advisories: null,
     note:
       updates.length === 0
-        ? `No ${what} in the package lists as they stand. apt gives no way to tell that from a server whose lists were never downloaded — both print nothing — so check the cache age beside this before treating it as an all-clear.`
+        ? `No ${what} in the package lists as they stand. apt gives no way to tell that from a server whose lists were never downloaded, both print nothing, so check the cache age beside this before treating it as an all-clear.`
         : `${updates.length} package(s) will change, from the package lists as they stand.`
   }
 }
@@ -363,7 +363,7 @@ export function parseSecurityListOutput(output: string, scope: UpdateScope = 'se
   if (cacheProblem !== null) {
     return {
       ok: false,
-      detail: `${checkText.split('\n').find((l) => NO_CACHE_RE.test(l))?.trim() ?? cacheProblem[0]} — the package manager answered from a cache it does not have, and its exit code for that is the same one it uses for "nothing pending".`
+      detail: `${checkText.split('\n').find((l) => NO_CACHE_RE.test(l))?.trim() ?? cacheProblem[0]}: the package manager answered from a cache it does not have, and its exit code for that is the same one it uses for "nothing pending".`
     }
   }
   if (manager === 'apt') {

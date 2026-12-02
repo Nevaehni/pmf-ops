@@ -1779,7 +1779,7 @@ export function planComposeRevert(
     return {
       ok: false,
       refusal: 'same-image',
-      reason: `\`${service}\` is already on \`${was.image}\` — the last edit to this file did not change it.`
+      reason: `\`${service}\` is already on \`${was.image}\`: the last edit to this file did not change it.`
     }
   }
   // Validated as an image reference on the way OUT of the backup as well as on

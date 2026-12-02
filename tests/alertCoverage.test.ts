@@ -22,9 +22,9 @@ describe('what the threshold row may claim', () => {
   it('says plainly that it is on but not running, and points at the reason', () => {
     // Paired with the negative above, so this cannot pass by the text vanishing.
     const text = alertCoverageText(false, true)
-    expect(text).toMatch(/switched on but not running/i)
-    expect(text).toMatch(/see the reason below/i)
-    expect(text).toMatch(/only sampled while its monitor is on screen/i)
+    expect(text).toMatch(/on but not running/i)
+    expect(text).toMatch(/reason below/i)
+    expect(text).toMatch(/only checked while its monitor is open/i)
   })
 
   it('treats unknown status as not running', () => {
@@ -35,7 +35,7 @@ describe('what the threshold row may claim', () => {
 
   it('explains foreground-only sampling when background checking is off', () => {
     expect(alertCoverage(false, false)).toBe('foreground-only')
-    expect(alertCoverageText(false, false)).toMatch(/only fire while you are already looking/i)
+    expect(alertCoverageText(false, false)).toMatch(/only fire while you are looking/i)
   })
 
   it('never says "wherever you are" unless the sampler is running', () => {

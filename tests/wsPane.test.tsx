@@ -170,7 +170,7 @@ describe('connect and disconnect', () => {
     render(<WsRequestPane tabId={id} />)
     act(() => useWsSessions.getState().fail(id, { errorClass: 'prod-declined', message: 'Not connected.' }))
     expect(useWsSessions.getState().sessions[id].state).toBe('idle')
-    const status = screen.getAllByText('Not connected — production confirm declined')[0]
+    const status = screen.getAllByText('Not connected, production confirm declined')[0]
     expect(status.className).not.toContain('is-failure')
     expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull()
     expect(rows().some((r) => r.className.includes('is-error'))).toBe(false)

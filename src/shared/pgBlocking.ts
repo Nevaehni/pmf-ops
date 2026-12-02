@@ -225,7 +225,7 @@ export function assessPgSlots(
     return {
       level: 'unknown',
       because:
-        'This server reports no replication slots. That is what a server with no replication looks like, and also what one whose slots have been dropped looks like — they are the same answer.'
+        'This server reports no replication slots. That is what a server with no replication looks like, and also what one whose slots have been dropped looks like. They are the same answer.'
     }
   }
   const inactive = slots.filter((s) => !s.active)

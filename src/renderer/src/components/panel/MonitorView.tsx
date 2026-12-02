@@ -167,13 +167,13 @@ export function MonitorView({
         [t('panel.monitor.info.hostname'), server.name.toLowerCase().replace(/\s+/g, '-')],
         [t('panel.monitor.info.os'), server.os],
         [t('panel.monitor.info.kernel'), '6.5.0-generic'],
-        [t('panel.monitor.info.uptime'), '—'],
+        [t('panel.monitor.info.uptime'), '-'],
         [t('panel.monitor.info.cores'), t('panel.monitor.vcpu', { count: 8 })],
         [t('panel.monitor.info.memory'), '16 GB'],
         [t('panel.monitor.info.disk'), '320 GB SSD'],
         [t('panel.monitor.info.publicIp'), server.host],
-        [t('panel.monitor.info.privateIp'), '—'],
-        [t('panel.monitor.info.latency'), '—']
+        [t('panel.monitor.info.privateIp'), '-'],
+        [t('panel.monitor.info.latency'), '-']
       ]
 
   const Metric = ({

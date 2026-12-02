@@ -1166,7 +1166,7 @@ export function AddServerModal(): React.JSX.Element {
             {usableEntries.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
-                {e.sub ? ` — ${e.sub}` : ''}
+                {e.sub ? ` · ${e.sub}` : ''}
               </option>
             ))}
           </select>

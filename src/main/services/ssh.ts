@@ -1978,7 +1978,7 @@ export async function sshExec(
     return {
       ...second,
       error:
-        `${second.error} — the server refused to open another session channel, twice, the second ` +
+        `${second.error}: the server refused to open another session channel, twice, the second ` +
         'time on a brand new connection. That usually means its MaxSessions limit is reached: ' +
         'other sessions on this host have to end, or sshd needs a higher MaxSessions.'
     }

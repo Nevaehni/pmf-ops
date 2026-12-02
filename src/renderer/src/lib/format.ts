@@ -23,7 +23,7 @@ export function rate(n: number): string {
 }
 
 export function duration(fromMs: number | null): string {
-  if (!fromMs) return '—'
+  if (!fromMs) return '-'
   const s = Math.floor((Date.now() - fromMs) / 1000)
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)

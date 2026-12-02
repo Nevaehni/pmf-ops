@@ -156,7 +156,7 @@ describe('planning against a server', () => {
       { op: 'add', schedule: '@daily', command: '/x' }
     )
     expect(r.ok).toBe(false)
-    expect(r.reason).toContain('the part it could not read is the part it would delete')
+    expect(r.reason).toContain('The part it could not read is the part it would delete')
   })
 
   it('reports a server it could not reach rather than planning against nothing', async () => {

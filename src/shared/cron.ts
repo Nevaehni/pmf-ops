@@ -1651,7 +1651,7 @@ export function buildCronWriteCommand(o: CronWriteRequest): string {
     // by whether the plan expected an empty file — and if it did not, the
     // comparison below refuses anyway.
     '[ "$SP_RC" = 0 ] || [ ! -s "$SP_E" ] || { rm -f "$SP_E" "$SP_B"; sp_say "this account’s crontab could not be read back to be backed up"; sp_end backup-failed - 3; }',
-    'cmp -s "$SP_B" "$SP_E" || { rm -f "$SP_E" "$SP_B"; sp_say "the crontab on this server is not the one this change was planned against — it has been edited since it was read, so nothing was changed"; sp_end changed - 4; }',
+    'cmp -s "$SP_B" "$SP_E" || { rm -f "$SP_E" "$SP_B"; sp_say "the crontab on this server is not the one this change was planned against. It has been edited since it was read, so nothing was changed"; sp_end changed - 4; }',
     // Belt and braces on the backup itself. `cmp` above proves it matches what
     // we expected, which on a non-empty crontab already proves it landed; this
     // catches the one case that does not — an empty expected file, where a
@@ -1754,7 +1754,7 @@ export function parseCronWriteResult(stdout: string): CronWriteResult {
     return {
       outcome: 'no-answer',
       detail:
-        'the server did not report what happened to this change. It may or may not have been applied — read the crontab again before doing anything else.'
+        'the server did not report what happened to this change. It may or may not have been applied. Read the crontab again before doing anything else.'
     }
   }
   const [outcome, backup] = m[1].trim().split(/\s+/)

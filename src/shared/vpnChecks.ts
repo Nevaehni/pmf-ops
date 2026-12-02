@@ -147,7 +147,7 @@ export function serverReachCheck(
     return {
       name: 'server',
       status: 'skipped',
-      detail: `Every remote on this profile is UDP (${skippedUdp}), and a UDP remote cannot be reached by connecting to it — there is nothing to answer unless this app speaks the OpenVPN protocol at your server, which a diagnose button should not do.`
+      detail: `Every remote on this profile is UDP (${skippedUdp}), and a UDP remote cannot be reached by connecting to it. There is nothing to answer unless this app speaks the OpenVPN protocol at your server, which a diagnose button should not do.`
     }
   }
   const ok = results.filter((r): r is Extract<RemoteReach, { reached: true }> => r.reached)
@@ -157,7 +157,7 @@ export function serverReachCheck(
     return {
       name: 'server',
       status: 'failed',
-      detail: `None of this profile's ${results.length} TCP remote(s) accepted a connection — ${first.host}:${first.port} ${first.why}. That is a network, DNS or firewall problem rather than a certificate one: nothing got far enough to present one.${udp}`
+      detail: `None of this profile's ${results.length} TCP remote(s) accepted a connection: ${first.host}:${first.port} ${first.why}. That is a network, DNS or firewall problem rather than a certificate one: nothing got far enough to present one.${udp}`
     }
   }
   const w = ok[0]
@@ -165,7 +165,7 @@ export function serverReachCheck(
   // control channel is not key-wrapped -- but it is never what "ok" means.
   const tls = w.tls
     ? ' A TLS handshake also completed, so this server does not wrap its control channel with tls-auth or tls-crypt. The certificate was NOT validated: this measured reach, not trust.'
-    : ' The TLS handshake did not complete, which is what a server using tls-auth or tls-crypt is supposed to do to an unkeyed packet — it is not evidence of a problem.'
+    : ' The TLS handshake did not complete, which is what a server using tls-auth or tls-crypt is supposed to do to an unkeyed packet. It is not evidence of a problem.'
   return {
     name: 'server',
     status: 'ok',

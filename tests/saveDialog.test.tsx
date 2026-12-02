@@ -28,7 +28,7 @@ describe('SaveRequestDialog', () => {
     seed()
     render(<SaveRequestDialog request={request} route={{ kind: 'direct' }} onSaved={() => {}} onClose={() => {}} />)
     const line = (): string => document.querySelector('.hc-effective')!.textContent!
-    expect(line()).toBe('Sends from web-01 (collection setting) — this request used This machine')
+    expect(line()).toBe('Sends from web-01 (collection setting). This request used This machine')
     await userEvent.selectOptions(screen.getByLabelText('Save to'), 'insecure')
     expect(line()).toBe('Sends from This machine (collection setting)')
     expect(screen.getByText('This collection does not verify certificates')).toBeTruthy()
@@ -66,7 +66,7 @@ describe('SaveRequestDialog for a workbench tab', () => {
     seed()
     const tabId = useHttp.getState().openScratch('http', request, { route: { kind: 'server', serverId: 'srv_bastion' } })
     render(<SaveRequestDialog tabId={tabId} onClose={() => {}} />)
-    expect(document.querySelector('.hc-effective')!.textContent).toBe('Sends from web-01 (collection setting) — this request used bastion')
+    expect(document.querySelector('.hc-effective')!.textContent).toBe('Sends from web-01 (collection setting). This request used bastion')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const tab = useHttp.getState().tabs.find((t) => t.id === tabId)!
     const saved = useApi.getState().collections[0].items[0]

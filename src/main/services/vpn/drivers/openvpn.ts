@@ -731,5 +731,5 @@ function installHint(platform: NodeJS.Platform): string {
   // here has gone. Quarantine is the usual reason and reinstalling is the fix;
   // sending the reader to Homebrew or apt would have them solve a different
   // problem and still not know why the bundled engine vanished.
-  return 'Reinstall OpsMaxx — antivirus software sometimes quarantines bundled programs. You can also point this profile at an OpenVPN you installed yourself.'
+  return 'Reinstall OpsMaxx: antivirus software sometimes quarantines bundled programs. You can also point this profile at an OpenVPN you installed yourself.'
 }

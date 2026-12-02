@@ -520,7 +520,7 @@ export interface GitlabTriggerInput {
  * budgets was spent and how long it takes to refill.
  */
 const PIPELINE_LIMIT_NOTE =
-  'GitLab caps pipeline creation at 25 per minute, counted per project, per user and per commit — separate from the 2,000/min overall limit.'
+  'GitLab caps pipeline creation at 25 per minute, counted per project, per user and per commit. Separate from the 2,000/min overall limit.'
 
 const throttleError = (res: CicdResponse, lead: string): GitlabApiError => {
   const wait = retryAfterMs(res)

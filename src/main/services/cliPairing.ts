@@ -99,7 +99,7 @@ export function confirmCliPairing(
   emitter.emit('event', { type: 'resolved', request: toRequest(id, p) } satisfies CliPairingEvent)
 
   const workspaces = listCachedWorkspaces()
-  if (workspaces.length === 0) return { ok: false, error: 'No workspace exists in OpsMaxx yet — create one first.' }
+  if (workspaces.length === 0) return { ok: false, error: 'No workspace exists in OpsMaxx yet. Create one first.' }
   // The session's group is the grant, and there is no group picker at pairing
   // time, so `defaultSessionGroupId` — the setting that exists for exactly this
   // decision — is the only thing allowed to choose it. It used to be

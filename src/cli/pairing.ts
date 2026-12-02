@@ -44,7 +44,7 @@ export async function getOrPairSession(agentKey: string, agentName: string): Pro
   const pairingId = start.pairingId as string
   const expiresInSeconds = start.expiresInSeconds as number
 
-  console.log('Open OpsMaxx — a one-time pairing code will appear there.')
+  console.log('Open OpsMaxx: a one-time pairing code will appear there.')
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   try {
     const deadline = Date.now() + expiresInSeconds * 1000

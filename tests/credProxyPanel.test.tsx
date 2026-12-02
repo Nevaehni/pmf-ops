@@ -135,7 +135,7 @@ describe('an empty rule list reads as the safe state, not as a broken one', () =
     mount({ rules: [] })
     expect(
       await screen.findByText(
-        /a destination with no rule is refused, never forwarded/i
+        /a destination with no rule is refused/i
       )
     ).toBeTruthy()
   })
@@ -147,7 +147,7 @@ describe('a rule reads as a sentence about where a credential goes', () => {
 
     expect(
       await screen.findByText(
-        'https://api.example.com — key from “Example live key”, sent as Authorization: Bearer'
+        'https://api.example.com: key from “Example live key”, sent as Authorization: Bearer'
       )
     ).toBeTruthy()
   })
@@ -221,7 +221,7 @@ describe('a rule reads as a sentence about where a credential goes', () => {
 
     expect(
       screen.getByText(
-        /A rule for api\.example\.com does not cover api\.example\.com\.something-else, and it does not follow a redirect anywhere either\./
+        /This exact origin only\. It does not cover other hosts that start with it, and it does not follow redirects\./
       )
     ).toBeTruthy()
   })
@@ -236,9 +236,9 @@ describe('a locked vault is a state on screen, not a stream of failures', () => 
     })
 
     const note = await screen.findByRole('status')
-    expect(note.textContent).toContain('The vault is locked')
-    expect(note.textContent).toContain('14 calls were parked')
-    expect(note.textContent).toContain('rather than sent without a credential')
+    expect(note.textContent).toContain('Vault locked')
+    expect(note.textContent).toContain('14 calls held')
+    expect(note.textContent).toContain('instead of being sent without a credential')
   })
 
   it('reads correctly for a single parked call', async () => {
@@ -248,7 +248,7 @@ describe('a locked vault is a state on screen, not a stream of failures', () => 
       })
     })
     const note = await screen.findByRole('status')
-    expect(note.textContent).toContain('1 call was parked')
+    expect(note.textContent).toContain('1 call held')
   })
 
   it('distinguishes an empty vault entry from a locked vault', async () => {
@@ -258,8 +258,8 @@ describe('a locked vault is a state on screen, not a stream of failures', () => 
       })
     })
     const note = await screen.findByRole('status')
-    expect(note.textContent).toContain('points at a vault entry that no longer holds anything')
-    expect(note.textContent).not.toContain('The vault is locked')
+    expect(note.textContent).toContain('points at an empty vault entry')
+    expect(note.textContent).not.toContain('Vault locked')
   })
 })
 
@@ -319,7 +319,7 @@ describe('recent calls show a rule that has quietly stopped matching', () => {
     mount()
     expect(
       await screen.findByText(
-        /Never the body, the headers or the query string — a rule that puts the key in a query parameter is exactly the rule whose query string must not be written down\./
+        /Never the body, headers or query string, since a key can sit in the query string\./
       )
     ).toBeTruthy()
   })

@@ -136,7 +136,7 @@ const TOOLS = [
   { tool: 'list_alerts', capability: 'fleetRead', data: /CPU ran hot/ },
   { tool: 'fleet_drift', capability: 'fleetRead', data: /AlphaBox: 1 of 1 watched file\(s\) changed[\s\S]*\/etc\/ssh\/sshd_config: content changed/ },
   { tool: 'backup_status', capability: 'backupRead', data: /Nightly offsite/ },
-  { tool: 'list_ci_connections', capability: 'ciRead', data: /alpha-gitlab — gitlab/ }
+  { tool: 'list_ci_connections', capability: 'ciRead', data: /alpha-gitlab: gitlab/ }
 ] as const
 
 describe('an ask on a workspace-wide read', () => {

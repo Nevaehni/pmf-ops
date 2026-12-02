@@ -137,7 +137,7 @@ describe('the approval modal', () => {
   it('gives the risk word a scale and a reason instead of a fourth grey label', async () => {
     harness()
     render(<ApprovalWatcher />)
-    expect(await screen.findByText('HIGH — 3 of 3')).toBeTruthy()
+    expect(await screen.findByText('HIGH: 3 of 3')).toBeTruthy()
     expect(screen.getByText(/HIGH because: .*root/)).toBeTruthy()
   })
 
@@ -168,7 +168,7 @@ describe('the approval modal', () => {
   it('says what happens to the agent if you deny, so "no" is not an unknown cost', async () => {
     harness()
     render(<ApprovalWatcher />)
-    expect(await screen.findByText(/nothing runs on k3s-node-01/)).toBeTruthy()
+    expect(await screen.findByText(/Nothing runs on k3s-node-01/)).toBeTruthy()
   })
 
   it('reaches the kill switch from here rather than three screens away', async () => {
@@ -228,7 +228,7 @@ describe('putting the decision away', () => {
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
   })
 
-  it('leaves the request pending when deferred — deferring is not answering', async () => {
+  it('leaves the request pending when deferred. Deferring is not answering', async () => {
     const h = harness()
     render(<ApprovalWatcher />)
     await userEvent.click(await screen.findByRole('button', { name: /Decide later/ }))
@@ -468,7 +468,7 @@ describe('what write_file will write', () => {
     expect(frame.textContent).toContain('API_KEY=[REDACTED]')
     expect(frame.textContent).not.toContain('sk-live-abc123')
     expect(frame.textContent).not.toContain('hunter22')
-    expect(screen.getByText(/the agent’s content, not OpsMaxx’s/)).toBeTruthy()
+    expect(screen.getByText(/The agent’s content, not OpsMaxx’s/)).toBeTruthy()
   })
 
   it('prints bidi overrides and zero-width characters as visible escapes', async () => {
@@ -600,9 +600,9 @@ describe('a request about a whole workspace', () => {
     harness({ approvals: [wide()] })
     render(<ApprovalWatcher />)
     expect(await screen.findByText(/Claude Code is asking to act on the Alpha workspace/)).toBeTruthy()
-    expect(screen.getByText('Workspace: Alpha — the whole workspace, no single server')).toBeTruthy()
+    expect(screen.getByText('Workspace: Alpha: the whole workspace, no single server')).toBeTruthy()
     expect(screen.getByText(/Returns every server in the Alpha workspace with its OS, pending updates/)).toBeTruthy()
-    expect(screen.getByText(/nothing is read from the Alpha workspace/)).toBeTruthy()
+    expect(screen.getByText(/Nothing is read from the Alpha workspace/i)).toBeTruthy()
     const grant = screen.getByRole('button', { name: 'Allow fleet_inventory this session' })
     expect(grant.getAttribute('title')).toBe('Allow fleet_inventory on the Alpha workspace for this session')
     expect(document.body.textContent).not.toMatch(/\bnull\b|undefined/)

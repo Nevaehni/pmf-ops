@@ -73,7 +73,7 @@ export function webhookSetUrl(raw: string): { ok: boolean; error?: string } {
   if (!v.ok) return { ok: false, error: v.error }
   return setSecret(SECRET_ID, v.url)
     ? { ok: true }
-    : { ok: false, error: 'Could not store the URL — OS encryption is unavailable.' }
+    : { ok: false, error: 'Could not store the URL. OS encryption is unavailable.' }
 }
 
 function allowedByRateLimit(now: number): boolean {
@@ -206,7 +206,7 @@ async function post(url: string, payload: AlertPayload): Promise<WebhookTestResu
         return {
           ok: false,
           status: res.status,
-          error: `The endpoint redirected (HTTP ${res.status}). Point the webhook at its final URL — redirects are not followed, because the destination could be an internal or cleartext server.`
+          error: `The endpoint redirected (HTTP ${res.status}). Point the webhook at its final URL. Redirects are not followed, because the destination could be an internal or cleartext server.`
         }
       }
       // Deliberate: the response body is never read. That is what keeps a

@@ -316,7 +316,7 @@ class AddySession {
     await this.detach()
     if (!enrolled) return
     this.lockedOut = true
-    this.lastProblem = 'Sync is paused while the vault is locked — unlock to resume.'
+    this.lastProblem = 'Sync is paused while the vault is locked. Unlock to resume.'
     this.announce()
   }
 

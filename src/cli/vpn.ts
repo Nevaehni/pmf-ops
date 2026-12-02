@@ -46,7 +46,7 @@ async function withClient<T>(
 }
 
 export function printVpnHelp(): void {
-  console.log(`opsmaxx vpn — control VPN and reverse-proxy profiles
+  console.log(`opsmaxx vpn: control VPN and reverse-proxy profiles
 
 Usage:
   opsmaxx vpn list              List profiles and whether each is running
@@ -54,7 +54,7 @@ Usage:
   opsmaxx vpn up <name>         Start a profile
   opsmaxx vpn down <name>       Stop a profile
 
-Profiles are created in the OpsMaxx app, not here — this command can only run
+Profiles are created in the OpsMaxx app, not here. This command can only run
 one you have already defined, and it cannot change where a profile points.
 
 Starting a VPN changes which network your other sessions traverse, so it asks

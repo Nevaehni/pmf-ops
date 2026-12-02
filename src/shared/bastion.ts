@@ -107,7 +107,7 @@ function addressCaveat(behind: BehindBastion[]): string {
   return (
     ` ${plural(byAddress.length, 'of them')} ${byAddress.length === 1 ? 'is' : 'are'} tied to this host only because a hop in ` +
     `${byAddress.length === 1 ? 'its' : 'their'} route dials ${where.join(' or ') || 'the same address'}, ` +
-    'which is this host’s saved address — not because anything names this server.'
+    'which is this host’s saved address, not because anything names this server.'
   )
 }
 

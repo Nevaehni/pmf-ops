@@ -31,7 +31,7 @@ export const LEGACY_MCP_SERVER_KEYS: readonly string[] = [['shell', 'pilot'].joi
  *  through `ps` and its environment is not. */
 export const BRIDGE_TOKEN_ENV = 'OPSMAXX_MCP_TOKEN'
 
-export const CODEX_BLOCK_START = '# >>> opsmaxx managed block — written by OpsMaxx, safe to remove >>>'
+export const CODEX_BLOCK_START = '# >>> opsmaxx managed block. Written by OpsMaxx, safe to remove >>>'
 export const CODEX_BLOCK_END = '# <<< opsmaxx managed block <<<'
 
 // Matched on this prefix rather than the whole line: the CLI used to write a

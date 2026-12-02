@@ -88,7 +88,7 @@ function Rules({ watchId }: { watchId: string }): React.JSX.Element | null {
       <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
         {rules.map((r) => (
           <li key={r.id}>
-            <b>{r.label}</b> — {r.detail}{' '}
+            <b>{r.label}</b>  · {r.detail}{' '}
             <span className="faint">
               {t('monitor.drift.eg')} <code>{r.example.before}</code> → <code>{r.example.after}</code>
             </span>

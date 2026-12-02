@@ -317,15 +317,15 @@ function drop(ctx: Ctx, directive: string, reason: string): void {
 
 function reject(ctx: Ctx, rule: OvpnRejectRule, lineNo: number, raw: string, directive?: string): never {
   ctx.stripped.push({ directive: directive ?? rule.id, reason: rule.reason, severity: 'rejected' })
-  throw new VpnError('config-rejected', `Line ${lineNo}: ${raw.trim()} — ${rule.reason}`)
+  throw new VpnError('config-rejected', `Line ${lineNo}: ${raw.trim()}: ${rule.reason}`)
 }
 
 function invalid(lineNo: number, raw: string, why: string): never {
-  throw new VpnError('config-invalid', `Line ${lineNo}: ${raw.trim()} — ${why}`)
+  throw new VpnError('config-invalid', `Line ${lineNo}: ${raw.trim()}: ${why}`)
 }
 
 function unsupported(lineNo: number, raw: string, why: string): never {
-  throw new VpnError('unsupported', `Line ${lineNo}: ${raw.trim()} — ${why}`)
+  throw new VpnError('unsupported', `Line ${lineNo}: ${raw.trim()}: ${why}`)
 }
 
 /** Anything that could end a value early, start a directive of its own, or
@@ -434,7 +434,7 @@ function readContained(ctx: Ctx, p: string, lineNo: number, raw: string, directi
     invalid(
       lineNo,
       raw,
-      `"${p}" is a separate file kept beside the profile, and pasted text does not carry it. Drop the .ovpn file in or use "Choose file", so the files next to it can be read — or paste that file's contents into a <${directive}> block.`
+      `"${p}" is a separate file kept beside the profile, and pasted text does not carry it. Drop the .ovpn file in or use "Choose file", so the files next to it can be read, or paste that file's contents into a <${directive}> block.`
     )
   }
   if (isAbsolute(p) || p.startsWith('/') || /^[A-Za-z]:/.test(p) || p.startsWith('\\\\')) {
@@ -1201,7 +1201,7 @@ export function emitOvpnConfig(spec: OpenVpnSpec, configBody: string): string {
     if (tag) {
       const name = tag[2].toLowerCase()
       if (tag[1] || !INLINE_TAG_SET.has(name)) {
-        throw new VpnError('config-rejected', `Line ${i + 1}: ${line} — ${ruleById('inline-unknown').reason}`)
+        throw new VpnError('config-rejected', `Line ${i + 1}: ${line}: ${ruleById('inline-unknown').reason}`)
       }
       inTag = name
       continue
@@ -1210,10 +1210,10 @@ export function emitOvpnConfig(spec: OpenVpnSpec, configBody: string): string {
 
     const tokens = tokenize(line, i + 1, lines[i])
     const rule = ovpnRejectRuleFor(tokens[0])
-    if (rule) throw new VpnError('config-rejected', `Line ${i + 1}: ${line} — ${rule.reason}`)
+    if (rule) throw new VpnError('config-rejected', `Line ${i + 1}: ${line}: ${rule.reason}`)
     for (const t of tokens) {
       if (DANGEROUS.test(t)) {
-        throw new VpnError('config-rejected', `Line ${i + 1}: ${line} — ${ruleById('quote-injection').reason}`)
+        throw new VpnError('config-rejected', `Line ${i + 1}: ${line}: ${ruleById('quote-injection').reason}`)
       }
     }
   }
