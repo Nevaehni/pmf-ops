@@ -6771,3 +6771,67 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 .status-dot-badge.danger {
   background: var(--danger);
 }
+
+/* Backup & Sync: a status card with the two everyday actions, then one card
+   per job. */
+.bk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+.bk-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.bk-hero.is-ok > svg {
+  color: var(--ok);
+}
+.bk-hero.is-warn > svg {
+  color: var(--warn);
+}
+.bk-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  margin-bottom: var(--sp-4);
+}
+.bk > .bk-card {
+  margin-bottom: 0;
+}
+.bk-card.danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.bk-card.danger .bk-card-title {
+  color: var(--danger);
+}
+.bk-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+}
+.bk-card-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.bk-card-body {
+  padding: 0 var(--sp-4) var(--sp-4);
+}
+.bk-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  color: var(--text-muted);
+  cursor: help;
+}
+.bk-note.warn > svg {
+  color: var(--warn);
+}

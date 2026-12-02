@@ -361,7 +361,8 @@ describe('the panel', () => {
     }
     const settings = readFileSync(join(ROOT, 'src/renderer/src/components/settings/Settings.tsx'), 'utf8')
     expect(settings).not.toContain('<h3>addy</h3>')
-    expect(settings).toContain("<h3>{t('settingsPage.sync.heading')}</h3>")
+    // The Backup & Sync page puts it on a card, titled with the feature's name.
+    expect(settings).toMatch(/<BackupCard\s+title=\{t\('settingsPage\.sync\.heading'\)\}/)
     const en = JSON.parse(readFileSync(join(ROOT, 'src/shared/locales/en.json'), 'utf8'))
     expect(en['settingsPage.sync.heading']).toBe('Sync & devices')
     // The words themselves live in the catalog now, so the same rule is held

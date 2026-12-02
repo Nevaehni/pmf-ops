@@ -100,6 +100,8 @@ stopping a monitoring tool from monitoring bought nothing for that.
 
 Settings → **Backup & Sync** exports everything — workspaces, servers, databases, tunnels, stored credentials, the vault, workspace passwords and trusted host keys — into a **single passphrase-encrypted file**.
 
+The page opens on your backup status with two buttons: **Back up now** (choose a passphrase, then Download) and **Restore** (enter the backup's passphrase, then choose the file; you see what is in it before anything is replaced). Below that are **Automatic backups** (destinations on a schedule), **Sync & devices**, **Export and import connections**, and, last, the **Danger zone**. Each card's ⓘ explains it.
+
 Credentials on disk are sealed with your OS keychain, which is tied to that machine and user, so a copied config folder is useless elsewhere. The backup unseals them and re-encrypts everything under your passphrase, which makes it **portable to any machine**.
 
 A red **Backup out of date** indicator appears in the status bar, and as an entry under the bell at the top right, whenever your connections change, so you know when the last export no longer reflects reality.

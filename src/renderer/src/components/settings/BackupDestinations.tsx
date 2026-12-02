@@ -33,6 +33,7 @@ import type {
   BackupTargetsFile,
   DumpEngine
 } from '../../../../shared/backup'
+import { BackupCard } from './BackupCard'
 import { MasterPasswordPrompt } from './MasterPasswordPrompt'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
@@ -246,7 +247,7 @@ export function BackupDestinations(): React.JSX.Element {
   }
 
   return (
-    <div>
+    <BackupCard title={t('settings.backupDest.heading')} info={t('settings.backupDest.intro')}>
       {needsMaster && (
         <MasterPasswordPrompt
           title={t('settings.masterPrompt.destTitle')}
@@ -255,17 +256,10 @@ export function BackupDestinations(): React.JSX.Element {
           onClose={() => setNeedsMaster(null)}
         />
       )}
-      <h3 className="backup-h">{t('settings.backupDest.heading')}</h3>
-      <p className="s-desc" style={{ marginBottom: 10 }}>
-        {t('settings.backupDest.intro')}
-      </p>
-
-      <div className="backup-banner warn" style={{ marginBottom: 12 }}>
-        <ShieldAlert size={16} />
-        <div>
-          <div className="s-title">{t('settings.backupDest.exposure.title')}</div>
-          <div className="s-desc">{t('settings.backupDest.exposure.desc')}</div>
-        </div>
+      {/* The exposure warning stays on the page, as one line: it is the thing
+          to know before picking a destination. Its detail is the tooltip. */}
+      <div className="bk-note warn" title={t('settings.backupDest.exposure.desc')}>
+        <ShieldAlert size={14} /> {t('settings.backupDest.exposure.title')}
       </div>
 
       {file?.corrupt && (
@@ -528,7 +522,7 @@ export function BackupDestinations(): React.JSX.Element {
           ))}
         </div>
       )}
-    </div>
+    </BackupCard>
   )
 }
 

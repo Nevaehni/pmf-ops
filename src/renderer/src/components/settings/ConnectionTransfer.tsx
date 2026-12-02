@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, KeyRound, Loader2, Upload } from 'lucide-react'
 import { Modal } from '../common/Modal'
+import { BackupCard } from './BackupCard'
 import { Switch } from '../common/Switch'
 import { useApp } from '../../store/app'
 import { useVault } from '../../store/vault'
@@ -62,11 +63,7 @@ export function ConnectionTransfer(): React.JSX.Element {
   const t = useT()
   const [open, setOpen] = useState<'export' | 'import' | null>(null)
   return (
-    <>
-      <h3 className="backup-h">{t('settingsPage.transfer.heading')}</h3>
-      <p className="s-desc" style={{ marginBottom: 10 }}>
-        {t('settingsPage.transfer.desc')}
-      </p>
+    <BackupCard title={t('settingsPage.transfer.heading')} info={t('settingsPage.transfer.desc')}>
       <div className="row" style={{ gap: 8 }}>
         <button className="btn" onClick={() => setOpen('export')}>
           <Download size={14} /> {t('settingsPage.transfer.exportButton')}
@@ -77,7 +74,7 @@ export function ConnectionTransfer(): React.JSX.Element {
       </div>
       {open === 'export' && <ExportDialog onClose={() => setOpen(null)} />}
       {open === 'import' && <ImportDialog onClose={() => setOpen(null)} />}
-    </>
+    </BackupCard>
   )
 }
 

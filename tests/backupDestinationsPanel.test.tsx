@@ -83,10 +83,11 @@ describe('the destination list', () => {
     stubBridge(bridge({ destinations: vi.fn(async () => targets({ destinations: [] })) }))
     render(<BackupDestinations />)
 
-    await screen.findByText('A backup is your whole vault, wherever you send it')
-    expect(
-      screen.getByText(/holds your stored credentials, vault and trusted host keys/)
-    ).toBeTruthy()
+    // The warning is on the page as one line; what it means is its tooltip.
+    const note = await screen.findByText('A backup is your whole vault, wherever you send it')
+    expect(note.closest('[title]')?.getAttribute('title')).toMatch(
+      /holds your stored credentials, vault and trusted host keys/
+    )
   })
 
   it('reports a failed run by naming the stage and the reason', async () => {

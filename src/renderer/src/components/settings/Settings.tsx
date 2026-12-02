@@ -23,7 +23,8 @@ import { useVaultPrompt } from '../../store/vaultPrompt'
 import { clsx, duration } from '../../lib/format'
 import { bridgeOn, bridgeHas } from '../../lib/bridge'
 import { ShortcutManager } from './ShortcutManager'
-import { BackupPanel } from './BackupPanel'
+import { BackupPanel, DeleteAllData } from './BackupPanel'
+import { BackupCard } from './BackupCard'
 import { ConnectionTransfer } from './ConnectionTransfer'
 import { AgentPanel } from '../sshAgent/AgentPanel'
 import { BitwardenImport } from '../vault/BitwardenImport'
@@ -1550,30 +1551,31 @@ export function Settings(): React.JSX.Element {
             <div className="settings-section">
               <h2>{t('settingsPage.backup.heading')}</h2>
               <div className="sub">{t('settingsPage.backup.sub')}</div>
+              {/* Status and the two everyday actions first; each card below is
+                  one job, with its explanation behind the info icon. Deleting
+                  everything is last, on its own. */}
               <BackupPanel />
-              <ConnectionTransfer />
-
               {/* The feature's one name. This heading said "addy" — the relay's
                   name — so the same feature was Sync on the rail, Sync &
                   devices on its page and addy here. */}
-              <h3>{t('settingsPage.sync.heading')}</h3>
-              <div className="sub">
-                {t('settingsPage.sync.sub')}
-                {moduleEnabled(settings.modules, 'addy') && (
-                  <>
-                    {' '}
-                    <button className="linklike" onClick={() => openMonitor('addy')}>
+              <BackupCard
+                title={t('settingsPage.sync.heading')}
+                action={
+                  moduleEnabled(settings.modules, 'addy') ? (
+                    <button className="btn sm" onClick={() => openMonitor('addy')}>
                       {t('settingsPage.sync.open')}
                     </button>
-                  </>
-                )}
-              </div>
-              {/* Guards itself now. Unguarded, this was a second door to
-                  minting an account on a machine that already has one — and
-                  `createAccount` overwrites the account and the enrolment
-                  file, so it silently took the device off the first one. */}
-              <AddySetup />
-
+                  ) : undefined
+                }
+              >
+                {/* Guards itself now. Unguarded, this was a second door to
+                    minting an account on a machine that already has one — and
+                    `createAccount` overwrites the account and the enrolment
+                    file, so it silently took the device off the first one. */}
+                <AddySetup />
+              </BackupCard>
+              <ConnectionTransfer />
+              <DeleteAllData />
             </div>
           )}
 
