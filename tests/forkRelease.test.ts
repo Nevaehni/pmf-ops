@@ -20,8 +20,6 @@ const SLUG = `${RELEASE_OWNER}/${RELEASE_REPO}`
 describe('the version a fork release ships as', () => {
   it('starts PMF Ops at 0.1.0, apart from upstream’s numbers', () => {
     expect(nextForkVersion({ released: [], tags: [] })).toEqual({ version: '0.1.0', previous: null })
-    // The marker for where PMF Ops started from upstream is not a version.
-    expect(nextForkVersion({ released: [], tags: ['opsmaxx-v0.65.0'] }).version).toBe('0.1.0')
   })
 
   it('goes one patch past the newest release, whatever order they are listed in', () => {

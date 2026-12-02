@@ -27,6 +27,13 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+/**
+ * The upstream release PMF Ops started from. The first release has no previous
+ * one, so it lists what PMF Ops adds to this. A commit rather than a tag:
+ * upstream's tags are not kept in this repository (scripts/fork-version.mjs).
+ */
+export const STARTED_FROM = { version: '0.65.0', commit: '173ac53c05a5868956134f11dde27af7201ffd99' }
+
 const CONVENTIONAL = /^(?<type>[a-z]+)(?:\((?<scope>[^)]*)\))?(?<bang>!)?:\s*(?<subject>.+)$/i
 
 const SECTIONS = [
@@ -226,10 +233,8 @@ export function releaseNotes({ version, previous, sha, repo, commits, files, pla
     out.push(`No changes since ${previous} beyond the build itself.`)
   } else {
     const summary = counts.map(([s, n]) => `${n} ${n === 1 ? s.one : s.title.toLowerCase()}`)
-    // The first release is compared with the upstream release PMF Ops started
-    // from, tagged opsmaxx-vX.Y.Z (scripts/fork-version.mjs).
-    const upstream = /^opsmaxx-v(.+)$/.exec(previous)
-    const since = upstream ? `What PMF Ops adds to OpsMaxx ${upstream[1]}` : `Since ${previous}`
+    const since =
+      previous === STARTED_FROM.commit ? `What PMF Ops adds to OpsMaxx ${STARTED_FROM.version}` : `Since ${previous}`
     if (summary.length) out.push(`${since}: ${summary.join(', ')}.`)
   }
 
@@ -309,7 +314,7 @@ function main() {
     )
     process.exit(2)
   }
-  const previous = arg('--previous') || null
+  const previous = arg('--previous') || STARTED_FROM.commit
   const dir = arg('--artifacts')
   process.stdout.write(
     releaseNotes({

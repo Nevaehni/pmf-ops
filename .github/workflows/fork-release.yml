@@ -264,10 +264,9 @@ jobs:
       - name: Write the release notes
         run: |
           set -euo pipefail
-          # The first release has no previous one; it is compared with the
-          # upstream release PMF Ops started from (scripts/fork-version.mjs).
-          from="${PREVIOUS:-$(git describe --tags --abbrev=0 --match 'opsmaxx-v*' "$SHA" 2>/dev/null || true)}"
-          node scripts/release-notes.mjs --version "$VERSION" --previous "$from" \
+          # Without a previous release the notes compare with the upstream
+          # release PMF Ops started from (STARTED_FROM in the script).
+          node scripts/release-notes.mjs --version "$VERSION" --previous "$PREVIOUS" \
             --sha "$SHA" --repo "$GITHUB_REPOSITORY" --artifacts artifacts > notes.md
           cat notes.md
 
