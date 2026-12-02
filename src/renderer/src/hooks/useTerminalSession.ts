@@ -664,14 +664,14 @@ export function useTerminalSession(
       if (s.phase === 'progress') {
         if (s.line) term.writeln(s.line)
       } else if (s.phase === 'ready') {
-        transport.onLifecycle?.('online')
+        transport.onLifecycle?.('online', sessionId)
         setOnline(true)
         if (tabId) setTabSession(tabId, sessionId)
       } else {
         term.writeln(
           `\r\n\x1b[31m${t('hooks.terminalSession.connectionFailedWith', { error: s.message ?? 'unknown error' })}\x1b[0m`
         )
-        transport.onLifecycle?.('offline')
+        transport.onLifecycle?.('offline', sessionId)
         setOnline(false)
         setDead(s.message ?? englishT('hooks.terminalSession.connectionFailed'))
       }
@@ -684,7 +684,7 @@ export function useTerminalSession(
         `\r\n\x1b[90m[${why ? t('hooks.terminalSession.closedLineWhy', { why }) : t('hooks.terminalSession.closedLine')}]\x1b[0m`
       )
       term.writeln(`\x1b[90m${t('hooks.terminalSession.pressEnter')}\x1b[0m`)
-      transport.onLifecycle?.('offline')
+      transport.onLifecycle?.('offline', sessionId)
       setOnline(false)
       setDead(why ? englishT('hooks.terminalSession.closedWhy', { why }) : englishT('hooks.terminalSession.closed'))
       // A closed session is not one anything should write to — the Files
@@ -692,9 +692,9 @@ export function useTerminalSession(
       if (tabId) setTabSession(tabId, null)
     })
 
-    transport.onLifecycle?.('connecting')
+    transport.onLifecycle?.('connecting', sessionId)
     void transport.connect(sessionId, term.cols, term.rows).catch((err) => {
-      transport.onLifecycle?.('offline')
+      transport.onLifecycle?.('offline', sessionId)
       setOnline(false)
       setDead(englishT('hooks.terminalSession.closedWhy', { why: err instanceof Error ? err.message : String(err) }))
     })
@@ -709,6 +709,12 @@ export function useTerminalSession(
       if (tabId) setTabSession(tabId, null)
       sessionRef.current = null
       transport.close(sessionId)
+      // Said here rather than left to the close event: `offClose` above has
+      // already unsubscribed from it, so a tab closed by the user never
+      // delivered its 'offline' and the server's dot stayed green until the
+      // app quit. Harmless when the session already ended on its own -- the
+      // tracker forgets a session once, and a second 'offline' finds nothing.
+      transport.onLifecycle?.('offline', sessionId)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport.key, generation])

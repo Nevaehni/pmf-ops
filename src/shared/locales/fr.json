@@ -4775,6 +4775,8 @@
   "connections.tree.deleteFolder": "Supprimer « {{name}} »",
   "connections.tree.connect": "Se connecter",
   "connections.tree.newSession": "Nouvelle session",
+  "connections.tree.disconnect": "Déconnecter",
+  "connections.tree.disconnected": "Déconnecté de {{name}}",
   "connections.tree.openMonitor": "Ouvrir le moniteur",
   "connections.tree.openRdp": "Ouvrir le bureau à distance",
   "connections.tree.editServer": "Modifier le serveur",

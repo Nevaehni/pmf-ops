@@ -992,6 +992,14 @@ export interface PooledConnection {
   idle?: ReturnType<typeof setTimeout>
   /** A terminal forwarding an agent has its own connection with no idle window. */
   forwardAgent?: boolean
+  /**
+   * Close as soon as the last user lets go, skipping the idle window.
+   *
+   * Set by `poolDisconnectServer` on a connection something still held when the
+   * user asked to disconnect: it is already out of the pool, so nothing new is
+   * handed it, and this is what stops it lingering for the idle minutes after.
+   */
+  dropOnRelease?: boolean
   // The hop this connection was opened through, held for as long as this
   // connection lives so a shared bastion is not torn down underneath it.
   parent?: PooledConnection
@@ -1608,10 +1616,44 @@ export function poolEvictServer(serverId: string): number {
   return evicted
 }
 
+/**
+ * Hang up on a server, as far as the shared connections to it go.
+ *
+ * What the sidebar's Disconnect calls, after the renderer has closed every tab
+ * and pane on the server. Those closes reach main as their own `ssh:close`
+ * messages and may land after this one, so a connection that is still held is
+ * not destroyed here. It is taken out of the pool, so nothing new is handed it,
+ * and marked to close the moment its last user lets go -- instead of sitting
+ * out the idle window, which is the "still online" the user was looking at. A
+ * connection nobody holds is closed now.
+ *
+ * Deliberately not `poolClose`. Something else may legitimately still ride on
+ * the connection, such as a tunnel the user started or the metrics sampler, and
+ * cutting it from under them would be a different action from the one the menu
+ * names. Those let go on their own schedule, and then it closes.
+ */
+export function poolDisconnectServer(serverId: string): { closed: number; inUse: number } {
+  let closed = 0
+  let inUse = 0
+  for (const [key, conn] of [...pool]) {
+    if (!keyOwnsServer(key, serverId)) continue
+    pool.delete(key)
+    if (conn.refs > 0) {
+      conn.dropOnRelease = true
+      inUse++
+      continue
+    }
+    if (conn.idle) clearTimeout(conn.idle)
+    destroy(conn)
+    closed++
+  }
+  return { closed, inUse }
+}
+
 export function release(conn: PooledConnection): void {
   conn.refs--
   if (conn.refs > 0) return
-  if (conn.forwardAgent || idleMs === 0) {
+  if (conn.forwardAgent || idleMs === 0 || conn.dropOnRelease) {
     if (pool.get(conn.key) === conn) pool.delete(conn.key)
     destroy(conn)
     return

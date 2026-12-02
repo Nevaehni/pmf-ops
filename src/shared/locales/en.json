@@ -4790,6 +4790,8 @@
   "connections.tree.deleteFolder": "Delete \"{{name}}\"",
   "connections.tree.connect": "Connect",
   "connections.tree.newSession": "New session",
+  "connections.tree.disconnect": "Disconnect",
+  "connections.tree.disconnected": "Disconnected from {{name}}",
   "connections.tree.openMonitor": "Open monitor",
   "connections.tree.openRdp": "Open remote desktop",
   "connections.tree.editServer": "Edit server",

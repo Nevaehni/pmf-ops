@@ -16,7 +16,8 @@ import {
   Monitor,
   Plug,
   Plus,
-  Cloud
+  Cloud,
+  Unplug
 } from 'lucide-react'
 import { useApp, useWorkspaceFolders, useWorkspaceServers } from '../../store/app'
 import { useFleet } from '../../store/fleet'
@@ -217,6 +218,7 @@ export function ConnectionTree(): React.JSX.Element {
   const openServer = useApp((s) => s.openServer)
   const newSession = useApp((s) => s.newSession)
   const openRdp = useApp((s) => s.openRdp)
+  const disconnectServer = useApp((s) => s.disconnectServer)
   const toggleFavorite = useApp((s) => s.toggleFavorite)
   const openRouteEditor = useApp((s) => s.openRouteEditor)
   const openServerEditor = useApp((s) => s.openServerEditor)
@@ -480,6 +482,18 @@ export function ConnectionTree(): React.JSX.Element {
     .filter((s): s is Server => s !== undefined && match(s))
     .slice(0, 3)
 
+  // Read when the menu is built, not subscribed to: the menu is a snapshot
+  // taken at the right-click, and the tree has no other use for the tab list.
+  const isConnected = (s: Server): boolean => {
+    if (s.status !== 'offline') return true
+    const { tabs, panes } = useApp.getState()
+    return tabs.some(
+      (tab) =>
+        (tab.kind !== 'local' && tab.serverId === s.id) ||
+        (panes[tab.id]?.panes ?? []).some((p) => p.target.kind !== 'local' && p.target.serverId === s.id)
+    )
+  }
+
   const entries = (s: Server): MenuEntry[] => [
     { label: t('connections.tree.connect'), icon: <Plug size={14} />, onClick: () => openServer(s.id, 'terminal') },
     { label: t('connections.tree.newSession'), icon: <TerminalIcon size={14} />, onClick: () => newSession(s.id) },
@@ -493,6 +507,21 @@ export function ConnectionTree(): React.JSX.Element {
             label: t('connections.tree.openRdp'),
             icon: <Monitor size={14} />,
             onClick: () => openRdp(s.id)
+          }
+        ]
+      : []),
+    // Only while there is something to hang up: a dot that is not offline, or
+    // a tab or pane still open on the server. Closing the last tab used to
+    // leave the dot green with no way to say "I am done with this one".
+    ...(isConnected(s)
+      ? [
+          {
+            label: t('connections.tree.disconnect'),
+            icon: <Unplug size={14} />,
+            onClick: () => {
+              disconnectServer(s.id)
+              toast(t('connections.tree.disconnected', { name: labels.get(s.id) ?? s.name }))
+            }
           }
         ]
       : []),

@@ -30,6 +30,7 @@ import {
   poolList,
   poolClose,
   poolEvictServer,
+  poolDisconnectServer,
   sshExec,
   sshExecStream,
   sshOpenFresh,
@@ -1322,6 +1323,11 @@ ipcMain.handle('ssh:pool-evict', (_e, serverId: string) =>
   typeof serverId === 'string' && serverId !== '' ? poolEvictServer(serverId) : 0
 )
 ipcMain.handle('ssh:pool-idle', (_e, minutes: number) => setPoolIdle(minutes))
+// The sidebar's Disconnect. The renderer closes the server's tabs first; this
+// drops the shared connection rather than leaving it for the idle window.
+ipcMain.handle('ssh:disconnect-server', (_e, serverId: string) =>
+  typeof serverId === 'string' && serverId !== '' ? poolDisconnectServer(serverId) : { closed: 0, inUse: 0 }
+)
 // The clipboard, for the renderer. Electron deprecated the `clipboard` module
 // in renderer processes -- the preload counts as one -- and logged a warning on
 // every paste. Main's clipboard is the same system clipboard, so behaviour is

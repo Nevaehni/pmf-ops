@@ -4579,6 +4579,8 @@
   "connections.tree.deleteFolder": "删除“{{name}}”",
   "connections.tree.connect": "连接",
   "connections.tree.newSession": "新建会话",
+  "connections.tree.disconnect": "断开连接",
+  "connections.tree.disconnected": "已断开与 {{name}} 的连接",
   "connections.tree.openMonitor": "打开监控",
   "connections.tree.openRdp": "打开远程桌面",
   "connections.tree.editServer": "编辑服务器",

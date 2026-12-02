@@ -812,6 +812,10 @@ const api = {
      *  next connect authenticates afresh and other panes on it survive. */
     poolEvict: (serverId: string): Promise<number> =>
       ipcRenderer.invoke('ssh:pool-evict', serverId),
+    /** Drop every shared connection to a server: now if nothing holds it, the
+     *  moment the last user lets go otherwise. The sidebar's Disconnect. */
+    disconnectServer: (serverId: string): Promise<{ closed: number; inUse: number }> =>
+      ipcRenderer.invoke('ssh:disconnect-server', serverId),
     defaultKeys: (): Promise<
       { path: string; fileName: string; algorithm: string | null; encrypted: boolean }[]
     > => ipcRenderer.invoke('ssh:defaultKeys'),
