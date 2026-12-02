@@ -13,8 +13,12 @@ import {
   Download,
   Bug,
   CornerDownLeft,
-  ListChecks
+  ListChecks,
+  Database,
+  Shield,
+  SlidersHorizontal
 } from 'lucide-react'
+import { settingIndex } from '../settings/Settings'
 import { findLocalTab, useApp } from '../../store/app'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import {
@@ -41,8 +45,38 @@ interface Cmd {
   group: string
   title: string
   sub?: string
+  /** Words it is found by that are not shown: a setting's description and
+   *  aliases, a database's engine. */
+  keywords?: string
+  /** Only offered once something is typed. Every setting and database in an
+   *  empty palette would bury the actions it opens with. */
+  searchOnly?: boolean
   icon: React.ReactNode
   run: () => void
+}
+
+/** At most this many results per group once something is typed, so one big
+ *  group (forty servers) cannot push every other kind of answer off screen. */
+const PER_GROUP = 8
+
+/**
+ * How well a command answers the query. The title counts double, so a server
+ * called "backup" beats the setting whose description mentions backups.
+ *
+ * Hidden keywords (a setting's description, its aliases) only count as words:
+ * every word of the query has to appear in them as typed. Scattered-letter
+ * matching over a whole description matched nearly anything, so "pg" found
+ * "Install on quit" by way of its description.
+ */
+function scoreCmd(query: string, c: Cmd): number {
+  const shown = `${c.title} ${c.sub ?? ''}`
+  let best = Math.max(fuzzyScore(query, c.title) * 2, fuzzyScore(query, shown))
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const all = ` ${shown} ${c.group} ${c.keywords ?? ''}`.toLowerCase()
+  // At the start of a word: "pg" is not in "upgrade".
+  const atWord = (w: string): boolean => new RegExp(`[^a-z0-9]${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(all)
+  if (words.length > 0 && words.every(atWord)) best = Math.max(best, 9_000 - all.length)
+  return best
 }
 
 export function CommandPalette(): React.JSX.Element {
@@ -158,6 +192,32 @@ export function CommandPalette(): React.JSX.Element {
           })
       })
     }
+    store.workspaceDatabases().forEach((d) =>
+      list.push({
+        id: `db-${d.id}`,
+        group: t('palette.group.databases'),
+        title: d.name,
+        sub: [d.kind, d.database || d.host].filter(Boolean).join(' · '),
+        keywords: `${d.host} ${d.username} database db sql`,
+        searchOnly: true,
+        icon: <Database size={16} />,
+        run: () => {
+          store.setActivity('databases')
+          store.openDatabase(d.id)
+        }
+      })
+    )
+    store.workspaceVpns().forEach((v) =>
+      list.push({
+        id: `vpn-${v.id}`,
+        group: t('palette.group.vpns'),
+        title: v.name,
+        keywords: 'vpn wireguard openvpn',
+        searchOnly: true,
+        icon: <Shield size={16} />,
+        run: () => openTunnels()
+      })
+    )
     store
       .workspaceTunnels()
       .forEach((tn) =>
@@ -292,21 +352,59 @@ export function CommandPalette(): React.JSX.Element {
       run: () => openSettings(id)
     }))
 
-    return [...actions, ...destinations, ...modules, ...aiPages, ...settingsPages, ...list, ...httpPaletteCommands(store)]
+    // Every indexed setting, by name, landing on its row: "font size" goes
+    // to the terminal font size, not to a Settings page to scan.
+    const settingRows: Cmd[] = settingIndex().map((e) => ({
+      id: `opt-${e.section}-${e.titleKey}`,
+      group: t('palette.group.settingOptions'),
+      title: e.title,
+      sub: t(SETTINGS_SECTION_LABEL_KEYS[e.section]),
+      keywords: e.keywords,
+      searchOnly: true,
+      icon: <SlidersHorizontal size={16} />,
+      run: () => openSettings(e.section, e.titleKey)
+    }))
+
+    return [
+      ...actions,
+      ...destinations,
+      ...modules,
+      ...aiPages,
+      ...settingsPages,
+      ...list,
+      ...httpPaletteCommands(store),
+      ...settingRows
+    ]
   }, [store, templates, t])
 
   const filtered = useMemo(() => {
     const query = q.trim()
-    if (!query) return commands
+    if (!query) return commands.filter((c) => !c.searchOnly)
     // Scored rather than filtered, so "kbs" finds Keyboard Shortcuts and the
     // best match is the one under the cursor when you press Enter. A palette
     // matched with `includes` makes you type the beginning of a word you would
     // have to already know.
-    return commands
-      .map((c) => ({ c, score: fuzzyScore(query, `${c.title} ${c.sub ?? ''} ${c.group}`) }))
-      .filter((r) => r.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .map((r) => r.c)
+    //
+    // Then grouped, best group first: sorted flat, a server, a setting and a
+    // server again each got their own heading, and the list read as noise.
+    const scored = commands.map((c) => ({ c, score: scoreCmd(query, c) })).filter((r) => r.score > 0)
+    // Once anything matches as typed, letters scattered across a long title
+    // are noise: "pg" should list pg-primary, not "Download updates
+    // automatically" for its p and its g. Without a direct hit they stay, so
+    // "kbs" still finds Keyboard Shortcuts.
+    const top = Math.max(0, ...scored.map((r) => r.score))
+    const floor = top >= 5_000 ? top / 50 : 0
+    const byGroup = new Map<string, { c: Cmd; score: number }[]>()
+    for (const { c, score } of scored) {
+      if (score < floor) continue
+      const rows = byGroup.get(c.group) ?? []
+      rows.push({ c, score })
+      byGroup.set(c.group, rows)
+    }
+    return [...byGroup.values()]
+      .map((rows) => rows.sort((a, b) => b.score - a.score).slice(0, PER_GROUP))
+      .sort((a, b) => b[0].score - a[0].score)
+      .flatMap((rows) => rows.map((r) => r.c))
   }, [q, commands])
 
   useEffect(() => setIdx(0), [q])

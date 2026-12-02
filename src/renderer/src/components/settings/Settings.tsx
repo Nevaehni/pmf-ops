@@ -419,6 +419,17 @@ function settingMatches(entry: SettingEntry, query: string): boolean {
   return words.length > 0 && words.every((w) => hay.includes(w))
 }
 
+/** Every indexed setting, for the command palette: its section, its title
+ *  and the words it should be found by. */
+export function settingIndex(): { section: SettingsSection; titleKey: MessageKey; title: string; keywords: string }[] {
+  return SETTING_INDEX.map((e) => ({
+    section: e.section,
+    titleKey: e.titleKey,
+    title: currentT(e.titleKey),
+    keywords: [currentT(e.descKey), englishT(e.titleKey), e.aliases ?? ''].join(' ')
+  }))
+}
+
 /** Matching entries, each with its title in the current language. */
 export function searchSettings(query: string): (SettingEntry & { title: string })[] {
   if (!query.trim()) return []
@@ -1003,6 +1014,14 @@ export function Settings(): React.JSX.Element {
   // SETTING_INDEX for why both halves of that are true.
   const [query, setQuery] = useState('')
   const [jumpTo, setJumpTo] = useState<MessageKey | null>(null)
+  // A row the command palette asked for. Taken over into `jumpTo`, which does
+  // the scrolling, and cleared so coming back later does not jump again.
+  const navJump = useNav((s) => s.settingsJump)
+  useEffect(() => {
+    if (!navJump) return
+    setJumpTo(navJump)
+    useNav.setState({ settingsJump: null })
+  }, [navJump])
   const results = searchSettings(query)
 
   // Landing on the section is most of the answer; landing on the ROW is the
@@ -1014,22 +1033,36 @@ export function Settings(): React.JSX.Element {
   // six components, only one of which this change is allowed to touch. The
   // trade is that a renamed label silently stops jumping — which is why
   // SETTING_INDEX says, at its `titleKey` field, that the two are the same key.
+  //
+  // Retried for a moment rather than looked up once: arriving from the command
+  // palette mounts this page and switches its section in the same step, and
+  // the row is not in the document yet on the first pass.
   useEffect(() => {
     if (!jumpTo) return undefined
     const wanted = t(jumpTo)
-    const title = [...document.querySelectorAll('.settings-content .s-title')].find(
-      (el) => el.textContent?.trim() === wanted
-    )
-    const row = title?.closest('.setting-row')
-    if (!row) return undefined
-    row.classList.add('setting-hit')
-    // Absent in jsdom, and a missing scroll is not worth an exception in a
-    // renderer.
-    row.scrollIntoView?.({ block: 'center' })
-    const timer = setTimeout(() => row.classList.remove('setting-hit'), 2600)
+    let row: Element | null = null
+    let tries = 0
+    let clear: ReturnType<typeof setTimeout> | undefined
+    const find = (): void => {
+      const title = [...document.querySelectorAll('.settings-content .s-title')].find(
+        (el) => el.textContent?.trim() === wanted
+      )
+      row = title?.closest('.setting-row') ?? null
+      if (!row) {
+        if (++tries < 20) retry = setTimeout(find, 50)
+        return
+      }
+      row.classList.add('setting-hit')
+      // Absent in jsdom, and a missing scroll is not worth an exception in a
+      // renderer.
+      row.scrollIntoView?.({ block: 'center' })
+      clear = setTimeout(() => row?.classList.remove('setting-hit'), 2600)
+    }
+    let retry: ReturnType<typeof setTimeout> | undefined = setTimeout(find, 0)
     return () => {
-      clearTimeout(timer)
-      row.classList.remove('setting-hit')
+      clearTimeout(retry)
+      clearTimeout(clear)
+      row?.classList.remove('setting-hit')
     }
   }, [jumpTo, section, t])
 

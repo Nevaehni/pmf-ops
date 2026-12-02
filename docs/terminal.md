@@ -338,7 +338,9 @@ the mouse.
 ![Command palette](images/command-palette.png)
 
 Start typing to filter across **every** category at once, then <kbd>Enter</kbd>
-to run the highlighted entry.
+to run the highlighted entry. Results are grouped by kind, best match first, with
+at most eight per group. Words can come in any order: `agent vault` finds the
+setting for where forwarded keys come from.
 
 | Group | What it does |
 |---|---|
@@ -347,6 +349,9 @@ to run the highlighted entry.
 | **Workspaces** | Switch to any visible workspace by name |
 | **Servers** | Open a terminal on any server in the current workspace — matches on name *and* on `user@host` |
 | **Tunnels** | Jump to a tunnel, shown with its `listen → target` |
+| **Databases** | Open a saved database connection, matched on name, host and database (only once you type) |
+| **VPNs** | Open Tunnels & VPN for a VPN profile (only once you type) |
+| **Settings options** | A single setting, found by its name or what it does, opened with its row highlighted (only once you type) |
 
 | Key | Action |
 |---|---|
@@ -389,7 +394,7 @@ and it shows whatever you have rebound them to.
 
 | Shortcut | Action | Context |
 |---|---|---|
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Command palette — search servers, workspaces, tunnels and actions | Outside terminals |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Command palette: search servers, databases, settings, tunnels and actions | Outside terminals |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Command palette | Everywhere |
 | <kbd>Ctrl</kbd>+<kbd>B</kbd> | Show / hide the sidebar | Outside terminals |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> | Show / hide the sidebar | Everywhere |
