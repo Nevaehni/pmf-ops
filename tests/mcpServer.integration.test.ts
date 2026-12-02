@@ -279,7 +279,23 @@ describe('MCP server (integration)', () => {
       // and an estate that was never sampled produce the same short reply.
       const client = await connectedClient(token)
       const fleet = (await client.listTools()).tools.find((t) => t.name === 'fleet_drift')
-      expect(fleet?.description ?? '').toMatch(/not been sampled|no baseline|unknown rather than/i)
+      expect(fleet?.description ?? '').toMatch(/never been read[\s\S]*never as unchanged/i)
+      await client.close()
+    })
+
+    it('compares each server with its own history, not with other servers', async () => {
+      // Both tools once reported the probe's READ status (ok, denied) as if it
+      // were a comparison, so every readable file "matched its baseline". The
+      // descriptions now say what is compared, and the guard against the
+      // server-vs-server comparison (jobsNotExposed) still holds.
+      const client = await connectedClient(token)
+      const tools = (await client.listTools()).tools
+      for (const name of ['get_config_drift', 'fleet_drift']) {
+        const t = tools.find((x) => x.name === name)
+        expect(t?.description ?? '', name).toMatch(/own earlier reads/)
+        const props = Object.keys((t?.inputSchema as { properties?: Record<string, unknown> })?.properties ?? {})
+        expect(props, name).toContain('days')
+      }
       await client.close()
     })
   })

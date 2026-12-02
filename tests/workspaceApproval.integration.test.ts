@@ -58,9 +58,30 @@ beforeAll(async () => {
   setAssignment({ level: 'workspace', workspaceId: 'wsB' }, ASK)
   setFleetReader({
     factsFor: () => ({ facts: { osName: 'Ubuntu', osVersion: '24.04', updates: { count: 3, security: 1 } }, at: Date.now() }),
-    driftFor: () => ({ drift: { at: Date.now(), readings: [{ watchId: 'sshd_config', status: 'changed' }] }, at: Date.now() })
+    driftHistoryFor: () => ({
+      recording: true,
+      history: {
+        lastRead: Date.now(),
+        files: [
+          {
+            watchId: 'sshd-config',
+            path: '/etc/ssh/sshd_config',
+            status: 'ok',
+            statusSince: Date.now() - 86_400_000,
+            lastRead: Date.now(),
+            contentSince: Date.now() - 3_600_000,
+            changes: [{ at: Date.now() - 3_600_000, what: 'content', count: 1 }]
+          }
+        ]
+      }
+    })
   })
-  setAlertReader(() => [{ at: Date.now(), serverId: 'sA', serverName: 'AlphaBox', kind: 'cpu', event: 'CPU ran hot' }])
+  // The reader filters, as the real one does: the store is machine-wide.
+  setAlertReader((_limit, accept) =>
+    [{ at: Date.now(), serverId: 'sA', serverName: 'AlphaBox', kind: 'cpu', event: 'CPU ran hot' }].filter((r) =>
+      accept(r.serverId)
+    )
+  )
   setBackupReader(() => ({ destinations: [{ id: 'd1', name: 'Nightly offsite', kind: 'sftp' }], alarms: [] }))
   setMcpConfig({ enabled: true, port: PORT, approvalTimeoutSeconds: 5 })
   await startMcpServer()
@@ -113,7 +134,7 @@ const rowsFor = (sessionId: string): ReturnType<typeof listAudit> => listAudit()
 const TOOLS = [
   { tool: 'fleet_inventory', capability: 'fleetRead', data: /AlphaBox[\s\S]*1 security/ },
   { tool: 'list_alerts', capability: 'fleetRead', data: /CPU ran hot/ },
-  { tool: 'fleet_drift', capability: 'fleetRead', data: /AlphaBox — 1 of 1 watched file/ },
+  { tool: 'fleet_drift', capability: 'fleetRead', data: /AlphaBox: 1 of 1 watched file\(s\) changed[\s\S]*\/etc\/ssh\/sshd_config: content changed/ },
   { tool: 'backup_status', capability: 'backupRead', data: /Nightly offsite/ },
   { tool: 'list_ci_connections', capability: 'ciRead', data: /alpha-gitlab — gitlab/ }
 ] as const

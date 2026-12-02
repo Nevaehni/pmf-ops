@@ -282,6 +282,32 @@ describe('tunnels', () => {
     expect(useApp.getState().tunnels.find((t) => t.name === 'Placed')!.workspaceId).toBe('w1')
   })
 
+  it('refuses a name that was taken while the approval was waiting', async () => {
+    // The bridge checks names before asking, but an approval can wait for
+    // minutes. The write is where the check has to hold.
+    mount()
+    fire?.({
+      id: 'r1',
+      request: { kind: 'tunnel.add', workspaceId: 'w1', name: 'db', tunnelKind: 'socks', serverId: 's1', listen: '127.0.0.1:1080', target: '' }
+    })
+
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result.ok).toBe(false)
+    expect(replies[0].result.error).toMatch(/already exists/)
+    expect(useApp.getState().tunnels).toHaveLength(1)
+  })
+
+  it('allows the same name in another workspace', async () => {
+    mount()
+    fire?.({
+      id: 'r1',
+      request: { kind: 'tunnel.add', workspaceId: 'w2', name: 'DB', tunnelKind: 'socks', serverId: 's1', listen: '127.0.0.1:1080', target: '' }
+    })
+
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result.ok).toBe(true)
+  })
+
   it('stops a running forward before forgetting its record', async () => {
     // A listener whose record is gone is one nothing in the UI can close.
     mount()
@@ -306,6 +332,17 @@ describe('databases', () => {
     // Never chosen by an agent, whatever it sent.
     expect(added.vpnProfileId).toBeNull()
     expect(setCalls).toEqual([{ id: added.id, blob: JSON.stringify({ password: 'pw' }) }])
+  })
+
+  it('refuses a database name that was taken while the approval was waiting', async () => {
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'database.add', workspaceId: 'w1', fields: { ...DB_FIELDS, name: 'orders' } } })
+
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result.ok).toBe(false)
+    expect(replies[0].result.error).toMatch(/already exists/)
+    expect(useApp.getState().databases).toHaveLength(1)
+    expect(setCalls).toHaveLength(0)
   })
 
   it('takes the row back out when secure storage refuses the credential', async () => {

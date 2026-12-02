@@ -128,7 +128,7 @@ import {
   noteAgentRun as cicdNoteAgentRun,
   forgetAgentRun as cicdForgetAgentRun
 } from './cicd/wiring'
-import type { CicdAdapter, CicdConnection, CicdOutcome, CicdRun, CicdTriggerResult } from '../../shared/cicd'
+import type { CicdAdapter, CicdConnection, CicdJobLog, CicdOutcome, CicdRun, CicdTriggerResult } from '../../shared/cicd'
 import {
   createServerForAgent,
   writeConfigForAgent,
@@ -950,16 +950,41 @@ export function setCapacityReader(
 export interface FleetReader {
   factsFor(serverId: string): { facts?: unknown; at?: number; error?: string }
   /**
-   * One server's drift.
+   * One server's watched files, compared with that server's OWN earlier
+   * reads from `from` onward. No other host is involved.
    *
-   * A previous version of this comment claimed the absence of a whole-fleet
-   * accessor here prevented a sweep. That was never true: iterating the cached
-   * server list and calling this per id IS a sweep, and nothing on this
-   * interface stopped it. The shape of the API was never the control — the
-   * tools are, and `fleet_drift` is now the one that answers the fleet-wide
-   * question explicitly rather than someone assembling it by hand.
+   * This replaced a `driftFor` that handed over the probe's latest reading.
+   * That reading's status says whether a file could be READ, not whether it
+   * changed, so both drift tools reported every readable file as matching a
+   * baseline nothing had compared it with.
+   *
+   * Iterating the server list and calling this per id is a sweep; nothing on
+   * the interface prevents it. The shape of an API is not the control, the
+   * tools and their grading are, and `fleet_drift` is the one that answers the
+   * fleet-wide question explicitly.
    */
-  driftFor(serverId: string): { drift?: unknown; at?: number; error?: string }
+  driftHistoryFor(serverId: string, from: number): DriftHistoryRead
+}
+
+/** What driftHistoryFor answers. Plain data: this file must not name the drift modules. */
+export interface DriftHistoryRead {
+  /** False when OpsMaxx keeps no history on this machine. */
+  recording: boolean
+  /** Null when the host's files have never been read. */
+  history: {
+    lastRead: number
+    files: {
+      watchId: string
+      path?: string
+      status: string
+      statusSince: number
+      lastRead: number
+      contentSince?: number
+      changes: { at: number; what: 'content' | { from: string; to: string }; count: number }[]
+    }[]
+  } | null
+  /** Why the most recent read failed, when it did. */
+  error?: string
 }
 let fleetReader: FleetReader | null = null
 export function setFleetReader(r: FleetReader): void {
@@ -993,7 +1018,22 @@ export function setBackupReader(r: BackupHealthReader): void {
  * drift is not.
  */
 export interface AlertReader {
-  (limit: number): { at: number; serverId: string; serverName: string; kind: string; event: string; detail?: string }[]
+  /**
+   * Up to `limit` alerts, newest first, for the servers `accept` admits.
+   *
+   * The filter goes IN, rather than being applied to what comes out. The store
+   * is machine-wide, so the newest N rows can all belong to servers in other
+   * workspaces; filtering afterwards answered "No alerts have fired" for a
+   * session whose own alerts were simply further down.
+   */
+  (limit: number, accept: (serverId: string) => boolean): {
+    at: number
+    serverId: string
+    serverName: string
+    kind: string
+    event: string
+    detail?: string
+  }[]
 }
 let alertReader: AlertReader | null = null
 export function setAlertReader(r: AlertReader): void {
@@ -1814,6 +1854,134 @@ function agePhrase(ms: number): string {
   return mins === 1 ? '1 minute ago' : `${mins} minutes ago`
 }
 
+const DAY_MS = 86_400_000
+/** How far back the drift tools look when the agent does not say. */
+const DRIFT_DEFAULT_DAYS = 7
+
+/** Minutes, hours or days ago, for spans agePhrase would print as thousands of minutes. */
+function longAgo(ms: number): string {
+  if (ms < 3_600_000) return agePhrase(ms)
+  const hours = Math.round(ms / 3_600_000)
+  if (hours < 48) return hours === 1 ? '1 hour ago' : `${hours} hours ago`
+  return `${Math.round(ms / DAY_MS)} days ago`
+}
+
+type DriftFile = NonNullable<DriftHistoryRead['history']>['files'][number]
+
+function driftChangePhrase(c: DriftFile['changes'][number], now: number): string {
+  const what = c.what === 'content' ? 'content changed' : `${c.what.from || 'unknown'} to ${c.what.to || 'unknown'}`
+  const when = `${longAgo(now - c.at)} (${new Date(c.at).toISOString().slice(0, 16)}Z)`
+  return `${what}${c.count > 1 ? `, ${c.count} times,` : ''} ${when}`
+}
+
+/** A watched file's name for an agent: its path when the watch is still configured. */
+const driftFileName = (f: DriftFile): string => f.path ?? f.watchId
+
+/**
+ * One server's watched files against their own history. Exported for tests.
+ *
+ * Four groups, and the split is the point: a file that could not be read is
+ * "not compared", never "unchanged", and a file that is simply not there is
+ * its own answer rather than either.
+ */
+export function describeServerDrift(name: string, read: DriftHistoryRead, days: number, now: number): string {
+  if (!read.recording) {
+    return `OpsMaxx keeps no history on this machine, so there is nothing to compare ${name}'s files with. That does not mean nothing changed.`
+  }
+  const h = read.history
+  if (!h) {
+    return (
+      `${name}'s watched files have never been read${read.error ? ` (the last attempt failed: ${read.error})` : ''}, ` +
+      'so nothing has been compared. That is not the same as unchanged.'
+    )
+  }
+  const from = now - days * DAY_MS
+  const changed = h.files.filter((f) => f.changes.length > 0)
+  const quiet = h.files.filter((f) => f.changes.length === 0)
+  const unchanged = quiet.filter((f) => f.status === 'ok')
+  const absent = quiet.filter((f) => f.status === 'absent')
+  const unread = quiet.filter((f) => f.status !== 'ok' && f.status !== 'absent')
+  const lines = [
+    `${changed.length} of ${h.files.length} watched file(s) on ${name} changed in the last ${days} day(s), ` +
+      `compared with this server's own earlier reads. Last read ${longAgo(now - h.lastRead)}.` +
+      (read.error ? ` The latest read failed: ${read.error}` : '')
+  ]
+  if (changed.length > 0) {
+    lines.push(
+      '',
+      'Changed:',
+      ...changed.map(
+        (f) =>
+          `  ${driftFileName(f)}: ${f.changes.map((c) => driftChangePhrase(c, now)).join('; ')}` +
+          (f.status !== 'ok' ? ` (now ${f.status})` : '')
+      )
+    )
+  }
+  if (unchanged.length > 0) {
+    lines.push(
+      '',
+      `Unchanged: ${unchanged
+        .map((f) =>
+          f.contentSince !== undefined && f.contentSince > from
+            ? `${driftFileName(f)} (first read ${longAgo(now - f.contentSince)})`
+            : driftFileName(f)
+        )
+        .join(', ')}`
+    )
+  }
+  if (absent.length > 0) lines.push('', `Not present: ${absent.map(driftFileName).join(', ')}`)
+  if (unread.length > 0) {
+    lines.push('', `Not compared, could not be read: ${unread.map((f) => `${driftFileName(f)} (${f.status})`).join(', ')}`)
+  }
+  return lines.join('\n')
+}
+
+/** The workspace form. Exported for tests. */
+export function describeFleetDrift(
+  reads: { name: string; read: DriftHistoryRead }[],
+  days: number,
+  changedOnly: boolean,
+  now: number
+): string {
+  if (reads.length > 0 && reads.every((r) => !r.read.recording)) {
+    return 'OpsMaxx keeps no history on this machine, so there is nothing to compare with. That does not mean nothing changed.'
+  }
+  const changed: string[] = []
+  const quiet: string[] = []
+  const neverRead: string[] = []
+  for (const { name, read } of reads) {
+    const files = read.history?.files
+    if (!files) {
+      neverRead.push(name)
+      continue
+    }
+    const moved = files.filter((f) => f.changes.length > 0)
+    if (moved.length === 0) {
+      quiet.push(name)
+      continue
+    }
+    changed.push(
+      `${name}: ${moved.length} of ${files.length} watched file(s) changed\n` +
+        moved.map((f) => `    ${driftFileName(f)}: ${driftChangePhrase(f.changes[0], now)}`).join('\n')
+    )
+  }
+  const parts = [
+    changed.length === 0
+      ? `No server had watched files change in the last ${days} day(s).`
+      : `${changed.length} of ${reads.length} server(s) had watched files change in the last ${days} day(s), ` +
+        `each compared with its own earlier reads:\n\n${changed.join('\n\n')}`
+  ]
+  // Always said, whatever changedOnly is: a server nobody has read is not one
+  // whose files are unchanged.
+  if (neverRead.length > 0) {
+    parts.push(`${neverRead.length} server(s) have never had their files read, so nothing was compared: ${neverRead.join(', ')}`)
+  }
+  if (!changedOnly && quiet.length > 0) {
+    parts.push(`${quiet.length} server(s) had no changes: ${quiet.join(', ')}`)
+  }
+  return parts.join('\n\n')
+}
+
 // Host-reported text helpers. They live in shared/remoteText.ts now because
 // approvals.ts needs them too and cannot import this file without a cycle;
 // re-exported here because this is the name every caller and test already
@@ -2095,11 +2263,18 @@ async function cicdWrite(
   args: {
     connectionName: string
     toolName: string
-    action: string
+    /** A function when the words depend on the provider. */
+    action: string | ((conn: CachedCicdConnection) => string)
     because: string
     intent?: string
     /** See GateSubject.containment. True only for cancel_run. */
     containment?: boolean
+    /**
+     * A refusal that does not need anyone's answer, checked BEFORE the gate.
+     * Without it a call the provider cannot carry out was put to the user
+     * first, and refused only after they approved it.
+     */
+    precheck?: (conn: CachedCicdConnection) => string | undefined
   },
   work: (conn: CicdConnection) => Promise<string>
 ): Promise<CallToolResult> {
@@ -2108,6 +2283,8 @@ async function cicdWrite(
   const resolved = resolveCicdOrError(auth.session, args.connectionName)
   if ('error' in resolved) return resolved.error
   const { conn } = resolved
+  const refusal = args.precheck?.(conn)
+  if (refusal) return errorText(refusal)
   // evaluateAsEnforced routes ciTrigger to evaluateCiTrigger, so Confirm risky
   // actions applies exactly as it does everywhere else.
   const check = effectiveWorkspaceCapability(auth.session, conn.workspaceId, 'ciTrigger')
@@ -2117,7 +2294,7 @@ async function cicdWrite(
     workspaceName: getCachedWorkspace(conn.workspaceId)?.name ?? '',
     serverId: conn.id,
     serverName: conn.name,
-    action: args.action,
+    action: typeof args.action === 'function' ? args.action(conn) : args.action,
     capability: 'ciTrigger'
   }
   const gated = await gate(
@@ -2146,6 +2323,60 @@ async function cicdWrite(
     recordAudit({ ...auditBase(ctx), approval, result: 'error', error: message })
     return cicdErrorResult(args.toolName, conn, e)
   }
+}
+
+/** Fewest trailing lines any one job gets in a whole-run log. */
+const RUN_LOG_MIN_LINES_PER_JOB = 20
+
+/**
+ * A whole run's log: the tail of every job, each under its own heading, inside
+ * ONE fence. Job names are provider text, so they go inside it too.
+ *
+ * The line budget is shared between the jobs that printed something, so the
+ * end of every job is visible: a failure is at the end of ITS job, which is
+ * not necessarily the last one.
+ */
+export function describeRunLogs(
+  jobs: CicdJobLog[],
+  total: number,
+  o: { runId: string; conn: Pick<CicdConnection, 'name' | 'provider'>; lines: number; knownSecrets: string[] }
+): string {
+  const where = `run ${remoteName(o.runId)} on "${o.conn.name}"`
+  if (jobs.length === 0) {
+    return `${where} has no jobs, so there is no log. A run that failed before starting any job looks like this; get_run shows its outcome.`
+  }
+  const known = o.knownSecrets
+  const printed = jobs.filter((j) => j.chunk.text.trim() !== '')
+  if (printed.length === 0) {
+    return (
+      `None of the ${jobs.length} job(s) in ${where} has a log yet. ${o.conn.provider} publishes a ` +
+      "job's log once the job has started (GitLab) or completed (GitHub). Call get_run for the step statuses."
+    )
+  }
+  const share = Math.max(RUN_LOG_MIN_LINES_PER_JOB, Math.floor(o.lines / printed.length))
+  const sections = jobs.map((j) => {
+    const label = `job "${ciText(j.name, 80)}" (${ciText(j.status ?? 'unknown', 30)})`
+    if (j.chunk.text.trim() === '') return `===== ${label}: no log yet =====`
+    const all = redactOutput(j.chunk.text, known).split('\n')
+    const kept = all.slice(-share)
+    const notes = [
+      all.length > kept.length ? `${all.length - kept.length} earlier line(s) withheld` : '',
+      j.chunk.withheldBytes ? `${formatBytes(j.chunk.withheldBytes)} withheld by the cap` : ''
+    ].filter(Boolean)
+    return (
+      `===== ${label}: last ${kept.length} line(s)${notes.length ? `, ${notes.join('; ')}` : ''} =====\n` +
+      kept.join('\n').trimEnd()
+    )
+  })
+  const skipped = Math.max(0, total - jobs.length)
+  const head =
+    `${jobs.length} job(s) from ${where}, the last ${share} line(s) of each at most.` +
+    (skipped > 0 ? ` ${skipped} more job(s) were not fetched; name one with stepName.` : '')
+  return `${head}\n\n${fencedRemoteBlock(
+    sections.join('\n\n'),
+    `output printed by the jobs of a build on the ${o.conn.provider} server behind "${o.conn.name}", ` +
+      'which run whatever whoever opened the change that ran told them to print'
+  )}`
 }
 
 function describeTriggerResult(r: CicdTriggerResult, connName: string): string {
@@ -2748,18 +2979,46 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       inputSchema: {
         serverName: z
           .string()
-          .describe('Friendly name or alias exactly as returned by list_servers, e.g. "Nginx Server Prod" or "nginx"')
+          .describe('Friendly name or alias exactly as returned by list_servers, e.g. "Nginx Server Prod" or "nginx"'),
+        intent: INTENT_PARAM
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
     },
-    async ({ serverName }, extra) => {
+    async ({ serverName, intent }, extra) => {
       const auth = authenticateExtra(extra)
       if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
       const resolved = resolveServerOrError(auth.session, serverName)
       if ('error' in resolved) return resolved.error
       const { server: s, workspace } = resolved.match
       const view = effectiveCapability(auth.session, s.id, 'viewServer')
-      if (view.decision !== 'allow') return errorText(`Denied: ${view.reason}`)
+      if (view.decision === 'deny') return errorText(`Denied: ${view.reason}`)
+      // Ask means ask. This used to answer "Denied" for it, while list_servers
+      // listed the same server, so an Ask profile could never read its own
+      // permissions.
+      if (view.decision === 'ask') {
+        const ctx: AuditContext = {
+          session: auth.session,
+          workspaceId: workspace.id,
+          workspaceName: workspace.name,
+          serverId: s.id,
+          serverName: s.name,
+          action: `Show this session's permissions on "${s.name}"`,
+          capability: 'viewServer'
+        }
+        const gated = await gate(
+          ctx,
+          view,
+          {
+            toolName: 'get_server_details',
+            level: 'low',
+            because: "it shows the server's OS and what this session may do there",
+            intent
+          },
+          extra
+        )
+        if (!gated.ok) return gated.result
+        auditSuccess(ctx, gated.approval)
+      }
       const { grant, restriction, shut } = resolveGroups(auth.session, s.id)
       const caps = AI_CAPABILITIES.map(
         ({ id, label }) => `- ${label}: ${effectiveCapability(auth.session, s.id, id).decision.toUpperCase()}`
@@ -3008,13 +3267,16 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       if ('error' in resolved) return resolved.error
       const { server: s, workspace } = resolved.match
       const check = effectiveFilePath(auth.session, s.id, path, 'write')
+      // UTF-8 bytes, which is what SFTP writes. `content.length` counts UTF-16
+      // code units, so any non-ASCII text was reported short.
+      const bytes = Buffer.byteLength(content, 'utf8')
       const ctx: AuditContext = {
         session: auth.session,
         workspaceId: workspace.id,
         workspaceName: workspace.name,
         serverId: s.id,
         serverName: s.name,
-        action: `write ${path} (${content.length} bytes)`,
+        action: `write ${path} (${bytes} bytes)`,
         capability: 'writeFiles'
       }
       const gated = await gate(
@@ -3048,7 +3310,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         return errorText(`Write failed: ${result.error}`)
       }
       auditSuccess(ctx, gated.approval)
-      return text(`Wrote ${content.length} bytes to ${path}.`)
+      return text(`Wrote ${bytes} bytes to ${path}.`)
     }
   )
 
@@ -5671,12 +5933,14 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       if (!gated.ok) return gated.result
 
       const probe = await probeServer(target)
+      // A failed probe is an error row, as test_database records one. It was
+      // logged as a success, so the audit log said every test had passed.
+      if (!probe.ok) {
+        auditError(ctx, gated.approval, probe.reason)
+        return text(`"${target.name}" did not connect: ${probe.reason}.`)
+      }
       auditSuccess(ctx, gated.approval)
-      return text(
-        probe.ok
-          ? `"${target.name}" is reachable and authentication succeeded.`
-          : `"${target.name}" did not connect — ${probe.reason}.`
-      )
+      return text(`"${target.name}" is reachable and authentication succeeded.`)
     }
   )
 
@@ -6801,12 +7065,10 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       description:
         'One answer for every server in the workspace, from what OpsMaxx has ALREADY collected on ' +
         'its own schedule: distribution and version, pending updates and how many are security updates, ' +
-        'whether a reboot is waiting, and whether the host has drifted since it was last looked at. ' +
+        'and whether a reboot is waiting. ' +
         'Prefer this over calling get_host_facts once per server: it opens no connection at all, it ' +
         'answers for hosts that are currently offline, and it costs one call instead of one per host. ' +
-        'It reports CONFIGURATION DRIFT for no server, deliberately. Which hosts have fallen behind the ' +
-        'rest is a ranked list of the weakest machines in the estate, kept fresh, and it is not ' +
-        'available here at any permission level. ' +
+        'Configuration changes are not part of it: fleet_drift answers that, under its own approval. ' +
         'Every row carries WHEN it was collected. A stale row is not a current reading and this does ' +
         'not pretend otherwise — a host that has not been sampled says so rather than reporting zero.',
       inputSchema: { intent: INTENT_PARAM },
@@ -7580,10 +7842,9 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       // Filtered to the servers this session can actually see. The store is
       // machine-wide and a session is not.
       const visible = new Set(listCachedServers(permitted.map((w) => w.id)).map((srv) => srv.id))
-      const rows = alertReader(Math.min(200, (limit ?? 50) * 4)).filter((r) => visible.has(r.serverId))
+      const shown = alertReader(limit ?? 50, (id) => visible.has(id))
       auditSuccess(ctx, gated.approval)
-      if (rows.length === 0) return text('No alerts have fired for the servers in this workspace.')
-      const shown = rows.slice(0, limit ?? 50)
+      if (shown.length === 0) return text('No alerts have fired for the servers in this workspace.')
       return text(
         `${shown.length} alert(s), newest first:\n\n` +
           shown
@@ -7808,23 +8069,29 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
     {
       title: "Has one server's configuration changed",
       description:
-        'Whether the watched configuration files on ONE named server still match what they were when ' +
-        'they were last reviewed, and which of them changed. ' +
-        'Answers "did something change on this box" after an incident, which nothing else here can: ' +
-        'the file contents are compared against a recorded baseline rather than read fresh and ' +
-        'eyeballed. Secret-shaped text is redacted BEFORE the comparison is taken, so a changed ' +
-        'password is reported as a change without disclosing either value. ' +
-        'ONE SERVER PER CALL. Use fleet_drift to ask the same question across a workspace — it is a ' +
-        'heavier disclosure and carries its own warning, but calling this one in a loop to assemble ' +
-        'the same answer is worse: it produces one audit row per host and hides what was actually ' +
-        'being asked.',
+        'Which watched configuration files on ONE named server changed in the last few days, and ' +
+        'when. Each file is compared with that same server\'s own earlier reads, which OpsMaxx ' +
+        'records about hourly; no other server is involved. ' +
+        'Answers "did something change on this box" after an incident. Only hashes are kept, and ' +
+        'secret-shaped text is redacted before hashing, so a changed password shows as a change ' +
+        'without either value. Changes that only touch whitespace, comments or ordering are ignored. ' +
+        'A file that could not be read is reported as not compared, never as unchanged. ' +
+        'ONE SERVER PER CALL. Use fleet_drift for a workspace: one call, one approval and one audit ' +
+        'row, instead of a loop that hides what was asked.',
       inputSchema: {
         serverName: z.string().describe('Friendly name or alias exactly as returned by list_servers'),
+        days: z
+          .number()
+          .int()
+          .min(1)
+          .max(90)
+          .optional()
+          .describe('How far back to look, in days. Defaults to 7, at most 90.'),
         intent: INTENT_PARAM
       },
       annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: false }
     },
-    async ({ serverName, intent }, extra) => {
+    async ({ serverName, days, intent }, extra) => {
       const auth = authenticateExtra(extra)
       if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
       const resolved = resolveServerOrError(auth.session, serverName)
@@ -7843,16 +8110,16 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         action: 'get_config_drift',
         capability: 'fleetRead'
       }
-      // 'medium'. It names which configuration files on this host no longer
-      // match their baseline, which is a description of what is unusual about
-      // it — and the approval dialog should weigh that above a metrics read.
+      // 'medium'. It names which configuration files on this host changed,
+      // which is a description of what is unusual about it, and the approval
+      // dialog should weigh that above a metrics read.
       const gated = await gate(
         ctx,
         check,
         {
           toolName: 'get_config_drift',
           level: 'medium',
-          because: 'it names which configuration files on this server no longer match their baseline',
+          because: 'it names which configuration files on this server changed recently',
           intent
         },
         extra
@@ -7862,65 +8129,50 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       if (!fleetReader) {
         auditError(ctx, gated.approval, 'the fleet is not being sampled on this machine')
         return errorText(
-          'OpsMaxx is not sampling this fleet, so there is no baseline to compare against. ' +
+          'OpsMaxx is not sampling this fleet, so there is nothing to compare with. ' +
             'This does not mean nothing has changed.'
         )
       }
-      const reading = fleetReader.driftFor(s.id)
-      const drift = reading.drift as { at?: number; readings?: { watchId: string; status: string; detail?: string }[] } | undefined
-      if (!drift) {
-        auditSuccess(ctx, gated.approval)
-        // "Never sampled" is not "unchanged", and reporting it as a clean bill
-        // of health is the failure this whole file keeps guarding against.
-        return text(
-          `${s.name} has no drift baseline${reading.error ? ` — ${reading.error}` : ''}. ` +
-            `That is not the same as unchanged: nothing has been compared.`
-        )
-      }
-      const readings = drift.readings ?? []
-      const changed = readings.filter((r) => r.status !== 'ok')
+      const window = days ?? DRIFT_DEFAULT_DAYS
+      const now = Date.now()
+      const read = fleetReader.driftHistoryFor(s.id, now - window * DAY_MS)
       auditSuccess(ctx, gated.approval)
-      if (changed.length === 0) {
-        return text(
-          `${readings.length} watched file(s) on ${s.name} still match their baseline` +
-            `${drift.at ? `, as of ${agePhrase(Date.now() - drift.at)}` : ''}.`
-        )
-      }
-      return text(
-        `${changed.length} of ${readings.length} watched file(s) on ${s.name} have changed` +
-          `${drift.at ? `, as of ${agePhrase(Date.now() - drift.at)}` : ''}:\n\n` +
-          changed.map((r) => `${r.watchId} — ${r.status}${r.detail ? `\n    ${r.detail}` : ''}`).join('\n\n')
-      )
+      return text(describeServerDrift(s.name, read, window, now))
     }
   )
 
   server.registerTool(
     'fleet_drift',
     {
-      title: 'Which servers have drifted from their baseline',
+      title: 'Which servers had configuration changes',
       description:
-        'Every server in the workspace whose watched configuration no longer matches what it was when ' +
-        'it was last reviewed, and which files changed on each. ' +
-        'This is the fleet-wide form of get_config_drift and it is a heavier disclosure than the ' +
-        'per-host one: the answer sorts an estate into the machines that are behind and the machines ' +
-        'that are not. Read as an attacker would, that is a ranked list of the weakest hosts, kept ' +
-        'fresh. It exists because operators genuinely need "what changed across the estate after that ' +
-        'incident", and it reports servers that have NOT been sampled as unknown rather than as ' +
-        'clean — an unsampled host is not a compliant one. ' +
+        'Every server in the workspace whose watched configuration files changed in the last few ' +
+        'days, and which files changed on each. Each server is compared with its own earlier reads, ' +
+        'exactly as get_config_drift does; servers are not compared with each other. ' +
+        'It is a heavier disclosure than the per-host tool, because it describes the whole estate ' +
+        'at once, and it is graded that way. Servers whose files have never been read are reported ' +
+        'as not compared, never as unchanged. ' +
         'Prefer it over calling get_config_drift per server: one call, one approval, one audit row ' +
-        'that records what was actually asked, instead of forty rows that hide it.',
+        'that records what was actually asked.',
       inputSchema: {
         changedOnly: z
           .boolean()
           .optional()
           .describe(
-            'Default true — list only servers that have drifted. False also lists the servers that match, and the ones never sampled.'
+            'Default true: list only servers with changes. False also lists the unchanged ones.'
           ),
+        days: z
+          .number()
+          .int()
+          .min(1)
+          .max(90)
+          .optional()
+          .describe('How far back to look, in days. Defaults to 7, at most 90.'),
         intent: INTENT_PARAM
       },
       annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: false }
     },
-    async ({ changedOnly, intent }, extra) => {
+    async ({ changedOnly, days, intent }, extra) => {
       const auth = authenticateExtra(extra)
       if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
       const workspaces = sessionWorkspaces(auth.session)
@@ -7944,7 +8196,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
           toolName: 'fleet_drift',
           level: 'high',
           because:
-            'it names every server in the workspace whose configuration has drifted, which read together is a list of the estate’s weakest hosts',
+            'it names every server in the workspace whose watched configuration has changed recently, and which files',
           intent
         },
         extra
@@ -7955,7 +8207,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       if (!fleetReader) {
         auditError(ctx, gated.approval, 'the fleet is not being sampled on this machine')
         return errorText(
-          'OpsMaxx is not sampling this fleet, so there is no baseline to compare against. ' +
+          'OpsMaxx is not sampling this fleet, so there is nothing to compare with. ' +
             'This does not mean nothing has changed.'
         )
       }
@@ -7964,52 +8216,12 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         auditSuccess(ctx, gated.approval)
         return text('No servers in this workspace.')
       }
-
-      const drifted: string[] = []
-      const matching: string[] = []
-      const unsampled: string[] = []
-      for (const srv of servers) {
-        const reading = fleetReader.driftFor(srv.id)
-        const drift = reading.drift as
-          | { at?: number; readings?: { watchId: string; status: string; detail?: string }[] }
-          | undefined
-        if (!drift) {
-          unsampled.push(srv.name)
-          continue
-        }
-        const readings = drift.readings ?? []
-        const changed = readings.filter((r) => r.status !== 'ok')
-        if (changed.length === 0) {
-          matching.push(srv.name)
-          continue
-        }
-        drifted.push(
-          `${srv.name} — ${changed.length} of ${readings.length} watched file(s) changed` +
-            `${drift.at ? `, as of ${agePhrase(Date.now() - drift.at)}` : ''}\n` +
-            changed.map((r) => `    ${r.watchId} — ${r.status}`).join('\n')
-        )
-      }
+      const window = days ?? DRIFT_DEFAULT_DAYS
+      const now = Date.now()
+      const reader = fleetReader
+      const reads = servers.map((srv) => ({ name: srv.name, read: reader.driftHistoryFor(srv.id, now - window * DAY_MS) }))
       auditSuccess(ctx, gated.approval)
-
-      const parts: string[] = []
-      parts.push(
-        drifted.length === 0
-          ? `No server in this workspace has drifted from its baseline.`
-          : `${drifted.length} of ${servers.length} server(s) have drifted:\n\n${drifted.join('\n\n')}`
-      )
-      // Always said, whatever changedOnly is. A host that has never been
-      // compared is not a host that matches, and a summary that mentions only
-      // the drifted ones lets the unsampled ones read as clean.
-      if (unsampled.length > 0) {
-        parts.push(
-          `${unsampled.length} server(s) have NO baseline and were not compared — this is not the ` +
-            `same as unchanged: ${unsampled.join(', ')}`
-        )
-      }
-      if (changedOnly === false && matching.length > 0) {
-        parts.push(`${matching.length} server(s) still match their baseline: ${matching.join(', ')}`)
-      }
-      return text(parts.join('\n\n'))
+      return text(describeFleetDrift(reads, window, changedOnly !== false, now))
     }
   )
 
@@ -8262,7 +8474,9 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         'Secret redaction runs over it, and it is pattern-based and NOT exhaustive — assume a log may ' +
         'still contain a credential. ' +
         'The TAIL is returned by default, capped, and the response says how much was withheld. ' +
-        'On a GitHub Actions run that is still in progress there is no log yet: Actions publishes one ' +
+        'Without stepName it covers the whole run: on GitHub and GitLab, where each job has its own ' +
+        'log, that is the tail of every job (up to 30), each under its own heading. ' +
+        'On a GitHub Actions run that is still in progress a job has no log yet: Actions publishes one ' +
         'per job only once that job completes. That is not an error and not an empty build — use ' +
         'get_run for step status instead.',
       inputSchema: {
@@ -8272,14 +8486,18 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         stepName: z
           .string()
           .optional()
-          .describe('Limit to one step, named exactly as get_run reported it. Omit for the whole run.'),
+          .describe(
+            'Limit to one job: a step named exactly as get_run reported it, whose whole job log is returned. Omit for the whole run.'
+          ),
         lines: z
           .number()
           .int()
           .min(1)
           .max(2000)
           .optional()
-          .describe('How many trailing lines. Defaults to 200, capped at 2000.'),
+          .describe(
+            'How many trailing lines. Defaults to 200, capped at 2000. For a whole run they are shared between its jobs, at least 20 each.'
+          ),
         intent: INTENT_PARAM
       },
       annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: true }
@@ -8296,6 +8514,15 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
           intent
         },
         async (adapter, conn) => {
+          if (!stepName && adapter.getRunLogs) {
+            const { jobs, total } = await adapter.getRunLogs(pipelineRef, runId)
+            return describeRunLogs(jobs, total, {
+              runId,
+              conn,
+              lines: lines ?? 200,
+              knownSecrets: [resolveSecret(conn)]
+            })
+          }
           const chunk = await adapter.getLog(pipelineRef, runId, stepName)
           if (chunk.mode === 'pending') {
             return (
@@ -8363,7 +8590,9 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         ref: z
           .string()
           .optional()
-          .describe('Branch or tag to run against. Required on GitHub and GitLab; ignored by Jenkins.'),
+          .describe(
+            'Branch or tag to run against. Required on GitHub and GitLab, where a call without one is refused; ignored by Jenkins.'
+          ),
         params: z
           .record(z.string(), z.string())
           .optional()
@@ -8383,12 +8612,25 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
           // and goes through remoteText here; approvals.ts re-applies it as a
           // floor, which is a floor and not a substitute for doing it at the
           // call site.
-          action: `Start pipeline ${remoteText(pipelineRef, 80)} on "${connectionName}"`,
+          //
+          // The branch is named, because it is the half of the request that
+          // decides WHAT runs: the same pipeline on `main` and on a feature
+          // branch can deploy different code.
+          action: (c) =>
+            `Start pipeline ${remoteText(pipelineRef, 80)} on "${connectionName}"` +
+            (c.provider === 'jenkins' ? '' : ` at ${remoteText(ref?.trim() ?? '', 80)}`),
           because: `it starts build "${remoteText(pipelineRef, 80)}" on ${connectionName}, which runs whatever that pipeline's definition says`,
-          intent
+          intent,
+          // There used to be a silent `?? 'main'` here, so a repository whose
+          // default branch is anything else ran a branch nobody asked for, or
+          // failed with a ref error after the user had already approved it.
+          precheck: (c) =>
+            c.provider !== 'jenkins' && !ref?.trim()
+              ? `trigger_run needs a ref on ${c.provider === 'github' ? 'GitHub' : 'GitLab'}: the branch or tag to run. Nothing was started.`
+              : undefined
         },
         async (conn) => {
-          const result = await cicdTriggerRun(conn.id, pipelineRef, ref ?? 'main', params)
+          const result = await cicdTriggerRun(conn.id, pipelineRef, ref?.trim() ?? '', params)
           // Remembered so STOP ALL AI ACCESS can SAY what it cannot stop. It
           // does not cancel anything — see the ledger's header in wiring.ts.
           cicdNoteAgentRun(conn.id, pipelineRef, result)
@@ -8481,7 +8723,13 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
           toolName: 'rerun_run',
           action: `Re-run ${remoteName(runId)} on "${connectionName}"`,
           because: `it runs build "${remoteText(pipelineRef, 80)}" again on ${connectionName}, executing whatever that pipeline's definition says today`,
-          intent
+          intent,
+          // Refused before anyone is asked: an approval for something the
+          // provider cannot do is a question with no right answer.
+          precheck: (c) =>
+            c.provider === 'github'
+              ? undefined
+              : `rerun_run is GitHub only. ${c.provider === 'jenkins' ? 'Jenkins' : 'GitLab'} has no re-run here; start a new run with trigger_run instead. Nothing was started.`
         },
         async (conn) => {
           const result = await cicdRerunRun(conn.id, pipelineRef, runId)

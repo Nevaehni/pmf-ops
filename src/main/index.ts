@@ -592,6 +592,8 @@ import {
   clearSessionElevations,
   clearAllSessionElevations
 } from './services/mcpServer'
+import { readAlerts } from './services/alertRead'
+import { driftHistory } from './services/driftHistory'
 import { forgetSession as forgetOAuthSession, listPendingConsents, approveConsent, denyConsent } from './services/mcpOAuth'
 
 // FIRST, before anything in this file registers a handler.
@@ -4719,34 +4721,30 @@ setCapacityReader(capacityReportFor)
 // would be starting work on every server in the workspace from a single call.
 setFleetReader({
   factsFor: (id) => fleetSampler.factsFor(id),
-  // One server at a time. There is no whole-fleet drift accessor on this
-  // interface, so no tool can be written against it that sorts the estate into
-  // the hosts that are behind and the hosts that are not.
-  driftFor: (id) => fleetSampler.driftFor(id)
+  // One server against its OWN history: the drift probe's hashes are stored as
+  // facts and every change is an event, so the store already holds each file's
+  // past. No other host is read to answer it.
+  driftHistoryFor: (id, from) => {
+    const store = historyStore
+    return {
+      recording: store !== null,
+      history: store ? driftHistory(store, id, from, driftWatchesForCollection()) : null,
+      error: fleetSampler.driftFor(id).error
+    }
+  }
 })
 // Health only. There is no run and no restore on the interface this satisfies,
 // so a later edit cannot reach one without widening the interface first.
 // Alerts already recorded. A read of history, filtered by the caller to the
 // servers a session can see — the store itself is machine-wide.
-setAlertReader((limit) => {
-  if (!historyStore) return []
-  const from = Date.now() - ALERT_HYDRATION_WINDOW_MS
-  const rows = historyStore.readEvents({ kind: ALERT_HISTORY_KIND, limit, from })
-  return rows.flatMap((row) => {
-    const p = row.payload as
-      | { serverId?: string; serverName?: string; event?: string; kind?: string; subject?: string }
-      | undefined
-    if (!p?.serverId || !p.serverName || !p.event || !p.kind) return []
-    return [
-      {
-        at: row.ts,
-        serverId: p.serverId,
-        serverName: p.serverName,
-        kind: String(p.kind),
-        event: String(p.event),
-        detail: p.subject ? String(p.subject) : undefined
-      }
-    ]
+setAlertReader((limit, accept) => {
+  const store = historyStore
+  if (!store) return []
+  return readAlerts((f) => store.readEvents(f), {
+    kind: ALERT_HISTORY_KIND,
+    from: Date.now() - ALERT_HYDRATION_WINDOW_MS,
+    limit,
+    accept
   })
 })
 setBackupReader(() => {

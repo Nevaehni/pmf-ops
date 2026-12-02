@@ -454,6 +454,17 @@ export function AgentConfigWatcher(): null {
               return
             }
             case 'tunnel.add': {
+              // Checked again here, where the write happens. The bridge checks
+              // before asking too, but an approval can wait minutes, and a
+              // tunnel with the same name may be added meanwhile.
+              const tunnelName = req.name.toLowerCase()
+              if (
+                useApp
+                  .getState()
+                  .tunnels.some((x) => x.workspaceId === req.workspaceId && x.name.toLowerCase() === tunnelName)
+              ) {
+                throw new Error(`A tunnel named "${req.name}" already exists in that workspace.`)
+              }
               const tunnelId = useApp.getState().addTunnel({
                 name: req.name,
                 kind: req.tunnelKind,
@@ -486,6 +497,16 @@ export function AgentConfigWatcher(): null {
               return
             }
             case 'database.add': {
+              // Same race as tunnel.add: query_database addresses a database by
+              // name, so a duplicate would make one of the two unreachable.
+              const databaseName = req.fields.name.toLowerCase()
+              if (
+                useApp
+                  .getState()
+                  .databases.some((d) => d.workspaceId === req.workspaceId && d.name.toLowerCase() === databaseName)
+              ) {
+                throw new Error(`A database named "${req.fields.name}" already exists in that workspace.`)
+              }
               const databaseId = useApp.getState().addDatabase({
                 ...req.fields,
                 folderId: null,
