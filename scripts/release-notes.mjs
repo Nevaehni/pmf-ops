@@ -21,90 +21,85 @@
 //   node scripts/release-notes.mjs --version 0.65.2 --previous v0.65.1 \
 //     --sha <commit> --repo OWNER/REPO --artifacts artifacts > notes.md
 
-import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-const CONVENTIONAL =
-  /^(?<type>[a-z]+)(?:\((?<scope>[^)]*)\))?(?<bang>!)?:\s*(?<subject>.+)$/i;
+const CONVENTIONAL = /^(?<type>[a-z]+)(?:\((?<scope>[^)]*)\))?(?<bang>!)?:\s*(?<subject>.+)$/i
 
 const SECTIONS = [
   {
-    key: "feat",
-    title: "New features",
-    one: "new feature",
-    types: ["feat", "feature"],
+    key: 'feat',
+    title: 'New features',
+    one: 'new feature',
+    types: ['feat', 'feature']
   },
-  { key: "fix", title: "Fixes", one: "fix", types: ["fix"] },
+  { key: 'fix', title: 'Fixes', one: 'fix', types: ['fix'] },
   {
-    key: "improve",
-    title: "Improvements",
-    one: "improvement",
-    types: ["perf", "refactor", "style", "ui", "ux"],
+    key: 'improve',
+    title: 'Improvements',
+    one: 'improvement',
+    types: ['perf', 'refactor', 'style', 'ui', 'ux']
   },
-  { key: "other", title: "Other changes", one: "other change", types: [] },
+  { key: 'other', title: 'Other changes', one: 'other change', types: [] },
   {
-    key: "chore",
-    title: "Maintenance",
-    one: "maintenance change",
-    types: ["docs", "test", "tests", "ci", "build", "chore", "deps", "revert"],
-  },
-];
+    key: 'chore',
+    title: 'Maintenance',
+    one: 'maintenance change',
+    types: ['docs', 'test', 'tests', 'ci', 'build', 'chore', 'deps', 'revert']
+  }
+]
 
 /** Scopes that read better as their usual spelling than capitalised. */
 const SCOPE_NAMES = {
-  ai: "AI",
-  api: "API",
-  ci: "CI",
-  cli: "CLI",
-  frp: "FRP",
-  http: "HTTP",
-  i18n: "Language",
-  mcp: "MCP",
-  rdp: "RDP",
-  sftp: "SFTP",
-  ssh: "SSH",
-  ui: "UI",
-  vpn: "VPN",
-  ux: "UX",
-};
+  ai: 'AI',
+  api: 'API',
+  ci: 'CI',
+  cli: 'CLI',
+  frp: 'FRP',
+  http: 'HTTP',
+  i18n: 'Language',
+  mcp: 'MCP',
+  rdp: 'RDP',
+  sftp: 'SFTP',
+  ssh: 'SSH',
+  ui: 'UI',
+  vpn: 'VPN',
+  ux: 'UX'
+}
 
 /** At most this many entries per section; the rest are counted. */
-const PER_SECTION = 80;
+const PER_SECTION = 80
 /** At most this many characters of a feature's description. */
-const DESCRIPTION_MAX = 360;
+const DESCRIPTION_MAX = 360
 /** A list in a feature's description: at most this many items, each this long. */
-const BULLETS_MAX = 5;
-const BULLET_MAX = 200;
+const BULLETS_MAX = 5
+const BULLET_MAX = 200
 
-const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 
 export function scopeLabel(scope) {
-  if (!scope) return "";
+  if (!scope) return ''
   return scope
     .split(/[,/]/)
     .map((part) => part.trim())
     .filter(Boolean)
-    .map(
-      (part) =>
-        SCOPE_NAMES[part.toLowerCase()] ??
-        capitalise(part.replace(/[-_]/g, " ")),
-    )
-    .join(", ");
+    .map((part) => SCOPE_NAMES[part.toLowerCase()] ?? capitalise(part.replace(/[-_]/g, ' ')))
+    .join(', ')
 }
 
 /** Trailers such as Co-Authored-By, which are about the commit, not the change. */
-const TRAILER = /^[A-Za-z][\w-]*(?: [\w-]+)?:\s|^BREAKING[ -]CHANGE:/;
+const TRAILER = /^[A-Za-z][\w-]*(?: [\w-]+)?:\s|^BREAKING[ -]CHANGE:/
 
 /** Prose cut at a sentence end within the limit, or at a word with an ellipsis. */
 export function clip(text, max = DESCRIPTION_MAX) {
-  if (text.length <= max) return text;
-  const head = text.slice(0, max);
-  const stop = Math.max(head.lastIndexOf(". "), head.lastIndexOf("; "));
-  if (stop > max / 3) return head.slice(0, stop + 1);
-  return `${head.slice(0, head.lastIndexOf(" ")).trimEnd()}…`;
+  if (text.length <= max) return text
+  const head = text.slice(0, max)
+  const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('; '))
+  if (stop > max / 3) return head.slice(0, stop + 1)
+  return `${head.slice(0, head.lastIndexOf(' ')).trimEnd()}…`
 }
 
 /**
@@ -116,44 +111,35 @@ export function clip(text, max = DESCRIPTION_MAX) {
  *   starting with "- "
  */
 export function describe(body) {
-  const paragraphs = String(body ?? "")
-    .replace(/\r/g, "")
+  const paragraphs = String(body ?? '')
+    .replace(/\r/g, '')
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .filter((p) => !p.split("\n").every((l) => TRAILER.test(l.trim())));
-  let first = paragraphs[0];
-  if (!first) return [];
-  const isList = (p) => /^[-*] /.test(p);
-  if (
-    !isList(first) &&
-    first.endsWith(":") &&
-    paragraphs[1] &&
-    isList(paragraphs[1])
-  )
-    first = paragraphs[1];
+    .filter((p) => !p.split('\n').every((l) => TRAILER.test(l.trim())))
+  let first = paragraphs[0]
+  if (!first) return []
+  const isList = (p) => /^[-*] /.test(p)
+  if (!isList(first) && first.endsWith(':') && paragraphs[1] && isList(paragraphs[1])) first = paragraphs[1]
   if (isList(first)) {
-    const items = [];
-    for (const line of first.split("\n")) {
-      const t = line.trim();
-      if (/^[-*] /.test(t)) items.push(t.slice(2).trim());
-      else if (items.length && t) items[items.length - 1] += ` ${t}`;
+    const items = []
+    for (const line of first.split('\n')) {
+      const t = line.trim()
+      if (/^[-*] /.test(t)) items.push(t.slice(2).trim())
+      else if (items.length && t) items[items.length - 1] += ` ${t}`
     }
-    const shown = items
-      .slice(0, BULLETS_MAX)
-      .map((i) => `- ${clip(i, BULLET_MAX)}`);
-    if (items.length > BULLETS_MAX)
-      shown.push(`- …and ${items.length - BULLETS_MAX} more`);
-    return shown;
+    const shown = items.slice(0, BULLETS_MAX).map((i) => `- ${clip(i, BULLET_MAX)}`)
+    if (items.length > BULLETS_MAX) shown.push(`- …and ${items.length - BULLETS_MAX} more`)
+    return shown
   }
   return [
     clip(
       first
-        .split("\n")
+        .split('\n')
         .map((l) => l.trim())
-        .join(" "),
-    ),
-  ];
+        .join(' ')
+    )
+  ]
 }
 
 /**
@@ -161,63 +147,53 @@ export function describe(body) {
  * @returns {{ section: string, scope: string, subject: string, description: string[], breaking: boolean, sha: string }}
  */
 export function classify(commit) {
-  const subject = String(commit.subject ?? "").trim();
-  const body = String(commit.body ?? "");
-  const m = CONVENTIONAL.exec(subject);
-  const breaking =
-    Boolean(m?.groups.bang) || /^BREAKING[ -]CHANGE:/m.test(body);
+  const subject = String(commit.subject ?? '').trim()
+  const body = String(commit.body ?? '')
+  const m = CONVENTIONAL.exec(subject)
+  const breaking = Boolean(m?.groups.bang) || /^BREAKING[ -]CHANGE:/m.test(body)
   if (!m)
     return {
-      section: "other",
-      scope: "",
+      section: 'other',
+      scope: '',
       subject: capitalise(subject),
       description: [],
       breaking,
-      sha: commit.sha,
-    };
-  const type = m.groups.type.toLowerCase();
-  const section = SECTIONS.find((s) => s.types.includes(type))?.key ?? "other";
+      sha: commit.sha
+    }
+  const type = m.groups.type.toLowerCase()
+  const section = SECTIONS.find((s) => s.types.includes(type))?.key ?? 'other'
   return {
     section,
     scope: scopeLabel(m.groups.scope),
     subject: capitalise(m.groups.subject.trim()),
-    description: section === "feat" ? describe(body) : [],
+    description: section === 'feat' ? describe(body) : [],
     breaking,
-    sha: commit.sha,
-  };
+    sha: commit.sha
+  }
 }
 
 /** Markdown that GitHub would otherwise read as a mention, a link or markup. */
 function escapeInline(s) {
-  return s
-    .replace(/([\\`*_<>[\]])/g, "\\$1")
-    .replace(/@(?=[A-Za-z0-9])/g, "@\u200b");
+  return s.replace(/([\\`*_<>[\]])/g, '\\$1').replace(/@(?=[A-Za-z0-9])/g, '@\u200b')
 }
 
 function entry(e, repo, withDescription) {
-  const scope = e.scope ? `**${escapeInline(e.scope)}:** ` : "";
-  const link = repo
-    ? ` ([${e.sha.slice(0, 7)}](https://github.com/${repo}/commit/${e.sha}))`
-    : "";
-  const line = `- ${scope}${escapeInline(e.subject)}${link}`;
-  if (!withDescription || e.description.length === 0) return line;
+  const scope = e.scope ? `**${escapeInline(e.scope)}:** ` : ''
+  const link = repo ? ` ([${e.sha.slice(0, 7)}](https://github.com/${repo}/commit/${e.sha}))` : ''
+  const line = `- ${scope}${escapeInline(e.subject)}${link}`
+  if (!withDescription || e.description.length === 0) return line
   // Indented under the entry: prose as a paragraph of it, a list as its sub-list.
   return [
     line,
-    ...e.description.map(
-      (d) =>
-        `  ${d.startsWith("- ") ? `- ${escapeInline(d.slice(2))}` : escapeInline(d)}`,
-    ),
-  ].join("\n");
+    ...e.description.map((d) => `  ${d.startsWith('- ') ? `- ${escapeInline(d.slice(2))}` : escapeInline(d)}`)
+  ].join('\n')
 }
 
 function list(entries, repo, withDescription) {
-  const shown = entries
-    .slice(0, PER_SECTION)
-    .map((e) => entry(e, repo, withDescription));
-  const rest = entries.length - shown.length;
-  if (rest > 0) shown.push(`- …and ${rest} more`);
-  return shown.join("\n");
+  const shown = entries.slice(0, PER_SECTION).map((e) => entry(e, repo, withDescription))
+  const rest = entries.length - shown.length
+  if (rest > 0) shown.push(`- …and ${rest} more`)
+  return shown.join('\n')
 }
 
 /**
@@ -227,114 +203,81 @@ function list(entries, repo, withDescription) {
  *   files: { name: string, sha256: string }[], platforms?: string
  * }} input  commits newest first, as git log prints them
  */
-export function releaseNotes({
-  version,
-  previous,
-  sha,
-  repo,
-  commits,
-  files,
-  platforms = "Windows",
-}) {
-  const seen = new Set();
-  const entries = [];
+export function releaseNotes({ version, previous, sha, repo, commits, files, platforms = 'Windows' }) {
+  const seen = new Set()
+  const entries = []
   for (const c of commits) {
-    const key = String(c.subject ?? "")
+    const key = String(c.subject ?? '')
       .trim()
-      .toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    entries.push(classify(c));
+      .toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    entries.push(classify(c))
   }
-  const by = (key) => entries.filter((e) => e.section === key);
-  const counts = SECTIONS.map((s) => [s, by(s.key).length]).filter(
-    ([s, n]) => n > 0 && s.key !== "chore",
-  );
-  const out = [];
+  const by = (key) => entries.filter((e) => e.section === key)
+  const counts = SECTIONS.map((s) => [s, by(s.key).length]).filter(([s, n]) => n > 0 && s.key !== 'chore')
+  const out = []
 
-  out.push(
-    `PMF Ops ${version} for ${platforms}, built from \`${sha.slice(0, 12)}\` on this fork's \`main\`.`,
-  );
-  out.push("");
+  out.push(`PMF Ops ${version} for ${platforms}, built from \`${sha.slice(0, 12)}\` on this fork's \`main\`.`)
+  out.push('')
   if (!previous) {
-    out.push("The first release from this fork.");
+    out.push('The first release from this fork.')
   } else if (entries.length === 0) {
-    out.push(`No changes since ${previous} beyond the build itself.`);
+    out.push(`No changes since ${previous} beyond the build itself.`)
   } else {
-    const summary = counts.map(
-      ([s, n]) => `${n} ${n === 1 ? s.one : s.title.toLowerCase()}`,
-    );
-    if (summary.length) out.push(`Since ${previous}: ${summary.join(", ")}.`);
+    const summary = counts.map(([s, n]) => `${n} ${n === 1 ? s.one : s.title.toLowerCase()}`)
+    if (summary.length) out.push(`Since ${previous}: ${summary.join(', ')}.`)
   }
 
-  const breaking = entries.filter((e) => e.breaking);
+  const breaking = entries.filter((e) => e.breaking)
   if (breaking.length) {
-    out.push("", "## Breaking changes", "", list(breaking, repo, true));
+    out.push('', '## Breaking changes', '', list(breaking, repo, true))
   }
   for (const s of SECTIONS) {
-    const items = by(s.key);
-    if (!items.length) continue;
-    if (s.key === "chore") {
+    const items = by(s.key)
+    if (!items.length) continue
+    if (s.key === 'chore') {
       out.push(
-        "",
-        "<details>",
+        '',
+        '<details>',
         `<summary>Maintenance (${items.length}): documentation, tests, build and CI</summary>`,
-        "",
+        '',
         list(items, repo, false),
-        "",
-        "</details>",
-      );
+        '',
+        '</details>'
+      )
     } else {
-      out.push("", `## ${s.title}`, "", list(items, repo, s.key === "feat"));
+      out.push('', `## ${s.title}`, '', list(items, repo, s.key === 'feat'))
     }
   }
 
   if (previous && repo) {
-    out.push(
-      "",
-      `**Full changelog:** https://github.com/${repo}/compare/${previous}...v${version}`,
-    );
+    out.push('', `**Full changelog:** https://github.com/${repo}/compare/${previous}...v${version}`)
   }
 
   if (files.length) {
-    out.push(
-      "",
-      "<details>",
-      "<summary>SHA-256 checksums</summary>",
-      "",
-      "| File | SHA-256 |",
-      "|---|---|",
-    );
-    for (const f of files) out.push(`| \`${f.name}\` | \`${f.sha256}\` |`);
-    out.push("", "</details>");
+    out.push('', '<details>', '<summary>SHA-256 checksums</summary>', '', '| File | SHA-256 |', '|---|---|')
+    for (const f of files) out.push(`| \`${f.name}\` | \`${f.sha256}\` |`)
+    out.push('', '</details>')
   }
-  return `${out.join("\n")}\n`;
+  return `${out.join('\n')}\n`
 }
 
 /** Commits in previous..sha, newest first, without merges. */
 export function readCommits(previous, sha) {
-  if (!previous) return [];
-  const raw = execFileSync(
-    "git",
-    [
-      "log",
-      "--no-merges",
-      "--format=%H%x1f%s%x1f%b%x1e",
-      `${previous}..${sha}`,
-    ],
-    {
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  );
+  if (!previous) return []
+  const raw = execFileSync('git', ['log', '--no-merges', '--format=%H%x1f%s%x1f%b%x1e', `${previous}..${sha}`], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024
+  })
   return raw
-    .split("\x1e")
-    .map((r) => r.replace(/^\n/, ""))
+    .split('\x1e')
+    .map((r) => r.replace(/^\n/, ''))
     .filter((r) => r.trim())
     .map((r) => {
-      const [hash, subject, body] = r.split("\x1f");
-      return { sha: hash.trim(), subject: subject ?? "", body: body ?? "" };
-    });
+      const [hash, subject, body] = r.split('\x1f')
+      return { sha: hash.trim(), subject: subject ?? '', body: body ?? '' }
+    })
 }
 
 export function hashFiles(dir) {
@@ -344,38 +287,37 @@ export function hashFiles(dir) {
     .filter((p) => statSync(p).isFile())
     .map((p) => ({
       name: p.slice(dir.length + 1),
-      sha256: createHash("sha256").update(readFileSync(p)).digest("hex"),
-    }));
+      sha256: createHash('sha256').update(readFileSync(p)).digest('hex')
+    }))
 }
 
 function arg(name) {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : undefined;
+  const i = process.argv.indexOf(name)
+  return i >= 0 ? process.argv[i + 1] : undefined
 }
 
 function main() {
-  const version = arg("--version");
-  const sha = arg("--sha");
+  const version = arg('--version')
+  const sha = arg('--sha')
   if (!version || !sha) {
     console.error(
-      "usage: release-notes.mjs --version X.Y.Z --sha COMMIT [--previous TAG] [--repo OWNER/REPO] [--artifacts DIR]",
-    );
-    process.exit(2);
+      'usage: release-notes.mjs --version X.Y.Z --sha COMMIT [--previous TAG] [--repo OWNER/REPO] [--artifacts DIR]'
+    )
+    process.exit(2)
   }
-  const previous = arg("--previous") || null;
-  const dir = arg("--artifacts");
+  const previous = arg('--previous') || null
+  const dir = arg('--artifacts')
   process.stdout.write(
     releaseNotes({
       version,
       previous,
       sha,
-      repo: arg("--repo"),
-      platforms: arg("--platforms") ?? "Windows",
+      repo: arg('--repo'),
+      platforms: arg('--platforms') ?? 'Windows',
       commits: readCommits(previous, sha),
-      files: dir ? hashFiles(dir) : [],
-    }),
-  );
+      files: dir ? hashFiles(dir) : []
+    })
+  )
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
