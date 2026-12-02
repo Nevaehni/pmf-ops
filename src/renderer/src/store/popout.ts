@@ -1,71 +1,137 @@
 import { create } from 'zustand'
-
-export interface PopoutRect {
-  x: number
-  y: number
-  w: number
-  h: number
-}
+import { useApp } from './app'
+import { toast } from './toast'
+import { t } from '../lib/i18n'
+import { liveTerminal } from '../lib/terminalRegistry'
+import { paneHost, paneSlot } from '../lib/paneHosts'
 
 /**
- * The terminal tab floating over the app, if any.
+ * A terminal tab popped out into its own window.
  *
- * Not in the app store: nothing about it is worth persisting except where the
- * window was last put, which is a per-device convenience kept in localStorage.
- * The tab's own pane container is what floats, so the terminal and its session
- * are never remounted by popping out or back.
+ * The window is an empty same-origin page this renderer opens (main allows
+ * exactly this, see setWindowOpenHandler), with the OS's own frame, so it can
+ * be moved, resized, minimized and maximized like any window, and stays open
+ * when the app window is minimized.
+ *
+ * Nothing is reconnected. The tab's terminal nodes (PaneLayer hosts, which
+ * this app already moves between slots) are moved into that window, and each
+ * xterm is pointed at it by calling `open()` again, which xterm 5 supports for
+ * exactly this: its render loop and pixel ratio follow the new window. The
+ * session, the scrollback and the React tree rendering the terminal all stay
+ * here. Putting it back moves the nodes back into their slots.
  */
 interface PopoutState {
   tabId: string | null
-  rect: PopoutRect
+  win: Window | null
+  frameName: string | null
+  paneIds: string[]
   popOut: (tabId: string) => void
   popIn: () => void
-  setRect: (rect: PopoutRect) => void
 }
 
-const KEY = 'pmf.popout.rect'
-export const POPOUT_MIN = { w: 320, h: 180 }
+const BOUNDS_KEY = 'pmf.popout.bounds'
 
-function defaultRect(): PopoutRect {
-  const vw = typeof window === 'undefined' ? 1280 : window.innerWidth
-  const vh = typeof window === 'undefined' ? 800 : window.innerHeight
-  const w = Math.min(640, Math.max(POPOUT_MIN.w, vw - 80))
-  const h = Math.min(380, Math.max(POPOUT_MIN.h, vh - 80))
-  return { x: vw - w - 32, y: vh - h - 48, w, h }
-}
-
-/** Keep at least the header on screen, whatever the window was resized to. */
-export function clampRect(r: PopoutRect, vw: number, vh: number): PopoutRect {
-  const w = Math.min(Math.max(r.w, POPOUT_MIN.w), Math.max(POPOUT_MIN.w, vw))
-  const h = Math.min(Math.max(r.h, POPOUT_MIN.h), Math.max(POPOUT_MIN.h, vh))
-  const x = Math.min(Math.max(r.x, 0), Math.max(0, vw - w))
-  const y = Math.min(Math.max(r.y, 0), Math.max(0, vh - 32))
-  return { x, y, w, h }
-}
-
-function loadRect(): PopoutRect {
+function loadBounds(): { w: number; h: number } {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<PopoutRect> | null
-    if (raw && [raw.x, raw.y, raw.w, raw.h].every((n) => typeof n === 'number' && Number.isFinite(n))) {
-      return raw as PopoutRect
+    const b = JSON.parse(localStorage.getItem(BOUNDS_KEY) ?? 'null') as { w?: unknown; h?: unknown } | null
+    if (b && typeof b.w === 'number' && typeof b.h === 'number') {
+      return { w: Math.min(Math.max(b.w, 360), 4000), h: Math.min(Math.max(b.h, 200), 3000) }
     }
   } catch {
     /* storage unavailable */
   }
-  return defaultRect()
+  return { w: 760, h: 460 }
 }
 
-export const usePopout = create<PopoutState>((set) => ({
+function saveBounds(win: Window): void {
+  try {
+    localStorage.setItem(BOUNDS_KEY, JSON.stringify({ w: win.outerWidth, h: win.outerHeight }))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Point a moved terminal at the window it is now in, and refit it. */
+function rebind(paneId: string): void {
+  const live = liveTerminal(paneId)
+  const parent = live?.term.element?.parentElement
+  if (live && parent) live.term.open(parent)
+  live?.fit?.()
+  requestAnimationFrame(() => live?.fit?.())
+}
+
+/** The popped-out page: the app's styles, theme and a place for the panes. */
+function prepare(win: Window, title: string): HTMLElement {
+  const d = win.document
+  d.title = `${title} - PMF Ops`
+  // Stylesheets are linked relative to the app's own URL; about:blank has none.
+  const base = d.createElement('base')
+  base.href = document.baseURI
+  d.head.appendChild(base)
+  for (const node of document.head.querySelectorAll('style, link[rel="stylesheet"]')) {
+    d.head.appendChild(node.cloneNode(true))
+  }
+  for (const attr of document.documentElement.attributes) d.documentElement.setAttribute(attr.name, attr.value)
+  d.body.className = 'popout-window'
+  const bar = d.createElement('div')
+  bar.id = 'pmf-popout-bar'
+  const panes = d.createElement('div')
+  panes.id = 'pmf-popout-panes'
+  d.body.append(bar, panes)
+  return panes
+}
+
+export const usePopout = create<PopoutState>((set, get) => ({
   tabId: null,
-  rect: defaultRect(),
-  popOut: (tabId) => set({ tabId, rect: clampRect(loadRect(), window.innerWidth, window.innerHeight) }),
-  popIn: () => set({ tabId: null }),
-  setRect: (rect) => {
-    set({ rect })
-    try {
-      localStorage.setItem(KEY, JSON.stringify(rect))
-    } catch {
-      /* storage unavailable */
+  win: null,
+  frameName: null,
+  paneIds: [],
+  popOut: (tabId) => {
+    const app = useApp.getState()
+    const tab = app.tabs.find((x) => x.id === tabId)
+    if (!tab || tab.kind === 'rdp') return
+    if (get().tabId) get().popIn()
+    app.setTabView(tabId, 'terminal')
+    const paneIds = app.panes[tabId]?.panes.map((p) => p.id) ?? [tabId]
+    if (!paneIds.some((id) => liveTerminal(id))) {
+      toast(t('panel.popout.notReady'), 'info')
+      return
+    }
+    const frameName = `pmf-popout-${tabId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80)}`
+    const { w, h } = loadBounds()
+    const win = window.open('about:blank', frameName, `width=${w},height=${h}`)
+    if (!win) {
+      toast(t('panel.popout.blocked'), 'error')
+      return
+    }
+    const container = prepare(win, tab.title)
+    for (const id of paneIds) {
+      const host = paneHost(id)
+      if (host) container.appendChild(host)
+    }
+    for (const id of paneIds) rebind(id)
+    win.addEventListener('resize', () => {
+      for (const id of get().paneIds) liveTerminal(id)?.fit?.()
+    })
+    // Closed with the window's own X, or by the OS: put the panes back first.
+    win.addEventListener('pagehide', () => {
+      if (get().win === win) get().popIn()
+    })
+    set({ tabId, win, frameName, paneIds })
+  },
+  popIn: () => {
+    const { win, paneIds } = get()
+    if (!win) return
+    set({ tabId: null, win: null, frameName: null, paneIds: [] })
+    for (const id of paneIds) {
+      const host = paneHost(id)
+      const slot = paneSlot(id)
+      if (host && slot) slot.appendChild(host)
+    }
+    for (const id of paneIds) rebind(id)
+    if (!win.closed) {
+      saveBounds(win)
+      win.close()
     }
   }
 }))

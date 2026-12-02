@@ -6591,48 +6591,43 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   opacity: 1;
 }
 
-/* A popped-out terminal tab: its own pane container, floated. */
-.tab-pane.tab-pane-floating {
-  position: fixed;
-  z-index: var(--z-float);
+/* A popped-out terminal: the placeholder left in its tab, and the window it
+   went to (store/popout.ts builds that page from these styles). */
+.popout-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-pane-overlay);
+  background: var(--bg-app);
+}
+body.popout-window {
+  margin: 0;
+  height: 100vh;
+  display: flex;
   flex-direction: column;
   background: var(--bg-app);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
-.popout-header {
+#pmf-popout-panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#pmf-popout-panes > .pane-host {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+#pmf-popout-panes > .pane-host + .pane-host {
+  border-left: 1px solid var(--border-subtle);
+}
+.popout-bar {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 30px;
-  flex-shrink: 0;
-  padding: 0 var(--sp-1) 0 var(--sp-3);
+  height: 32px;
+  padding: 0 var(--sp-2);
   background: var(--bg-sidebar);
   border-bottom: 1px solid var(--border-subtle);
-  cursor: move;
-  user-select: none;
-  touch-action: none;
-}
-.popout-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-muted);
-}
-.popout-grip {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 14px;
-  height: 14px;
-  cursor: nwse-resize;
-  z-index: var(--z-resizer);
-  touch-action: none;
-  background: linear-gradient(135deg, transparent 50%, var(--border) 50%, var(--border) 60%, transparent 60%, transparent 75%, var(--border) 75%, var(--border) 85%, transparent 85%);
 }
 
 /* The AI command helper, over the bottom of the terminal. */

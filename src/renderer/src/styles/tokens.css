@@ -282,9 +282,6 @@
   --z-sticky-nav: 7;
   --z-pane-control: 15;
   --z-popover: 20;
-  /* A popped-out terminal: over the app's views and their popovers, under
-     menus and every dialog. */
-  --z-float: 30;
   --z-dropdown: 40;
   /* Feature tips: a note beside a view, never in front of anything the user
      opened. At 880 a tip drew over the command palette's scrim and every

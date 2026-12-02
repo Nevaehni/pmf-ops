@@ -880,8 +880,45 @@ function createWindow(): void {
   // The other `shell.openExternal` in main (services/updater.ts) takes a module
   // constant rather than anything from the renderer, so it needs none of this.
   mainWindow.webContents.setWindowOpenHandler((details) => {
+    // A popped-out terminal: an empty same-origin window the renderer moves a
+    // terminal into (lib/popoutWindow.ts). Nothing is ever loaded in it, so it
+    // needs no preload and cannot navigate anywhere.
+    if (details.url === 'about:blank' && /^pmf-popout-[A-Za-z0-9_-]{1,80}$/.test(details.frameName)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 760,
+          height: 460,
+          minWidth: 360,
+          minHeight: 200,
+          backgroundColor: '#0d1720',
+          autoHideMenuBar: true,
+          icon: appIcon(),
+          webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+        }
+      }
+    }
     if (mayOpenExternally(details.url)) void shell.openExternal(details.url)
     return { action: 'deny' }
+  })
+  mainWindow.webContents.on('did-create-window', (child, details) => {
+    if (!/^pmf-popout-/.test(details.frameName)) return
+    child.setMenu(null)
+    guardNavigation(child.webContents)
+    // Nothing opened from a popped-out terminal opens inside the app.
+    child.webContents.setWindowOpenHandler((d) => {
+      if (mayOpenExternally(d.url)) void shell.openExternal(d.url)
+      return { action: 'deny' }
+    })
+    popouts.set(details.frameName, child)
+    // Output for a popped-out terminal is handled in the main window's page,
+    // which Chromium throttles once it is minimized; while any terminal is out,
+    // it must not be.
+    mainWindow?.webContents.setBackgroundThrottling(false)
+    child.on('closed', () => {
+      popouts.delete(details.frameName)
+      if (popouts.size === 0 && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.setBackgroundThrottling(true)
+    })
   })
 
   // And the window itself never leaves the app. See guardNavigation.
@@ -1628,6 +1665,15 @@ ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
 // The terminal's AI command helper: the user's own Claude Code or Codex, run
 // tool-less in an empty folder; see services/aiCommand.ts.
 ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
+
+// Popped-out terminal windows, by frame name. Keep on top is set from the
+// window's own toolbar.
+const popouts = new Map<string, BrowserWindow>()
+ipcMain.on('popout:onTop', (_e, frameName: unknown, onTop: unknown) => {
+  if (typeof frameName !== 'string') return
+  const w = popouts.get(frameName)
+  if (w && !w.isDestroyed()) w.setAlwaysOnTop(onTop === true)
+})
 
 // The MCP terminal tools ask the window about its terminals; see
 // services/terminalBridge.ts. Only the main window may answer.

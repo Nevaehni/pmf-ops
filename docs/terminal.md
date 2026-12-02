@@ -37,9 +37,10 @@ needs neither. The CLI gets no tools, no MCP servers and an empty folder: it onl
 request includes the target's OS, the shell and the current folder, nothing else.
 
 **Pop out.** The pop-out button at the right of the toolbar (or **Pop out** on a tab's
-right-click menu) floats that terminal over the app, so you can keep it in view while you work
-elsewhere. Drag its header to move it and its corner to resize it. **Put back**, on its header
-or in the tab, returns it. The session keeps running throughout.
+right-click menu, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) opens that terminal in its own
+window. It has the usual minimize, maximize and close buttons and stays open when you minimize the
+app. The pin keeps it above other windows. **Put back**, or closing that window, returns it to its
+tab. The session and scrollback carry on throughout.
 
 **SSH agent forwarding.** Edit a connection and select **Forward SSH agent** to let programs
 in its terminal use your local SSH agent. You can keep **Password** as the login method.

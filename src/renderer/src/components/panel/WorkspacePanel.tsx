@@ -50,7 +50,7 @@ import { LOCAL_ID, LOCAL_NAME } from '../../../../shared/execTarget'
 import { MonitorStrip } from './MonitorStrip'
 import { SftpView } from './SftpView'
 import { HistoryView } from './HistoryView'
-import { PopoutFrame } from './PopoutFrame'
+import { PopoutBar } from './PopoutBar'
 import { AiCommandBar } from '../terminal/AiCommandBar'
 import { useAiCommand } from '../../store/aiCommand'
 import { useAgentActivity } from '../../store/agentActivity'
@@ -415,7 +415,7 @@ export function WorkspacePanel(): React.JSX.Element {
   const aiOpen = useAiCommand((s) => s.open)
   const agentAt = useAgentActivity((s) => s.byTab)
   const toggleAi = useAiCommand((s) => s.toggle)
-  const popRect = usePopout((s) => s.rect)
+  const popWin = usePopout((s) => s.win)
   const popOut = usePopout((s) => s.popOut)
   const popIn = usePopout((s) => s.popIn)
   // A closed tab cannot stay popped out.
@@ -764,14 +764,9 @@ export function WorkspacePanel(): React.JSX.Element {
         {allTabs.map((t) => (
           <div
             key={t.id}
-            className={clsx('tab-pane', poppedTabId === t.id && 'tab-pane-floating')}
-            style={
-              poppedTabId === t.id
-                ? { display: 'flex', left: popRect.x, top: popRect.y, width: popRect.w, height: popRect.h }
-                : { display: t.id === activeTabId ? 'flex' : 'none' }
-            }
+            className="tab-pane"
+            style={{ display: t.id === activeTabId ? 'flex' : 'none' }}
           >
-            {poppedTabId === t.id && <PopoutFrame title={t.title} />}
             <TabPane
               tab={t}
               // A local tab has no server and must never be handed one. An RDP
@@ -787,6 +782,7 @@ export function WorkspacePanel(): React.JSX.Element {
           </div>
         ))}
         {poppedTabId && poppedTabId === activeTabId && (
+          <div className="popout-placeholder">
           <EmptyState
             icon={<PictureInPicture2 size={26} />}
             title={tr('panel.popout.outTitle')}
@@ -797,7 +793,9 @@ export function WorkspacePanel(): React.JSX.Element {
               </button>
             }
           />
+          </div>
         )}
+        {popWin && <PopoutBar win={popWin} />}
         {active && active.view === 'terminal' && poppedTabId !== active.id && (
           <AiCommandBar tab={active} server={server} />
         )}

@@ -4,6 +4,7 @@ import { Terminal as TerminalIcon } from 'lucide-react'
 import { useApp } from '../../store/app'
 import type { Pane, PaneTarget } from '../../store/app'
 import { usePaneSlots } from '../../store/paneSlots'
+import { hostFor, releaseHostsExcept } from '../../lib/paneHosts'
 import { useT } from '../../lib/i18n'
 import { EmptyState } from '../common/EmptyState'
 import { TerminalView } from '../terminal/TerminalView'
@@ -35,23 +36,7 @@ import type { Server } from '../../types'
  *    before, because that is when its grid, and so its slots, first mount.
  */
 
-const hosts = new Map<string, HTMLDivElement>()
-
-/** The node a pane's terminal renders into. One per pane id, never reused. */
-function hostFor(paneId: string): HTMLDivElement {
-  let el = hosts.get(paneId)
-  if (!el) {
-    el = document.createElement('div')
-    el.className = 'pane-host'
-    hosts.set(paneId, el)
-  }
-  return el
-}
-
-/** Give a pane's terminal the keyboard, for actions taken outside it. */
-export function focusPane(paneId: string): void {
-  hosts.get(paneId)?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
-}
+export { focusPane, paneHost, paneSlot } from '../../lib/paneHosts'
 
 /** A pane's place in its tab's grid. Its terminal arrives from PaneLayer. */
 export function PaneSlot({ paneId }: { paneId: string }): React.JSX.Element {
@@ -72,7 +57,7 @@ export function PaneSlot({ paneId }: { paneId: string }): React.JSX.Element {
       unmount(paneId)
     }
   }, [paneId, mount, unmount])
-  return <div ref={ref} className="pane-slot" />
+  return <div ref={ref} className="pane-slot" data-pane={paneId} />
 }
 
 /** Every pane's terminal, under a key that does not change when its tab does. */
@@ -96,7 +81,7 @@ export function PaneLayer(): React.JSX.Element {
   // Nodes of panes that no longer exist anywhere. Pane ids are never reused,
   // so letting one go cannot take a live terminal with it.
   useEffect(() => {
-    for (const id of [...hosts.keys()]) if (!live.has(id)) hosts.delete(id)
+    releaseHostsExcept(live)
   })
 
   return (

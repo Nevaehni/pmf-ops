@@ -11,6 +11,8 @@ export interface LiveTerminal {
   /** Send to the shell, exactly as typing would. */
   write(data: string): void
   prompt(): PromptState
+  /** Fit the terminal to its container, after it moved or its window resized. */
+  fit?(): void
 }
 
 const live = new Map<string, LiveTerminal>()

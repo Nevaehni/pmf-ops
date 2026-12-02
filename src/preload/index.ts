@@ -943,6 +943,10 @@ const api = {
    * or held in memory only when there is no real keyring. Main re-applies the
    * redaction to every entry it is handed.
    */
+  popout: {
+    /** Keep a popped-out terminal window above other windows, or not. */
+    setOnTop: (frameName: string, onTop: boolean): void => ipcRenderer.send('popout:onTop', frameName, onTop)
+  },
   terminalBridge: {
     onRequest: (cb: (msg: { id: string; request: unknown }) => void): (() => void) => {
       const listener = (_e: unknown, msg: { id: string; request: unknown }): void => cb(msg)

@@ -749,7 +749,16 @@ export function useTerminalSession(
 
     // For acting on this terminal from outside it (the MCP terminal tools).
     const unregister = tabId
-      ? registerTerminal(tabId, { term, write: (d) => transport.write(sessionId, d), prompt: () => promptRef.current })
+      ? registerTerminal(tabId, {
+          term,
+          write: (d) => transport.write(sessionId, d),
+          prompt: () => promptRef.current,
+          fit: () => {
+            const f = fitRef.current
+            const h = hostRef.current
+            if (f && h) safeFit(f, h)
+          }
+        })
       : () => {}
 
     const onInput = term.onData((d) => {
