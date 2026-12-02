@@ -157,6 +157,8 @@ export interface AppSettings {
   sshAgentForwarding?: Record<string, string>
   /** Where forwarded keys come from: this computer's agent (default) or the
    *  vault's SSH keys. */
+  /** Which local CLI the terminal's AI command helper runs. Claude Code unless 'codex'. */
+  aiCommandEngine?: 'claude' | 'codex'
   /** Record commands typed at a terminal prompt for the History view. On unless false. */
   commandHistory?: boolean
   sshAgentForwardSource?: 'system' | 'vault'

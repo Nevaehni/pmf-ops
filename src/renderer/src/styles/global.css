@@ -6577,3 +6577,62 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   touch-action: none;
   background: linear-gradient(135deg, transparent 50%, var(--border) 50%, var(--border) 60%, transparent 60%, transparent 75%, var(--border) 75%, var(--border) 85%, transparent 85%);
 }
+
+/* The AI command helper, over the bottom of the terminal. */
+.ai-command {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sp-4);
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 32px));
+  z-index: var(--z-pane-control);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+.ai-command-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--accent-ink);
+}
+.ai-command-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  padding: var(--sp-1) 0;
+}
+.ai-command-engine {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.ai-command-note {
+  color: var(--text-muted);
+}
+.ai-command-note.danger {
+  color: var(--danger);
+}
+.ai-command-result {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.ai-command-cmd {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-app);
+  border-radius: var(--r-sm);
+  white-space: pre-wrap;
+  word-break: break-all;
+}

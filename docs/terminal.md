@@ -29,6 +29,13 @@ tab's terminal. A command with a redacted part is typed without Enter so you can
 Turn recording off, or clear it, in **Settings → Terminal**. What is and is not recorded is in
 [SECURITY.md](../SECURITY.md).
 
+**AI command helper.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in a terminal, or
+the sparkle button in the toolbar, describe what you want, and press Enter. You get one command
+back: **Insert** types it into the terminal without running it, **Copy** copies it. It runs your
+own Claude Code (or Codex, chosen in **Settings → Terminal**) on this computer, so the server
+needs neither. The CLI gets no tools, no MCP servers and an empty folder: it only answers. The
+request includes the target's OS, the shell and the current folder, nothing else.
+
 **Pop out.** The pop-out button at the right of the toolbar (or **Pop out** on a tab's
 right-click menu) floats that terminal over the app, so you can keep it in view while you work
 elsewhere. Drag its header to move it and its corner to resize it. **Put back**, on its header

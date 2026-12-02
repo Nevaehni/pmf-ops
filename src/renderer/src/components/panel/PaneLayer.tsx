@@ -48,6 +48,11 @@ function hostFor(paneId: string): HTMLDivElement {
   return el
 }
 
+/** Give a pane's terminal the keyboard, for actions taken outside it. */
+export function focusPane(paneId: string): void {
+  hosts.get(paneId)?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+}
+
 /** A pane's place in its tab's grid. Its terminal arrives from PaneLayer. */
 export function PaneSlot({ paneId }: { paneId: string }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)

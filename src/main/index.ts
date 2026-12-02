@@ -353,6 +353,7 @@ import {
   listCommands,
   pruneCommandHistory
 } from './services/commandHistory'
+import { suggestCommand } from './services/aiCommand'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
 import { ServiceCheckRunner } from './services/serviceChecks'
 import * as cicd from './services/cicd/wiring'
@@ -1620,6 +1621,10 @@ ipcMain.handle('commandHistory:add', (_e, entry: unknown) => appendCommand(entry
 ipcMain.handle('commandHistory:list', (_e, opts: unknown) => listCommands(opts))
 ipcMain.handle('commandHistory:clear', (_e, target: unknown) => clearCommandHistory(target))
 ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
+
+// The terminal's AI command helper: the user's own Claude Code or Codex, run
+// tool-less in an empty folder; see services/aiCommand.ts.
+ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
 
 /**
  * One monitor check: the same transport, a compact answer.

@@ -280,6 +280,7 @@ const SETTING_INDEX: SettingEntry[] = [
     descKey: 'settingsPage.index.clickToMove.desc',
     aliases: 'mouse click cursor position move caret cmux'
   },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.aiEngine.title', descKey: 'settingsPage.terminal.aiEngine.desc', aliases: 'ai command helper claude code codex suggest' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyClear.title', descKey: 'settingsPage.terminal.historyClear.desc', aliases: 'delete commands history forget' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontFamily.title', descKey: 'settingsPage.terminal.fontFamily.desc', aliases: 'typeface monospace' },
@@ -434,6 +435,12 @@ export function searchSettings(query: string): (SettingEntry & { title: string }
  * terminal's font family. Every control in here now writes to the store; a new
  * one that does not is a bug, not a placeholder.
  */
+/** Product names, which are not translated. */
+const AI_ENGINES: ['claude' | 'codex', string][] = [
+  ['claude', 'Claude Code'],
+  ['codex', 'Codex']
+]
+
 function SettingSwitch({
   label,
   desc,
@@ -1143,6 +1150,24 @@ export function Settings(): React.JSX.Element {
                 checked={settings.closeTabOnShellExit !== false}
                 onChange={(v) => setSettings({ closeTabOnShellExit: v })}
               />
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.terminal.aiEngine.title')}</div>
+                  <div className="s-desc">{t('settingsPage.terminal.aiEngine.desc')}</div>
+                </div>
+                <select
+                  className="select"
+                  style={{ width: 220 }}
+                  value={settings.aiCommandEngine === 'codex' ? 'codex' : 'claude'}
+                  onChange={(e) => setSettings({ aiCommandEngine: e.target.value === 'codex' ? 'codex' : 'claude' })}
+                >
+                  {AI_ENGINES.map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <SettingSwitch
                 label={t('settingsPage.terminal.history.title')}
                 desc={t('settingsPage.terminal.history.desc')}

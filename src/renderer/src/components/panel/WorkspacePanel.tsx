@@ -22,7 +22,8 @@ import {
   Download,
   History,
   PanelTopClose,
-  PictureInPicture2
+  PictureInPicture2,
+  Sparkles
 } from 'lucide-react'
 import {
   MAX_PANES,
@@ -49,6 +50,8 @@ import { MonitorStrip } from './MonitorStrip'
 import { SftpView } from './SftpView'
 import { HistoryView } from './HistoryView'
 import { PopoutFrame } from './PopoutFrame'
+import { AiCommandBar } from '../terminal/AiCommandBar'
+import { useAiCommand } from '../../store/aiCommand'
 import { usePopout } from '../../store/popout'
 import { RdpView } from '../rdp/RdpView'
 import type { PanelView, Server, Tab, TabView } from '../../types'
@@ -407,6 +410,8 @@ export function WorkspacePanel(): React.JSX.Element {
   const requestTerminalFind = useApp((s) => s.requestTerminalFind)
   const setTabView = useApp((s) => s.setTabView)
   const poppedTabId = usePopout((s) => s.tabId)
+  const aiOpen = useAiCommand((s) => s.open)
+  const toggleAi = useAiCommand((s) => s.toggle)
   const popRect = usePopout((s) => s.rect)
   const popOut = usePopout((s) => s.popOut)
   const popIn = usePopout((s) => s.popIn)
@@ -677,6 +682,17 @@ export function WorkspacePanel(): React.JSX.Element {
                 <Search size={15} />
               </button>
               <button
+                className={clsx('icon-btn', aiOpen && 'active')}
+                title={tr('terminal.aiCommand.buttonTitle')}
+                aria-label={tr('terminal.aiCommand.label')}
+                onClick={() => {
+                  if (active.view !== 'terminal') setTabView(active.id, 'terminal')
+                  toggleAi()
+                }}
+              >
+                <Sparkles size={15} />
+              </button>
+              <button
                 className={clsx('icon-btn', shownSplit === 'v' && 'active')}
                 title={tr('panel.toolbar.splitVertical')}
                 onClick={() => toggleSplit(active.id, 'v')}
@@ -769,6 +785,9 @@ export function WorkspacePanel(): React.JSX.Element {
               </button>
             }
           />
+        )}
+        {active && active.view === 'terminal' && poppedTabId !== active.id && (
+          <AiCommandBar tab={active} server={server} />
         )}
         {/* Every terminal, rendered once whichever tab holds it. See PaneLayer. */}
         <PaneLayer />

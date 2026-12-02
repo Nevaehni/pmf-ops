@@ -58,7 +58,7 @@ const OUTPUT_CAP = 200_000
  */
 let loginPath: string | null = null
 
-async function resolveLoginPath(): Promise<string> {
+export async function resolveLoginPath(): Promise<string> {
   if (loginPath !== null) return loginPath
   const shell = process.env.SHELL
   if (!shell || platform === 'win32') {

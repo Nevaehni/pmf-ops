@@ -938,6 +938,15 @@ const api = {
    * or held in memory only when there is no real keyring. Main re-applies the
    * redaction to every entry it is handed.
    */
+  aiCommand: {
+    suggest: (req: {
+      engine: 'claude' | 'codex'
+      request: string
+      os?: string
+      shell?: string
+      cwd?: string
+    }): Promise<{ ok: true; command: string } | { ok: false; error: string }> => ipcRenderer.invoke('aiCommand:suggest', req)
+  },
   commandHistory: {
     add: (entry: CommandEntry): Promise<CommandEntry | null> => ipcRenderer.invoke('commandHistory:add', entry),
     list: (opts: { targets?: string[]; query?: string; limit?: number }): Promise<CommandEntry[]> =>

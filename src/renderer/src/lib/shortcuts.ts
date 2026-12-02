@@ -310,6 +310,7 @@ export const COMMANDS: Command[] = [
     keys: 'Shift+Insert'
   }),
   cmd({ id: 'term-find', nameKey: 'lib.shortcuts.termFind.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+F' }),
+  cmd({ id: 'term-ai-command', nameKey: 'lib.shortcuts.termAiCommand.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+Space' }),
   cmd({
     id: 'term-find-alt',
     nameKey: 'lib.shortcuts.termFindAlt.name',

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useAiCommand } from '../store/aiCommand'
 import { useApp } from '../store/app'
 import { COMMANDS_BY_ID, comboFrom, isMac, resolveBindings, type Scope } from '../lib/shortcuts'
 import { openMonitor } from '../store/nav'
@@ -103,7 +104,8 @@ const RUNNERS: Record<string, (s: Store, term?: TerminalActions) => boolean> = {
   'term-paste': (_s, term) => (term ? (term.paste(), true) : false),
   'term-paste-alt': (_s, term) => (term ? (term.paste(), true) : false),
   'term-find': (_s, term) => (term?.find ? (term.find(), true) : false),
-  'term-find-alt': (_s, term) => (term?.find ? (term.find(), true) : false)
+  'term-find-alt': (_s, term) => (term?.find ? (term.find(), true) : false),
+  'term-ai-command': () => (useAiCommand.getState().toggle(), true)
 }
 
 // Splitting applies to any terminal tab, local or remote. It used to require a
