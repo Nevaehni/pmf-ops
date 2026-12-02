@@ -20,7 +20,9 @@ import {
   HardDrive,
   Box,
   Download,
-  History
+  History,
+  PanelTopClose,
+  PictureInPicture2
 } from 'lucide-react'
 import {
   MAX_PANES,
@@ -46,6 +48,8 @@ import { LOCAL_ID, LOCAL_NAME } from '../../../../shared/execTarget'
 import { MonitorStrip } from './MonitorStrip'
 import { SftpView } from './SftpView'
 import { HistoryView } from './HistoryView'
+import { PopoutFrame } from './PopoutFrame'
+import { usePopout } from '../../store/popout'
 import { RdpView } from '../rdp/RdpView'
 import type { PanelView, Server, Tab, TabView } from '../../types'
 import { useT } from '../../lib/i18n'
@@ -402,6 +406,24 @@ export function WorkspacePanel(): React.JSX.Element {
   const moveTab = useApp((s) => s.moveTab)
   const requestTerminalFind = useApp((s) => s.requestTerminalFind)
   const setTabView = useApp((s) => s.setTabView)
+  const poppedTabId = usePopout((s) => s.tabId)
+  const popRect = usePopout((s) => s.rect)
+  const popOut = usePopout((s) => s.popOut)
+  const popIn = usePopout((s) => s.popIn)
+  // A closed tab cannot stay popped out.
+  useEffect(() => {
+    if (poppedTabId && !allTabs.some((t) => t.id === poppedTabId)) popIn()
+  }, [poppedTabId, allTabs, popIn])
+  const canPopOut = (tabId: string): boolean => {
+    const tab = tabs.find((t) => t.id === tabId)
+    if (!tab || tab.kind === 'rdp') return false
+    if (tab.kind === 'ssh') return servers.find((sv) => sv.id === tab.serverId)?.sftpOnly !== true
+    return true
+  }
+  const popOutTab = (tabId: string): void => {
+    setTabView(tabId, 'terminal')
+    popOut(tabId)
+  }
   const setModal = useApp((s) => s.setModal)
   const newSession = useApp((s) => s.newSession)
   const openLocalById = useApp((s) => s.openLocalById)
@@ -511,6 +533,14 @@ export function WorkspacePanel(): React.JSX.Element {
         onClick: () => setRenaming({ id: tabId, nonce: Date.now() })
       },
       { label: tr('panel.tabMenu.duplicate'), icon: <Copy size={14} />, onClick: () => duplicateTab(tabId) },
+      poppedTabId === tabId
+        ? { label: tr('panel.popout.putBack'), icon: <PanelTopClose size={14} />, onClick: popIn }
+        : {
+            label: tr('panel.popout.popOut'),
+            icon: <PictureInPicture2 size={14} />,
+            disabled: !canPopOut(tabId),
+            onClick: () => popOutTab(tabId)
+          },
       {
         label: tr('panel.tabMenu.splitVertical'),
         icon: <SplitSquareHorizontal size={14} />,
@@ -685,6 +715,15 @@ export function WorkspacePanel(): React.JSX.Element {
               >
                 <Columns3 size={15} />
               </button>
+              <button
+                className={clsx('icon-btn', poppedTabId === active.id && 'active')}
+                title={poppedTabId === active.id ? tr('panel.popout.putBack') : tr('panel.popout.popOutTitle')}
+                aria-label={poppedTabId === active.id ? tr('panel.popout.putBack') : tr('panel.popout.popOut')}
+                disabled={!canPopOut(active.id)}
+                onClick={() => (poppedTabId === active.id ? popIn() : popOutTab(active.id))}
+              >
+                <PictureInPicture2 size={15} />
+              </button>
             </div>
           )}
         </div>
@@ -697,9 +736,14 @@ export function WorkspacePanel(): React.JSX.Element {
         {allTabs.map((t) => (
           <div
             key={t.id}
-            className="tab-pane"
-            style={{ display: t.id === activeTabId ? 'flex' : 'none' }}
+            className={clsx('tab-pane', poppedTabId === t.id && 'tab-pane-floating')}
+            style={
+              poppedTabId === t.id
+                ? { display: 'flex', left: popRect.x, top: popRect.y, width: popRect.w, height: popRect.h }
+                : { display: t.id === activeTabId ? 'flex' : 'none' }
+            }
           >
+            {poppedTabId === t.id && <PopoutFrame title={t.title} />}
             <TabPane
               tab={t}
               // A local tab has no server and must never be handed one. An RDP
@@ -714,6 +758,18 @@ export function WorkspacePanel(): React.JSX.Element {
             />
           </div>
         ))}
+        {poppedTabId && poppedTabId === activeTabId && (
+          <EmptyState
+            icon={<PictureInPicture2 size={26} />}
+            title={tr('panel.popout.outTitle')}
+            message={tr('panel.popout.outBody')}
+            action={
+              <button className="btn primary" onClick={popIn}>
+                {tr('panel.popout.putBack')}
+              </button>
+            }
+          />
+        )}
         {/* Every terminal, rendered once whichever tab holds it. See PaneLayer. */}
         <PaneLayer />
         {active && <SnapOverlay targetTabId={active.id} />}

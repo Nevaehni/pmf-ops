@@ -29,6 +29,11 @@ tab's terminal. A command with a redacted part is typed without Enter so you can
 Turn recording off, or clear it, in **Settings → Terminal**. What is and is not recorded is in
 [SECURITY.md](../SECURITY.md).
 
+**Pop out.** The pop-out button at the right of the toolbar (or **Pop out** on a tab's
+right-click menu) floats that terminal over the app, so you can keep it in view while you work
+elsewhere. Drag its header to move it and its corner to resize it. **Put back**, on its header
+or in the tab, returns it. The session keeps running throughout.
+
 **SSH agent forwarding.** Edit a connection and select **Forward SSH agent** to let programs
 in its terminal use your local SSH agent. You can keep **Password** as the login method.
 Load your key into your local agent, then run `ssh-add -l` remotely to check which identities

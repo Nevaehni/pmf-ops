@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Terminal } from '@xterm/xterm'
+import { Terminal, type IBuffer, type IMarker } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
@@ -15,7 +15,7 @@ import { resolveScheme, type TerminalScheme } from '../../../shared/terminalThem
 import { parseOsc133, parseOsc7 } from '../../../shared/shellIntegration'
 import { parseOsc52 } from '../../../shared/osc52'
 import { NO_PROMPT, applyMark, movementFor, isClickNotDrag, type PromptState } from '../lib/clickToMove'
-import { commandAtCursor, recordCommand } from '../lib/commandCapture'
+import { commandAtCursor, recordCommand, type ScreenRows } from '../lib/commandCapture'
 import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
@@ -705,30 +705,69 @@ export function useTerminalSession(
       setDead(englishT('hooks.terminalSession.closedWhy', { why: err instanceof Error ? err.message : String(err) }))
     })
 
+    /**
+     * Enter at a prompt: the line is recorded once the shell has echoed it.
+     *
+     * Read at the moment Enter is pressed, the screen can still be behind the
+     * typing: the echo of the last few keys is in flight, and on a slow link
+     * "ls -la" pressed quickly was recorded as "ls". So Enter only marks the
+     * row (a marker, which follows the row when scrollback is trimmed) and
+     * snapshots the prompt state; the line is read when the cursor has moved
+     * past it, which the shell does only after echoing everything before the
+     * Enter, or after two seconds whatever happened. See lib/commandCapture.ts
+     * for what is never recorded.
+     */
+    let capture: { marker: IMarker; prompt: PromptState; cols: number; timer: ReturnType<typeof setTimeout> } | null =
+      null
+    const rowsOf = (buf: IBuffer): ScreenRows => ({
+      row: (n) => {
+        const line = buf.getLine(n)
+        return line ? { text: line.translateToString(false), wrapped: line.isWrapped } : null
+      }
+    })
+    const finishCapture = (): void => {
+      const c = capture
+      capture = null
+      if (!c) return
+      clearTimeout(c.timer)
+      const row = c.marker.line
+      c.marker.dispose()
+      if (row < 0 || !transport.historyTarget) return
+      const command = commandAtCursor(rowsOf(term.buffer.normal), row, c.prompt, c.cols, false)
+      if (command) recordCommand(transport.historyTarget, command, tabId ? useApp.getState().tabCwd[tabId] : undefined)
+    }
+    const onParsed = term.onWriteParsed(() => {
+      if (!capture) return
+      const buf = term.buffer.active
+      if (buf.type === 'alternate') return finishCapture()
+      // Past the command's last row, counting rows it wrapped onto.
+      let last = capture.marker.line
+      while (buf.getLine(last + 1)?.isWrapped) last++
+      if (buf.baseY + buf.cursorY > last) finishCapture()
+    })
+
     const onInput = term.onData((d) => {
-      // Enter at a prompt: record the line before the shell sees the key, while
-      // the screen still shows it. See lib/commandCapture.ts for what is not.
       if (d === '\r' && transport.historyTarget && useApp.getState().settings.commandHistory !== false) {
+        finishCapture()
         const buf = term.buffer.active
-        const command = commandAtCursor(
-          {
-            row: (n) => {
-              const line = buf.getLine(n)
-              return line ? { text: line.translateToString(false), wrapped: line.isWrapped } : null
-            }
-          },
-          buf.baseY + buf.cursorY,
-          promptRef.current,
-          term.cols,
-          buf.type === 'alternate'
-        )
-        if (command) recordCommand(transport.historyTarget, command, tabId ? useApp.getState().tabCwd[tabId] : undefined)
+        if (buf.type !== 'alternate' && !promptRef.current.running) {
+          const marker = term.registerMarker(0)
+          if (marker) {
+            capture = { marker, prompt: promptRef.current, cols: term.cols, timer: setTimeout(finishCapture, 2000) }
+          }
+        }
       }
       transport.write(sessionId, d)
     })
 
     return () => {
       onInput.dispose()
+      onParsed.dispose()
+      if (capture) {
+        clearTimeout(capture.timer)
+        capture.marker.dispose()
+        capture = null
+      }
       offData()
       offStatus()
       offClose()
