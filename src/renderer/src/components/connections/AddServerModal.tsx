@@ -888,6 +888,7 @@ export function AddServerModal(): React.JSX.Element {
             t('connections.addServer.subtitleAdd')
       }
       onClose={() => setModal(null)}
+      size="lg"
       // The footer is Modal's, not this dialog's.
       //
       // Reported from the running app: the Edit Server dialog showed TWO
@@ -941,6 +942,50 @@ export function AddServerModal(): React.JSX.Element {
         disabled: !valid
       }}
     >
+      {/* Two columns: what the machine is and where it is on the left, how
+          to sign in on the right. One column of all of it scrolled on every
+          screen, and still overflowed sideways once Port and Username were
+          squeezed into half of it. */}
+      {/* SHOWN WHILE EDITING TOO. Hiding it meant opening a Windows connection
+          and being shown no indication of what it was — and the type is now the
+          single control that decides which half of this form applies.
+
+          WHAT STAYS LOCKED IS THE CLOUD HALF. The row was hidden for a real
+          reason: moving an existing server to a cloud provider keeps its name,
+          its id and everything pointing at it while sending it somewhere else
+          entirely. SSH and RDP are not that. They are the same host on a
+          different port, and a machine saved as one when it is the other is a
+          correction somebody has to be able to make — the alternative is
+          deleting the connection and typing it in again. */}
+      <div className="field">
+        <label className="field-label">{t('connections.addServer.typeLabel')}</label>
+        <div className="radio-cards compact">
+          {CONNECTION_TYPES.map((ct) => {
+            const locked = !!editId && (existing?.cloud !== undefined || (ct.id !== 'ssh' && ct.id !== 'rdp'))
+            return (
+            <button
+              key={ct.id}
+              className={clsx('radio-card', connectionType === ct.id && 'active')}
+              disabled={locked}
+              title={locked ? t('connections.addServer.typeLocked') : undefined}
+              onClick={() => setConnectionType(ct.id)}
+            >
+              {ct.icon}
+              {ct.label}
+            </button>
+            )
+          })}
+        </div>
+        {speaks === 'rdp' && (
+          <span className="field-hint">{t('connections.addServer.rdpOnlyHint')}</span>
+        )}
+        {legacyBoth && speaks !== 'rdp' && (
+          <span className="field-hint">{t('connections.addServer.legacyBothHint')}</span>
+        )}
+      </div>
+
+      <div className="form-cols">
+      <div className="form-col">
       <div className="field">
         <label className="field-label">{t('connections.addServer.nameLabel')}</label>
         <input
@@ -1001,43 +1046,6 @@ export function AddServerModal(): React.JSX.Element {
        * while sending it somewhere else entirely - the same "quietest dangerous
        * thing" the update_server tool refuses to do silently.
        */}
-      {/* SHOWN WHILE EDITING TOO. Hiding it meant opening a Windows connection
-          and being shown no indication of what it was — and the type is now the
-          single control that decides which half of this form applies.
-
-          WHAT STAYS LOCKED IS THE CLOUD HALF. The row was hidden for a real
-          reason: moving an existing server to a cloud provider keeps its name,
-          its id and everything pointing at it while sending it somewhere else
-          entirely. SSH and RDP are not that. They are the same host on a
-          different port, and a machine saved as one when it is the other is a
-          correction somebody has to be able to make — the alternative is
-          deleting the connection and typing it in again. */}
-      <div className="field">
-        <label className="field-label">{t('connections.addServer.typeLabel')}</label>
-        <div className="radio-cards">
-          {CONNECTION_TYPES.map((ct) => {
-            const locked = !!editId && (existing?.cloud !== undefined || (ct.id !== 'ssh' && ct.id !== 'rdp'))
-            return (
-            <button
-              key={ct.id}
-              className={clsx('radio-card', connectionType === ct.id && 'active')}
-              disabled={locked}
-              title={locked ? t('connections.addServer.typeLocked') : undefined}
-              onClick={() => setConnectionType(ct.id)}
-            >
-              {ct.icon}
-              {ct.label}
-            </button>
-            )
-          })}
-        </div>
-        {speaks === 'rdp' && (
-          <span className="field-hint">{t('connections.addServer.rdpOnlyHint')}</span>
-        )}
-        {legacyBoth && speaks !== 'rdp' && (
-          <span className="field-hint">{t('connections.addServer.legacyBothHint')}</span>
-        )}
-      </div>
 
       {isCloud && cloudProvider && (
         <CloudTargetFields
@@ -1048,12 +1056,12 @@ export function AddServerModal(): React.JSX.Element {
       )}
 
       {!isCloud && (
-      <div className="field-row">
-        <div className="field" style={{ gridColumn: 'span 1' }}>
+      <div className="field-row host-row">
+        <div className="field">
           <label className="field-label">{t('connections.addServer.hostLabel')}</label>
           <input className="input" placeholder="10.20.0.10" value={host} onChange={(e) => setHost(e.target.value)} />
         </div>
-        <div className="field-row" style={{ gridColumn: 'span 1' }}>
+        <>
           {/* SSH's port, which an RDP-only machine does not have. Its own port
               is set in the RDP section below, and showing both would be two
               fields called Port meaning different things. */}
@@ -1075,10 +1083,43 @@ export function AddServerModal(): React.JSX.Element {
               <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} />
             </div>
           )}
-        </div>
+        </>
       </div>
       )}
 
+      {/**
+       * Neither applies to a cloud server, and both were worse than useless
+       * here: the connection layer checks the cloud target BEFORE the VPN, so a
+       * profile chosen here would have been silently ignored, and a jump chain
+       * cannot carry a provider's local tunnel at all — the dial refuses it.
+       * A control that is ignored is a lie about what the app will do.
+       */}
+      {!isCloud && (
+        <>
+          <VpnTransportSelect
+            value={vpnProfileId}
+            onChange={setVpnProfileId}
+            hint={t('connections.addServer.vpnHint')}
+          />
+
+          <RouteHops hops={hops} onChange={setHops} excludeServerId={editId} />
+        </>
+      )}
+      {speaks !== 'rdp' && (
+        <FolderSharesSection
+          ref={sharesRef}
+          shares={shares}
+          onChange={setShares}
+          username={username.trim() || 'root'}
+          unavailable={
+            sftpOnly
+              ? t('connections.addServer.sharesUnavailable')
+              : undefined
+          }
+        />
+      )}
+      </div>
+      <div className="form-col">
       {/**
        * SSH authentication, hidden for a machine that does not speak SSH.
        *
@@ -1468,38 +1509,10 @@ export function AddServerModal(): React.JSX.Element {
         </div>
       )}
 
-      {/**
-       * Neither applies to a cloud server, and both were worse than useless
-       * here: the connection layer checks the cloud target BEFORE the VPN, so a
-       * profile chosen here would have been silently ignored, and a jump chain
-       * cannot carry a provider's local tunnel at all — the dial refuses it.
-       * A control that is ignored is a lie about what the app will do.
-       */}
-      {!isCloud && (
-        <>
-          <VpnTransportSelect
-            value={vpnProfileId}
-            onChange={setVpnProfileId}
-            hint={t('connections.addServer.vpnHint')}
-          />
+      </div>
+      </div>
 
-          <RouteHops hops={hops} onChange={setHops} excludeServerId={editId} />
-        </>
-      )}
 
-      {speaks !== 'rdp' && (
-        <FolderSharesSection
-          ref={sharesRef}
-          shares={shares}
-          onChange={setShares}
-          username={username.trim() || 'root'}
-          unavailable={
-            sftpOnly
-              ? t('connections.addServer.sharesUnavailable')
-              : undefined
-          }
-        />
-      )}
 
       <div className="disclosure">
         <button className="disclosure-head" onClick={() => setAdvanced((v) => !v)}>

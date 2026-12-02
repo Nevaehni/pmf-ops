@@ -1514,6 +1514,9 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* An input's intrinsic width is about 20 characters. Without this a field
+     in a half-width column insisted on it, and the dialog scrolled sideways. */
+  min-width: 0;
 }
 .field-label {
   font-size: var(--fs-sm);
@@ -1572,8 +1575,34 @@ button {
 }
 .field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …) rather than 1fr, whose minimum is the content's: two inputs
+     side by side must shrink to fit, not push the dialog wider. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-3);
+}
+/* Host, port and user on one line: the address gets the room, the port
+   needs five digits. */
+.field-row.host-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5.5rem) minmax(0, 1fr);
+}
+/* A form in two columns, for the dialogs with the most fields. One column
+   below 760px, where two would be too narrow to type in. */
+.form-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4) var(--sp-6);
+  align-items: start;
+}
+.form-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .form-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Segmented radio (auth method) */
@@ -1581,6 +1610,17 @@ button {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--sp-2);
+}
+/* One line of choices with the icon beside the label, for a picker that is
+   not the main question of its dialog (a server's connection type). */
+.radio-cards.compact {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+.radio-cards.compact .radio-card {
+  flex-direction: row;
+  justify-content: center;
+  padding: var(--sp-2);
+  text-align: center;
 }
 .radio-card {
   display: flex;
@@ -1774,7 +1814,7 @@ button.switch {
   }
 }
 .modal {
-  width: min(620px, 92vw);
+  width: min(680px, 92vw);
   max-height: 94vh;
   display: flex;
   flex-direction: column;
@@ -1785,7 +1825,7 @@ button.switch {
   animation: pop 0.14s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .modal.lg {
-  width: min(880px, 94vw);
+  width: min(960px, 94vw);
 }
 @keyframes pop {
   from {
@@ -1823,6 +1863,13 @@ button.switch {
      scrolling inside it. */
   flex: 1 1 auto;
   min-height: 0;
+  /* Never sideways: a dialog's content wraps or shrinks to its width. */
+  overflow-x: hidden;
+}
+/* Flex items default to their content's minimum width; this lets a long
+   path or a row of inputs shrink inside the dialog instead of widening it. */
+.modal-body > * {
+  min-width: 0;
 }
 .modal-footer {
   display: flex;
