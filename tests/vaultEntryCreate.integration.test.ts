@@ -42,7 +42,7 @@ const { setAgentConfigWriter } = await import('../src/main/services/agentConfigW
 const { describeConsequence, riskReasons } = await import('../src/shared/approvalRisk')
 type AgentConfigRequest = import('../src/main/services/agentConfigWrite').AgentConfigRequest
 
-const PORT = 18771
+const PORT = 18773
 const SECRET = 'hunter2-correct-horse-battery'
 
 let written: AgentConfigRequest[] = []

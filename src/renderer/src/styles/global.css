@@ -230,7 +230,7 @@ button {
   height: 15px;
   padding: 0 4px;
   border-radius: 8px;
-  font-size: 10px;
+  font-size: var(--fs-identifier);
   font-weight: 700;
   line-height: 15px;
   text-align: center;
