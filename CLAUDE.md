@@ -72,8 +72,9 @@ A release here is **a push to `main`, and nothing else**.
 `.github/workflows/fork-release.yml` runs on the push itself and builds
 Windows. CI's jobs are upstream-only and do not run here, so nothing tests or
 lints a fork commit on GitHub: run them locally before merging. It publishes
-`v<version>`, where `scripts/fork-version.mjs` chooses the version: PMF Ops numbers its own releases, 0.1.0 first and then one patch past
-the newest release, skipping any tag that already exists. Upstream's `v*` tags
+`v<version>`, where `scripts/fork-version.mjs` chooses the version: PMF Ops
+numbers its own releases, 0.1.0 first and then one patch past the newest
+release, skipping any tag that already exists. Upstream's `v*` tags
 are not pushed here, since they name upstream commits on those same numbers.
 Where PMF Ops started (upstream 0.65.0) is `STARTED_FROM` in
 `scripts/release-notes.mjs`, a commit, which the first release's notes compare
