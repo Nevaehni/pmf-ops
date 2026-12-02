@@ -478,14 +478,17 @@ export interface McpAgentSession {
 // tell apart from a measured value. Optional says "this may genuinely not have
 // been recorded", and every consumer is forced to decide what to print when it
 // was not. See src/renderer/src/components/ai/ApprovalDialog.tsx.
-/** What a workspace or folder tool is about to do, named by its parts. `to`
- *  null on a folder move is the workspace root. */
+/** What a workspace, folder or vault tool is about to do, named by its parts.
+ *  `to` null on a folder move is the workspace root. A vault entry is named,
+ *  never shown: the credential the agent sent is not in this, or anywhere an
+ *  approval dialog reads from. */
 export type StructuralChange =
   | { kind: 'workspaceCreate'; name: string }
   | { kind: 'workspaceRename'; from: string; to: string }
   | { kind: 'folderCreate'; path: string }
   | { kind: 'folderRename'; from: string; to: string }
   | { kind: 'folderMove'; server: string; to: string | null }
+  | { kind: 'vaultEntryCreate'; name: string; workspace: string }
 
 export interface ApprovalRequest {
   id: string

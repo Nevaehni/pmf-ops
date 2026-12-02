@@ -118,6 +118,24 @@ export interface AgentDatabaseFields {
 
 export type AgentDatabaseSecret = { password: string } | { uri: string }
 
+/** The kinds of vault entry an agent may save. Not `url` or `vpn`: a bare
+ *  bookmark is not a credential, and a VPN profile's secrets belong to the
+ *  profile, which no agent may author. */
+export type AgentVaultKind = 'login' | 'key' | 'sshkey' | 'note'
+
+/** A vault entry as an agent supplies it. Main has validated each field, and
+ *  `secret` lands in the entry's one secret slot: the password of a login, the
+ *  value of a key, the passphrase of an SSH key. */
+export interface AgentVaultEntry {
+  name: string
+  kind: AgentVaultKind
+  username: string
+  secret: string
+  privateKey: string
+  url: string
+  notes: string
+}
+
 export type AgentConfigRequest =
   | { kind: 'server.update'; serverId: string; patch: AgentServerPatch }
   | { kind: 'server.remove'; serverId: string }
@@ -148,6 +166,9 @@ export type AgentConfigRequest =
   /** Always a server folder (FolderKind 'server'). `parentId` null is the root. */
   | { kind: 'folder.add'; workspaceId: string; name: string; parentId: string | null }
   | { kind: 'folder.rename'; folderId: string; name: string }
+  // Add-only. There is no update or remove: an agent may put a credential it
+  // was given into the vault, and nothing here lets it touch one it was not.
+  | { kind: 'vault.add'; workspaceId: string; entry: AgentVaultEntry }
 
 export interface AgentConfigResult {
   ok: boolean

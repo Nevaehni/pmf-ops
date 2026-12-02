@@ -60,6 +60,7 @@ import {
   evaluateTunnelDefine,
   evaluateServerWrite,
   evaluateWorkspaceWrite,
+  evaluateVaultWrite,
   evaluateVpnControl,
   isVpnKindRefusedForAi,
   classifyStatement,
@@ -133,8 +134,12 @@ import {
   writeConfigForAgent,
   type AgentDatabaseFields,
   type AgentHop,
-  type AgentServerPatch
+  type AgentServerPatch,
+  type AgentVaultEntry
 } from './agentConfigWrite'
+// The vault's status only. No entry, name included, is read on this side of
+// create_vault_entry: see the comment above that tool.
+import { vaultStatus } from './vault'
 import { sftpConnect, sftpList, sftpRead, sftpWrite, sftpMkdir, sftpRename, sftpDelete, sftpIsDirectory, sftpDisconnect } from './sftp'
 import { metricsSample } from './metrics'
 import { HostFactsReader } from './hostFacts'
@@ -1660,6 +1665,10 @@ Not available
 - Running jobs, defining rules, a shell on the OpsMaxx machine itself, reading the vault, and
   restoring a backup are not on this bridge at any permission setting. describe_capabilities
   says the same, and is the authority on what this session may actually do.
+- The vault is write-only to you. create_vault_entry saves a NEW credential the user gave you or
+  asked you to store; nothing lists, reads, changes or deletes an entry, or attaches one to a
+  server. If the vault is locked, ask the user to unlock it in OpsMaxx. Never ask them for the
+  master password, and never repeat a secret back in the chat once it is saved.
 - No tool edits a crontab or a systemd timer, and doing it through execute_command instead is
   working around that. A scheduled command keeps running after this session ends, where the
   stop-all-AI-access switch cannot reach it, so changing a schedule is left to the user in OpsMaxx.
@@ -2430,6 +2439,66 @@ function foldersHidden(session: McpAgentSession, workspaceId: string): Decision 
 async function deniedEarly(ctx: AuditContext, check: Decision, toolName: string): Promise<CallToolResult> {
   const gated = await gate(ctx, check, { toolName, level: 'low', because: 'refused before it was looked up' })
   return gated.ok ? errorText(`Denied: ${check.reason}`) : gated.result
+}
+
+/** Caps on what create_vault_entry stores, so one call cannot bloat the vault
+ *  file that every save rewrites. Generous for any real credential. */
+const VAULT_LIMITS = { name: 120, username: 256, secret: 16_384, privateKey: 32_768, url: 2_048, notes: 16_384 }
+
+/**
+ * A vault entry from create_vault_entry's arguments, or why not.
+ *
+ * Each kind shows certain fields (VAULT_KIND_FIELDS in the vault view), and a
+ * value in a field its kind does not show would be saved where the user can
+ * never see it. So such a value is refused rather than kept.
+ */
+export function vaultEntryFromArgs(args: {
+  name: string
+  kind: AgentVaultEntry['kind']
+  username?: string
+  secret?: string
+  privateKey?: string
+  url?: string
+  notes?: string
+}): AgentVaultEntry | { error: string } {
+  const username = (args.username ?? '').trim()
+  const secret = args.secret ?? ''
+  const privateKey = (args.privateKey ?? '').trim()
+  const url = (args.url ?? '').trim()
+  const notes = args.notes ?? ''
+  const sizes = { username, secret, privateKey, url, notes }
+  for (const field of ['username', 'secret', 'privateKey', 'url', 'notes'] as const) {
+    if (sizes[field].length > VAULT_LIMITS[field])
+      return { error: `${field} is at most ${VAULT_LIMITS[field]} characters.` }
+  }
+
+  const shows = {
+    login: { username: true, secret: true, privateKey: false, url: true },
+    key: { username: false, secret: true, privateKey: false, url: true },
+    sshkey: { username: true, secret: true, privateKey: true, url: false },
+    note: { username: false, secret: false, privateKey: false, url: false }
+  }[args.kind]
+  for (const field of ['username', 'secret', 'privateKey', 'url'] as const) {
+    if (sizes[field] && !shows[field]) return { error: `${field} does not apply to a ${args.kind} entry.` }
+  }
+  if (args.kind === 'login' && !secret) return { error: 'A login needs its password in secret.' }
+  if (args.kind === 'key' && !secret) return { error: 'A key entry needs the key or token in secret.' }
+  if (args.kind === 'note' && !notes.trim()) return { error: 'A note needs its text in notes.' }
+  if (args.kind === 'sshkey') {
+    if (!privateKey) return { error: 'An sshkey entry needs the PEM private key in privateKey.' }
+    if (!/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(privateKey) || !/-----END [A-Z0-9 ]*PRIVATE KEY-----/.test(privateKey))
+      return { error: 'privateKey is not a PEM private key: it has no BEGIN and END PRIVATE KEY lines.' }
+  }
+  return {
+    name: args.name.trim(),
+    kind: args.kind,
+    username,
+    secret,
+    // PEM tools want the closing newline that trimming took off.
+    privateKey: privateKey ? `${privateKey}\n` : '',
+    url,
+    notes
+  }
 }
 
 /** add_server's and add_database's rule: a name, or the only workspace there is. */
@@ -4208,10 +4277,10 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
     {
       title: 'Start or stop a tunnel',
       description:
-        'Starts or stops a tunnel that is already configured in OpsMaxx. Requires the sshTunnel ' +
+        'Starts or stops a tunnel that is already saved in OpsMaxx. Requires the sshTunnel ' +
         `capability. Starting one binds a listening port on the user's own machine, and ${CONDITIONAL_ASK}. ` +
-        'This cannot create a tunnel or ' +
-        'change where one points — only run one the user has already defined.',
+        'To save a new tunnel use create_tunnel; to change where one points, delete_tunnel and then ' +
+        'create_tunnel again. This one only starts and stops.',
       inputSchema: {
         tunnelName: z.string().describe('Friendly name exactly as returned by list_tunnels'),
         running: z.boolean().describe('true to start the tunnel, false to stop it'),
@@ -5759,6 +5828,142 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
     }
   )
 
+  // ------------------------------------------------------------ the vault
+  //
+  // Add-only, on purpose. An agent the user hands a secret to ("keep this API
+  // key", "store the password you just generated") has nowhere to put it but
+  // the chat, which is the worst place for it. This puts it where every other
+  // credential lives. What it must never become is a way to touch a credential
+  // the agent was not given, so there is no list, read, update or delete, and
+  // no tool takes a vault entry by name: attaching an existing secret to a
+  // server an agent chose would send that secret wherever the agent pointed.
+  //
+  // Nor does it look at what the vault already holds, not even names. Refusing
+  // a name that is taken would answer "is there an entry called X" for any X,
+  // with nobody asked; a personal vault's names are not the agent's business.
+  // A second entry under a name already used is harmless, because every
+  // credential reference resolves by entry id, never by name.
+  server.registerTool(
+    'create_vault_entry',
+    {
+      title: 'Save a credential in the vault',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      description:
+        'Saves a NEW entry in the OpsMaxx vault, the encrypted store the user keeps credentials in: a ' +
+        'login, an API key or token, an SSH private key, or a secure note. Use it when the user gives you ' +
+        'a secret to keep, or asks you to store one you generated for them. It only adds: nothing here ' +
+        'can list, read, change or delete a vault entry, and what you save cannot be read back through ' +
+        'this bridge. To replace a credential, save the new one and tell the user the old entry is ' +
+        'still there for them to delete. The vault has to be unlocked in OpsMaxx already; this never ' +
+        'asks for the master password, so if it is locked, tell the user and stop. Requires the ' +
+        'manageServers capability, and the user is asked every time unless the session is in Bypass mode.',
+      inputSchema: {
+        name: z
+          .string()
+          .describe(
+            'What the entry is called in the vault, e.g. "Grafana admin". A name already in use is fine: ' +
+              'this adds a new entry beside that one and never changes it.'
+          ),
+        kind: z
+          .enum(['login', 'key', 'sshkey', 'note'])
+          .describe(
+            'login: a username and password, optionally with the url it signs in to. ' +
+              'key: an API key or token in `secret`, optionally with a url. ' +
+              'sshkey: a PEM private key in `privateKey`, its passphrase (if any) in `secret`, and the account it logs in as in `username`. ' +
+              'note: text in `notes` and nothing else.'
+          ),
+        workspaceName: z
+          .string()
+          .optional()
+          .describe('The workspace the entry belongs to. Optional when the session covers exactly one.'),
+        username: z.string().optional().describe('For login and sshkey.'),
+        secret: z
+          .string()
+          .optional()
+          .describe('The password (login), the key or token (key), or the private key passphrase (sshkey). Not for a note.'),
+        privateKey: z.string().optional().describe('The PEM private key, for sshkey only.'),
+        url: z.string().optional().describe('Where the credential is used, for login and key.'),
+        notes: z.string().optional().describe('Free text. The whole content of a note; optional on the other kinds.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async (args, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+
+      const picked = pickSessionWorkspace(session, args.workspaceName)
+      if ('error' in picked) return picked.error
+      const { workspace } = picked
+
+      const name = args.name.trim()
+      if (!name) return errorText('A name is required.')
+      if (name.length > VAULT_LIMITS.name) return errorText(`A name is at most ${VAULT_LIMITS.name} characters.`)
+
+      // Before the vault is looked at at all: whether one exists, and whether
+      // it is open, is not for a session that may not add to it.
+      const early: AuditContext = {
+        session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: 'pending-vault-entry',
+        serverName: name,
+        action: `Save vault entry "${name}"`,
+        capability: 'manageServers'
+      }
+      const may = effectiveWorkspaceCapability(session, workspace.id, 'manageServers')
+      if (may.decision === 'deny') return deniedEarly(early, may, 'create_vault_entry')
+
+      const entry = vaultEntryFromArgs(args)
+      if ('error' in entry) return errorText(entry.error)
+
+      // Checked before the approval, so nobody is asked to approve something
+      // that cannot happen. A write needs the vault fully OPEN, as it does for
+      // a person: a vault secured after inactivity has its entries in main but
+      // not in the window that saves them. The renderer checks again, since the
+      // vault can lock while the approval is on screen.
+      const vault = vaultStatus()
+      if (!vault.exists)
+        return errorText('There is no vault yet. The user can create one in OpsMaxx, under Vault; tell them that and stop.')
+      if (vault.stage !== 'open')
+        return errorText(
+          'The vault is locked, so nothing can be saved in it. Ask the user to unlock it in OpsMaxx, then call this again. Do not ask them for the master password.'
+        )
+      const ctx: AuditContext = {
+        ...early,
+        // The kind and the username, never a secret: this string goes to the
+        // audit log and into the approval dialog.
+        action: `Save vault entry "${name}" (${entry.kind}${entry.username ? `, username ${entry.username}` : ''}, credential supplied by the agent)`
+      }
+      const check = workspaceCheck(session, workspace.id, evaluateVaultWrite, true)
+      const gated = await gate(
+        ctx,
+        check,
+        {
+          toolName: 'create_vault_entry',
+          level: 'high',
+          because: 'it stores a credential the agent supplied in your vault',
+          intent: args.intent,
+          perCall: true,
+          structural: { kind: 'vaultEntryCreate', name, workspace: workspace.name }
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+
+      const result = await writeConfigForAgent({ kind: 'vault.add', workspaceId: workspace.id, entry })
+      if (!result.ok) {
+        auditError(ctx, gated.approval, result.error ?? 'unknown error')
+        return errorText(`Could not save the entry: ${result.error ?? 'unknown error'}`)
+      }
+      auditSuccess({ ...ctx, serverId: result.id ? `vault:${result.id}` : ctx.serverId }, gated.approval)
+      return text(
+        `Saved "${name}" in the vault, in ${workspace.name}. It cannot be read back through this bridge; ` +
+          'the user finds it in OpsMaxx under Vault.'
+      )
+    }
+  )
+
   // ------------------------------------------------------------ containers
   //
   // An agent could always run `docker ps` through execute_command and parse
@@ -7181,7 +7386,8 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         'they granted it. "ask" means a human is interrupted and may say no; treat it as a cost, not ' +
         'as a yes. ' +
         'What is absent is absent on purpose. There is no job runner, no rule engine, no local shell ' +
-        'and no vault access on this bridge at any permission level, and no setting turns them on.',
+        'and no way to read the vault on this bridge at any permission level, and no setting turns ' +
+        'them on. create_vault_entry adds to the vault and cannot read anything back.',
       inputSchema: {
         serverName: z
           .string()
@@ -7240,7 +7446,8 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       return text(
         `${header}\n\nWhat this session may do ${scope}:\n\n${body}\n\n` +
           `Not present at any setting, by design: running jobs, defining rules, a shell on the ` +
-          `OpsMaxx machine itself, reading the vault, restoring a backup, deleting a workspace, and ` +
+          `OpsMaxx machine itself, reading the vault (create_vault_entry only adds to it), restoring ` +
+          `a backup, deleting a workspace, and ` +
           `adding a workspace to an AI session — create_workspace makes one, only the user grants it.`
       )
     }

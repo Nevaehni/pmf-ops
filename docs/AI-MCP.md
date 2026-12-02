@@ -91,6 +91,7 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `rename_workspace` | `manageServers` in that workspace, judged before the profile, so Bypass does not lift a deny; **asks every time, Bypass included** — the name is what other sessions' approvals show — **never cached** | The rename, shown to the approver as `"old" → "new"`. Only a workspace in the session. Asked for because approvals and the audit log name a workspace by its name: a silent rename would make the next dialog say the wrong one |
 | `create_folder` | `manageServers` in that workspace; not risky, so ALLOW is silent; a session grant covers only further creates in that workspace | A server folder at the root or under `parentFolder` (a path such as `Prod/EU`, case-insensitive per segment). A same-named sibling, or a path segment matching two folders, is refused rather than guessed. A session that may not manage servers there, or may not view its servers, is refused before any lookup — and the second refusal also covers the `folder` parameter of `add_server` and `update_server`. Folders grant and restrict nothing |
 | `rename_folder` | As `create_folder` | The folder's old and new path. The same sibling rule |
+| `create_vault_entry` | `manageServers` not denied in that workspace; **asks every time, even at allow** (only Bypass skips it; Read-only refuses it), **never cached**. Refused before anyone is asked when there is no vault or it is not fully open, and it never asks for the master password | That the entry was saved. It **only adds**: nothing lists, reads, changes or deletes an entry, no tool attaches one to a server, and the answer never depends on what the vault already holds, not even whether a name is taken. `kind` is `login`, `key`, `sshkey` or `note`, and a value in a field that kind does not show is refused rather than saved out of sight. The secret appears in neither the approval nor the audit row, and the entry is tagged `ai-agent` |
 | `test_connection` | `viewServer` | Whether the connection came up, and the *category* of failure if not — never a hostname, port or username, and never the driver's own text, which contains the address |
 | `list_containers` | `containers` | Containers on one server: image, state, the runtime's own status line, published ports and compose project. It says when it fell back to root, and distinguishes "not in a project" from "the runtime could not say" |
 | `container_logs` | `containers`, weighed higher at the prompt than the list | The last lines a container wrote. **It never follows** — a stream would outlive the approval that authorised it, and the stop-all-AI-access switch works by resolving requests still pending |
@@ -353,7 +354,8 @@ Descriptions are written to route an agent to the narrowest tool that does the j
 - The server's `instructions` state that servers are addressed by friendly name, that
   `list_servers` must be called first, that credentials are never visible, and which capabilities
   do not exist at all (running jobs, defining rules, a shell on the OpsMaxx machine itself,
-  reading the vault, restoring a backup, creating a workspace) so an agent does not shell out to
+  reading the vault, restoring a backup, deleting a workspace or adding one to a session) so an
+  agent does not shell out to
   reach them. Tunnels
   and databases are NOT in that list — `list_tunnels`, `set_tunnel`, `list_databases` and
   `query_database` are all registered, and the instructions used to claim otherwise.
@@ -365,9 +367,13 @@ Descriptions are written to route an agent to the narrowest tool that does the j
 `tests/toolMetadata.integration.test.ts` asserts all of this through a real MCP client, so a tool
 cannot be added without it.
 
-There is no `vault` tool. The MCP server has no code path into the Vault at all — an AI session
-cannot read a Vault entry no matter what access group it holds, including when a server's
-credential is stored there.
+Nothing on the bridge reads the Vault. An AI session cannot read, list or change a Vault entry no
+matter what access group it holds, including when a server's credential is stored there: a saved
+server authenticates through `credentialResolver.ts`, which hands the secret to the SSH or database
+driver and never to a tool response. The one Vault tool, `create_vault_entry`, only adds an entry
+the agent supplies, and its answer never depends on what the Vault already holds. `mcpServer.ts`
+imports nothing from the Vault but its locked or open status, and
+`tests/vaultEntryCreate.integration.test.ts` fails if that changes.
 
 The server also exposes two unauthenticated bootstrap endpoints used only by the CLI pairing flow:
 `POST /pair/start` and `POST /pair/confirm` (see [Pairing](#the-opsmaxx-cli-and-pairing) below).
