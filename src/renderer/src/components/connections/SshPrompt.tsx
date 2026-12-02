@@ -29,7 +29,7 @@ export function SshPrompt(): React.JSX.Element | null {
   const request = queue[0] ?? null
 
   useEffect(() => {
-    return bridgeOn('ssh.onPrompt', window.opsmaxx?.ssh?.onPrompt, (req) => {
+    return bridgeOn('ssh.onPrompt', window.pmfOps?.ssh?.onPrompt, (req) => {
       setQueue((q) => [...q, req])
     })
   }, [])
@@ -70,7 +70,7 @@ export function SshPrompt(): React.JSX.Element | null {
   const next = (): void => setQueue((q) => q.slice(1))
 
   const submit = (): void => {
-    window.opsmaxx?.ssh.replyPrompt(request.id, answers, remember && canRemember, request.serverId)
+    window.pmfOps?.ssh.replyPrompt(request.id, answers, remember && canRemember, request.serverId)
     next()
   }
 
@@ -86,7 +86,7 @@ export function SshPrompt(): React.JSX.Element | null {
    * outside.
    */
   const cancel = (): void => {
-    window.opsmaxx?.ssh.replyPrompt(request.id, [])
+    window.pmfOps?.ssh.replyPrompt(request.id, [])
     next()
   }
 

@@ -40,7 +40,7 @@ export function ReportBugModal(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
 
   const save = async (): Promise<void> => {
-    const api = window.opsmaxx?.debug
+    const api = window.pmfOps?.debug
     if (!report.bundle || !bridgeHas(api as Record<string, unknown> | undefined, 'save')) return
     setBusy(true)
     const res = await api?.save(reportText(report)).catch((err: unknown) => ({ ok: false as const, error: String(err) }))

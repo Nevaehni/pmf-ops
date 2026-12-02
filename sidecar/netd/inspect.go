@@ -35,7 +35,7 @@ package main
 //     clients pin their certificate and cannot be intercepted by anyone; the
 //     honest answer is to notice, say so, and let that host through untouched
 //     rather than leave the user with an application that simply does not
-//     work while OpsMaxx is running.
+//     work while PMF Ops is running.
 //
 // # Why flow payloads are not run through redact()
 //
@@ -910,7 +910,7 @@ func (ins *Inspector) authConnect(_ string, ctx *goproxy.ProxyCtx) (*goproxy.Con
 			defer client.Close()
 			_, _ = io.WriteString(client,
 				"HTTP/1.1 407 Proxy Authentication Required\r\n"+
-					"Proxy-Authenticate: Basic realm=\"OpsMaxx traffic inspector\"\r\n"+
+					"Proxy-Authenticate: Basic realm=\"PMF Ops traffic inspector\"\r\n"+
 					"Content-Length: 0\r\n\r\n")
 		},
 	}, ""
@@ -936,7 +936,7 @@ func (ins *Inspector) authRequest(req *http.Request, ctx *goproxy.ProxyCtx) (*ht
 	resp := goproxy.NewResponse(req, goproxy.ContentTypeText, http.StatusProxyAuthRequired,
 		"This traffic inspector requires proxy credentials.")
 	if resp != nil {
-		resp.Header.Set("Proxy-Authenticate", `Basic realm="OpsMaxx traffic inspector"`)
+		resp.Header.Set("Proxy-Authenticate", `Basic realm="PMF Ops traffic inspector"`)
 	}
 	return req, resp
 }
@@ -980,7 +980,7 @@ func (ins *Inspector) onConnect(host string, ctx *goproxy.ProxyCtx) (*goproxy.Co
 //
 // Interception breaks these rather than merely failing to read them, so
 // silence is the one thing that must not happen: the user sees an application
-// stop working and has nothing connecting it to OpsMaxx.
+// stop working and has nothing connecting it to PMF Ops.
 func (ins *Inspector) reportIfOpaque(m *connectMark) {
 	if m.tls.Load() || m.used.Load() || ins.ctx.Err() != nil {
 		return
@@ -1116,7 +1116,7 @@ func (ins *Inspector) onResponse(resp *http.Response, ctx *goproxy.ProxyCtx) *ht
 		// should not have to learn that our 500 means their server's failure.
 		if ctx.Req != nil {
 			return goproxy.NewResponse(ctx.Req, goproxy.ContentTypeText, http.StatusBadGateway,
-				"OpsMaxx could not reach the upstream server.")
+				"PMF Ops could not reach the upstream server.")
 		}
 		return resp
 	}
@@ -1460,7 +1460,7 @@ func (ins *Inspector) signHost(host string) (*tls.Certificate, error) {
 }
 
 func pkixNameFor(host string) pkix.Name {
-	return pkix.Name{CommonName: host, Organization: []string{"OpsMaxx Traffic Inspector"}}
+	return pkix.Name{CommonName: host, Organization: []string{"PMF Ops Traffic Inspector"}}
 }
 
 // parseCA turns the PEM pair from the parent into something that can sign, and
@@ -1905,7 +1905,7 @@ func (s *Server) inspectCAGenerate(req *Request) (interface{}, error) {
 	}
 	name := strings.TrimSpace(p.CommonName)
 	if name == "" {
-		name = "OpsMaxx Traffic Inspector"
+		name = "PMF Ops Traffic Inspector"
 	}
 	if len(name) > 64 {
 		// RFC 5280 caps a CommonName at 64 characters and some trust stores
@@ -1933,7 +1933,7 @@ func (s *Server) inspectCAGenerate(req *Request) (interface{}, error) {
 		SerialNumber: serial,
 		Subject: pkix.Name{
 			CommonName:   name,
-			Organization: []string{"OpsMaxx"},
+			Organization: []string{"PMF Ops"},
 		},
 		NotBefore:             now.Add(-inspectLeafBackdate),
 		NotAfter:              now.AddDate(0, 0, days),

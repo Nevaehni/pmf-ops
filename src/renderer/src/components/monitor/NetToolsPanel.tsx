@@ -55,7 +55,7 @@ export function NetToolsPanel(): React.JSX.Element {
   const [localPlatform, setLocalPlatform] = useState<NetToolPlatform>('linux')
   useEffect(() => {
     let live = true
-    void window.opsmaxx?.platform?.().then((p) => {
+    void window.pmfOps?.platform?.().then((p) => {
       if (live) setLocalPlatform(p === 'win32' ? 'win32' : p === 'darwin' ? 'darwin' : 'linux')
     })
     return () => {
@@ -109,7 +109,7 @@ export function NetToolsPanel(): React.JSX.Element {
 
       // Traceroute is slow by nature — twenty hops with a two-second wait each.
       const timeoutMs = tool === 'ping' ? 30_000 : 90_000
-      const r = await window.opsmaxx?.netTools?.run(target as never, command, timeoutMs)
+      const r = await window.pmfOps?.netTools?.run(target as never, command, timeoutMs)
       if (!r) {
         setFailure(t('monitor.netTools.noBridge'))
         return

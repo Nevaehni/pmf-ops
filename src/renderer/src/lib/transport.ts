@@ -1,4 +1,4 @@
-import type { SshAuth, SshCloseInfo } from '../../../shared/ssh'
+import { forwardSourceOf, type SshAuth, type SshCloseInfo } from '../../../shared/ssh'
 import type { LocalCloseInfo, LocalShell } from '../../../shared/local'
 import type { Server } from '../types'
 import { sshHopsFor } from './ssh'
@@ -128,7 +128,7 @@ export function sshTransport(
   server: Server,
   setServerStatus: (id: string, s: Server['status']) => void
 ): TerminalTransport {
-  const api = (): typeof window.opsmaxx.ssh | undefined => window.opsmaxx?.ssh
+  const api = (): typeof window.pmfOps.ssh | undefined => window.pmfOps?.ssh
   return {
     // The revision is part of the key, not just the payload.
     //
@@ -294,12 +294,12 @@ export function containerTransport(
     // containerCloseReason: "shell exited with 127" is true and tells nobody
     // that the image simply has no shell.
     onClose: (id, cb) =>
-      window.opsmaxx?.ssh?.onClose(id, (info) => cb(containerCloseReason(info, containerRef))) ??
+      window.pmfOps?.ssh?.onClose(id, (info) => cb(containerCloseReason(info, containerRef))) ??
       ((): void => {}),
     connect: (sessionId, cols, rows) =>
       withVaultUnlock(t('lib.transport.vaultReason.containerShell', { container: containerRef }), () =>
         Promise.resolve(
-          window.opsmaxx?.ssh?.connect({
+          window.pmfOps?.ssh?.connect({
             sessionId,
             serverId: server.id,
             host: server.host,
@@ -321,7 +321,7 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
   // Resolved per call rather than captured: the renderer can hot-reload while
   // the process keeps the preload bundle it booted with, and a namespace that
   // does not exist must degrade to a dead session, not a thrown effect.
-  const api = (): typeof window.opsmaxx.local | undefined => window.opsmaxx?.local
+  const api = (): typeof window.pmfOps.local | undefined => window.pmfOps?.local
   return {
     key: `local:${shell.id}:${cwd ?? ''}`,
     title: shell.label,
@@ -351,7 +351,7 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
 /** Where this server's forwarded keys come from, and which; see ForwardSpec. */
 export function forwardSpecFor(serverId: string): { source: 'system' | 'vault'; keys?: string[] } {
   const settings = useApp.getState().settings
-  const source = settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+  const source = forwardSourceOf(settings, serverId)
   const keys = settings.sshAgentForwardKeys?.[serverId]?.[source]
   return { source, ...(keys && keys.length ? { keys } : {}) }
 }

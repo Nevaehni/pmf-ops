@@ -106,8 +106,8 @@ export function buildFilePushCommand(
 
   const lines = [
     `SP_F=${p}`,
-    'SP_T="$SP_F.opsmaxx-new"',
-    'SP_B="$SP_F.opsmaxx-bak"',
+    'SP_T="$SP_F.pmf-ops-new"',
+    'SP_B="$SP_F.pmf-ops-bak"',
     // What is there now, or the empty string when it is not there at all.
     `SP_NOW=$(${s}sha256sum "$SP_F" 2>/dev/null | cut -d' ' -f1 || true)`
   ]

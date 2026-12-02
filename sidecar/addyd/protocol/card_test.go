@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Vendored from github.com/opsmaxx/addy internal/protocol/card_test.go @ fe66709
+// Vendored from github.com/nevaehni/addy internal/protocol/card_test.go @ fe66709
 //
 // Edit it THERE and copy it here. A fix made only in this copy is a
 // protocol divergence with no symptom until an AEAD tag fails on somebody

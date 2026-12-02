@@ -55,7 +55,7 @@ export function SweepProgress({
     // take a second on their own, and a button that looks unpressed for that
     // second is the whole complaint.
     setProgress({ done: 0, total: 0, serverId: null, phase: 'waiting' })
-    return bridgeOn('fleet.onProgress', window.opsmaxx?.fleet?.onProgress, (p) => {
+    return bridgeOn('fleet.onProgress', window.pmfOps?.fleet?.onProgress, (p) => {
       if (live.current) setProgress(p)
     })
   }, [active])

@@ -42,7 +42,7 @@ One adversary, and it is the offline one.
 | Someone at an unattended unlocked machine | Partly | the `secured` stage drops the renderer's plaintext copy |
 
 The distinction that matters: **the vault file is portable.** It travels inside
-a `.spbackup`. `opsmaxx-secrets.json` does not, because `safeStorage` is machine
+a `.spbackup`. `pmf-ops-secrets.json` does not, because `safeStorage` is machine
 and user bound. So the master password buys secrecy for a credential *designed
 to leave the machine*. That is real and worth keeping.
 

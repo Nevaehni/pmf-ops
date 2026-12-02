@@ -245,7 +245,7 @@ function nameOf(raw: unknown): string {
 // that follows from changing it.
 export function AgentConfigWatcher(): null {
   useEffect(() => {
-    const api = window.opsmaxx?.aiMcp
+    const api = window.pmfOps?.aiMcp
     const off = bridgeOn('aiMcp.onCreateServerRequest', api?.onCreateServerRequest, ({ id, request }) => {
       void (async () => {
         const req = request as unknown as CreateRequest
@@ -275,7 +275,7 @@ export function AgentConfigWatcher(): null {
           // Same shape AddServerModal writes: credentials go to OS secure
           // storage keyed by server id, never into the connection list itself.
           // A cloud server has no credential to store: the provider mints a
-          // short-lived one per connection and OpsMaxx keeps none of it.
+          // short-lived one per connection and PMF Ops keeps none of it.
           // Certificate auth is the key plus the certificate beside it, in the
           // same blob AddServerModal writes; no certificatePath means OpenSSH's
           // `-cert.pub` convention, applied when the connection is dialled.
@@ -326,7 +326,7 @@ export function AgentConfigWatcher(): null {
             }
           }
           if (secret && (secret.password || secret.keyPath || secret.vaultEntryId)) {
-            const ok = await window.opsmaxx?.secrets.set(serverId, JSON.stringify(secret))
+            const ok = await window.pmfOps?.secrets.set(serverId, JSON.stringify(secret))
             if (ok === false) {
               // The server row is useless without the credential the agent
               // supplied, and half-adding it would leave the user to guess what
@@ -417,7 +417,7 @@ export function AgentConfigWatcher(): null {
                   (req.patch.auth ?? before.auth) === 'password'
                     ? { password }
                     : { keyPath, passphrase: passphrase || undefined, ...(certificatePath ? { certificatePath } : {}) }
-                const ok = await window.opsmaxx?.secrets.set(req.serverId, JSON.stringify(secret))
+                const ok = await window.pmfOps?.secrets.set(req.serverId, JSON.stringify(secret))
                 if (ok === false) {
                   // Unlike the add path there is nothing to roll back to --
                   // the old credential is already gone from our hands. Say so
@@ -447,8 +447,8 @@ export function AgentConfigWatcher(): null {
               // credential -- ConnectionTree does that separately, and a
               // removal that left one behind would be the worst possible
               // half-completion for a tool whose whole purpose is cleanup.
-              void window.opsmaxx?.secrets.delete(req.serverId)
-              void window.opsmaxx?.secrets.delete(rdpSecretId(req.serverId))
+              void window.pmfOps?.secrets.delete(req.serverId)
+              void window.pmfOps?.secrets.delete(rdpSecretId(req.serverId))
               toast(t('ai.agentConfig.serverRemoved', { name: gone.name }), 'ok')
               api?.replyConfigWrite?.(id, { ok: true, id: req.serverId })
               return
@@ -490,7 +490,7 @@ export function AgentConfigWatcher(): null {
               if (!gone) throw new Error('That tunnel no longer exists.')
               // Stop before forgetting: a running forward whose record is gone
               // is a listener nothing in the UI can close.
-              await window.opsmaxx?.tunnel?.stop(req.tunnelId)
+              await window.pmfOps?.tunnel?.stop(req.tunnelId)
               useApp.getState().deleteTunnel(req.tunnelId)
               toast(t('ai.agentConfig.tunnelRemoved', { name: gone.name }), 'ok')
               api?.replyConfigWrite?.(id, { ok: true, id: req.tunnelId })
@@ -517,7 +517,7 @@ export function AgentConfigWatcher(): null {
               if (req.secret) {
                 const put = await databaseSecretFor(req.fields.name, req.fields.username, req.secret)
                 intoVault = put.intoVault
-                const ok = await window.opsmaxx?.secrets.set(databaseId, JSON.stringify(put.stored))
+                const ok = await window.pmfOps?.secrets.set(databaseId, JSON.stringify(put.stored))
                 if (ok === false) {
                   // Same call as the server add: a connection saved without the
                   // credential the agent supplied cannot authenticate, so it is
@@ -551,7 +551,7 @@ export function AgentConfigWatcher(): null {
               if (req.secret) {
                 const name = req.patch.name ?? before.name
                 const put = await databaseSecretFor(name, req.patch.username ?? before.username, req.secret)
-                const ok = await window.opsmaxx?.secrets.set(req.databaseId, JSON.stringify(put.stored))
+                const ok = await window.pmfOps?.secrets.set(req.databaseId, JSON.stringify(put.stored))
                 if (ok === false) {
                   toast(t('ai.agentConfig.changedNoCredential', { name }), 'error')
                   api?.replyConfigWrite?.(id, {
@@ -573,9 +573,9 @@ export function AgentConfigWatcher(): null {
               if (!gone) throw new Error('That database no longer exists.')
               // Close before forgetting, as a tunnel is stopped first: a pooled
               // client whose record is gone is a connection nothing can close.
-              await window.opsmaxx?.db?.close?.(req.databaseId)
+              await window.pmfOps?.db?.close?.(req.databaseId)
               useApp.getState().deleteDatabase(req.databaseId)
-              void window.opsmaxx?.secrets.delete(req.databaseId)
+              void window.pmfOps?.secrets.delete(req.databaseId)
               toast(t('ai.agentConfig.databaseRemoved', { name: gone.name }), 'ok')
               api?.replyConfigWrite?.(id, { ok: true, id: req.databaseId })
               return

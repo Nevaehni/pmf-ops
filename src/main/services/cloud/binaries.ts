@@ -1,13 +1,13 @@
 /**
  * Finding the provider CLI the user already installed.
  *
- * OpsMaxx never installs one, never bundles one and never offers to. It finds
+ * PMF Ops never installs one, never bundles one and never offers to. It finds
  * what is there, says where it found it and which version it is, and refuses to
  * run anything it cannot vouch for.
  *
  * ── Why this is not vpn/binaries.ts ─────────────────────────────────────────
  *
- * That module resolves engines OpsMaxx SHIPS, so it can demand a fixed install
+ * That module resolves engines PMF Ops SHIPS, so it can demand a fixed install
  * location and a SHA-256 that matches a manifest. Neither applies here. These
  * are third-party tools the user installed however their organisation installs
  * things, and the documented locations include the home directory:
@@ -46,7 +46,7 @@ export interface ProviderDetectionResult {
   installed: boolean
   executablePath?: string
   version?: string
-  /** False when it is installed but OpsMaxx will not use it. */
+  /** False when it is installed but PMF Ops will not use it. */
   supported: boolean
   /** Why not, when `installed` or `supported` is false. */
   error?: string
@@ -166,12 +166,12 @@ function searchPaths(provider: CloudProvider): string[] {
   const name = CLOUD_PROVIDER_BINARY[provider]
   const fixed = (win32 ? CANDIDATES[provider].win32 : CANDIDATES[provider].posix).map(expandHome)
 
-  // Looked at before anything else. Mirrors OPSMAXX_VPN_BIN_DIR: it exists so a
+  // Looked at before anything else. Mirrors PMF_OPS_VPN_BIN_DIR: it exists so a
   // user whose organisation installs these tools somewhere unusual is not stuck,
   // and so tests can point detection at a fixture tree instead of at whatever
   // happens to be installed on the machine running them. It is still subject to
   // every check below - an override says where to look, not what to trust.
-  const override = process.env.OPSMAXX_CLOUD_BIN_DIR
+  const override = process.env.PMF_OPS_CLOUD_BIN_DIR
   const overrides = override
     ? (win32 ? WIN_EXTENSIONS.map((e) => join(expandHome(override), name + e)) : [join(expandHome(override), name)])
     : []
@@ -188,7 +188,7 @@ function searchPaths(provider: CloudProvider): string[] {
    *
    * The fixed lists above already cover what every official Windows installer
    * produces. An install somewhere else is reachable through
-   * OPSMAXX_CLOUD_BIN_DIR, which is an explicit choice by the person running
+   * PMF_OPS_CLOUD_BIN_DIR, which is an explicit choice by the person running
    * the app rather than whatever their PATH happened to contain.
    */
   const fromPath: string[] = []

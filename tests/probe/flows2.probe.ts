@@ -55,7 +55,7 @@ vi.mock('../../src/main/services/addy/sidecar', async (orig) => {
           if (m === 'load' && p && typeof p === 'object') {
             const q = p as Record<string, unknown>
             if (!q.rootSignPub) {
-              const f = join(hereDir(), 'opsmaxx-addy.json')
+              const f = join(hereDir(), 'pmf-ops-addy.json')
               if (existsSync(f)) q.rootSignPub = (JSON.parse(readFileSync(f, 'utf8')) as { rootSignPub?: string }).rootSignPub
             }
           }
@@ -121,11 +121,11 @@ function frontdoor(what: 'up' | 'down', certs = 'certs1'): void {
   say(`  (front door ${what}${what === 'up' ? ' on ' + certs : ''})`)
 }
 const enrolmentOf = (d: Device): { spki?: string } | null => {
-  const p = join(d.dir, 'opsmaxx-addy.json')
+  const p = join(d.dir, 'pmf-ops-addy.json')
   return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as object) : null
 }
 const secretsOf = (d: Device): number => {
-  const p = join(d.dir, 'opsmaxx-secrets.json')
+  const p = join(d.dir, 'pmf-ops-secrets.json')
   return existsSync(p) ? Object.keys(JSON.parse(readFileSync(p, 'utf8')) as object).length : 0
 }
 

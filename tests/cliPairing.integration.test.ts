@@ -16,7 +16,7 @@ import {
 } from '../src/main/services/cliPairing'
 import type { McpAgentSession } from '../src/shared/mcp'
 
-// Exercises the whole `opsmaxx claude|codex|run` launcher path against the
+// Exercises the whole `pmf-ops claude|codex|run` launcher path against the
 // real HTTP server: /pair/start never leaks the code (only an in-process
 // event, standing in for the app UI, does), /pair/confirm mints a real
 // session, and the compiled CLI's `bridge` subcommand relays a genuine MCP

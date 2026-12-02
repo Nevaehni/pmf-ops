@@ -121,7 +121,7 @@ interface Ctx {
 
 type DropPosition = 'before' | 'after' | 'inside'
 type RowDragEvent = React.DragEvent<HTMLDivElement>
-const CONNECTION_DRAG_TYPE = 'application/x-opsmaxx-connection'
+const CONNECTION_DRAG_TYPE = 'application/x-pmf-ops-connection'
 
 /**
  * What makes a section header fold: a button that says whether it is open.
@@ -1151,11 +1151,11 @@ export function ConnectionTree(): React.JSX.Element {
               const s = pendingDelete
               setPendingDelete(null)
               deleteServer(s.id)
-              void window.opsmaxx?.secrets.delete(s.id)
+              void window.pmfOps?.secrets.delete(s.id)
               // The desktop's password lives under its own id, so deleting the
               // server's alone would leave it behind in the OS keychain — a
               // credential for a machine the app no longer knows about.
-              void window.opsmaxx?.secrets.delete(rdpSecretId(s.id))
+              void window.pmfOps?.secrets.delete(rdpSecretId(s.id))
               toast(t('connections.tree.deleted', { name: s.name }))
             }
           }}

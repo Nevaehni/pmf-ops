@@ -61,7 +61,7 @@ function resolveFrpc(spec?: FrpSpec): Promise<VpnEngineInfo> {
 }
 // Fixed: the admin API is our own control channel, not an account, and the
 // password beside it is 32 fresh random bytes per run.
-const ADMIN_USER = 'opsmaxx'
+const ADMIN_USER = 'pmf-ops'
 const ADMIN_PASSWORD_BYTES = 32
 const CONFIG_FILE = 'frpc.toml'
 const POLL_INTERVAL_MS = 200

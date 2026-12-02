@@ -214,7 +214,7 @@ export function StartsInMode(): React.JSX.Element {
   const t = useT()
   useEffect(() => {
     let live = true
-    const api = window.opsmaxx
+    const api = window.pmfOps
     const read = api?.aiMcp?.getConfig?.()
     if (!read) {
       setLabel(null)

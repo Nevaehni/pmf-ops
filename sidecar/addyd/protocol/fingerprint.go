@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Vendored from github.com/opsmaxx/addy internal/protocol/fingerprint.go @ fe66709
+// Vendored from github.com/nevaehni/addy internal/protocol/fingerprint.go @ fe66709
 //
 // Edit it THERE and copy it here. A fix made only in this copy is a
 // protocol divergence with no symptom until an AEAD tag fails on somebody
@@ -19,10 +19,10 @@ import (
 //
 // HEX IS NOT COMPARED BY PEOPLE. They check the first four characters and the
 // last four, which is most of the way to not checking at all -- and this is the
-// check the entire anti-fork control rests on, performed between two OpsMaxx
+// check the entire anti-fork control rests on, performed between two PMF Ops
 // windows by somebody who is probably already worried.
 //
-// It is compared BETWEEN TWO OPSMAXX WINDOWS, never read from the portal and
+// It is compared BETWEEN TWO PMFOPS WINDOWS, never read from the portal and
 // never from `addy status`. Both are software a compromised instance controls,
 // and an integrity check reported by the thing being checked is not a check.
 

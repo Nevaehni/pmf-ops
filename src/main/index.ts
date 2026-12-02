@@ -652,7 +652,7 @@ const isDev = !app.isPackaged
 // appId makes Windows resolve it to the Start-menu shortcut, so notifications
 // are headed "PMF Ops". Must be set before any notification is shown.
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
-// app.name can still be OpsMaxx (an upgraded profile keeps it; see
+// app.name can still be PMF Ops (an upgraded profile keeps it; see
 // portable.ts), so the About panel is told the product's name outright.
 app.setAboutPanelOptions({ applicationName: PRODUCT_NAME })
 
@@ -766,7 +766,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 640,
     show: false,
-    // --bg-app of the default (OpsMaxx) theme, so the frame before first paint matches it.
+    // --bg-app of the default (PMF Ops) theme, so the frame before first paint matches it.
     backgroundColor: '#0b0c09',
     icon: appIcon(),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
@@ -779,7 +779,7 @@ function createWindow(): void {
       sandbox: false,
       // English laid out the way this computer writes dates and numbers; the
       // preload hands it on as `formatLocale`. See lib/regionalFormat.ts.
-      additionalArguments: [`--opsmaxx-format-locale=${regionalEnglish(app.getSystemLocale())}`]
+      additionalArguments: [`--pmf-ops-format-locale=${regionalEnglish(app.getSystemLocale())}`]
     }
   })
 
@@ -2081,7 +2081,7 @@ function startHistory(): void {
     }
     // The far end of however long this machine was not running. Written as soon
     // as the store opens, which is the earliest moment it can be: whatever gap
-    // precedes it is a gap OpsMaxx caused by being shut, and the capacity panel
+    // precedes it is a gap PMF Ops caused by being shut, and the capacity panel
     // says so instead of implying a server went quiet. See SAMPLING_RESUMED for
     // why this is recorded on the way up rather than on quit.
     store.recordEvent(SAMPLING_RESUMED, null, { reason: 'start' })
@@ -2870,7 +2870,7 @@ ipcMain.handle('fleet:drift-local', (_e, ctx: unknown) =>
 // the answer to "should an agent be able to revoke a key from twelve hosts" is
 // no, not "not yet".
 //
-// ONE ACCOUNT: THE ONE OPSMAXX CONNECTS AS. The staged write resolves
+// ONE ACCOUNT: THE ONE PMFOPS CONNECTS AS. The staged write resolves
 // `$HOME/.ssh/authorized_keys` on the host, so one approved command text covers
 // a whole selection — which also means it can only ever edit the connecting
 // account's file. `planAccessChange` permits a target on another account,
@@ -3149,7 +3149,7 @@ ipcMain.handle('access:run', async (_e, req: AccessRunRequest): Promise<AccessRu
 // Every clause of that is still true and the conclusion no longer follows,
 // because the premise it rested on was that the person who approved a run is
 // present for the whole of it. B2 made a job outlive the process. A job resumed
-// at the next launch is being acted on by a OpsMaxx that never showed
+// at the next launch is being acted on by a PMF Ops that never showed
 // anybody a dialog, and "the renderer computed a plan" was never a fact written
 // down anywhere — `BroadcastPlan` lived in a `useMemo` and was discarded.
 //
@@ -3220,20 +3220,20 @@ ipcMain.handle('broadcast:cancel', (_e, runId: string) => broadcast.cancel(runId
 // ---- Jobs ----
 //
 /**
- * This OpsMaxx's id, stable across restarts on this machine.
+ * This PMF Ops's id, stable across restarts on this machine.
  *
  * STABLE is the requirement, not unique-per-launch. It is what a marker
  * directory records, and it is how a reclaim tells "this is mine, finish
- * watching it and reap it" from "another OpsMaxx started this, read it and
+ * watching it and reap it" from "another PMF Ops started this, read it and
  * leave the directory alone". An id minted per launch would make every job
  * foreign to the instance that started it the moment the app restarted, and
  * markers would accumulate on every host until the sweep took them.
  *
- * A file rather than a machine fingerprint: two OpsMaxxs on one machine with
+ * A file rather than a machine fingerprint: two PMF Ops installs on one machine with
  * separate userData directories — a portable build next to an installed one —
  * are genuinely two instances and should say so.
  */
-function opsmaxxInstanceId(): string {
+function pmfOpsInstanceId(): string {
   const file = join(app.getPath('userData'), 'instance-id')
   try {
     const existing = readFileSync(file, 'utf8').trim()
@@ -3304,7 +3304,7 @@ const detachedExec = detachedJobExecutor({
     const r = await sshExec(preparedSshTarget(cfg as SshConnectConfig), command, timeoutMs, false)
     return { ok: r.ok, code: r.code, stdout: r.stdout, stderr: r.stderr, error: r.error }
   },
-  instanceId: opsmaxxInstanceId(),
+  instanceId: pmfOpsInstanceId(),
   attached: attachedExec,
   enabled: () => jobsDetachedEnabled,
   // fleetSampler's rule, per server. What differs is the consequence: a parked
@@ -4003,7 +4003,7 @@ ipcMain.handle('compose:read-file', (_e, cfg: unknown, path: string, opts?: { su
   composeReader.readFile(cfg, path, opts ?? {})
 )
 // A READ, and deliberately a separate channel from the write. It answers "what
-// was this service pinned to before OpsMaxx last edited this file" by reading
+// was this service pinned to before PMF Ops last edited this file" by reading
 // the backup the write path has always left beside it, and returns a PLAN.
 // Applying that plan goes back out through `compose:write-image-tag` like any
 // other tag change, so a revert cannot become a second write path with its own
@@ -4351,7 +4351,7 @@ const CRED_PROXY_TOKEN_SECRET_ID = 'credproxy.client.token'
 
 /** Module level, because the token IPC below reads and writes the same file the
  *  proxy does and two paths would eventually be two files. */
-const credProxyRulesPath = join(app.getPath('userData'), 'opsmaxx-credproxy.json')
+const credProxyRulesPath = join(app.getPath('userData'), 'pmf-ops-credproxy.json')
 
 /**
  * The token records, with the pre-existing single token promoted on the way.
@@ -4519,7 +4519,7 @@ ipcMain.handle('credproxy:token-value', (_e, id: unknown): string | null =>
 // that fails with [[9101,'SIGTERM'],[9101,'SIGKILL']] when the roots are
 // shared.
 //
-// ITS OWN FILE, not `opsmaxx-data.json`. That blob is renderer-owned and is
+// ITS OWN FILE, not `pmf-ops-data.json`. That blob is renderer-owned and is
 // also the backup/export payload, and a command line that will be executed on
 // this machine does not belong in a file that gets mailed around. Written
 // temp-then-rename at 0600 like the vault and the rule file.
@@ -4532,7 +4532,7 @@ ipcMain.handle('credproxy:token-value', (_e, id: unknown): string | null =>
 // exits. tests/jobsNotExposed.test.ts fails on the import closure and on the
 // symbol names, which is what keeps that true without anyone remembering it.
 const processService = ((): ProcessService => {
-  const path = join(app.getPath('userData'), 'opsmaxx-processes.json')
+  const path = join(app.getPath('userData'), 'pmf-ops-processes.json')
   return new ProcessService({
     now: () => Date.now(),
     newId: () => randomUUID(),
@@ -4790,7 +4790,7 @@ function capacityReportFor(hostId: unknown, windowDays: unknown): CapacityReport
           diskBytesPolicy(usable)
         )
 
-  // Gaps OpsMaxx itself caused, so the panel can say "we were not running"
+  // Gaps PMF Ops itself caused, so the panel can say "we were not running"
   // rather than implying the server went quiet. Read for the window only.
   const resumedAt = historyStore
     .readEvents({ kind: SAMPLING_RESUMED, from, limit: 500 })
@@ -4915,7 +4915,7 @@ setBackupReader(() => {
 // There is deliberately no MCP tool beside this, for the reason `fleet:posture`
 // has none: a merged account of everything a person did on every host is not
 // something an agent gets to ask for. It is also the one place in the app that
-// reads `opsmaxx-ai-audit.jsonl`, and that file's value rests on its rows
+// reads `pmf-ops-ai-audit.jsonl`, and that file's value rests on its rows
 // being an agent's rather than about one.
 ipcMain.handle('changelog:read', (_e, filter: unknown): ChangeLogPage => {
   // Not an object is not a filter. An unparseable argument must narrow the
@@ -5107,7 +5107,7 @@ ipcMain.handle('sshconfig:read', () => {
 })
 
 // An approval blocks an AI agent until the user answers it, and the dialog it
-// renders lives inside the window. If OpsMaxx is not in front, nothing tells
+// renders lives inside the window. If PMF Ops is not in front, nothing tells
 // the user anything is waiting — the agent simply appears to hang for the
 // whole timeout, which is exactly how it was reported.
 /** True when this actually put the question in front of somebody — which is
@@ -5350,7 +5350,7 @@ ipcMain.handle('addy:resync', () => addySession.resyncEverything())
 // the machine it names.
 ipcMain.handle('addy:leave', () => addySession.leaveAccount())
 // Try again without quitting. Every way of failing to attach used to have
-// exactly one remedy — restart OpsMaxx — and nothing said so.
+// exactly one remedy — restart PMF Ops — and nothing said so.
 ipcMain.handle('addy:reconnect', () => addySession.reconnect())
 // Pausing and leaving are different decisions; the product only had the
 // loud one, so somebody who wanted to stop for an hour had to destroy
@@ -5361,7 +5361,7 @@ ipcMain.handle('addy:pauseSync', () => {
 })
 ipcMain.handle('addy:resumeSync', () => addySession.resumeSync())
 // WHEN SYNC WRITES TO DISK, THE RENDERER HAS TO BE TOLD. Eleven of the sixteen
-// collections live inside `opsmaxx-data.json`, which the renderer holds in a
+// collections live inside `pmf-ops-data.json`, which the renderer holds in a
 // zustand store and writes in full on every change — so an inbound copy
 // written to that file and not announced would be overwritten by the next
 // keystroke, and the sync would look like it had silently failed.
@@ -5492,7 +5492,7 @@ let clipboardShortcutsWanted = false
 
 function notifyClipboard(title: string, body: string): void {
   // A notification rather than a window: the user pressed a key in another
-  // application and is not looking at OpsMaxx.
+  // application and is not looking at PMF Ops.
   if (Notification.isSupported()) new Notification({ title, body, silent: true }).show()
 }
 
@@ -6085,7 +6085,7 @@ const resumeChecksAfterUnlock = (r: { ok: boolean }): { ok: boolean } => {
     // the unlock not having worked.
     backupResumeAfterUnlock()
     // And sync, which the lock took down on purpose and nothing brought back:
-    // closing the lid turned it off until OpsMaxx was restarted.
+    // closing the lid turned it off until PMF Ops was restarted.
     addySession.resumeAfterVaultLock()
   }
   return r
@@ -6760,7 +6760,7 @@ ipcMain.handle('aiMcp:writeClaudeCodeConfig', (_e, token: string, port: number) 
 ipcMain.handle('aiMcp:claudeDesktopRunning', () => claudeDesktopRunning())
 ipcMain.handle('aiMcp:writeCodexConfig', (_e, token: string, port: number) => writeCodexConfig(token, port))
 
-// ---- AI & MCP: CLI pairing (the `opsmaxx claude|codex|run` launcher) ----
+// ---- AI & MCP: CLI pairing (the `pmf-ops claude|codex|run` launcher) ----
 ipcMain.handle('aiMcp:cancelPairing', (_e, id: string) => cancelCliPairing(id))
 onCliPairingEvent((e) => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ai:pairing-event', e)
@@ -6924,7 +6924,7 @@ function installMenu(): void {
   const isMac = process.platform === 'darwin'
   const menu = Menu.buildFromTemplate([
     // Spelled out rather than role: 'appMenu', whose labels use app.name, which
-    // is OpsMaxx on an upgraded profile.
+    // is PMF Ops on an upgraded profile.
     ...(isMac
       ? [
           {
@@ -6985,7 +6985,7 @@ function installMenu(): void {
 // A second instance would share the same data files and silently clobber the
 // first one's state — last writer wins. Focus the existing window instead.
 /**
- * `opsmaxx://` links, and the one rule that makes them safe.
+ * `pmfops://` links, and the one rule that makes them safe.
  *
  * A NEW MACHINE CANNOT JOIN A RELAY IT CANNOT NAME. Nothing on a fresh install
  * knows the relay's address, so the person was expected to remember it and
@@ -7034,7 +7034,7 @@ function deliverLink(raw: string): void {
   mainWindow.webContents.send('addy:link', parsed.link)
 }
 
-/** The first `opsmaxx://` argument in an argv, for Windows and Linux, where a
+/** The first `pmfops://` argument in an argv, for Windows and Linux, where a
  *  link arrives as a command-line argument rather than as an event. */
 function linkInArgv(argv: string[]): string | undefined {
   return argv.find((a) => a.startsWith(`${ADDY_LINK_SCHEME}://`))

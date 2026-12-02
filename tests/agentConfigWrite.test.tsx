@@ -347,7 +347,7 @@ describe('databases', () => {
 
   it('takes the row back out when secure storage refuses the credential', async () => {
     mount()
-    window.opsmaxx!.secrets.set = vi.fn(async () => false) as never
+    window.pmfOps!.secrets.set = vi.fn(async () => false) as never
     fire?.({ id: 'r1', request: { kind: 'database.add', workspaceId: 'w1', fields: DB_FIELDS, secret: { password: 'pw' } } })
 
     await waitFor(() => expect(replies).toHaveLength(1))
@@ -660,7 +660,7 @@ describe('review round 2', () => {
     // The change exists in the app; an error would have the agent make it twice.
     mount()
     let calls = 0
-    window.opsmaxx!.data.save = vi.fn(async () => {
+    window.pmfOps!.data.save = vi.fn(async () => {
       calls++
       if (calls === 1) throw new Error('disk full')
     }) as never

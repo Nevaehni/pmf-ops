@@ -146,7 +146,7 @@ export default function App(): React.JSX.Element {
    */
   const [revocation, setRevocation] = useState<AddyRevocation | null | undefined>(undefined)
   useEffect(() => {
-    const bridge = window.opsmaxx?.addy
+    const bridge = window.pmfOps?.addy
     // No bridge at all (a build without one, or a test harness) is not a
     // revocation. Failing towards blocked here would brick every such build.
     if (!bridge) {
@@ -192,7 +192,7 @@ export default function App(): React.JSX.Element {
   // somebody is looking at the Backup page, and a run nobody heard about leaves
   // the warning up. See startBackupRunWatch.
   useEffect(() => startBackupRunWatch(), [])
-  // App level for the same reason: an `opsmaxx://` link can arrive whatever is
+  // App level for the same reason: an `pmfops://` link can arrive whatever is
   // on screen, and the setup flow it fills may not be mounted. See
   // startAddyLinkWatch.
   useEffect(() => startAddyLinkWatch(), [])
@@ -206,7 +206,7 @@ export default function App(): React.JSX.Element {
 
   useEffect(() => {
     const apply = (mode: string): void => {
-      if (mode === 'opsmaxx' || mode === 'opsmaxx-light') {
+      if (mode === 'pmf-ops' || mode === 'pmf-ops-light') {
         document.documentElement.setAttribute('data-theme', mode)
         return
       }
@@ -216,11 +216,11 @@ export default function App(): React.JSX.Element {
       document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
     }
     apply(theme)
-    // To the OS the OpsMaxx themes are plain dark and light: native menus,
+    // To the OS the PMF Ops themes are plain dark and light: native menus,
     // scrollbars and the title bar follow `nativeTheme`, which only knows
     // dark, light and system.
-    window.opsmaxx?.theme.set(
-      theme === 'opsmaxx' ? 'dark' : theme === 'opsmaxx-light' ? 'light' : theme
+    window.pmfOps?.theme.set(
+      theme === 'pmf-ops' ? 'dark' : theme === 'pmf-ops-light' ? 'light' : theme
     )
   }, [theme])
 
@@ -234,13 +234,13 @@ export default function App(): React.JSX.Element {
       <RevokedScreen
         state={revocation}
         onClear={async () => {
-          await window.opsmaxx?.addy.clearRevocation()
+          await window.pmfOps?.addy.clearRevocation()
           setRevocation(null)
         }}
         onRetry={async () => {
           // Re-runs the deletion and takes back whatever it reports, so a
           // second failure shows its own reason rather than the first one's.
-          const next = await window.opsmaxx?.addy.retryWipe?.()
+          const next = await window.pmfOps?.addy.retryWipe?.()
           if (next) setRevocation(next as never)
         }}
       />
@@ -274,7 +274,7 @@ export default function App(): React.JSX.Element {
       {/* Surfaces an AI approval request no matter which tab is active. */}
       <ApprovalWatcher />
       {/* And an SSH agent signature request, for a stronger reason: the thing
-          asking is almost never OpsMaxx. It is `git push` in a terminal, or
+          asking is almost never PMF Ops. It is `git push` in a terminal, or
           ansible, or a script, so the user is looking at something else
           entirely. */}
       <AgentApprovalWatcher />

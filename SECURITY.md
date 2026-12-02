@@ -1,6 +1,6 @@
 # Security Policy
 
-OpsMaxx handles SSH keys, passwords and database credentials. Security
+PMF Ops handles SSH keys, passwords and database credentials. Security
 reports are taken seriously and are welcome.
 
 For the AI & MCP bridge's threat model specifically — what an AI agent can and cannot reach, and
@@ -11,7 +11,7 @@ where that design's limits are — see [docs/AI-SECURITY.md](docs/AI-SECURITY.md
 **Please do not open a public issue for a security problem.**
 
 Use GitHub's [private vulnerability reporting](../../security/advisories/new),
-or email the maintainer at <support@opsmaxx.dev>. Include:
+or email the maintainer at <support@pmfactory.nl>. Include:
 
 - what the issue is and roughly how severe you think it is
 - steps to reproduce, or a proof of concept
@@ -41,7 +41,7 @@ Fixes land on the latest release. There is no long-term support branch yet.
 
 Knowing the design may help you assess a finding.
 
-This covers what OpsMaxx writes that bears on a credential, a trust decision,
+This covers what PMF Ops writes that bears on a credential, a trust decision,
 or a record of what was done. It is **not** a complete directory listing:
 preference files (window layout, shortcuts, startup choices, update settings)
 are left out, and so are the run directories that hold only pid files and
@@ -51,51 +51,51 @@ exclusion.
 
 | Data | Storage | Protection |
 |---|---|---|
-| SSH passwords, key paths, key passphrases; credential-proxy token values; **the traffic inspector's CA private key** | `opsmaxx-secrets.json` | Electron `safeStorage` — DPAPI / Keychain / libsecret. Machine and user bound, with one Linux exception: the backend is whichever password store the desktop session offers, and `basic_text` is Electron's name for *no system keyring was recognised*. There `safeStorage` reports no encryption available, and the app refuses to persist rather than store in the clear — so on such a desktop a credential does not survive a restart and has to be entered again; the diagnostics payload names the store as `secretStoreBackend`, beside `secretStore.available`. This is the only file of `safeStorage`-sealed **credentials** — not the only thing the app seals, because the biometric unlock key two rows down is the vault's derived key under the same `safeStorage`, and not everything it persists is sealed at all, because the MCP client configs further down this table hold a live bearer token in plaintext. What is in here includes the root CA the traffic inspector mints: that key can impersonate any site to a machine that trusts the certificate, and it is only ever written sealed — if the OS store is unavailable it is kept in memory for the session and a new authority is minted next launch rather than written in plaintext. **New credentials default to the vault instead**: a server or database password, an SSH key's *material* rather than a path to it, and a whole database connection string. This file remains the fallback — for anything the user chooses not to put in the vault, and for what cannot be vault-backed because it is needed before a master password has been typed. Records written before that keep working untouched. |
-| Vault entries | `opsmaxx-vault.json` | AES-256-GCM, key from the master password via scrypt (N=32768). Password never stored. Decrypted entries are sent to the renderer while the vault is **open**, so they live in the renderer's memory too — not only in the main process. The idle timer moves the vault to **secured**, which drops that renderer copy and keeps the key and entries in main so unattended work can still resolve a credential; **locked** is the state where the key is zeroed and nothing resolves. *Why the vault has two shut stages* below is the argument for that split. |
-| Biometric unlock key (opt-in, off by default) | main-process memory, or `opsmaxx-vault-bio.json` | The vault's **derived key**, wrapped with Electron `safeStorage`. By default this is held in memory only and dies with the process, so nothing is written to disk. The file exists only if you explicitly choose to keep biometric unlock across restarts. |
-| PIN unlock key (opt-in, off by default) | `opsmaxx-vault-pin.json` | The vault's **derived key**, encrypted with AES-256-GCM under a key scrypt derives from a 4 to 12 digit PIN, then wrapped with Electron `safeStorage`. Beside it, a count of wrong PINs, written before each try is checked; the fifth in a row deletes the file. Neither the PIN nor the master password is stored. |
-| Workspace passwords | `opsmaxx-wslocks.json` | scrypt verifier with a random salt, compared with `timingSafeEqual`. Not reversible. |
-| Trusted SSH host keys | `opsmaxx-known-hosts.json` | SHA-256 fingerprints, plaintext (not secret). |
-| Trusted RDP server certificates | `opsmaxx-rdp-certs.json` | SHA-256 fingerprints, plaintext (not secret). Trust-on-first-use, and a changed pin is refused — the same policy as SSH host keys, because RDP servers are self-signed by default. |
-| Which vault entries were written into a host's `.env` | `opsmaxx-env-secrets.json` | **References only** — a server id and a vault entry id, both non-secret. No value is stored. It is resolved out of the vault at redaction time, so a locked vault redacts nothing rather than a plaintext copy being kept on disk to make an output filter nicer. |
-| Credential-proxy rules and token records | `opsmaxx-credproxy.json` | Plaintext. A rule names a vault entry rather than carrying a credential, and token **records** are stored while the token values are sealed with `safeStorage` into `opsmaxx-secrets.json` (one row up) keyed by id — so the file can be read, backed up and diffed without yielding a credential. |
-| Credential-proxy call log | `opsmaxx-credproxy-audit.jsonl` | Plaintext, append-only, `0600`. Refusal and error text is redacted **before** being capped, never after: capping first can cut the end marker off a PEM block, after which the private-key pattern matches nothing and the body is stored as prose. |
-| Job and broadcast approvals | `opsmaxx-job-approvals.jsonl` | Plaintext, append-only, `0600`. What a human was asked before a job ran and what they answered. Titles, hosts and command text go through the same secret redaction at the writer. **Never a job's output.** Kept separate from the AI audit log so that every row in that file is an agent's. |
-| Metrics, job output and fleet inventory | `opsmaxx-history.db` | Plaintext SQLite, `0600`, under its own retention. Job output is redacted and capped by the caller before it reaches the store. It holds an inventory of every host, unit and open port in the estate, which is why it is not left readable to other accounts on a shared machine. |
+| SSH passwords, key paths, key passphrases; credential-proxy token values; **the traffic inspector's CA private key** | `pmf-ops-secrets.json` | Electron `safeStorage` — DPAPI / Keychain / libsecret. Machine and user bound, with one Linux exception: the backend is whichever password store the desktop session offers, and `basic_text` is Electron's name for *no system keyring was recognised*. There `safeStorage` reports no encryption available, and the app refuses to persist rather than store in the clear — so on such a desktop a credential does not survive a restart and has to be entered again; the diagnostics payload names the store as `secretStoreBackend`, beside `secretStore.available`. This is the only file of `safeStorage`-sealed **credentials** — not the only thing the app seals, because the biometric unlock key two rows down is the vault's derived key under the same `safeStorage`, and not everything it persists is sealed at all, because the MCP client configs further down this table hold a live bearer token in plaintext. What is in here includes the root CA the traffic inspector mints: that key can impersonate any site to a machine that trusts the certificate, and it is only ever written sealed — if the OS store is unavailable it is kept in memory for the session and a new authority is minted next launch rather than written in plaintext. **New credentials default to the vault instead**: a server or database password, an SSH key's *material* rather than a path to it, and a whole database connection string. This file remains the fallback — for anything the user chooses not to put in the vault, and for what cannot be vault-backed because it is needed before a master password has been typed. Records written before that keep working untouched. |
+| Vault entries | `pmf-ops-vault.json` | AES-256-GCM, key from the master password via scrypt (N=32768). Password never stored. Decrypted entries are sent to the renderer while the vault is **open**, so they live in the renderer's memory too — not only in the main process. The idle timer moves the vault to **secured**, which drops that renderer copy and keeps the key and entries in main so unattended work can still resolve a credential; **locked** is the state where the key is zeroed and nothing resolves. *Why the vault has two shut stages* below is the argument for that split. |
+| Biometric unlock key (opt-in, off by default) | main-process memory, or `pmf-ops-vault-bio.json` | The vault's **derived key**, wrapped with Electron `safeStorage`. By default this is held in memory only and dies with the process, so nothing is written to disk. The file exists only if you explicitly choose to keep biometric unlock across restarts. |
+| PIN unlock key (opt-in, off by default) | `pmf-ops-vault-pin.json` | The vault's **derived key**, encrypted with AES-256-GCM under a key scrypt derives from a 4 to 12 digit PIN, then wrapped with Electron `safeStorage`. Beside it, a count of wrong PINs, written before each try is checked; the fifth in a row deletes the file. Neither the PIN nor the master password is stored. |
+| Workspace passwords | `pmf-ops-wslocks.json` | scrypt verifier with a random salt, compared with `timingSafeEqual`. Not reversible. |
+| Trusted SSH host keys | `pmf-ops-known-hosts.json` | SHA-256 fingerprints, plaintext (not secret). |
+| Trusted RDP server certificates | `pmf-ops-rdp-certs.json` | SHA-256 fingerprints, plaintext (not secret). Trust-on-first-use, and a changed pin is refused — the same policy as SSH host keys, because RDP servers are self-signed by default. |
+| Which vault entries were written into a host's `.env` | `pmf-ops-env-secrets.json` | **References only** — a server id and a vault entry id, both non-secret. No value is stored. It is resolved out of the vault at redaction time, so a locked vault redacts nothing rather than a plaintext copy being kept on disk to make an output filter nicer. |
+| Credential-proxy rules and token records | `pmf-ops-credproxy.json` | Plaintext. A rule names a vault entry rather than carrying a credential, and token **records** are stored while the token values are sealed with `safeStorage` into `pmf-ops-secrets.json` (one row up) keyed by id — so the file can be read, backed up and diffed without yielding a credential. |
+| Credential-proxy call log | `pmf-ops-credproxy-audit.jsonl` | Plaintext, append-only, `0600`. Refusal and error text is redacted **before** being capped, never after: capping first can cut the end marker off a PEM block, after which the private-key pattern matches nothing and the body is stored as prose. |
+| Job and broadcast approvals | `pmf-ops-job-approvals.jsonl` | Plaintext, append-only, `0600`. What a human was asked before a job ran and what they answered. Titles, hosts and command text go through the same secret redaction at the writer. **Never a job's output.** Kept separate from the AI audit log so that every row in that file is an agent's. |
+| Metrics, job output and fleet inventory | `pmf-ops-history.db` | Plaintext SQLite, `0600`, under its own retention. Job output is redacted and capped by the caller before it reaches the store. It holds an inventory of every host, unit and open port in the estate, which is why it is not left readable to other accounts on a shared machine. |
 | Backups | user-chosen `.spbackup` file | AES-256-GCM under a passphrase you supply. Credentials are unsealed from the keychain and re-encrypted so the file is portable. |
-| Servers, folders, workspaces; HTTP client collections, environments, globals and open tabs | `opsmaxx-data.json` | Sealed with the OS secure store (`safeStorage`). No SSH or database credentials, but every hostname, port, username and group — which is the estate, and worth sealing on its own. The HTTP client's data is here too, and it is **not** credential-free by construction: typed auth secrets (the Bearer, Basic and API-key fields, `Authorization`, `Proxy-Authorization` and `Cookie` header values, and URL passwords) are stripped before every save unless they are `{{variables}}` or vault references, but variables and other headers are saved as the user wrote them — an `X-Api-Key` header on a saved request or a token held in an environment variable is plaintext inside this sealed file, and syncs with the collection or environment when sync is set up. Open tabs and unsaved drafts are in this file too, with the same stripping: they never sync, but like everything here they are inside a backup bundle, encrypted under the backup's passphrase. The editors warn when such a value looks like a credential and offer to move it to the vault, and so does *Set as variable* on a response value. Not the vault's master password: the server list has to render while the vault is locked. On a machine with no OS keyring it is written in the clear, as it always was, and the diagnostics payload reports `dataFile.sealed: false`. |
-| The previous copy of that file | `opsmaxx-data.json.bak` | Same. Written before each save so one bad write cannot lose the estate, and sealed with it — including on the migration that first seals the primary, since a sealed file beside a readable copy of itself is not sealed. |
-| AI/MCP agent sessions | `opsmaxx-mcp-sessions.json` | Only a SHA-256 hash and a 4-character preview of the bearer token is stored — never the raw token. Also each session's permission profile, Bypass included. |
-| AI/MCP audit log | `opsmaxx-ai-audit.jsonl` | Plaintext, append-only, `0600`. Free-text fields are passed through the same secret-redaction as command output before being written, so it should never contain a credential. Rows are **hash-chained** and the most recent one is pinned in the OS secure store, so an edit, a removal or a wholesale replacement is reported in the audit view rather than passing unnoticed. Tamper-EVIDENT, not tamper-proof: the pin is in the user's own keychain and anything running as the user can reach it. What it buys is that rewriting history is no longer editing a text file — it is editing a text file, recomputing a chain, and rewriting a keychain entry. Proof would mean shipping the rows off the machine, which is a different feature. |
-| Local terminal sessions | `opsmaxx-local-sessions.jsonl` | Plaintext, append-only, `0600`. One entry when a local shell starts and one when it exits — shell label, resolved path, pid, working directory, exit status. **Never keystrokes and never output.** Kept separate from the AI audit log, which answers a different question. |
-| Debug trace (opt-in, off by default) | `opsmaxx-debug.jsonl` | Plaintext, append-only, `0600`, and **written only while Settings → Advanced → Debug mode is on** — deleted each time that switch is thrown, so it holds one reproduction rather than a history. Capped at 8 MB. Records which IPC operation ran, how long it took and whether it failed, plus main's own error output and errors raised in the UI. **Never the arguments to a call**, so passwords, passphrases and key material are absent by construction rather than by filtering; what is recorded still goes through the same secret redaction at the writer. It **does** contain hostnames, IPs, usernames, file paths and command text, which no rule can distinguish from ordinary words — which is why the app shows the whole report on screen before it will write it, and why a report is saved as an attachment rather than copied to the clipboard. Nothing is uploaded: you attach it to an issue yourself or not at all. |
-| AI/MCP access-group policy | `opsmaxx-ai-policy.json` | Plaintext. Contains no credentials — capability rules, file-path patterns, each group's Confirm risky actions switch, and which workspaces and servers are Protected. |
-| Runbook notes attached to alerts | `opsmaxx-runbooks.json` | Plaintext, `0600`. Free text a person wrote about their own estate, so it names hosts and whatever else they chose to type. Unlike every log above it is **not** passed through secret redaction — a note is authored, not captured, and silently editing what someone wrote is worse than storing it — so a credential pasted into a note is stored verbatim. Control and bidi characters are stripped and the text is capped at 4000 characters; nothing else is changed. No retention: a note is kept until deleted, which is the point of keeping it outside the history store. |
-| Automation rules | `opsmaxx-rules.json` | Plaintext, `0600`. Trigger conditions, the command each rule runs, pinned server ids, and the approval records for rules that required one. |
-| Managed long-running processes | `opsmaxx-processes.json` | Plaintext, `0600`. Command lines, the hosts they run on, and the vault entry ids resolved at start time. No credential value. |
-| Where backups go | `opsmaxx-backup-targets.json` | Plaintext, `0600`. Schedules plus the endpoint, bucket and remote path of every destination, and the vault entry ids that unlock them — **references only**, no credential value. It is still a map of where copies of this estate's secrets are kept. |
-| MCP bridge settings | `opsmaxx-mcp-config.json` | Plaintext, `0600`. Whether the bridge is enabled, its port, session lifetime, and which profile a new agent session starts on, plus the access group a Custom one uses. No credential — but it is the configuration that decides what an agent is granted. |
-| The bridge entry written into an agent's own MCP config, and the `.opsmaxx-backup` copy taken before each write | `claude_desktop_config.json` under `~/Library/Application Support/Claude`, `~/.config/Claude` or `%APPDATA%\Claude`; `~/.codex/config.toml` | **A live bearer token, in plaintext**, `0600` — the backup copy too. Plaintext because the agent that launches the bridge has to read the token to present it; it is a session token, minted for named workspaces and a single permission profile, and not a credential for any host. These are the only files the app writes **outside its own data directory**, so the `0700` on that directory does not cover them and the mode is set on each file instead. The entry is merged into what was already there, and a config that cannot be parsed is left untouched rather than replaced. |
+| Servers, folders, workspaces; HTTP client collections, environments, globals and open tabs | `pmf-ops-data.json` | Sealed with the OS secure store (`safeStorage`). No SSH or database credentials, but every hostname, port, username and group — which is the estate, and worth sealing on its own. The HTTP client's data is here too, and it is **not** credential-free by construction: typed auth secrets (the Bearer, Basic and API-key fields, `Authorization`, `Proxy-Authorization` and `Cookie` header values, and URL passwords) are stripped before every save unless they are `{{variables}}` or vault references, but variables and other headers are saved as the user wrote them — an `X-Api-Key` header on a saved request or a token held in an environment variable is plaintext inside this sealed file, and syncs with the collection or environment when sync is set up. Open tabs and unsaved drafts are in this file too, with the same stripping: they never sync, but like everything here they are inside a backup bundle, encrypted under the backup's passphrase. The editors warn when such a value looks like a credential and offer to move it to the vault, and so does *Set as variable* on a response value. Not the vault's master password: the server list has to render while the vault is locked. On a machine with no OS keyring it is written in the clear, as it always was, and the diagnostics payload reports `dataFile.sealed: false`. |
+| The previous copy of that file | `pmf-ops-data.json.bak` | Same. Written before each save so one bad write cannot lose the estate, and sealed with it — including on the migration that first seals the primary, since a sealed file beside a readable copy of itself is not sealed. |
+| AI/MCP agent sessions | `pmf-ops-mcp-sessions.json` | Only a SHA-256 hash and a 4-character preview of the bearer token is stored — never the raw token. Also each session's permission profile, Bypass included. |
+| AI/MCP audit log | `pmf-ops-ai-audit.jsonl` | Plaintext, append-only, `0600`. Free-text fields are passed through the same secret-redaction as command output before being written, so it should never contain a credential. Rows are **hash-chained** and the most recent one is pinned in the OS secure store, so an edit, a removal or a wholesale replacement is reported in the audit view rather than passing unnoticed. Tamper-EVIDENT, not tamper-proof: the pin is in the user's own keychain and anything running as the user can reach it. What it buys is that rewriting history is no longer editing a text file — it is editing a text file, recomputing a chain, and rewriting a keychain entry. Proof would mean shipping the rows off the machine, which is a different feature. |
+| Local terminal sessions | `pmf-ops-local-sessions.jsonl` | Plaintext, append-only, `0600`. One entry when a local shell starts and one when it exits — shell label, resolved path, pid, working directory, exit status. **Never keystrokes and never output.** Kept separate from the AI audit log, which answers a different question. |
+| Debug trace (opt-in, off by default) | `pmf-ops-debug.jsonl` | Plaintext, append-only, `0600`, and **written only while Settings → Advanced → Debug mode is on** — deleted each time that switch is thrown, so it holds one reproduction rather than a history. Capped at 8 MB. Records which IPC operation ran, how long it took and whether it failed, plus main's own error output and errors raised in the UI. **Never the arguments to a call**, so passwords, passphrases and key material are absent by construction rather than by filtering; what is recorded still goes through the same secret redaction at the writer. It **does** contain hostnames, IPs, usernames, file paths and command text, which no rule can distinguish from ordinary words — which is why the app shows the whole report on screen before it will write it, and why a report is saved as an attachment rather than copied to the clipboard. Nothing is uploaded: you attach it to an issue yourself or not at all. |
+| AI/MCP access-group policy | `pmf-ops-ai-policy.json` | Plaintext. Contains no credentials — capability rules, file-path patterns, each group's Confirm risky actions switch, and which workspaces and servers are Protected. |
+| Runbook notes attached to alerts | `pmf-ops-runbooks.json` | Plaintext, `0600`. Free text a person wrote about their own estate, so it names hosts and whatever else they chose to type. Unlike every log above it is **not** passed through secret redaction — a note is authored, not captured, and silently editing what someone wrote is worse than storing it — so a credential pasted into a note is stored verbatim. Control and bidi characters are stripped and the text is capped at 4000 characters; nothing else is changed. No retention: a note is kept until deleted, which is the point of keeping it outside the history store. |
+| Automation rules | `pmf-ops-rules.json` | Plaintext, `0600`. Trigger conditions, the command each rule runs, pinned server ids, and the approval records for rules that required one. |
+| Managed long-running processes | `pmf-ops-processes.json` | Plaintext, `0600`. Command lines, the hosts they run on, and the vault entry ids resolved at start time. No credential value. |
+| Where backups go | `pmf-ops-backup-targets.json` | Plaintext, `0600`. Schedules plus the endpoint, bucket and remote path of every destination, and the vault entry ids that unlock them — **references only**, no credential value. It is still a map of where copies of this estate's secrets are kept. |
+| MCP bridge settings | `pmf-ops-mcp-config.json` | Plaintext, `0600`. Whether the bridge is enabled, its port, session lifetime, and which profile a new agent session starts on, plus the access group a Custom one uses. No credential — but it is the configuration that decides what an agent is granted. |
+| The bridge entry written into an agent's own MCP config, and the `.pmf-ops-backup` copy taken before each write | `claude_desktop_config.json` under `~/Library/Application Support/Claude`, `~/.config/Claude` or `%APPDATA%\Claude`; `~/.codex/config.toml` | **A live bearer token, in plaintext**, `0600` — the backup copy too. Plaintext because the agent that launches the bridge has to read the token to present it; it is a session token, minted for named workspaces and a single permission profile, and not a credential for any host. These are the only files the app writes **outside its own data directory**, so the `0700` on that directory does not cover them and the mode is set on each file instead. The entry is merged into what was already there, and a config that cannot be parsed is left untouched rather than replaced. |
 | Remote files opened in your own editor | `external-edit/` | **Plaintext file contents** pulled down from hosts in the estate, under a hash of the remote path. Whatever you opened is on local disk until it is cleaned up. |
-| HTTP client request history | `opsmaxx-http-history.jsonl` | One line per request, each sealed with `safeStorage`, and **written only when the OS offers a real keyring** — with none, or with Linux's `basic_text`, history is kept in memory for the session and never touches disk. Redacted structurally before it is stored, in the window and again in the main process: credential-named headers, query and form values and JSON keys (including a `value` beside a credential-named `name`), GraphQL literals under a credential-named argument, WebSocket subprotocols that carry a credential (anything but a plain protocol name, such as Kubernetes' `…authorization.k8s.io.<token>`), and the whole URL userinfo are masked unless they are `{{variables}}` or vault references, and response bodies, cookies and WebSocket frames are never stored. `0600`, appended through the same symlink- and owner-checked writer as the audit logs. Kept for 30 days or 2,000 entries, whichever comes first; a line that fails to decrypt is dropped. Never synced and never in a backup; *Clear history* and *Delete all data* remove it. |
-| Terminal command history | `opsmaxx-command-history.jsonl` | Commands typed at a terminal prompt, and unless **Keep command output** is off what each printed (read from the screen, capped at 2,000 lines, redacted like the AI tools' output), for the History tab, while **Settings → Terminal → Command history** is on (it is on by default). Read from the screen when Enter is pressed at a prompt; nothing is recorded in a full-screen program, while a running program is reading input (where passwords are typed, when the shell reports it), at a password prompt, or for a command starting with a space. Redacted in the main process before it is kept (credential flags such as `--password=`, `sshpass -p`, `curl -u user:pass`, plus the patterns every log gets). Each line sealed with `safeStorage` and **written only when the OS offers a real keyring**, otherwise kept in memory for the session. Kept for 90 days or 5,000 commands. Never synced and never in a backup; *Clear* on the History tab, *Clear command history* in Settings and *Delete all data* remove it. |
+| HTTP client request history | `pmf-ops-http-history.jsonl` | One line per request, each sealed with `safeStorage`, and **written only when the OS offers a real keyring** — with none, or with Linux's `basic_text`, history is kept in memory for the session and never touches disk. Redacted structurally before it is stored, in the window and again in the main process: credential-named headers, query and form values and JSON keys (including a `value` beside a credential-named `name`), GraphQL literals under a credential-named argument, WebSocket subprotocols that carry a credential (anything but a plain protocol name, such as Kubernetes' `…authorization.k8s.io.<token>`), and the whole URL userinfo are masked unless they are `{{variables}}` or vault references, and response bodies, cookies and WebSocket frames are never stored. `0600`, appended through the same symlink- and owner-checked writer as the audit logs. Kept for 30 days or 2,000 entries, whichever comes first; a line that fails to decrypt is dropped. Never synced and never in a backup; *Clear history* and *Delete all data* remove it. |
+| Terminal command history | `pmf-ops-command-history.jsonl` | Commands typed at a terminal prompt, and unless **Keep command output** is off what each printed (read from the screen, capped at 2,000 lines, redacted like the AI tools' output), for the History tab, while **Settings → Terminal → Command history** is on (it is on by default). Read from the screen when Enter is pressed at a prompt; nothing is recorded in a full-screen program, while a running program is reading input (where passwords are typed, when the shell reports it), at a password prompt, or for a command starting with a space. Redacted in the main process before it is kept (credential flags such as `--password=`, `sshpass -p`, `curl -u user:pass`, plus the patterns every log gets). Each line sealed with `safeStorage` and **written only when the OS offers a real keyring**, otherwise kept in memory for the session. Kept for 90 days or 5,000 commands. Never synced and never in a backup; *Clear* on the History tab, *Clear command history* in Settings and *Delete all data* remove it. |
 | Captured HTTP bodies | `inspect-capture/` | Plaintext request and response bodies spilled to disk by the traffic inspector. Cleared on every inspector start, so usually empty — but a session that was interrupted leaves its bodies, and bodies routinely carry bearer tokens and session cookies. |
-| The traffic inspector's CA **certificate** and the system proxy settings it replaced | `inspect/` | The certificate is written `0644` **deliberately** — it is the half meant to be handed out, and it is the one you install into your OS trust store, so confirm its fingerprint before you do. The private key is **not** here; it is sealed into `opsmaxx-secrets.json` (above). `system-proxy-backup.json`, `0600`, records your proxy settings as they were before capture so they can be put back. |
+| The traffic inspector's CA **certificate** and the system proxy settings it replaced | `inspect/` | The certificate is written `0644` **deliberately** — it is the half meant to be handed out, and it is the one you install into your OS trust store, so confirm its fingerprint before you do. The private key is **not** here; it is sealed into `pmf-ops-secrets.json` (above). `system-proxy-backup.json`, `0600`, records your proxy settings as they were before capture so they can be put back. |
 | VPN engine state | `vpn-state/` | Durable, `0700`. Holds engine **key material** — a tsnet node's private key is what makes it the same device on the tailnet next launch, so unlike the run directories this one is meant to outlive the process and nothing sweeps it. |
 | The addy account keys | the OS keychain, under `__machine__` names | **Key material, machine-bound.** Through `safeStorage`, so DPAPI on Windows and libsecret on Linux, and never in a file this app writes. Three per account: the device signing seed and the device encryption key, which are this machine's identity on the roster, and one account key per epoch — the one that opens every synced collection. They are `__machine__` names deliberately: such secrets are excluded from `exportSecrets` and refused by `importSecrets`, so they cannot leave in a backup bundle, which is what stops a bundle carrying the keys that open it. |
-| Which addy relay this machine joined | `opsmaxx-addy.json` | Plaintext, `0600`. The relay address, the account id, the epoch, and the pinned keys this device verifies the roster against — **no key material**, all public halves. It is still a record of what this person belongs to, and the TLS pin is this machine's own view of that relay, which is why it is per-device and never synced. |
-| What this machine has already synced | `opsmaxx-addy-sync.json` | Plaintext, `0600`. Per collection, the relay ETag it last matched, the highest counter it has seen and a SHA-256 of its own copy at that moment. No content and no key — a hash of a collection is not the collection — and it is this machine's own history, so syncing it would have every device adopt another's idea of what it had already done. |
+| Which addy relay this machine joined | `pmf-ops-addy.json` | Plaintext, `0600`. The relay address, the account id, the epoch, and the pinned keys this device verifies the roster against — **no key material**, all public halves. It is still a record of what this person belongs to, and the TLS pin is this machine's own view of that relay, which is why it is per-device and never synced. |
+| What this machine has already synced | `pmf-ops-addy-sync.json` | Plaintext, `0600`. Per collection, the relay ETag it last matched, the highest counter it has seen and a SHA-256 of its own copy at that moment. No content and no key — a hash of a collection is not the collection — and it is this machine's own history, so syncing it would have every device adopt another's idea of what it had already done. |
 | Files another of your devices sent here | `addy-transfers/` | **Plaintext file contents**, `0600`, written by a machine other than this one and kept in a directory this app owns rather than in Downloads. Swept after a week. Nothing here is ever opened automatically: "one of your own devices" is exactly the belief that would make that dangerous, since a device on the roster is a device somebody could have paired. |
-| The SSH agent's socket | `opsmaxx-agent-<uid>-<random>/agent.sock` under the OS temp directory | **No file contents at all** — a Unix socket, not a file, holding nothing. It is listed here because reaching it is equivalent to holding every SSH key in the vault: any local process that can connect can ask for a signature. The directory is created `0700` with a random per-run name, and the directory is what carries the permission — several kernels ignore a socket's own mode bits, so the `0600` on the socket itself is a second line and not the first. Removed when the app quits. Nothing is written on Windows, where it is a named pipe with a random name, deliberately **not** `\\.\pipe\openssh-ssh-agent`: that name belongs to Windows' own agent and to 1Password and Bitwarden, and taking it would silently redirect every tool on the machine. |
+| The SSH agent's socket | `pmf-ops-agent-<uid>-<random>/agent.sock` under the OS temp directory | **No file contents at all** — a Unix socket, not a file, holding nothing. It is listed here because reaching it is equivalent to holding every SSH key in the vault: any local process that can connect can ask for a signature. The directory is created `0700` with a random per-run name, and the directory is what carries the permission — several kernels ignore a socket's own mode bits, so the `0600` on the socket itself is a second line and not the first. Removed when the app quits. Nothing is written on Windows, where it is a named pipe with a random name, deliberately **not** `\\.\pipe\openssh-ssh-agent`: that name belongs to Windows' own agent and to 1Password and Bitwarden, and taking it would silently redirect every tool on the machine. |
 
-### The SSH agent OpsMaxx can serve
+### The SSH agent PMF Ops can serve
 
-Off by default. Turned on, OpsMaxx listens on a local socket and offers the SSH
+Off by default. Turned on, PMF Ops listens on a local socket and offers the SSH
 keys in your vault to anything on the machine that looks for an agent — git,
 rsync, ansible, a terminal you opened yourself.
 
-**Why it exists.** Without it, a key in the vault is a key only OpsMaxx can
+**Why it exists.** Without it, a key in the vault is a key only PMF Ops can
 use, so people keep a second copy in `~/.ssh` and the vault protects nothing.
 
 **What it will not do.** It refuses every key-management message. You cannot
@@ -112,7 +112,7 @@ or until the vault locks. Nothing is inferred from how recently you were at the
 keyboard, and locking the vault forgets all of it.
 
 **A forwarded request is always asked about again**, whatever you have granted.
-OpsMaxx implements `session-bind@openssh.com`, so where the client tells it
+PMF Ops implements `session-bind@openssh.com`, so where the client tells it
 which connection a signature is for, the prompt shows that and says when the
 request arrived over a forwarded agent — the case where a signature is least
 likely to be something you started. Where a client does **not** bind, the
@@ -135,8 +135,8 @@ than one that fails.
 
 ### SSH host keys
 
-OpsMaxx does trust-on-first-use host key checking against its own
-`opsmaxx-known-hosts.json`. Without it, ssh2 accepts any key presented, so
+PMF Ops does trust-on-first-use host key checking against its own
+`pmf-ops-known-hosts.json`. Without it, ssh2 accepts any key presented, so
 anything on the path to a server could capture the session and the credentials
 sent over it.
 
@@ -155,7 +155,7 @@ Two cases there are not merely informational:
   prompt, since that is either a rebuilt server or an interception.
 
 `@cert-authority` lines are ignored. They authorise certificates rather than
-naming a host key, and OpsMaxx cannot validate a certificate chain — so they
+naming a host key, and PMF Ops cannot validate a certificate chain — so they
 are treated as no evidence rather than as trust.
 
 Once a host is trusted, a *changed* key is always refused outright and never
@@ -166,7 +166,7 @@ re-prompted: the user has to forget the saved key in Settings → Security first
 macOS builds run with the **hardened runtime**, which blocks
 `DYLD_INSERT_LIBRARIES` injection and debugger attach. This matters more than
 any of the vault's own protections: without it, a process running as the same
-user can inject into OpsMaxx and read an unlocked vault key out of memory,
+user can inject into PMF Ops and read an unlocked vault key out of memory,
 and no amount of encryption at rest or biometric gating prevents that.
 
 The hardened runtime does not require an Apple Developer certificate — it works
@@ -202,7 +202,7 @@ every password and private key in the renderer's memory. The new arrangement pro
 strictly more than the old one did, not less.
 
 **Keeping the key for unattended work is the protection level the rest of the app already
-has.** `opsmaxx-secrets.json` holds SSH passwords, key paths and key passphrases under
+has.** `pmf-ops-secrets.json` holds SSH passwords, key paths and key passphrases under
 `safeStorage` alone, readable by anything running as you — deliberately, so a connection
 can be made with no human present. *What biometric unlock actually protects* below makes
 exactly this argument for the biometric key: enabling it "moves the vault down to the
@@ -256,7 +256,7 @@ that key without ever triggering the prompt.
 The stronger designs — a Keychain item with a biometry ACL, or a Secure Enclave
 key wrapping the vault key — both require the macOS data-protection keychain,
 which requires entitlements authorised by a provisioning profile, which requires
-a paid Apple Developer account. OpsMaxx is ad-hoc signed and has none, so
+a paid Apple Developer account. PMF Ops is ad-hoc signed and has none, so
 neither is available to it. (Apple's TN3137 documents this; it is the design, not
 a gap we have failed to close.)
 
@@ -273,9 +273,9 @@ that writes the key to disk.
 Two consequences worth being concrete about:
 
 - With biometric unlock **off**, the master password exists nowhere on the
-  machine, and the vault is the only OpsMaxx data an attacker with your files
+  machine, and the vault is the only PMF Ops data an attacker with your files
   and your logged-in session cannot read. Turning it on gives that up.
-- Your SSH credentials in `opsmaxx-secrets.json` have always been protected
+- Your SSH credentials in `pmf-ops-secrets.json` have always been protected
   by `safeStorage` alone. So enabling this moves the vault down to the protection
   the rest of the app already has, rather than opening a new category of risk.
 
@@ -326,7 +326,7 @@ using its credentials, but nothing new can be bound to a vault secret: no creden
 
 ### Local terminal
 
-OpsMaxx can open a shell on the machine it is running on — your own zsh or
+PMF Ops can open a shell on the machine it is running on — your own zsh or
 bash, PowerShell, Git Bash, a WSL distribution — in a tab next to the SSH ones.
 Two things about that are worth stating, and they pull in opposite directions.
 
@@ -343,28 +343,28 @@ unlocked vault key out of memory, and *What biometric unlock actually protects*
 says it "is not a barrier against code running as you."
 After this feature, code running as you is a UI affordance inside the same
 window, while the vault is open. Concretely, a shell started from that tab can
-read — with no prompt, no elevation and no OpsMaxx involvement:
+read — with no prompt, no elevation and no PMF Ops involvement:
 
-- `opsmaxx-vault-bio.json`, if you chose to keep biometric unlock across
+- `pmf-ops-vault-bio.json`, if you chose to keep biometric unlock across
   restarts. It holds the vault's **derived key**, and `safeStorage` unwraps it
   for anything running as you. (This is the same point the section above makes;
   it is repeated here because the terminal is where it becomes convenient.)
-- `opsmaxx-vault-pin.json`, if you set a PIN. Once `safeStorage` unwraps it, the
+- `pmf-ops-vault-pin.json`, if you set a PIN. Once `safeStorage` unwraps it, the
   vault's derived key is protected only by the PIN, and every PIN can be tried.
-- `opsmaxx-secrets.json` — SSH passwords, key paths and key passphrases. On
+- `pmf-ops-secrets.json` — SSH passwords, key paths and key passphrases. On
   Windows (DPAPI) and Linux (libsecret) `safeStorage` is scoped to the user, not
   to the application, so any process running as you decrypts it.
-- `opsmaxx-ai-policy.json` — the access-group rules that constrain an AI
+- `pmf-ops-ai-policy.json` — the access-group rules that constrain an AI
   agent.
-- `opsmaxx-mcp-sessions.json` — which agent sessions exist and when they
+- `pmf-ops-mcp-sessions.json` — which agent sessions exist and when they
   expire.
-- `opsmaxx-ai-audit.jsonl` — the record of what an agent did. Append-only to
-  OpsMaxx; an ordinary writable file to a shell.
+- `pmf-ops-ai-audit.jsonl` — the record of what an agent did. Append-only to
+  PMF Ops; an ordinary writable file to a shell.
 
 **That list is exactly why the local terminal is a human-UI-only surface.** It is
-not exposed over the MCP bridge or the `opsmaxx` CLI, it is not behind an AI
+not exposed over the MCP bridge or the `pmf-ops` CLI, it is not behind an AI
 capability, and it is not behind an ASK prompt — because no value of either would
-make it safe. Every constraint OpsMaxx advertises to an agent is a file on the
+make it safe. Every constraint PMF Ops advertises to an agent is a file on the
 same disk as the shell, so an agent that can run one local command can read the
 policy store that limits it and the audit log that records it. The answer is "not
 reachable", not "gated".
@@ -381,32 +381,32 @@ The `local:*` IPC handlers are gated in the main process
 `localTerminalEnabled` setting is mirrored on the main side and the connect
 arguments — session id, working directory, terminal dimensions — are validated
 there, because a renderer-side flag constrains only an honest renderer. Starting
-OpsMaxx with `ELECTRON_DISABLE_LOCAL_TERMINAL=1` stops the pseudo-terminal
+PMF Ops with `ELECTRON_DISABLE_LOCAL_TERMINAL=1` stops the pseudo-terminal
 binding being loaded at all. Neither is a security boundary against someone at
 your keyboard — they have a terminal either way — they are there so a machine can
-run OpsMaxx without the feature.
+run PMF Ops without the feature.
 
 ## The traffic inspector's certificate authority
 
 Reading HTTPS means terminating it, and terminating it means holding a
 certificate authority this machine trusts. That authority is the most dangerous
-key OpsMaxx handles: whoever has it can impersonate any website to this
+key PMF Ops handles: whoever has it can impersonate any website to this
 computer. It is treated accordingly.
 
 **The private key never leaves the two places it has to be.** It is generated
-inside the `opsmaxx-netd` sidecar, sealed with the operating system's secure
+inside the `pmf-ops-netd` sidecar, sealed with the operating system's secure
 store through `safeStorage`, and handed back to a running sidecar on stdin —
 never on the command line, never in an environment variable, never to the
 renderer, and never to disk unsealed. If the OS keychain is unavailable the key
 is kept in memory for that session only and a new authority is minted next
-launch; OpsMaxx will not write it in plaintext as a fallback. Generation
+launch; PMF Ops will not write it in plaintext as a fallback. Generation
 deliberately bypasses the process supervisor's log ring, for the same reason
 WireGuard key generation does: the answer to the request is a private key.
 
 **It is only trusted while you say so.** Nothing is installed at first run.
 Installing into the system trust store is one explicit action behind one
 administrator prompt, it installs nothing permanent that can later become root,
-and there is a matching removal for every store OpsMaxx can write to. The
+and there is a matching removal for every store PMF Ops can write to. The
 certificate's SHA-256 fingerprint is shown in the panel in the same colon-separated
 form Keychain Access and `certmgr.msc` use, so you can confirm the certificate
 your machine trusts is the one the running proxy signs with.
@@ -418,11 +418,11 @@ mints last thirty days and carry a single host name each.
 **A proxy off loopback needs a password.** A listener on 127.0.0.1 is reachable
 only by processes already running as you, who can read the traffic anyway. A
 listener on any other address is an open proxy for the network that also
-decrypts TLS — so OpsMaxx refuses to start one without credentials rather
+decrypts TLS — so PMF Ops refuses to start one without credentials rather
 than warning about it, generates them itself, and puts them in the environment
 it hands out.
 
-**Upstream verification stays on.** OpsMaxx validates the real server's
+**Upstream verification stays on.** PMF Ops validates the real server's
 certificate against the system trust store on the outbound half of every
 intercepted connection, so interception does not silently downgrade a
 connection that was previously authenticated. Extra roots can be added for
@@ -430,12 +430,12 @@ internal services. Verification can be turned off, but only deliberately, and
 the panel and the log both say so for as long as it is off.
 
 **Some traffic is never intercepted.** Certificate revocation endpoints,
-platform update services and OpsMaxx's own update endpoints are excluded by
+platform update services and PMF Ops's own update endpoints are excluded by
 default and tunnelled untouched. Standing in the middle of an OS update while
 holding a key that can forge its signature is not a debugging feature.
 
 **Captured traffic is not shown to AI agents.** The MCP bridge and the
-`opsmaxx` CLI have no access to flows. Request and response bodies routinely
+`pmf-ops` CLI have no access to flows. Request and response bodies routinely
 carry bearer tokens and session cookies, and the agent gateway's promise that it
 never sees key material is worth more than the convenience.
 
@@ -450,7 +450,7 @@ backup you intend to share.
 Capturing "this whole machine" changes your operating system's proxy settings
 and puts them back afterwards. The previous settings are written to disk
 **before** anything is changed, and the restore runs on stop, on quit, and again
-on the next launch if OpsMaxx died in between. If a restore fails the record
+on the next launch if PMF Ops died in between. If a restore fails the record
 is kept rather than discarded, so it is retried rather than forgotten. This
 ordering exists because the failure it prevents — a machine left pointing at a
 port nothing is listening on, with no working internet and no obvious cause —
@@ -471,7 +471,7 @@ vulnerabilities — but do open a discussion if you disagree with the tradeoff.
   about a download.
 - **Tunnels carrying something other than HTTP are broken, not just
   unreadable.** A CONNECT to an IMAP, SMTP or SSH port is handed to an HTTP
-  parser and dropped. OpsMaxx detects this, names the host and port, and
+  parser and dropped. PMF Ops detects this, names the host and port, and
   offers to let it through untouched — but the first connection is already
   lost. Add such hosts to the passthrough list before capturing machine-wide.
 - **A WebSocket's frames are not recorded.** The upgrade handshake is
@@ -481,8 +481,8 @@ vulnerabilities — but do open a discussion if you disagree with the tradeoff.
   oldest recorded bodies are deleted; their flows keep their headers, sizes and
   inline preview.
 - **Certificate pinning defeats traffic inspection.** An application that
-  checks for a specific certificate cannot be intercepted by OpsMaxx, Burp,
-  Fiddler or anything else short of patching that application. OpsMaxx
+  checks for a specific certificate cannot be intercepted by PMF Ops, Burp,
+  Fiddler or anything else short of patching that application. PMF Ops
   detects it, names the host, and offers to stop intercepting it. It does not
   ship a bypass.
 - **Per-process capture is not offered on any platform.** Choosing "intercept

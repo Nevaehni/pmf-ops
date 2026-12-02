@@ -253,7 +253,7 @@ export function DatabaseSidebar(): React.JSX.Element {
               danger: true,
               onClick: () => {
                 deleteDatabase(ctx.id)
-                void window.opsmaxx?.secrets.delete(ctx.id)
+                void window.pmfOps?.secrets.delete(ctx.id)
                 toast(t('databases.deleted', { name: ctx.name }))
               }
             }

@@ -96,7 +96,7 @@ export function AddyPanel(): React.JSX.Element {
   const syncNow = async (): Promise<void> => {
     setSyncing(true)
     try {
-      const result = await window.opsmaxx?.addy.syncNow()
+      const result = await window.pmfOps?.addy.syncNow()
       // NULL IS A REAL ANSWER AND IT WAS SWALLOWED. Main returns it when this
       // device is enrolled but not logged in — offline, an expired token, a
       // sidecar that did not start — and the button then blinked and changed
@@ -263,18 +263,18 @@ function Transfers({ devices }: { devices?: AddyDevice[] }): React.JSX.Element |
     // whose preload predates this method — a dev server that was not
     // restarted, or a window that outlived an update — must render the panel
     // without it rather than take the whole screen down.
-    void window.opsmaxx?.addy.pendingFiles?.().then(setArrived, () => undefined)
+    void window.pmfOps?.addy.pendingFiles?.().then(setArrived, () => undefined)
   }, [])
 
   const send = async (to: string): Promise<void> => {
-    const picked = await window.opsmaxx?.dialog?.openUpload?.()
+    const picked = await window.pmfOps?.dialog?.openUpload?.()
     if (!picked || picked.length === 0) return
     setBusy(true)
     try {
       // One at a time, and reported per file. A batch that half-succeeded and
       // said "sent" would be the worst of both.
       for (const path of picked) {
-        const r = await window.opsmaxx!.addy.sendFile(path, to)
+        const r = await window.pmfOps!.addy.sendFile(path, to)
         toast(t('addy.transfers.sent', { name: r.name }), 'ok')
       }
     } catch (err) {
@@ -304,14 +304,14 @@ function Transfers({ devices }: { devices?: AddyDevice[] }): React.JSX.Element |
                 </span>
                 <button
                   className="btn ghost size-24"
-                  onClick={() => void window.opsmaxx?.addy.revealTransfer?.(f.path)}
+                  onClick={() => void window.pmfOps?.addy.revealTransfer?.(f.path)}
                 >
                   {t('common.show')}
                 </button>
                 <button
                   className="btn ghost size-24"
                   onClick={() => {
-                    void window.opsmaxx?.addy.discardTransfer?.(f.id)?.then(() => {
+                    void window.pmfOps?.addy.discardTransfer?.(f.id)?.then(() => {
                       setArrived((all) => all.filter((x) => x.id !== f.id))
                     })
                   }}
@@ -363,14 +363,14 @@ function RekeyRow(): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   // Copies set aside and not decided yet. A re-key drops every one of them
-  // (OpsMaxx offers only the current key's, and the relay deletes the rest),
+  // (PMF Ops offers only the current key's, and the relay deletes the rest),
   // and one of them may be the only place a set-aside vault exists — so the
   // number is said before the button, not discovered after.
   const [waiting, setWaiting] = useState(0)
   useEffect(() => {
     if (!open) return
     let live = true
-    void window.opsmaxx?.addy
+    void window.pmfOps?.addy
       ?.conflicts?.()
       ?.then((list) => live && setWaiting(list.length))
       .catch(() => undefined)
@@ -382,7 +382,7 @@ function RekeyRow(): React.JSX.Element {
   const run = (): void => {
     setBusy(true)
     void window
-      .opsmaxx!.addy.rotate('revocation', phrase.trim())
+      .pmfOps!.addy.rotate('revocation', phrase.trim())
       .then(
         (r) => {
           // "epoch" and "collections" are both protocol words. What a person
@@ -498,7 +498,7 @@ function PauseRow({ running }: { running: boolean }): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const act = (): void => {
     setBusy(true)
-    const api = window.opsmaxx?.addy
+    const api = window.pmfOps?.addy
     const p = running ? api?.pauseSync() : api?.resumeSync()
     void Promise.resolve(p)
       .then((r) => {
@@ -550,7 +550,7 @@ function LeaveRow({
 
   const run = (): void => {
     setBusy(true)
-    void window.opsmaxx?.addy
+    void window.pmfOps?.addy
       ?.leave()
       .then((r) => {
         // WHICH OF THE TWO HAPPENED MATTERS. Removing itself from the device
@@ -622,7 +622,7 @@ function ClipboardShortcuts(): React.JSX.Element {
   // both callers used to throw that answer away — so a switch reading "on"
   // over two shortcuts nothing held looked exactly like one that worked.
   useEffect(() => {
-    void window.opsmaxx?.addy.clipboardShortcutState?.().then(setState, () => undefined)
+    void window.pmfOps?.addy.clipboardShortcutState?.().then(setState, () => undefined)
   }, [on])
 
   // The app's own switch row, same as the credential proxy's. A second
@@ -1069,7 +1069,7 @@ function RevokeButton({
         disabled={busy}
         onClick={() => {
           setBusy(true)
-          void window.opsmaxx!.addy.revokeDevice(id).then(
+          void window.pmfOps!.addy.revokeDevice(id).then(
             () => {
               toast(t('addy.revoke.removed', { label }), 'ok')
               setArming(false)
@@ -1119,7 +1119,7 @@ function AccountFingerprint({ words }: { words: string[] }): React.JSX.Element {
 /**
  * Try again, without quitting.
  *
- * Every failure to attach had exactly one remedy — restart OpsMaxx — and
+ * Every failure to attach had exactly one remedy — restart PMF Ops — and
  * nothing on the screen said so. A relay down for a minute, or a laptop woken
  * on a different network, cost a restart.
  */
@@ -1132,7 +1132,7 @@ function ReconnectButton(): React.JSX.Element {
       disabled={busy}
       onClick={() => {
         setBusy(true)
-        void window.opsmaxx?.addy
+        void window.pmfOps?.addy
           ?.reconnect()
           .then((r) =>
             toast(

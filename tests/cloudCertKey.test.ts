@@ -33,7 +33,7 @@ function makeCert(type: string, name: string, extra: string[] = []): void {
     '-s',
     join(root, `${name}-ca`),
     '-I',
-    `opsmaxx-test-${name}`,
+    `pmf-ops-test-${name}`,
     '-n',
     'someone',
     ...extra,
@@ -48,7 +48,7 @@ beforeAll(() => {
     // -A -h is nonsense on purpose; we only care that the binary runs at all.
   }
   try {
-    root = mkdtempSync(join(tmpdir(), 'opsmaxx-cert-'))
+    root = mkdtempSync(join(tmpdir(), 'pmf-ops-cert-'))
     makeCert('ed25519', 'ed')
     makeCert('rsa', 'rsa')
     // A certificate whose window has already closed.
@@ -74,7 +74,7 @@ describe('parsing an OpenSSH certificate', () => {
     if (!haveSshKeygen) return
     const cert = parseOpenSshCertificate(read('ed-cert.pub'))
     expect(cert.algorithm).toBe('ssh-ed25519-cert-v01@openssh.com')
-    expect(cert.keyId).toBe('opsmaxx-test-ed')
+    expect(cert.keyId).toBe('pmf-ops-test-ed')
     // ssh-keygen defaults to "forever", which is uint64 max and must not
     // silently round down to something in the past.
     expect(cert.validBefore).toBe(Infinity)
@@ -86,7 +86,7 @@ describe('parsing an OpenSSH certificate', () => {
     if (!haveSshKeygen) return
     const cert = parseOpenSshCertificate(read('rsa-cert.pub'))
     expect(cert.algorithm).toBe('ssh-rsa-cert-v01@openssh.com')
-    expect(cert.keyId).toBe('opsmaxx-test-rsa')
+    expect(cert.keyId).toBe('pmf-ops-test-rsa')
   })
 
   it('reads a bounded validity window', () => {

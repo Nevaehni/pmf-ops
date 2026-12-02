@@ -35,7 +35,7 @@ export function isVpnError(e: unknown): e is VpnError {
 // reads instead of clicking. The CLI and the log still print the sentence, so
 // it has to stand alone; it does not have to teach.
 export const VPN_ERROR_HINT: Record<VpnErrorCode, string> = {
-  // Deliberately empty. OpsMaxx ships the sidecar and — on macOS and Linux —
+  // Deliberately empty. PMF Ops ships the sidecar and — on macOS and Linux —
   // OpenVPN, but not frpc, so "install it" is right for some engines on some
   // platforms and wrong for the rest. `resolveBundled`, `resolveSystem` and
   // `absentReason` already build a detail that knows both (reinstall vs.

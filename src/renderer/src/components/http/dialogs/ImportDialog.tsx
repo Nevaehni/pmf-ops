@@ -203,7 +203,7 @@ function OpenApiTab({ onDone, reimportInto }: { onDone: () => void; reimportInto
     setBusy(true)
     setError(null)
     try {
-      const res = await window.opsmaxx.http.request({
+      const res = await window.pmfOps.http.request({
         url: url.trim(),
         method: 'GET',
         headers: { Accept: 'application/json, application/yaml;q=0.9, */*;q=0.5' },
@@ -225,7 +225,7 @@ function OpenApiTab({ onDone, reimportInto }: { onDone: () => void; reimportInto
   const chooseFile = async (): Promise<void> => {
     setError(null)
     try {
-      const chosen = await window.opsmaxx.http.chooseSpecFile()
+      const chosen = await window.pmfOps.http.chooseSpecFile()
       if (!chosen) return
       if ('error' in chosen) return setError(chosen.error)
       // Main hands over the basename only: `importedFrom` syncs, and a path is

@@ -83,7 +83,7 @@ export function ConflictChooser(): React.JSX.Element | null {
   // relay that is down for a minute is not a reason to close a dialog somebody
   // is reading.
   const refresh = async (): Promise<void> => {
-    const list = await window.opsmaxx?.addy.conflicts().catch(() => undefined)
+    const list = await window.pmfOps?.addy.conflicts().catch(() => undefined)
     if (list === undefined) return
     setConflicts(list)
     pruneDeferred(list.map((c) => c.id))
@@ -110,11 +110,11 @@ export function ConflictChooser(): React.JSX.Element | null {
     // Optional, like every other bridge read on this screen: a window whose
     // preload predates this method must still show the chooser. Failing to
     // name a device is a worse dialog, not a broken one.
-    void window.opsmaxx?.addy?.status?.().then(
+    void window.pmfOps?.addy?.status?.().then(
       (s) => setDevices(s.devices),
       () => undefined
     )
-    const off = window.opsmaxx?.addy?.onStatus?.((s) => {
+    const off = window.pmfOps?.addy?.onStatus?.((s) => {
       if (s.devices !== undefined) setDevices(s.devices)
       void refresh()
     })
@@ -263,7 +263,7 @@ export function ConflictChooser(): React.JSX.Element | null {
                 {from !== null ? t('addy.conflict.setAsideFrom', { from }) : t('addy.conflict.setAside')}
               </span>
               {/* Marked when it is only the relay's word: a copy kept by an
-                  older OpsMaxx carries no sealed record of who made it, and
+                  older PMF Ops carries no sealed record of who made it, and
                   the relay can say anything. For the vault this line is the
                   whole basis of the choice, so it must not look checked. */}
               <span className="conflict-when">
@@ -280,7 +280,7 @@ export function ConflictChooser(): React.JSX.Element | null {
           <button
             className="btn"
             disabled={busy}
-            onClick={() => act(() => window.opsmaxx!.addy.discardConflict(current.id))}
+            onClick={() => act(() => window.pmfOps!.addy.discardConflict(current.id))}
           >
             {t('addy.conflict.keepInUse')}
           </button>
@@ -289,7 +289,7 @@ export function ConflictChooser(): React.JSX.Element | null {
             disabled={busy || current.losing === undefined}
             onClick={() =>
               act(() =>
-                window.opsmaxx!.addy.resolveConflict(current.id, current.collection, current.losing)
+                window.pmfOps!.addy.resolveConflict(current.id, current.collection, current.losing)
               )
             }
           >
@@ -304,7 +304,7 @@ export function ConflictChooser(): React.JSX.Element | null {
               disabled={busy}
               onClick={() =>
                 act(() =>
-                  window.opsmaxx!.addy.resolveConflict(current.id, current.collection, [
+                  window.pmfOps!.addy.resolveConflict(current.id, current.collection, [
                     ...(current.winning as unknown[]),
                     ...(current.losing as unknown[])
                   ])
@@ -329,7 +329,7 @@ export function ConflictChooser(): React.JSX.Element | null {
               onSubmit={(e) => {
                 e.preventDefault()
                 act(() =>
-                  window.opsmaxx!.addy.mergeVaultCopy(current.id, otherPassword).then((r) => {
+                  window.pmfOps!.addy.mergeVaultCopy(current.id, otherPassword).then((r) => {
                     if (!r.ok) throw new Error(r.error)
                   })
                 )

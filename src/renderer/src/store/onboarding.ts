@@ -4,15 +4,15 @@ import { FEATURE_TIPS } from '../components/onboarding/tourSteps'
 // Whether the walkthrough has been seen. A UI preference, so it lives with the
 // UI rather than in the workspace data file — it is about this installation,
 // not about the servers in it, and it should not travel in an encrypted backup.
-const SEEN_KEY = 'opsmaxx.onboarding.seen'
+const SEEN_KEY = 'pmf-ops.onboarding.seen'
 // Which deferred tips have been shown. Same reasoning as SEEN_KEY: a UI
 // preference about this installation, not data about the servers in it.
-const TIPS_KEY = 'opsmaxx.onboarding.tips'
+const TIPS_KEY = 'pmf-ops.onboarding.tips'
 // Whether the setup questions have been answered. Separate from SEEN_KEY on
 // purpose: an install that has answered them but skipped the walkthrough must
 // not be asked again, and an install upgrading from a build that predates this
 // card has seen the tour but has never been asked.
-const SETUP_KEY = 'opsmaxx.onboarding.setup'
+const SETUP_KEY = 'pmf-ops.onboarding.setup'
 
 function readTips(): string[] {
   try {

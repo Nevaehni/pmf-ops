@@ -56,7 +56,7 @@ export function WorkspaceManager(): React.JSX.Element {
       setWithPassword(false)
     }
     if (withPassword) {
-      const r = await window.opsmaxx?.workspaceLock.set(id, newPassword)
+      const r = await window.pmfOps?.workspaceLock.set(id, newPassword)
       if (!r?.ok) {
         // The workspace itself was created, so "could not set the password"
         // alone would leave someone believing a workspace is protected when it
@@ -210,11 +210,11 @@ export function WorkspaceManager(): React.JSX.Element {
                 // machine speaks RDP, the desktop's own password beside it.
                 await Promise.all(
                   doomed.flatMap((d) => [
-                    window.opsmaxx?.secrets.delete(d.id),
-                    window.opsmaxx?.secrets.delete(rdpSecretId(d.id))
+                    window.pmfOps?.secrets.delete(d.id),
+                    window.pmfOps?.secrets.delete(rdpSecretId(d.id))
                   ])
                 )
-                await window.opsmaxx?.workspaceLock.delete(id)
+                await window.pmfOps?.workspaceLock.delete(id)
                 setConfirming(null)
                 toast(t('workspace.manager.toastDeleted', { name: wname }))
               }}
@@ -454,7 +454,7 @@ function PasswordForm({
   const save = async (): Promise<void> => {
     if (!canSave) return
     setBusy(true)
-    const r = await window.opsmaxx?.workspaceLock.set(id, next, current)
+    const r = await window.pmfOps?.workspaceLock.set(id, next, current)
     setBusy(false)
     if (!r?.ok) {
       blame(r?.error ?? t('workspace.password.saveFailed'))
@@ -473,7 +473,7 @@ function PasswordForm({
   const clear = async (): Promise<void> => {
     if (busy || !current) return
     setBusy(true)
-    const r = await window.opsmaxx?.workspaceLock.remove(id, current)
+    const r = await window.pmfOps?.workspaceLock.remove(id, current)
     setBusy(false)
     if (!r?.ok) {
       blame(r?.error ?? t('workspace.password.removeFailed'))

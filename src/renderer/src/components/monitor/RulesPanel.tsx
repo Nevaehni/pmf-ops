@@ -50,7 +50,7 @@ import type { MessageKey } from '../../../../shared/i18n'
 // `ruleCreationConfirmation`.
 
 function bridge(): Partial<RulesBridge> | undefined {
-  return (window.opsmaxx as unknown as { rules?: Partial<RulesBridge> } | undefined)?.rules
+  return (window.pmfOps as unknown as { rules?: Partial<RulesBridge> } | undefined)?.rules
 }
 
 const KIND_LABEL: Record<RuleAlertKind, MessageKey> = {

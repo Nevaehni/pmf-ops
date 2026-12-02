@@ -73,7 +73,7 @@ export function DbShell({ cfg, kind, dbName, onUseDatabase, onSchemaChanged }: P
     setInput('')
     setBusy(true)
 
-    const r = (await window.opsmaxx?.db.shell(cfg, line)) ?? { ok: false, error: t('databases.shell.noResponse') }
+    const r = (await window.pmfOps?.db.shell(cfg, line)) ?? { ok: false, error: t('databases.shell.noResponse') }
 
     if (r.clear) setEntries([])
     else setEntries((e) => e.map((x) => (x.id === id ? { ...x, result: r } : x)))
@@ -118,12 +118,12 @@ export function DbShell({ cfg, kind, dbName, onUseDatabase, onSchemaChanged }: P
   const copySelection = (): boolean => {
     const sel = window.getSelection()?.toString()
     if (!sel) return false
-    window.opsmaxx?.clipboard.write(sel)
+    window.pmfOps?.clipboard.write(sel)
     return true
   }
 
   const pasteIntoInput = async (): Promise<void> => {
-    const t = await window.opsmaxx?.clipboard.read()
+    const t = await window.pmfOps?.clipboard.read()
     if (!t) return
     const el = inputRef.current
     if (el && document.activeElement === el) {

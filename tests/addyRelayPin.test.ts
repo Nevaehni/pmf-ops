@@ -17,7 +17,7 @@ import type { AddressInfo } from 'node:net'
  * fetch cannot tell which certificate a connection presented.
  */
 
-const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-pin-'))
+const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-pin-'))
 function makeCert(name: string): { key: Buffer; cert: Buffer; spki: string } {
   execFileSync('openssl', [
     'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes',

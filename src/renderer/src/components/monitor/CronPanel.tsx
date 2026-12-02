@@ -213,7 +213,7 @@ export function CronPanel({ servers }: { servers: Server[] }): React.JSX.Element
     setTimerHealthState(null)
     try {
       const call = (
-        window.opsmaxx as
+        window.pmfOps as
           | {
               fleet?: {
                 timer?: (
@@ -271,7 +271,7 @@ export function CronPanel({ servers }: { servers: Server[] }): React.JSX.Element
       const res = await withVaultUnlock(
         t('monitor.cron.unlockReason'),
         async () =>
-          window.opsmaxx?.cron?.collect([
+          window.pmfOps?.cron?.collect([
             ...eligible.map((s) => ({
               serverId: s.id,
               serverName: s.name,

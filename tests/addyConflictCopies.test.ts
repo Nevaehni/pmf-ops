@@ -28,7 +28,7 @@ import type { VaultEntry } from '../src/shared/vault'
  * `conflict:` copy as the real object and the reverse.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-conflicts-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-conflicts-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0.0.0-test' },
   safeStorage: {
@@ -121,7 +121,7 @@ function relayListing(
 }
 
 describe('a conflict copy kept by sync', () => {
-  const HOSTS = join(userData, 'opsmaxx-known-hosts.json')
+  const HOSTS = join(userData, 'pmf-ops-known-hosts.json')
   beforeEach(() => {
     forgetSyncState()
     rmSync(HOSTS, { force: true })
@@ -313,7 +313,7 @@ describe('listing conflict copies', () => {
 })
 
 describe('resolving a vault conflict', () => {
-  const FILE = join(userData, 'opsmaxx-vault.json')
+  const FILE = join(userData, 'pmf-ops-vault.json')
   const entry = (id: string): VaultEntry => ({
     id,
     name: id,

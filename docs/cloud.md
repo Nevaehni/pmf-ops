@@ -1,6 +1,6 @@
 # Cloud servers
 
-Google Cloud, AWS and Azure machines as ordinary OpsMaxx servers — reached through the
+Google Cloud, AWS and Azure machines as ordinary PMF Ops servers — reached through the
 provider tooling you already have, signed in as you already are.
 
 [← Back to the README](../README.md)
@@ -13,22 +13,22 @@ A GCE instance behind IAP, an EC2 instance with no public address, an Azure VM t
 accepts Microsoft Entra ID logins: three machines with no address you can type and no
 credential you hold. Cloud servers make those first-class entries in your connection list.
 
-OpsMaxx **does not bundle, install or reimplement** `gcloud`, `aws` or `az`, and never offers
+PMF Ops **does not bundle, install or reimplement** `gcloud`, `aws` or `az`, and never offers
 to install one. It finds the one you already have, tells you which file it found and what
 version it is, and uses it. Your cloud identity stays where it belongs: if your organisation
-uses IAM, SSO, Entra ID, MFA or conditional access, those apply because OpsMaxx never went
+uses IAM, SSO, Entra ID, MFA or conditional access, those apply because PMF Ops never went
 around them.
 
-> Cloud identity belongs to the cloud provider. OpsMaxx orchestrates the connection.
+> Cloud identity belongs to the cloud provider. PMF Ops orchestrates the connection.
 
 ## It brokers the connection — it does not wrap a command
 
 This is the design decision everything else follows from, and it is worth being precise
 about because a lot of tools in this space do the other thing.
 
-OpsMaxx does not run `gcloud compute ssh` and paste its output into a terminal. The provider
+PMF Ops does not run `gcloud compute ssh` and paste its output into a terminal. The provider
 CLI is used for five things — detection, sign-in state, read-only discovery, minting a
-short-lived credential, and opening a tunnel — and then **OpsMaxx connects itself**, with the
+short-lived credential, and opening a tunnel — and then **PMF Ops connects itself**, with the
 same SSH engine every other server uses.
 
 ```
@@ -46,18 +46,18 @@ Add Server → provider
 ```
 
 The practical difference is that a cloud server is not a terminal in a box. Because the
-result is a real SSH session, **everything else in OpsMaxx works against it**: the file
+result is a real SSH session, **everything else in PMF Ops works against it**: the file
 browser, the metrics strip, container and Kubernetes views, port forwards, a database
 tunnelled through it, and the MCP tools. A wrapper around the provider's own SSH command
 would give you a terminal and nothing else.
 
-It also removes a class of risk rather than defending against it. OpsMaxx never invokes
+It also removes a class of risk rather than defending against it. PMF Ops never invokes
 OpenSSH and never passes SSH arguments through, so there is no `ProxyCommand` to smuggle a
 local command into — the field that would carry one does not exist.
 
 ## What you need
 
-The provider's CLI installed and signed in. Nothing else, and nothing inside OpsMaxx.
+The provider's CLI installed and signed in. Nothing else, and nothing inside PMF Ops.
 
 ```bash
 gcloud auth login          # Google Cloud
@@ -68,7 +68,7 @@ az login                   # Azure
 The connection editor shows what it found — the exact path, the version, and which account
 you are signed in as — and says which of those is missing when something is wrong. A missing
 CLI, a signed-out session and an expired session are three different problems with three
-different fixes, and OpsMaxx names which one you have rather than reporting "connection
+different fixes, and PMF Ops names which one you have rather than reporting "connection
 failed".
 
 ## Per provider
@@ -79,7 +79,7 @@ Pick a project, a zone and an instance. **Transport** is *Auto* by default, whic
 through IAP when the instance has no external address and connects directly when it has one;
 you can force either.
 
-OS Login issues the login. OpsMaxx generates a keypair for the connection, publishes the
+OS Login issues the login. PMF Ops generates a keypair for the connection, publishes the
 public half with a **five-minute TTL**, and lets IAM decide whether you may log in and as
 whom. Nothing is enrolled on your account permanently.
 
@@ -122,17 +122,17 @@ instance id, a resource group and VM.
 Never stored: access tokens, refresh tokens, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 `AWS_SESSION_TOKEN`, Azure tokens, or any key or certificate. There is nothing to store —
 credentials are minted per connection and expire on their own. Reconnecting tomorrow uses
-whatever session your provider CLI has then, not one OpsMaxx captured today.
+whatever session your provider CLI has then, not one PMF Ops captured today.
 
 An encrypted backup carries a cloud server as a few strings. It carries no way to reach
 anything, because there is nothing in it to reach with.
 
 ## Seeing what it runs
 
-The connection editor has **What OpsMaxx will run**, which shows the actual commands — the
+The connection editor has **What PMF Ops will run**, which shows the actual commands — the
 real ones, built by the same code that issues them, so the preview cannot drift from what
 happens. It deliberately does *not* show a friendly `gcloud compute ssh` one-liner, because
-OpsMaxx does not run one and printing it would be a plausible-looking lie in the one place
+PMF Ops does not run one and printing it would be a plausible-looking lie in the one place
 you go to find out what is really going on.
 
 Which binary was used and what version it was is recorded in the debug log when debug
@@ -166,14 +166,14 @@ in a workspace your agent sessions do not cover.
 - **No VPN profile.** Same reason; the cloud target is the transport.
 - **SSH only.** There is no remote-desktop path through any of this.
 - **Azure is Entra ID only** — see above for why the local-user option is absent.
-- **A crash can leave a tunnel running.** Quitting OpsMaxx tears down provider tunnels with
+- **A crash can leave a tunnel running.** Quitting PMF Ops tears down provider tunnels with
   the connections that own them. Being killed outright does not; a stray `start-iap-tunnel`
   or `open-tunnel` process may survive and can be ended from your process manager.
 
 ## Certificates
 
 Azure's Entra ID login needs OpenSSH certificate authentication, which the SSH library
-OpsMaxx uses does not implement. It is added by a patch carried in `patches/`, applied on
+PMF Ops uses does not implement. It is added by a patch carried in `patches/`, applied on
 install, and covered by a test that authenticates against a real `sshd` — because an
 unpatched build does not fail loudly, it fails as "Permission denied (publickey)", which
 looks exactly like a permissions problem in Azure.

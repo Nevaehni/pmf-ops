@@ -3,7 +3,7 @@ import { useVaultPrompt } from '../store/vaultPrompt'
 // Matches the marker credentialResolver.ts puts in the message. Electron
 // rewrites a rejected IPC handler's error, so the class does not survive but
 // the token does.
-const VAULT_LOCKED = 'OPSMAXX_VAULT_LOCKED'
+const VAULT_LOCKED = 'PMF_OPS_VAULT_LOCKED'
 
 /** The same condition, spelled as a code on a result object rather than thrown.
  *  Mirrors the `'vault-locked'` member of VpnErrorCode in shared/vpn.ts. */
@@ -47,8 +47,8 @@ export function isVaultLocked(err: unknown): boolean {
  * was a real bug: the monitor's readers each catch everything and return a
  * probe, so the marker turns up as
  *
- *   { ok: false, reason: 'unknown', detail: 'OPSMAXX_VAULT_LOCKED: …' }   docker, k8s
- *   [{ serverName, reading: { detail: 'OPSMAXX_VAULT_LOCKED: …' } }, …]   services, cron
+ *   { ok: false, reason: 'unknown', detail: 'PMF_OPS_VAULT_LOCKED: …' }   docker, k8s
+ *   [{ serverName, reading: { detail: 'PMF_OPS_VAULT_LOCKED: …' } }, …]   services, cron
  *
  * and never as `message` or `error` at the top level. Checking only those two
  * fields meant every one of those panels silently declined to offer the

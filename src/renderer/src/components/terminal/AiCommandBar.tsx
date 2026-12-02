@@ -46,7 +46,7 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
     setCommand(null)
     const shell = tab.kind === 'local' ? localShells.find((sh) => sh.id === tab.shellId) : undefined
     const os = tab.kind === 'local' ? navigatorOs() : server?.os || 'Linux'
-    const r = await window.opsmaxx?.aiCommand?.suggest({
+    const r = await window.pmfOps?.aiCommand?.suggest({
       engine,
       ...(useApp.getState().settings.aiCommandChoice?.[engine] ?? {}),
       request,
@@ -67,8 +67,8 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
       toast(t('panel.history.noSession'), 'error')
       return
     }
-    if (tab.kind === 'local') window.opsmaxx?.local?.write(session, command)
-    else window.opsmaxx?.ssh?.write(session, command)
+    if (tab.kind === 'local') window.pmfOps?.local?.write(session, command)
+    else window.pmfOps?.ssh?.write(session, command)
     setCommand(null)
     setRequest('')
     dismiss()

@@ -99,7 +99,7 @@ describe('path traversal (E37)', () => {
   })
 
   it('refuses a symlink that leaves the import folder', () => {
-    const tmp = mkdtempSync(join(tmpdir(), 'opsmaxx-ovpn-'))
+    const tmp = mkdtempSync(join(tmpdir(), 'pmf-ops-ovpn-'))
     try {
       const base = join(tmp, 'profile')
       mkdirSync(base)
@@ -300,7 +300,7 @@ describe('a full real-world profile', () => {
 
   it('carries only the allowlisted setenv names', () => {
     expect(config).toContain('setenv FORWARD_COMPATIBLE 1')
-    expect(config).toContain('setenv UV_PLATFORM opsmaxx')
+    expect(config).toContain('setenv UV_PLATFORM pmf-ops')
   })
 
   it('gives every stripped entry a directive and a reason', () => {
@@ -478,7 +478,7 @@ describe('fixture coverage', () => {
 // ---------------------------------------------------------------------------
 //
 // `crl-verify` fell through the switch's default branch into "not a setting
-// OpsMaxx carries over". Every other drop makes the imported profile refuse
+// PMF Ops carries over". Every other drop makes the imported profile refuse
 // to do something; this one made it ACCEPT a certificate the issuer had
 // withdrawn, silently, on a profile that was configured to check.
 

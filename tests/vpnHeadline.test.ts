@@ -16,9 +16,9 @@ describe('the toast says something', () => {
     // the one detail that explained the failure.
     expect(
       headline(
-        'Something went wrong inside PMF Ops. The management socket path is 123 bytes, which is too long: /Users/x/Library/Application Support/OpsMaxx/vpn-run/vpn-abc/mgmt/m.sock'
+        'Something went wrong inside PMF Ops. The management socket path is 123 bytes, which is too long: /Users/x/Library/Application Support/PMF Ops/vpn-run/vpn-abc/mgmt/m.sock'
       )
-    ).toBe('The management socket path is 123 bytes, which is too long: /Users/x/Library/Application Support/OpsMaxx/vpn-run/vpn-abc/mgmt/m.sock')
+    ).toBe('The management socket path is 123 bytes, which is too long: /Users/x/Library/Application Support/PMF Ops/vpn-run/vpn-abc/mgmt/m.sock')
   })
 
   it('falls back to the generic sentence when there is genuinely nothing else', () => {

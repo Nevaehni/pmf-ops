@@ -197,13 +197,13 @@ describe('the collection list', () => {
  * Map an on-disk file or directory to the collection name this contract uses.
  *
  * Most map by their own name. Two do not and the exceptions are worth stating:
- * `opsmaxx-data.json` is the CONTAINER for the synced record types rather than
+ * `pmf-ops-data.json` is the CONTAINER for the synced record types rather than
  * a collection itself, and a handful carry a different word on disk from the
  * one the protocol uses.
  */
 function collectionNameFor(file: string): string {
   const base = file
-    .replace(/^opsmaxx-/, '')
+    .replace(/^pmf-ops-/, '')
     .replace(/\.(json|jsonl)$/, '')
     .replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
 

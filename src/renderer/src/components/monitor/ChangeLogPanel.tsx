@@ -53,7 +53,7 @@ import type { MessageKey, Translate } from '../../../../shared/i18n'
 //
 // It was four dropdowns, three paragraphs of coverage prose, and then a flat
 // list of undifferentiated rows. Measured on a real estate: eighteen visible
-// rows, fourteen of them `OpsMaxx itself · fact-changed · Chain305`, several
+// rows, fourteen of them `PMF Ops itself · fact-changed · Chain305`, several
 // sharing a timestamp. Three things were wrong with that and only the third is
 // cosmetic:
 //
@@ -158,7 +158,7 @@ function ActorTileIcon({ actor }: { actor: ChangeLogActor }): React.JSX.Element 
 }
 
 function bridge(): Partial<ChangeLogBridge> | undefined {
-  return (window.opsmaxx as unknown as { changelog?: Partial<ChangeLogBridge> } | undefined)
+  return (window.pmfOps as unknown as { changelog?: Partial<ChangeLogBridge> } | undefined)
     ?.changelog
 }
 

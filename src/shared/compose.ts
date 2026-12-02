@@ -163,7 +163,7 @@ const COMPOSE_MISSING =
  * The name between the affixes is `-` followed by uppercase letters ONLY, and
  * that is a constraint rather than a convention: docker.ts's `section()` finds
  * the end of a block by searching for the next string matching `ANY_MARKER`,
- * which is `/===OPSMAXX-[A-Z]+===/`. A marker spelled any other way is
+ * which is `/===PMFOPS-[A-Z]+===/`. A marker spelled any other way is
  * invisible to that search, so the block before it would silently swallow every
  * block after it — a config parse that quietly contained the service list too.
  *
@@ -171,12 +171,12 @@ const COMPOSE_MISSING =
  * the two collectors ever share a round trip.
  */
 export const COMPOSE_MARKERS = {
-  version: '===OPSMAXX-CVER===',
-  ls: '===OPSMAXX-CLS===',
-  find: '===OPSMAXX-CFIND===',
-  config: '===OPSMAXX-CCFG===',
-  services: '===OPSMAXX-CSVC===',
-  envNames: '===OPSMAXX-CENV===',
+  version: '===PMFOPS-CVER===',
+  ls: '===PMFOPS-CLS===',
+  find: '===PMFOPS-CFIND===',
+  config: '===PMFOPS-CCFG===',
+  services: '===PMFOPS-CSVC===',
+  envNames: '===PMFOPS-CENV===',
   end: DOCKER_MARKERS.end
 } as const
 
@@ -1034,8 +1034,8 @@ export function joinComposeState(
  * What the panel is allowed to say about a `.env`, and the sentence it says it with.
  *
  * On screen, verbatim. The operator should learn this from the UI rather than
- * from a surprise, because "OpsMaxx cannot show me this" is a support
- * question and "OpsMaxx showed my production database password to whoever
+ * from a surprise, because "PMF Ops cannot show me this" is a support
+ * question and "PMF Ops showed my production database password to whoever
  * was standing behind me" is an incident.
  */
 export const COMPOSE_ENV_DISCLOSURE = englishT('shared.compose.envDisclosure')
@@ -1642,7 +1642,7 @@ export function planComposeImageEdit(
 // THE APP REMEMBERS NOTHING, AND DOES NOT NEED TO. The roadmap assumed a new
 // per-project "last applied image" record, because the app does not remember
 // the previous tag. It does not have to: `buildComposeWriteCommand` has always
-// run `cp -p <file> <file>.opsmaxx-bak` BEFORE the write, so the previous
+// run `cp -p <file> <file>.pmf-ops-bak` BEFORE the write, so the previous
 // version of the file is already on the host. That record is better than
 // anything this app could keep -- it survives the app being closed,
 // reinstalled, or run from somebody else's laptop, and it cannot drift from
@@ -1656,9 +1656,9 @@ export function planComposeImageEdit(
 // same planner, same approval, same dialog, same write.
 //
 // WHAT IT IS, SAID PLAINLY. One level deep, and it is "the file as it was
-// immediately before OpsMaxx last wrote to it" -- NOT "the last known good
+// immediately before PMF Ops last wrote to it" -- NOT "the last known good
 // version" and not "what is running". Those are three different claims and only
-// the first is true. A stack whose bad tag was applied by two OpsMaxx edits
+// the first is true. A stack whose bad tag was applied by two PMF Ops edits
 // has a backup holding the first bad tag, and `revertDescription` says which
 // edit it is undoing so nobody reads it as a guarantee.
 
@@ -1680,7 +1680,7 @@ export const COMPOSE_BACKUP_MARKER = '===SP-COMPOSE-BAK==='
 export type ComposeBackupState = 'present' | 'absent' | 'denied'
 
 export function composeBackupPath(path: string): string {
-  return `${path}.opsmaxx-bak`
+  return `${path}.pmf-ops-bak`
 }
 
 export function buildComposeBackupReadCommand(
@@ -1832,7 +1832,7 @@ export function applyComposeImageEdit(fileText: string, plan: ComposeImageEditPl
  * also READABLE — the operator can see the file they are about to write in the
  * command itself.
  */
-export const COMPOSE_HEREDOC = 'OPSMAXX_COMPOSE_EOF'
+export const COMPOSE_HEREDOC = 'PMF_OPS_COMPOSE_EOF'
 
 /**
  * Write a compose file back, keeping a copy of what was there.
@@ -1858,8 +1858,8 @@ export function buildComposeWriteCommand(
     throw new Error('refusing to write compose content containing the heredoc delimiter')
   }
   const body = content.endsWith('\n') ? content : `${content}\n`
-  const tmp = quote(`${path}.opsmaxx-tmp`)
-  const bak = quote(`${path}.opsmaxx-bak`)
+  const tmp = quote(`${path}.pmf-ops-tmp`)
+  const bak = quote(`${path}.pmf-ops-bak`)
   const target = quote(path)
   const sudo = opts.sudo ? 'sudo -n ' : ''
   return [

@@ -171,7 +171,7 @@ function text(s: string): CallToolResult {
  * it and attaches an unlock button. An agent has neither: it cannot press the
  * button, it cannot see the dialog, and it has no path to the master password —
  * deliberately, and that is not changing. So the marker reached the model as a
- * literal `OPSMAXX_VAULT_LOCKED:` prefix on an error it could do nothing with,
+ * literal `PMF_OPS_VAULT_LOCKED:` prefix on an error it could do nothing with,
  * which is how a model ends up inventing a way to "unlock" something.
  *
  * What it can do is tell the operator, so that is what the text now says.
@@ -185,7 +185,7 @@ function errorText(s: string): CallToolResult {
   return { content: [{ type: 'text', text }], isError: true }
 }
 
-// Creating a session in OpsMaxx does not reconfigure the client: the token
+// Creating a session in PMF Ops does not reconfigure the client: the token
 // lives in the client's own config file, so a new session leaves the old,
 // dead token exactly where it was. "Ask the user to create a new one" was
 // therefore advice that does not work on its own — it is the half of the fix
@@ -232,7 +232,7 @@ interface ExtraLike {
   }) => Promise<void>
 }
 
-// An ASK-tier call blocks until a human answers it in OpsMaxx, which can be
+// An ASK-tier call blocks until a human answers it in PMF Ops, which can be
 // the full approval timeout. Without this the agent sees no output at all for
 // that whole window and reports the tool as hung — which is exactly what got
 // reported. A progress notification is the only in-band way to say "still
@@ -346,7 +346,7 @@ function cloudIdentityParts(target: CloudTarget): string[] {
  * if it wanted to; a hop is therefore always a reference to something already
  * saved, and it authenticates with THAT server's stored credential. Nothing
  * here carries a secret, and nothing here lets an agent describe a machine
- * OpsMaxx has not been told about.
+ * PMF Ops has not been told about.
  */
 function resolveJumpHosts(
   session: McpAgentSession,
@@ -437,7 +437,7 @@ function serversBehind(serverId: string): { names: string[]; unmatchedHops: numb
 }
 
 /**
- * Is this host the machine OpsMaxx itself runs on?
+ * Is this host the machine PMF Ops itself runs on?
  *
  * Loopback, the unspecified addresses, this machine's name, and every address
  * on its own interfaces. Hostnames are compared as written, never resolved --
@@ -462,7 +462,7 @@ function isThisMachine(host: string): boolean {
  * and act through it unfenced. Returns the fence, or null.
  *
  *   this machine        refused in every mode. No tool on the bridge is a shell
- *                       on the OpsMaxx host, and an entry pointing here would be
+ *                       on the PMF Ops host, and an entry pointing here would be
  *                       one, from which the policy file itself is editable.
  *   a No AI Access box  refused in every mode: that is scope, not permission.
  *   a Protected box     asks, Bypass included -- the same cap the box has.
@@ -554,7 +554,7 @@ async function probeServer(server: CachedServer): Promise<{ ok: boolean; reason:
   const result = await sshTest(preparedSshTarget(serverToSshConfig(server)))
   if (result.ok) return { ok: true, reason: '' }
   // Its own outcome rather than a generic failure, because it is the one
-  // failure nothing on this bridge can fix: OpsMaxx will not record trust for
+  // failure nothing on this bridge can fix: PMF Ops will not record trust for
   // a host key on an agent's say-so, and it should not.
   if (classifyConnectionError(result.error) === 'host-key')
     return {
@@ -970,7 +970,7 @@ export interface FleetReader {
 
 /** What driftHistoryFor answers. Plain data: this file must not name the drift modules. */
 export interface DriftHistoryRead {
-  /** False when OpsMaxx keeps no history on this machine. */
+  /** False when PMF Ops keeps no history on this machine. */
   recording: boolean
   /** Null when the host's files have never been read. */
   history: {
@@ -1309,7 +1309,7 @@ async function gate(
     // yes to restarting one container covered stopping every other on the
     // host. For a build it is an unbounded remote-execution loop -- one approval buys
     // every pipeline on that CI server for the rest of the session, on
-    // infrastructure OpsMaxx cannot inspect and cannot stop, driven by an agent
+    // infrastructure PMF Ops cannot inspect and cannot stop, driven by an agent
     // whose next move is shaped by log text a stranger wrote into a pull
     // request. So every trigger is asked for, every time.
     //
@@ -1433,7 +1433,7 @@ async function gate(
         action: ctx.action,
         capability: ctx.capability,
         mode: ctx.mode,
-        // `refused` is OpsMaxx declining to ask -- too many requests open, or
+        // `refused` is PMF Ops declining to ask -- too many requests open, or
         // this one denied moments ago -- and it used to be written as
         // `denied`, which the audit view rendered "You refused this request".
         // Nobody was asked. `not-asked` says so, and says why.
@@ -1509,7 +1509,7 @@ async function gate(
  * the dialog says which of how many it is. Workspaces that allow outright are
  * not asked about. Three things keep a sequence of questions honest:
  *
- *   - A workspace OpsMaxx would decline to ask about (deny cooldown, withdrawal
+ *   - A workspace PMF Ops would decline to ask about (deny cooldown, withdrawal
  *     limit, pending cap) is gated FIRST, so the call is refused before anybody
  *     has approved a workspace for nothing.
  *   - Any no refuses the whole call, and a session grant given earlier in the
@@ -1631,7 +1631,7 @@ function auditSuccess(ctx: AuditContext, approval: GateApproval, extra: { exitCo
  *
  * MCP's tools/call carries a name, arguments and `_meta` — there is no field in
  * the protocol where an agent states what it is trying to achieve, so if
- * OpsMaxx wants that sentence it has to ask for it, and this is the asking.
+ * PMF Ops wants that sentence it has to ask for it, and this is the asking.
  * Optional, because an agent that does not answer must not be blocked, and
  * because a required field would mostly be filled with the tool's own name.
  *
@@ -1838,7 +1838,7 @@ function tunnelConfigFor(t: CachedTunnel): Parameters<typeof tunnelStart>[1] {
 // failed on that host" had no tool that could answer, and did the only thing
 // left: `execute_command "systemctl --failed"`. That needs the `terminal`
 // capability rather than `serverMetrics`, runs a shell where none was required,
-// and re-derives something OpsMaxx had already parsed a second earlier.
+// and re-derives something PMF Ops had already parsed a second earlier.
 //
 // Both helpers preserve the null-vs-empty distinction the snapshot is careful
 // about (see ServiceUnit in shared/ssh.ts): "systemd is not on this host" and
@@ -2002,15 +2002,15 @@ export { remoteText, remoteName, hostReportedBlock }
  * A CI job log is multi-line and unbounded, and `remoteText` cannot be applied
  * to it without destroying the thing being read. At ten thousand times that
  * size the prose header stops being a marker and becomes a decoration: a build
- * step prints a blank line, then OpsMaxx's own words, then its own instructions
- * attributed to OpsMaxx, and nothing in the output distinguishes the forgery
+ * step prints a blank line, then PMF Ops's own words, then its own instructions
+ * attributed to PMF Ops, and nothing in the output distinguishes the forgery
  * from the real header — because the real header is also just prose.
  *
  * So this variant fences. A random nonce, generated per call, appears in the
  * opening marker and in the closing one, and the header states that a closer
  * without the nonce is part of the data. An attacker writes their log before
  * the call happens and cannot know a value drawn afterwards, so the only way to
- * close the block is to be OpsMaxx.
+ * close the block is to be PMF Ops.
  *
  * It is provenance, not sanitisation. It does not make the text safe; it makes
  * the text's authorship unambiguous, which is the only property a filter cannot
@@ -2077,7 +2077,7 @@ function resolveCicdOrError(
 }
 
 /**
- * An error OpsMaxx wrote about a CI connection, rather than one a provider
+ * An error PMF Ops wrote about a CI connection, rather than one a provider
  * reported. The distinction is the fence: provider text goes inside it, and
  * putting our own words in there would be the same wrong provenance claim
  * fencedRemoteBlock's `source` argument exists to avoid.
@@ -2124,7 +2124,7 @@ function cicdRecordFor(conn: CachedCicdConnection): CicdConnection {
  *    `reasonOf()` both surface a `.message` off the JSON body, or the raw body
  *    itself), so it is the same channel as a log line and needs the same
  *    treatment: shared/remoteText.ts:24-27 says why filtering characters cannot
- *    make prose safe. OpsMaxx's framing — which tool, which connection — stays
+ *    make prose safe. PMF Ops's framing — which tool, which connection — stays
  *    OUTSIDE, where it is ours.
  */
 function scrubCicdEndpoint(message: string, baseUrl: string | undefined): string {
@@ -2784,7 +2784,7 @@ function pickSessionWorkspace(
 // logged a version that matched no release.
 function buildServer(): McpServer {
   const server = new McpServer(
-    { name: 'opsmaxx', title: 'PMF Ops', version: app.getVersion() },
+    { name: 'pmf-ops', title: 'PMF Ops', version: app.getVersion() },
     { instructions: INSTRUCTIONS }
   )
 
@@ -4378,7 +4378,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
   // the same reasoning does not apply.
   //
   // Governed by manageServers, the capability every group already sets for
-  // "may edit OpsMaxx's connection list", and gated exactly as the server tools
+  // "may edit PMF Ops's connection list", and gated exactly as the server tools
   // are: adding is manageServers as written, while changing and removing go
   // through evaluateServerWrite so an allow still asks under Confirm risky
   // actions. A database reached through an SSH server rides on it, so that
@@ -4386,7 +4386,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
   //
   // The VPN a database is reached through is NOT settable here. Choosing which
   // network something travels over is the decision the VPN rule keeps from
-  // agents; a person picks it in OpsMaxx.
+  // agents; a person picks it in PMF Ops.
 
   const DB_KIND = z.enum(['postgres', 'mysql', 'mssql', 'mongodb', 'redis', 'clickhouse'])
 
@@ -5202,7 +5202,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         }
         auditSuccess(ctx, approval)
         const listeners = result.listeners?.length ?? 0
-        // The count, never the addresses: OpsMaxx dials its own listeners
+        // The count, never the addresses: PMF Ops dials its own listeners
         // for anything routed through this profile, so an agent has no use for
         // them and every reason not to be handed them.
         return text(
@@ -5483,7 +5483,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
   // agent that writes a wrong entry cannot fix it or take it back, so every
   // mistake becomes manual cleanup in the UI and the rational move is to stop
   // using add_server at all. These two close that loop. Neither touches the
-  // machine at the other end -- they edit OpsMaxx's own records.
+  // machine at the other end -- they edit PMF Ops's own records.
   server.registerTool(
     'update_server',
     {
@@ -7666,7 +7666,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
   // sees what the Services and Scheduled panels see and changes a unit with the
   // same checks a typed job step applies. There is no crontab EDIT here, on
   // purpose: a crontab line is a command that runs unattended, forever, on a
-  // host OpsMaxx does not supervise, and the stop-all-AI-access switch cannot
+  // host PMF Ops does not supervise, and the stop-all-AI-access switch cannot
   // reach it once it is written — the argument tests/jobsNotExposed.test.ts
   // makes about jobs and rules, with the object moved onto the server. The
   // human edit path also goes through the broadcast approval record, which
@@ -8605,9 +8605,9 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
   //
   // openWorldHint is true on all eight, and it is the only place on this bridge
   // where it is true of a tool that is not a shell or a SQL statement. Every
-  // other tool acts on something OpsMaxx models: a server it holds the record
+  // other tool acts on something PMF Ops models: a server it holds the record
   // for, a tunnel the user defined, a VPN profile that already exists. These
-  // reach a third party the user does not administer, whose behaviour OpsMaxx
+  // reach a third party the user does not administer, whose behaviour PMF Ops
   // has never read and cannot predict.
 
   server.registerTool(
@@ -8656,7 +8656,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       const conns = listCachedCicdConnections(permitted.map((w) => w.id))
       auditSuccess(ctx, gated.approval)
       if (conns.length === 0) return text("No CI/CD connections are configured in this session's workspaces.")
-      // Names are the user's own words, chosen in OpsMaxx, so they are not
+      // Names are the user's own words, chosen in PMF Ops, so they are not
       // remote text and are not fenced. Everything past this tool is.
       return text(
         conns
@@ -9308,7 +9308,7 @@ async function handleRegister(req: IncomingMessage, res: ServerResponse): Promis
 /**
  * The browser lands here. It does NOT get to approve anything: this returns a
  * holding page, and the actual decision -- including which access group the
- * client gets -- is made by a human in the OpsMaxx window. The page polls until
+ * client gets -- is made by a human in the PMF Ops window. The page polls until
  * that happens and then follows the redirect.
  *
  * Consent in a browser page would mean the approving surface is a web page any
@@ -9663,7 +9663,7 @@ export async function startMcpServer(): Promise<{ ok: boolean; error?: string }>
         // The server used to mint an `mcp-session-id` and hold the transport in a
         // Map. Nothing ever read that state: every tool authenticates per request
         // off the Authorization header (authenticateExtra), and an approval
-        // elevation is keyed on the OpsMaxx session id, not this one. All the Map
+        // elevation is keyed on the PMF Ops session id, not this one. All the Map
         // bought was a way to fail -- stopMcpServer() cleared it, so toggling AI
         // access off and on, or restarting the app, turned every connected
         // client's next call into "No valid MCP session" until that client was

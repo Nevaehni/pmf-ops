@@ -14,7 +14,7 @@ documents:
     type: unknown
     authority: historical
     visibility: internal
-    title: Working on OpsMaxx
+    title: Working on PMF Ops
     hash: b1dbf8f616ee0f1c
     lines: 116
   code-of-conduct:
@@ -39,7 +39,7 @@ documents:
     type: unknown
     authority: historical
     visibility: internal
-    title: Contributing to OpsMaxx
+    title: Contributing to PMF Ops
     hash: 1278d029a4e15d74
     lines: 219
   docs-ai-agents:
@@ -136,7 +136,7 @@ documents:
     type: unknown
     authority: historical
     visibility: internal
-    title: "addy — an E2EE satellite relay for OpsMaxx"
+    title: "addy — an E2EE satellite relay for PMF Ops"
     hash: 385cd09aa2b0d2f0
     lines: 2003
   docs-plans-addy-client:
@@ -200,7 +200,7 @@ documents:
     type: unknown
     authority: historical
     visibility: internal
-    title: "VPN & Tunnel Clients for OpsMaxx"
+    title: "VPN & Tunnel Clients for PMF Ops"
     hash: b29c28f12527bfdb
     lines: 1079
   docs-roadmap:
@@ -208,7 +208,7 @@ documents:
     type: unknown
     authority: historical
     visibility: internal
-    title: OpsMaxx roadmap
+    title: PMF Ops roadmap
     hash: c242cfc6531aab10
     lines: 1981
   docs-security:
@@ -288,7 +288,7 @@ documents:
     type: unknown
     authority: historical
     visibility: internal
-    title: OpsMaxx
+    title: PMF Ops
     hash: 9d35f4a17c338309
     lines: 164
   reverse-mount-spike:
@@ -354,7 +354,7 @@ documents:
     type: unknown
     authority: historical
     visibility: internal
-    title: opsmaxx-netd
+    title: pmf-ops-netd
     hash: 4aa90adcfdb6a283
     lines: 559
   sync-and-devices:

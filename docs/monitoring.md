@@ -12,7 +12,7 @@ Watching a fleet, and running the same change across it safely.
 Press <kbd>Ctrl</kbd>+<kbd>M</kbd> for a live wall of every server in the workspace —
 CPU, memory, disk and network for each, with the estate totalled across the top.
 
-![OpsMaxx Fleet Monitor showing servers grouped into Databases, Application and Edge & bastions, each card with live CPU, memory and network](images/fleet-monitor.png)
+![PMF Ops Fleet Monitor showing servers grouped into Databases, Application and Edge & bastions, each card with live CPU, memory and network](images/fleet-monitor.png)
 
 Cards are **grouped**, so databases, application servers and bastions stay visually
 separate rather than becoming one long list. Drag a card between groups, or create a
@@ -31,7 +31,7 @@ Fleet health lists each failed systemd unit with **Logs** and, where it is safe,
 Two more actions sit beside them:
 
 - **Ignore** stops counting a unit as a problem, on that server or on every server. The unit
-  stays failed on the host; OpsMaxx only stops listing it, counting it in the header and
+  stays failed on the host; PMF Ops only stops listing it, counting it in the header and
   alerting about it. **N ignored services** at the bottom of the panel lists them, each with
   **Stop ignoring**. The list is a setting, so it survives restarts.
 - **Ask AI** hands the failure, or a full disk, to Claude Code or Codex. See
@@ -68,7 +68,7 @@ Three rules hold across all of them, and they are the reason this is not just a 
 - **Anything that writes goes through the same approval a human would need**, and is recorded in
   the change log with who approved it and what it did. A rule that fires a command does not get a
   quieter path than you typing it.
-- **Work outlives the window.** A broadcast or a patch wave keeps running on the server if OpsMaxx
+- **Work outlives the window.** A broadcast or a patch wave keeps running on the server if PMF Ops
   is closed, and is picked back up by id when it reopens — reported honestly as *abandoned* or
   *orphaned* when nobody can say how it ended, rather than guessed at.
 

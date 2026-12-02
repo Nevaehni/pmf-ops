@@ -84,7 +84,7 @@ export function AddySetup(): React.JSX.Element | null {
   const [linkTicket, setLinkTicket] = useState<string | undefined>(undefined)
 
   useEffect(() => {
-    void window.opsmaxx?.hostname?.().then(
+    void window.pmfOps?.hostname?.().then(
       (h) => {
         // macOS reports "Somebodys-MacBook-Pro.local"; the suffix is the
         // network's, not the machine's.
@@ -199,7 +199,7 @@ export function AddySetup(): React.JSX.Element | null {
   const reviewing = useRef(false)
   useEffect(
     () => () => {
-      if (reviewing.current) void window.opsmaxx?.addy.cancelRecovery()
+      if (reviewing.current) void window.pmfOps?.addy.cancelRecovery()
     },
     []
   )
@@ -293,7 +293,7 @@ export function AddySetup(): React.JSX.Element | null {
     setBusy(true)
     setError(null)
     try {
-      const result = await window.opsmaxx!.addy.createAccount(url.trim(), invite.trim(), label.trim())
+      const result = await window.pmfOps!.addy.createAccount(url.trim(), invite.trim(), label.trim())
       setSettings({ addyRelayURL: url.trim() })
       holdPhrase(result.mnemonic)
       setChecking(false)
@@ -325,7 +325,7 @@ export function AddySetup(): React.JSX.Element | null {
     setBusy(true)
     setError(null)
     try {
-      const found = await window.opsmaxx!.addy.recover(url.trim(), mnemonic.trim(), label.trim())
+      const found = await window.pmfOps!.addy.recover(url.trim(), mnemonic.trim(), label.trim())
       reviewing.current = true
       setReview(found)
     } catch (err) {
@@ -342,7 +342,7 @@ export function AddySetup(): React.JSX.Element | null {
     // starts from the phrase rather than from a half-written recovery.
     reviewing.current = false
     try {
-      const result = await window.opsmaxx!.addy.confirmRecovery()
+      const result = await window.pmfOps!.addy.confirmRecovery()
       setSettings({ addyRelayURL: url.trim() })
       setRecovered({ devices: result.devices })
       toast(t('addy.setup.backOn'), 'ok')
@@ -357,7 +357,7 @@ export function AddySetup(): React.JSX.Element | null {
   const stopRecovery = async (): Promise<void> => {
     reviewing.current = false
     setReview(null)
-    await window.opsmaxx!.addy.cancelRecovery().catch(() => undefined)
+    await window.pmfOps!.addy.cancelRecovery().catch(() => undefined)
     toast(t('addy.setup.recoveryStopped'))
   }
 
@@ -791,7 +791,7 @@ export const PHRASE_CLIPBOARD_MS = 60_000
  * person copied since is theirs.
  */
 export function copyPhrase(phrase: string): void {
-  const clip = window.opsmaxx?.clipboard
+  const clip = window.pmfOps?.clipboard
   if (!clip) {
     void navigator.clipboard.writeText(phrase)
     toast(tr('addy.setup.phrase.copiedNoClear'))

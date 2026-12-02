@@ -411,7 +411,7 @@ export const FIREWALL_RULE_LINE_CAP = 200
 export interface FirewallRuleListing {
   from: FirewallRuleOrigin
   /** The command the lines came out of, for a panel that has to say where a
-   *  line came from rather than presenting it as OpsMaxx's own words. */
+   *  line came from rather than presenting it as PMF Ops's own words. */
   command: string
   /** As the host printed them: control characters deleted there, tabs folded
    *  to spaces there, each one capped there. */
@@ -1105,7 +1105,7 @@ export interface PostureCollectOptions {
 
 /** The only structural token in the output. No record can equal it: every
  *  record line begins with a tag and a space. */
-export const POSTURE_STATUS_MARKER = '===OPSMAXX-POSTURE==='
+export const POSTURE_STATUS_MARKER = '===PMFOPS-POSTURE==='
 
 /** Per-value cap applied ON THE HOST, matching hostFacts.ts. An 8 KB
  *  `AllowUsers` line arrives as 512 harmless characters. */
@@ -2481,7 +2481,7 @@ export function judgeSshd(
   const lower = value.toLowerCase()
   if (allowed !== null && !allowed.includes(lower)) {
     // The forgery guard. A host that writes `PermitRootLogin
-    // yes===OPSMAXX-POSTURE===` — or anything else outside sshd's own
+    // yes===PMFOPS-POSTURE===` — or anything else outside sshd's own
     // vocabulary — gets `unknown`, not a value the panel would render.
     return unknown(
       `the server reported a value for ${directive} that is not one sshd accepts, so nothing is concluded from it.`

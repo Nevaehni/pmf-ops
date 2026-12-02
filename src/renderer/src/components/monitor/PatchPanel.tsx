@@ -40,7 +40,7 @@ import { Trans } from '../../lib/Trans'
 // Patch and update management — roadmap item 17, renderer half.
 //
 // The most common recurring task in the job this app is named for, and the
-// first screen in OpsMaxx that does it.
+// first screen in PMF Ops that does it.
 //
 // FOUR THINGS THIS SCREEN REFUSES TO DO, all of them argued in
 // src/shared/patch.ts and src/shared/topology.ts rather than here:
@@ -160,7 +160,7 @@ export function PatchPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
     setKernel(null)
     try {
       const call = (
-        window.opsmaxx as
+        window.pmfOps as
           | { fleet?: { kernel?: (cfg: OnDemandTarget) => Promise<KernelStatus | { error: string }> } }
           | undefined
       )?.fleet?.kernel
@@ -198,7 +198,7 @@ export function PatchPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
     setSecScope(scope)
     try {
       const call = (
-        window.opsmaxx as
+        window.pmfOps as
           | {
               fleet?: {
                 securityList?: (
@@ -335,8 +335,8 @@ export function PatchPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
   )
 
   useEffect(() => {
-    if (!window.opsmaxx?.jobs) return
-    return window.opsmaxx.jobs.onProgress((p: JobProgress) => {
+    if (!window.pmfOps?.jobs) return
+    return window.pmfOps.jobs.onProgress((p: JobProgress) => {
       if (p.host) setResults((r) => ({ ...r, [p.host!.serverId]: { ...r[p.host!.serverId], ...p.host! } }))
       if (p.done) setRunning(false)
     })
@@ -356,10 +356,10 @@ export function PatchPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
       // Collect, not just sweep — pending updates come from the facts probe,
       // which sits behind an hourly clock a plain sweep leaves alone.
       await collectNow()
-      if (!bridgeHas(window.opsmaxx?.fleet as Record<string, unknown> | undefined, 'facts')) return
+      if (!bridgeHas(window.pmfOps?.fleet as Record<string, unknown> | undefined, 'facts')) return
       await Promise.all(
         servers.map(async (s) => {
-          const r = await window.opsmaxx?.fleet?.facts(s.id)
+          const r = await window.pmfOps?.fleet?.facts(s.id)
           if (!r) return
           if (r.facts && r.at !== undefined) reportFacts(s.id, r.facts, r.at)
           if (r.error) reportFactsError(s.id, r.error, r.errorAt ?? Date.now())
@@ -400,7 +400,7 @@ export function PatchPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
           phrase: j.plan.confirmation.kind === 'type-to-confirm' ? phrase.trim() : null,
           confirmedAt
         })
-        await window.opsmaxx?.jobs?.run({
+        await window.pmfOps?.jobs?.run({
           jobId: crypto.randomUUID(),
           spec: j.spec,
           approval,

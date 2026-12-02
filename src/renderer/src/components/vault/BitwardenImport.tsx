@@ -37,7 +37,7 @@ export function BitwardenImport(): React.JSX.Element {
     setError(null)
     setPreview(null)
     try {
-      const result = await window.opsmaxx?.importVault.bitwardenPreview({
+      const result = await window.pmfOps?.importVault.bitwardenPreview({
         serverURL,
         email,
         password,
@@ -60,7 +60,7 @@ export function BitwardenImport(): React.JSX.Element {
     // password managers are two entries, and deciding they are one is a
     // judgement this cannot make for somebody -- deleting the duplicate is
     // reversible, and silently overwriting a password is not.
-    void window.opsmaxx?.vault.save([...entries, ...preview.entries]).then(() => {
+    void window.pmfOps?.vault.save([...entries, ...preview.entries]).then(() => {
       toast(t('vault.bitwarden.imported', { count: preview.entries.length }))
       setPreview(null)
       setPassword('')

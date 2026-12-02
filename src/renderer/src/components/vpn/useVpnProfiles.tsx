@@ -125,7 +125,7 @@ const DEPENDENT_KIND: Record<VpnDependent['kind'], MessageKey> = {
 const OPENVPN_DOWNLOAD = 'https://openvpn.net/community-downloads/'
 /** Upstream's releases page, which is where frpc comes from on Linux and
  *  Windows; on macOS homebrew-core's `frpc` formula page, which shows the
- *  `brew install frpc` line. OpsMaxx stopped shipping frpc because antivirus
+ *  `brew install frpc` line. PMF Ops stopped shipping frpc because antivirus
  *  flags it, so these are the user's own install. */
 const FRP_RELEASES = 'https://github.com/fatedier/frp/releases'
 const FRPC_FORMULA = 'https://formulae.brew.sh/formula/frpc'
@@ -159,18 +159,18 @@ export function installAction(kind: VpnKind, platform: NodeJS.Platform | null): 
 /** Where a damaged install is repaired from. Reaching for this is not the
  *  user having failed to install something: the engine shipped inside the app
  *  and is not on disk any more, which in practice means antivirus took it. */
-const OPSMAXX_DOWNLOAD = 'https://opsmaxx.dev'
+const PMF_OPS_DOWNLOAD = 'https://github.com/Nevaehni/pmf-ops/releases'
 
 /** What a missing *bundled* engine says on the row, in place of the message
  *  main composed.
  *
  *  For WireGuard that message is "The program that runs this tunnel could not
  *  be found." followed, under Details, by `run scripts/build-sidecar.sh` — an
- *  instruction for whoever builds OpsMaxx, in front of somebody whose
+ *  instruction for whoever builds PMF Ops, in front of somebody whose
  *  antivirus quarantined a file. With a disabled Start and no button beside
  *  it, that row told the user nothing they could act on. (OpenVPN already had
  *  a sentence like this one on macOS and Linux. frp used to get this too, and
- *  no longer can: OpsMaxx does not ship frpc.) */
+ *  no longer can: PMF Ops does not ship frpc.) */
 function bundledEngineMissing(label: string): string {
   return tr('vpn.profiles.bundledMissing', { label })
 }
@@ -204,13 +204,13 @@ const opening = (code: VpnErrorCode): MessageKey => `main.vpn.error.${code}`
  *
  *  Except for `internal`, whose first sentence says nothing at all. OpenVPN
  *  failing because its management socket path was too long produced the toast
- *  "Something went wrong inside OpsMaxx." and an empty log drawer — a
+ *  "Something went wrong inside PMF Ops." and an empty log drawer — a
  *  message with no fact in it, in front of the one detail that explained the
  *  failure. When the sentence is that one, the detail IS the headline.
  *
  *  `binary-outdated` is promoted the same way, for a different reason: its
  *  sentence is true but the detail opens with the one that matters — "frpc
- *  0.61.0 is too old; OpsMaxx needs 0.62.0 or newer" — and a row that says
+ *  0.61.0 is too old; PMF Ops needs 0.62.0 or newer" — and a row that says
  *  only "too old" leaves the reader to open Details for the number.
  *
  *  With `code`, a message that opens with that code's sentence is answered with
@@ -263,7 +263,7 @@ function remedyFor(
     case 'vault-locked':
       return { label: tr('ui.unlockVault.label'), run: r.start }
     // frp is always the user's install, and OpenVPN is on Windows: there the
-    // answer is the download. WireGuard always ships inside OpsMaxx, and
+    // answer is the download. WireGuard always ships inside PMF Ops, and
     // OpenVPN does on macOS and Linux — so a missing engine there is a damaged
     // install, and offering a download page would send the reader off to
     // install something they already have. An frpc that is present but too
@@ -277,7 +277,7 @@ function remedyFor(
         // `binary-untrusted` has always advised — so it is offered rather than
         // left for the user to work out from a build-script name under Details.
         (engineForKindIsBundled(kind, platform)
-          ? { label: tr('vpn.profiles.reinstallOpsmaxx'), run: () => openExternal(OPSMAXX_DOWNLOAD) }
+          ? { label: tr('vpn.profiles.reinstallPmfOps'), run: () => openExternal(PMF_OPS_DOWNLOAD) }
           : undefined)
       )
     case 'exposure-unacknowledged':
@@ -387,7 +387,7 @@ export function useVpnProfiles(): VpnProfiles {
   const [platform, setPlatform] = useState<NodeJS.Platform | null>(null)
   useEffect(() => {
     let live = true
-    void window.opsmaxx?.platform().then((p) => {
+    void window.pmfOps?.platform().then((p) => {
       if (live) setPlatform(p)
     })
     return () => {
@@ -419,9 +419,9 @@ export function useVpnProfiles(): VpnProfiles {
   const vpnIds = profiles.map((p) => p.id).join(',')
   useEffect(() => {
     const ids = vpnIds ? vpnIds.split(',') : []
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'onStatus')) return
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'onStatus')) return
     const offs = ids.map((id) =>
-      window.opsmaxx?.vpn.onStatus(id, (s) => {
+      window.pmfOps?.vpn.onStatus(id, (s) => {
         setVpnStatus(id, s)
         if (s.state === 'error' && s.error) reportRef.current(id, s.error, s.errorCode)
       })
@@ -432,8 +432,8 @@ export function useVpnProfiles(): VpnProfiles {
   // Reconcile with what is actually running. This view unmounts whenever the
   // user switches activity, and a tunnel started before that is still up.
   useEffect(() => {
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'list')) return
-    void window.opsmaxx?.vpn.list().then((list) => {
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'list')) return
+    void window.pmfOps?.vpn.list().then((list) => {
       if (!list) return
       list.forEach((s) => setVpnStatus(s.id, s))
     })
@@ -463,7 +463,7 @@ export function useVpnProfiles(): VpnProfiles {
   }, [])
   useEffect(() => {
     if (!probes) return
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'probe')) return
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'probe')) return
     let live = true
     for (const entry of probes.split('\u0001')) {
       const [key, kind, path] = entry.split('\u0000') as [string, VpnKind, string]
@@ -471,7 +471,7 @@ export function useVpnProfiles(): VpnProfiles {
       // from here, so an edit has to have been written before it is asked.
       const ready = path ? Promise.resolve().then(flushSave).catch(() => undefined) : Promise.resolve()
       void ready
-        .then(() => window.opsmaxx?.vpn.probe(kind, path ? key : undefined))
+        .then(() => window.pmfOps?.vpn.probe(kind, path ? key : undefined))
         .then((info) => {
           if (live && info) setEngines((e) => ({ ...e, [key]: info }))
         })
@@ -498,7 +498,7 @@ export function useVpnProfiles(): VpnProfiles {
     let r: VpnStartResult | undefined
     try {
       r = await withVaultUnlock(tr('vpn.profiles.unlockReason', { name: p.name }), () =>
-        Promise.resolve(window.opsmaxx?.vpn.start(p.id))
+        Promise.resolve(window.pmfOps?.vpn.start(p.id))
       )
     } catch (err) {
       // Same suppression the resolved-failure tail below applies: Cancel and
@@ -563,7 +563,7 @@ export function useVpnProfiles(): VpnProfiles {
     // spinner with no way back.
     let r: VpnResult | undefined
     try {
-      r = await window.opsmaxx?.vpn.stop(p.id)
+      r = await window.pmfOps?.vpn.stop(p.id)
     } catch (err) {
       if (!errorSpoken(p.id)) {
         reportRef.current(p.id, err instanceof Error ? err.message : String(err))
@@ -606,8 +606,8 @@ export function useVpnProfiles(): VpnProfiles {
       // Ask before pulling the transport out from under anything riding on it.
       // A stored definition can be restarted; a live session cannot, which is
       // what makes this destructive rather than merely inconvenient.
-      const ns = window.opsmaxx?.vpn as Record<string, unknown> | undefined
-      const deps = bridgeHas(ns, 'dependents') ? await window.opsmaxx?.vpn.dependents(p.id) : []
+      const ns = window.pmfOps?.vpn as Record<string, unknown> | undefined
+      const deps = bridgeHas(ns, 'dependents') ? await window.pmfOps?.vpn.dependents(p.id) : []
       const live = (deps ?? []).filter((d) => d.live)
       if (live.length > 0) {
         setConfirmStop({ profile: p, dependents: live })
@@ -636,8 +636,8 @@ export function useVpnProfiles(): VpnProfiles {
   // any of it was a toast after the fact. Everything the dialog needs is
   // gathered before the delete, because the same store action detaches them.
   const requestRemove = useCallback(async (p: VpnProfile): Promise<void> => {
-    const ns = window.opsmaxx?.vpn as Record<string, unknown> | undefined
-    const deps = bridgeHas(ns, 'dependents') ? await window.opsmaxx?.vpn.dependents(p.id) : []
+    const ns = window.pmfOps?.vpn as Record<string, unknown> | undefined
+    const deps = bridgeHas(ns, 'dependents') ? await window.pmfOps?.vpn.dependents(p.id) : []
     const st = useApp.getState()
     const attached = [
       ...st.servers
@@ -660,7 +660,7 @@ export function useVpnProfiles(): VpnProfiles {
       // so is the Stop button.
       let r: VpnResult | undefined
       try {
-        r = await window.opsmaxx?.vpn.stop(p.id)
+        r = await window.pmfOps?.vpn.stop(p.id)
       } catch (err) {
         r = { ok: false, error: err instanceof Error ? err.message : String(err) }
       }
@@ -842,8 +842,8 @@ export function useVpnProfiles(): VpnProfiles {
                   again. A WireGuard user whose sidecar was quarantined had a
                   disabled Start, a build-script name and no control at all. */}
               {engineForKindIsBundled(p.spec.kind, platform) && (
-                <button className="btn sm primary" onClick={() => openExternal(OPSMAXX_DOWNLOAD)}>
-                  {t('vpn.profiles.reinstallOpsmaxx')}
+                <button className="btn sm primary" onClick={() => openExternal(PMF_OPS_DOWNLOAD)}>
+                  {t('vpn.profiles.reinstallPmfOps')}
                 </button>
               )}
             </div>

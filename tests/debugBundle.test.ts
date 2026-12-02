@@ -73,8 +73,8 @@ describe('what the report carries', () => {
   })
 
   it('does not carry the audit logs', () => {
-    // opsmaxx-ai-audit.jsonl holds which tool an agent called against which
-    // server, and opsmaxx-job-approvals.jsonl which command a human authorised
+    // pmf-ops-ai-audit.jsonl holds which tool an agent called against which
+    // server, and pmf-ops-job-approvals.jsonl which command a human authorised
     // on which host. For "the tunnel panel renders empty" both are noise, and
     // they are the rows SECURITY.md offers as the record of what an AI did on
     // somebody's servers. Nobody chose to attach them, so they are not attached.
@@ -85,7 +85,7 @@ describe('what the report carries', () => {
 })
 
 describe('what the save actually reports', () => {
-  const target = join(tmpdir(), `opsmaxx-report-test-${process.pid}.txt`)
+  const target = join(tmpdir(), `pmf-ops-report-test-${process.pid}.txt`)
 
   it('writes the file and returns the path it wrote', async () => {
     rmSync(target, { force: true })

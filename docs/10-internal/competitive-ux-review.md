@@ -29,7 +29,7 @@ document what makes it feel smooth, and find where ours falls short.
 
 The security side of the same comparison is already written:
 [the sync security protocol, next to Termius's Vault](../plans/sync-security-protocol.md)
-reads our sync against the Termius Vault and SSH ID, and records that OpsMaxx has **no
+reads our sync against the Termius Vault and SSH ID, and records that PMF Ops has **no
 account, no vendor cloud and no team vault**. This note covers only how those products
 look and behave, and does not reopen that decision. That stance is not unique to us:
 Termius also advertises locally stored, encrypted data and direct connections, and its
@@ -135,7 +135,7 @@ Source: `gloriashell.com`. Attachments: `gloriaops-infra-model.png`,
 
 ---
 
-## 2. Where OpsMaxx already matches or leads
+## 2. Where PMF Ops already matches or leads
 
 Paths are relative to `src/renderer/src/components/` unless they start with `hooks/`,
 `lib/`, `store/`, `styles/` or `types.ts` (under `src/renderer/src/`) or `src/`.

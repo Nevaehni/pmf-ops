@@ -16,7 +16,7 @@ import type { FrpSpec, VpnProfile } from '../src/renderer/src/types'
 //   - It must not publish anything before it has said what it is publishing.
 //     A number typed into a box is one keystroke away from being the wrong
 //     number, and the wrong number here is a database on the internet.
-//   - It must not produce a URL it has no reason to believe in. OpsMaxx
+//   - It must not produce a URL it has no reason to believe in. PMF Ops
 //     does not own a domain; a plausible-looking address that resolves to
 //     nothing is worse than the form this replaces.
 //   - It must not keep asking. A setup that reappears is not a setup.
@@ -166,7 +166,7 @@ describe('a tunnel server that is not set up is explained, not papered over', ()
       'A public URL needs an frp server you control, with a domain pointed at it. ' +
         'Set that up once and this stops being a question.'
     )
-    // The whole point. A URL here would be one OpsMaxx invented, and it
+    // The whole point. A URL here would be one PMF Ops invented, and it
     // would resolve to nothing.
     expect(document.body.textContent).not.toContain('://')
     expect(screen.queryByRole('button', { name: /^Publish$/ })).toBe(null)

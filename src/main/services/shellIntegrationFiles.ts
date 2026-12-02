@@ -70,7 +70,7 @@ function ensure(shell: IntegrationShell): string | null {
    */
   const dir = shell === 'fish' ? join(root, 'fish', 'fish', 'vendor_conf.d') : root
   const file =
-    shell === 'zsh' ? join(root, '.zshrc') : shell === 'fish' ? join(dir, 'opsmaxx.fish') : join(root, 'bash-init.sh')
+    shell === 'zsh' ? join(root, '.zshrc') : shell === 'fish' ? join(dir, 'pmf-ops.fish') : join(root, 'bash-init.sh')
   if (written.has(shell)) return file
   try {
     mkdirSync(dir, { recursive: true })
@@ -129,7 +129,7 @@ export function integrationSpawn(shell: LocalShell): SpawnAdditions | null {
           // The user's real ZDOTDIR, so our .zshrc can source their config.
           // ZDOTDIR is frequently unset, in which case zsh uses HOME — so that
           // is what we hand through, rather than an empty string.
-          OPSMAXX_USER_ZDOTDIR: process.env.ZDOTDIR || process.env.HOME || '',
+          PMF_OPS_USER_ZDOTDIR: process.env.ZDOTDIR || process.env.HOME || '',
           ZDOTDIR: root as string
         }
       }

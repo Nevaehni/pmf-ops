@@ -51,7 +51,7 @@ const POLL_MS = 1_500
  * and a button that silently does nothing is worse than an absent one.
  */
 function processBridge(): ProcessesBridge | null {
-  const p = (window.opsmaxx as { processes?: Partial<ProcessesBridge> } | undefined)?.processes
+  const p = (window.pmfOps as { processes?: Partial<ProcessesBridge> } | undefined)?.processes
   return p && typeof p.list === 'function' && typeof p.start === 'function'
     ? (p as ProcessesBridge)
     : null
@@ -195,7 +195,7 @@ export function ProcessesPanel(): React.JSX.Element {
     <div className="panel-body">
       <div className="content-header" style={{ paddingLeft: 0, paddingRight: 0 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t('processes.title')}</h2>
+          <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)' }}>{t('processes.title')}</h2>
           <div className="sub">{t('processes.sub')}</div>
         </div>
         <span className="spacer" />
@@ -316,7 +316,7 @@ export function ProcessesPanel(): React.JSX.Element {
             {t('processes.form.secretHelp')}
             {/* A vault entry is identified rather than PICKED, and that is a
                 boundary rather than an oversight: a module may not reach
-                `window.opsmaxx.vault` (MODULE_FORBIDDEN_BRIDGE), which
+                `window.pmfOps.vault` (MODULE_FORBIDDEN_BRIDGE), which
                 returns every entry with its password in it. A picker needs
                 main to offer names and ids WITHOUT values — a channel that
                 does not exist yet, and adding one is a decision about the

@@ -216,7 +216,7 @@ export function DriftPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
   const [showRules, setShowRules] = useState(false)
 
   const load = useCallback(async (): Promise<void> => {
-    const fleet = window.opsmaxx?.fleet as Record<string, unknown> | undefined
+    const fleet = window.pmfOps?.fleet as Record<string, unknown> | undefined
     if (!bridgeHas(fleet, 'drift')) return
     const next: Record<string, Entry> = {}
 
@@ -227,7 +227,7 @@ export function DriftPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
       if (!bridgeHas(fleet, 'driftLocal')) return
       const at = Date.now()
       try {
-        const r = await window.opsmaxx?.fleet?.driftLocal?.({ serverName: LOCAL_NAME })
+        const r = await window.pmfOps?.fleet?.driftLocal?.({ serverName: LOCAL_NAME })
         if (!r) return
         next[LOCAL_ID] = r.ok ? { drift: r.drift, at } : { error: `${r.reason}: ${r.detail}`, at }
       } catch (e) {
@@ -238,7 +238,7 @@ export function DriftPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
     await Promise.all([
       readLocal(),
       ...servers.map(async (s) => {
-        const r = await window.opsmaxx?.fleet?.drift(s.id)
+        const r = await window.pmfOps?.fleet?.drift(s.id)
         if (r) next[s.id] = { drift: r.drift, at: r.at, error: r.error }
       })
     ])
@@ -271,7 +271,7 @@ export function DriftPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
       // Only when the channel is actually wired. A build without it would
       // otherwise show a row that can never be filled, which reads as a host
       // that has never been collected rather than as a missing feature.
-      ...(bridgeHas(window.opsmaxx?.fleet as Record<string, unknown> | undefined, 'driftLocal')
+      ...(bridgeHas(window.pmfOps?.fleet as Record<string, unknown> | undefined, 'driftLocal')
         ? [{ id: LOCAL_ID, name: LOCAL_NAME }]
         : [])
     ],

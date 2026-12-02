@@ -28,7 +28,7 @@ import {
 
 // The approval modal.
 //
-// WHAT THIS SCREEN IS. Everywhere else in OpsMaxx the person confirming an
+// WHAT THIS SCREEN IS. Everywhere else in PMF Ops the person confirming an
 // action is the person who started it, and the dialog only has to describe the
 // blast radius. Here they did not start it, are probably part-way through
 // something else, and have no idea what the agent is pursuing. Before this
@@ -75,7 +75,7 @@ interface Provenance {
  *
  * THE READS STAY, as the fallback for a request that arrives without them —
  * and they stay honest. Both can fail, and when they do this reports null
- * rather than 0: "this session has taken no actions" and "OpsMaxx could not
+ * rather than 0: "this session has taken no actions" and "PMF Ops could not
  * find out" are opposite pieces of news, and rendering the second as the first
  * is exactly the failure this product's rules forbid. The tail read also
  * reports `capped`, so a number derived from a truncated window can never be
@@ -100,7 +100,7 @@ function useProvenance(request: ApprovalRequest): Provenance {
     setP(initial())
 
     if (knownStart === null) {
-      void window.opsmaxx?.aiMcp
+      void window.pmfOps?.aiMcp
         ?.listSessions?.()
         .then((all: McpAgentSession[] | undefined) => {
           if (!live) return
@@ -116,7 +116,7 @@ function useProvenance(request: ApprovalRequest): Provenance {
     }
 
     if (typeof knownActions !== 'number') {
-      void window.opsmaxx?.aiMcp
+      void window.pmfOps?.aiMcp
         ?.listAudit?.(AUDIT_WINDOW)
         .then((entries: AuditEntry[] | undefined) => {
           if (!live || !entries) return
@@ -204,7 +204,7 @@ export function sessionGrantShortLabel(request: ApprovalRequest): string | null 
  * What write_file will put on the server, as far as a dialog can show it.
  *
  * EVERY CHARACTER IN THIS FRAME WAS CHOSEN BY THE AGENT, so the frame is built
- * to be unmistakable for anything OpsMaxx says. It is monospace, bordered and
+ * to be unmistakable for anything PMF Ops says. It is monospace, bordered and
  * labelled as the agent's; it has a fixed maximum height and scrolls inside
  * itself, so a megabyte cannot push the answer buttons off the screen; and it
  * is one <pre> of text that React escapes, so nothing in it can become a row,
@@ -295,12 +295,12 @@ export function ApprovalDialog({
     // Custom with no group would refuse everything; give it the widest one,
     // which Active Sessions then shows and can change.
     if (next === 'custom') {
-      const all = await window.opsmaxx?.aiMcp?.listSessions?.().catch(() => undefined)
+      const all = await window.pmfOps?.aiMcp?.listSessions?.().catch(() => undefined)
       if (!all?.find((x) => x.id === request.sessionId)?.groupId) {
-        await window.opsmaxx?.aiMcp?.setSessionGroup?.(request.sessionId, 'grp-full', 'Full Access').catch(() => null)
+        await window.pmfOps?.aiMcp?.setSessionGroup?.(request.sessionId, 'grp-full', 'Full Access').catch(() => null)
       }
     }
-    const updated = await window.opsmaxx?.aiMcp?.setSessionMode?.(request.sessionId, next).catch(() => null)
+    const updated = await window.pmfOps?.aiMcp?.setSessionMode?.(request.sessionId, next).catch(() => null)
     if (!updated) {
       toast(t('ai.approval.modeNotChanged', { agent: request.agentName, profile: sessionModeLabel(mode) }), 'error')
       return
@@ -322,7 +322,7 @@ export function ApprovalDialog({
     openAiSession(request.sessionId)
   }
   const openGroup = async (): Promise<void> => {
-    const all = await window.opsmaxx?.aiMcp?.listSessions?.().catch(() => undefined)
+    const all = await window.pmfOps?.aiMcp?.listSessions?.().catch(() => undefined)
     deferApproval(request.id)
     openAi('groups', all?.find((x) => x.id === request.sessionId)?.groupId ?? null)
   }
@@ -331,7 +331,7 @@ export function ApprovalDialog({
   // been changed elsewhere since. Picking the stale value would be a no-op, so
   // the live one is read on open and again whenever the picker opens.
   const readMode = (): void => {
-    void window.opsmaxx?.aiMcp
+    void window.pmfOps?.aiMcp
       ?.listSessions?.()
       .then((all: McpAgentSession[] | undefined) => {
         const live = all?.find((x) => x.id === request.sessionId)
@@ -599,7 +599,7 @@ export function ApprovalDialog({
             <Row label={t('ai.approval.rowIntent')}>
               {/* THE ONE FIELD ON THIS SCREEN THE AGENT WROTE.
                   Rendered as an attributed quotation, in the agent's name, and
-                  never as OpsMaxx's own voice — the party asking for
+                  never as PMF Ops's own voice — the party asking for
                   permission also writes this sentence, so it is evidence about
                   the agent and never evidence about the action. It arrives
                   already flattened, stripped and capped (sanitizeAgentIntent);

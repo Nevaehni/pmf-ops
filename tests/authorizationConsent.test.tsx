@@ -26,7 +26,7 @@ const WORKSPACES = [
 
 const REQUEST = {
   id: 'consent-1',
-  clientName: 'Claude Code (opsmaxx)',
+  clientName: 'Claude Code (pmf-ops)',
   redirectUri: 'http://localhost:52346/callback',
   createdAt: Date.now()
 }
@@ -59,7 +59,7 @@ const approveButton = (): HTMLButtonElement =>
 describe('approving a client', () => {
   it('shows who is asking and where they will be sent back to', async () => {
     mount()
-    expect(await screen.findByText('Claude Code (opsmaxx)')).toBeTruthy()
+    expect(await screen.findByText('Claude Code (pmf-ops)')).toBeTruthy()
     expect(screen.getByText('http://localhost:52346/callback')).toBeTruthy()
   })
 
@@ -67,7 +67,7 @@ describe('approving a client', () => {
     // The whole reason this screen exists. A default here would be an access
     // grant nobody picked, handed to a client that asked for it.
     const { approve } = mount()
-    await screen.findByText('Claude Code (opsmaxx)')
+    await screen.findByText('Claude Code (pmf-ops)')
     expect(approveButton().disabled).toBe(true)
 
     await userEvent.click(screen.getByText('Production'))
@@ -80,13 +80,13 @@ describe('approving a client', () => {
 
   it('offers no preselected access group', async () => {
     mount()
-    await screen.findByText('Claude Code (opsmaxx)')
+    await screen.findByText('Claude Code (pmf-ops)')
     expect((screen.getByTestId('authorization-group') as HTMLSelectElement).value).toBe('')
   })
 
   it('passes exactly what was chosen, and nothing it was not given', async () => {
     const { approve } = mount()
-    await screen.findByText('Claude Code (opsmaxx)')
+    await screen.findByText('Claude Code (pmf-ops)')
     await userEvent.click(screen.getByText('Development'))
     await userEvent.selectOptions(screen.getByTestId('authorization-group'), 'grp-full')
     await waitFor(() => expect(approveButton().disabled).toBe(false))
@@ -106,7 +106,7 @@ describe('approving a client', () => {
   it('can be denied without choosing anything', async () => {
     // Refusing is not a decision that needs a grant attached to it.
     const { deny } = mount()
-    await screen.findByText('Claude Code (opsmaxx)')
+    await screen.findByText('Claude Code (pmf-ops)')
     await userEvent.click(screen.getByRole('button', { name: /Deny/ }))
     await waitFor(() => expect(deny).toHaveBeenCalledWith('consent-1'))
   })
@@ -118,7 +118,7 @@ describe('approving a client', () => {
     const { approve } = mount({
       approveAuthorization: vi.fn(async () => ({ ok: false, error: 'That authorization request is no longer open.' }))
     })
-    await screen.findByText('Claude Code (opsmaxx)')
+    await screen.findByText('Claude Code (pmf-ops)')
     await userEvent.click(screen.getByText('Production'))
     await userEvent.selectOptions(screen.getByTestId('authorization-group'), 'grp-read-only')
     await waitFor(() => expect(approveButton().disabled).toBe(false))

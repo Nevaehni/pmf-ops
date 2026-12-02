@@ -363,7 +363,7 @@ describe('a reader can tell the kinds of nothing apart', () => {
             [
               'V pkg apt',
               'V security 4',
-              '===OPSMAXX-FACTS===',
+              '===PMFOPS-FACTS===',
               'package-manager ok -',
               'security-updates ok - apt-check'
             ].join('\n'),
@@ -400,7 +400,7 @@ describe('the security update count comes from the inventory probe', () => {
           facts: parseHostFacts(
             [
               'V pkg pacman',
-              '===OPSMAXX-FACTS===',
+              '===PMFOPS-FACTS===',
               'package-manager ok -',
               'security-updates unsupported - "Arch Linux has no security update channel"'
             ].join('\n'),
@@ -422,7 +422,7 @@ describe('the security update count comes from the inventory probe', () => {
             [
               'V pkg apt',
               'V security 0',
-              '===OPSMAXX-FACTS===',
+              '===PMFOPS-FACTS===',
               'package-manager ok -',
               'security-updates ok - apt-check'
             ].join('\n'),
@@ -512,7 +512,7 @@ describe('the firewall rules — roadmap item 31', () => {
     mount({ a: { posture: collected(RULES) } }, [server('a', 'web-1')])
     const detail = await openRules()
     expect(detail.textContent).toContain('3306/tcp ALLOW IN Anywhere')
-    // Marked as the host's words, not OpsMaxx's. The line above is text
+    // Marked as the host's words, not PMF Ops's. The line above is text
     // written by whoever configured that machine.
     expect(detail.textContent).toContain('Reported by the server')
     // And where it came from, named, so a reader can go and check it.

@@ -47,7 +47,7 @@ export const useBugReport = create<BugReportState>((set, get) => ({
   setDescription: (description) => set({ description }),
   gather: async () => {
     const description = get().description.trim()
-    const api = window.opsmaxx?.debug
+    const api = window.pmfOps?.debug
     if (!description || !api?.aiDraft || get().phase === 'gathering') return
     stopRecording()
     set({ phase: 'gathering', draft: null, bundle: null, error: null })
@@ -73,7 +73,7 @@ export const useBugReport = create<BugReportState>((set, get) => ({
     }
   },
   withoutAi: async () => {
-    const api = window.opsmaxx?.debug
+    const api = window.pmfOps?.debug
     if (!api?.build) return
     stopRecording()
     const bundle = get().bundle ?? (await api.build().catch(() => null))

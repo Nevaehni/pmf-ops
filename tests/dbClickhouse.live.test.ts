@@ -17,9 +17,9 @@ import type { DbConnectConfig } from '../src/shared/db'
 // The client cache is keyed by id and rev, as in the app, so a case pointed at
 // another database takes its own id rather than reusing a client on `default`.
 //
-// Skipped unless OPSMAXX_CLICKHOUSE_LIVE=1, so the suite runs without Docker.
-const LIVE = process.env.OPSMAXX_CLICKHOUSE_LIVE === '1'
-const PASSWORD = process.env.OPSMAXX_CLICKHOUSE_PASSWORD ?? 'omx-test'
+// Skipped unless PMF_OPS_CLICKHOUSE_LIVE=1, so the suite runs without Docker.
+const LIVE = process.env.PMF_OPS_CLICKHOUSE_LIVE === '1'
+const PASSWORD = process.env.PMF_OPS_CLICKHOUSE_PASSWORD ?? 'omx-test'
 
 const cfg = (over: Partial<DbConnectConfig> = {}): DbConnectConfig => ({
   id: 'ch-live',

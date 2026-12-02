@@ -11,7 +11,7 @@ import type { NgrokSpec } from '../src/shared/vpn'
 /**
  * Tailscale and ngrok, embedded rather than shelled out to.
  *
- * Both run inside `opsmaxx-netd`, the Go sidecar this repo already builds,
+ * Both run inside `pmf-ops-netd`, the Go sidecar this repo already builds,
  * signs and checksums. The invariant worth guarding is that it stays that way:
  * the earlier version of both drivers spawned a client the user had to install,
  * which meant a PATH search, a version nobody chose, an install step first, and
@@ -51,9 +51,9 @@ describe('nothing is executed from the host', () => {
   // Both go through the bundled sidecar, which is the one thing the installer
   // ships and the manifest hashes.
   it('both resolve the bundled sidecar and nothing else', () => {
-    expect(TS_DRIVER).toContain("resolveBundled('opsmaxx-netd')")
-    expect(NGROK_DRIVER).toContain("resolveBundled('opsmaxx-netd')")
-    expect(SESSION).toContain("const NETD = 'opsmaxx-netd'")
+    expect(TS_DRIVER).toContain("resolveBundled('pmf-ops-netd')")
+    expect(NGROK_DRIVER).toContain("resolveBundled('pmf-ops-netd')")
+    expect(SESSION).toContain("const NETD = 'pmf-ops-netd'")
   })
 
   /**
@@ -81,7 +81,7 @@ describe('nothing is executed from the host', () => {
 
 describe('bundling and classification', () => {
   /**
-   * `isEngineBundledOn` answers whether OpsMaxx SHIPS an engine, and it is what
+   * `isEngineBundledOn` answers whether PMF Ops SHIPS an engine, and it is what
    * the UI asks before offering to install one. Both are shipped now — inside
    * the sidecar — so neither should ever tell a user to go and install it.
    */

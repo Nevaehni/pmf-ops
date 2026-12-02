@@ -36,7 +36,7 @@ import type { HeldKind } from '../../../shared/addy'
  *
  * A source reads and writes a `Buffer`, and the engine seals whatever it is
  * handed without looking inside. That is what lets `vault` travel at all: it
- * is `opsmaxx-vault.json` verbatim, already ciphertext under the user's master
+ * is `pmf-ops-vault.json` verbatim, already ciphertext under the user's master
  * password, and nothing in the sync path may open it. Treating one collection
  * as bytes and the rest as JSON would have meant a second code path for the
  * one collection where a mistake is unrecoverable.
@@ -61,7 +61,7 @@ export interface CollectionSource {
 const userFile = (name: string): string => join(app.getPath('userData'), name)
 
 /**
- * One key inside `opsmaxx-data.json`.
+ * One key inside `pmf-ops-data.json`.
  *
  * Eleven of the sixteen collections live in that one blob, which the RENDERER
  * owns: it holds the whole thing in a zustand store and writes all of it on
@@ -133,7 +133,7 @@ function blobKey(key: string): CollectionSource {
 }
 
 /**
- * Keys sync wrote into `opsmaxx-data.json` that the renderer has not read back
+ * Keys sync wrote into `pmf-ops-data.json` that the renderer has not read back
  * yet, with when.
  *
  * THE RENDERER'S RELOAD IS ASYNCHRONOUS, so being told is not the same as
@@ -198,7 +198,7 @@ function wholeFile(name: string): CollectionSource {
  *
  * `Server.status` is live state about a socket THIS machine holds. It sits on
  * the server record because that is where the sidebar draws it from, and the
- * record is saved into `opsmaxx-data.json` — which is how a connection ended
+ * record is saved into `pmf-ops-data.json` — which is how a connection ended
  * up inside a synced collection without anyone deciding it should be.
  *
  * A second device imported the estate and every indicator was green while
@@ -251,7 +251,7 @@ function serversSource(): CollectionSource {
  * is an absolute path on the machine whose form it
  * was typed into, and the OpenVPN driver treats its mere presence as the
  * user's confirmed choice — so `resolveEngineBinary` short-circuits on it and
- * never looks at the engine OpsMaxx ships. Across a mixed fleet that is a
+ * never looks at the engine PMF Ops ships. Across a mixed fleet that is a
  * refusal quoting somebody else's disk: a Windows user told
  * `/opt/homebrew/bin/openvpn` "does not exist", with no mention of installing
  * OpenVPN; a Mac user told `C:\Program Files\...` "is a relative path, which
@@ -299,7 +299,7 @@ function serversSource(): CollectionSource {
  * them in, which is why this is the trade taken.
  * ponytail: the honest fix is a machine-local override for the rest of these.
  * Do that when someone needs an engine path that sticks. NOT beside `settings`
- * as this note used to say — that is a key of `opsmaxx-data.json`, and `save()`
+ * as this note used to say — that is a key of `pmf-ops-data.json`, and `save()`
  * in the renderer's persist.ts writes a fixed object literal, so any key main
  * added to that blob is destroyed on the renderer's next save. Silent data
  * loss, no error anywhere.
@@ -406,7 +406,7 @@ function landProfile(raw: unknown, before: Map<string, string> = new Map()): unk
  * costs the secret.
  */
 function envSource(): CollectionSource {
-  const inner = wholeFile('opsmaxx-env-secrets.json')
+  const inner = wholeFile('pmf-ops-env-secrets.json')
   return {
     read: () => inner.read(),
     write(body: Buffer): void {
@@ -489,7 +489,7 @@ function marking(kind: HeldKind, inner: CollectionSource): CollectionSource {
 
 /** `knownHosts`, with every entry sync adds or changes marked the same way. */
 function knownHostsSource(): CollectionSource {
-  const inner = wholeFile('opsmaxx-known-hosts.json')
+  const inner = wholeFile('pmf-ops-known-hosts.json')
   const parse = (b: Buffer | null): unknown => {
     try {
       return b ? JSON.parse(b.toString('utf8')) : {}
@@ -522,7 +522,7 @@ export const SOURCES: Partial<Record<SyncedCollection, CollectionSource>> = {
   // Opaque. Already ciphertext under the master password, and the recovery
   // phrase is not a skeleton key for it — two secrets, each doing the job it
   // was designed for. Nothing in this path opens it.
-  vault: wholeFile('opsmaxx-vault.json'),
+  vault: wholeFile('pmf-ops-vault.json'),
   // Hostnames and their key fingerprints. Syncing it is what stops a second
   // machine asking about every host in the estate as though it were new,
   // which is the prompt people learn to click through — for hosts this device

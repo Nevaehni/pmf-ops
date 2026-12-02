@@ -12,11 +12,11 @@ import type { DebugBundle, ReportOs, SaveResult } from '../../shared/debug'
 //
 // WHAT IS NOT IN HERE, AND WHY
 //
-// Not the four audit JSONLs. `opsmaxx-ai-audit.jsonl` holds which tool an agent
-// called against which workspace and which server, `opsmaxx-job-approvals.jsonl`
-// which command a human authorised on which host, `opsmaxx-local-sessions.jsonl`
+// Not the four audit JSONLs. `pmf-ops-ai-audit.jsonl` holds which tool an agent
+// called against which workspace and which server, `pmf-ops-job-approvals.jsonl`
+// which command a human authorised on which host, `pmf-ops-local-sessions.jsonl`
 // which shells ran here and from which directory, and
-// `opsmaxx-credproxy-audit.jsonl` which credential was forwarded to which
+// `pmf-ops-credproxy-audit.jsonl` which credential was forwarded to which
 // third-party host. For "the tunnel panel renders empty" all four are noise, and
 // they are the rows SECURITY.md offers as the record of what an AI agent did on
 // somebody's servers. A debug report should carry what the reproduction
@@ -92,7 +92,7 @@ export async function saveDebugBundle(text: string): Promise<SaveResult> {
   const stamp = new Date().toISOString().slice(0, 10)
   const chosen = await dialog.showSaveDialog(win, {
     title: mt('main.debugBundle.saveDialogTitle'),
-    defaultPath: join(app.getPath('downloads'), `opsmaxx-bug-report-${stamp}.txt`),
+    defaultPath: join(app.getPath('downloads'), `pmf-ops-bug-report-${stamp}.txt`),
     filters: [{ name: mt('main.debugBundle.textFiles'), extensions: ['txt'] }]
   })
   if (chosen.canceled || !chosen.filePath) return { ok: false, cancelled: true }

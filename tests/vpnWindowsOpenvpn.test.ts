@@ -78,7 +78,7 @@ const electronUserData = vi.hoisted(() => {
   const { mkdtempSync: mk } = require('node:fs') as typeof import('node:fs')
   const { join: j } = require('node:path') as typeof import('node:path')
   const { tmpdir } = require('node:os') as typeof import('node:os')
-  return mk(j(tmpdir(), 'opsmaxx-vpnwin-'))
+  return mk(j(tmpdir(), 'pmf-ops-vpnwin-'))
 })
 vi.mock('electron', () => ({ app: { getPath: () => electronUserData } }))
 

@@ -115,7 +115,7 @@ export async function handleBridgeRequest(req: Request): Promise<unknown> {
 
 export function useTerminalBridge(): void {
   useEffect(() => {
-    const bridge = window.opsmaxx?.terminalBridge
+    const bridge = window.pmfOps?.terminalBridge
     if (!bridge) return
     return bridge.onRequest(({ id, request }) => {
       void handleBridgeRequest(request as Request)

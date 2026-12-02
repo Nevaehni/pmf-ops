@@ -89,6 +89,22 @@ describe('mcpDataCache forwarding', () => {
     expect(cfg.forward).toEqual({ source: 'vault', keys: ['entry-1'] })
   })
 
+  it('uses the source the connection chose over the default in Settings', () => {
+    refreshMcpDataCache({
+      ...sampleData,
+      settings: {
+        sshAgentForwarding: { s1: identity(s1) },
+        sshAgentForwardSource: 'vault',
+        sshAgentForwardSources: { s1: 'system' },
+        sshAgentForwardKeys: { s1: { vault: ['entry-1'], system: ['SHA256:x'] } }
+      }
+    })
+    expect((serverToSshConfig(getCachedServer('s1')!) as { forward?: unknown }).forward).toEqual({
+      source: 'system',
+      keys: ['SHA256:x']
+    })
+  })
+
   it('defaults to the system agent with every key', () => {
     refreshMcpDataCache({ ...sampleData, settings: { sshAgentForwarding: { s1: identity(s1) } } })
     expect((serverToSshConfig(getCachedServer('s1')!) as { forward?: unknown }).forward).toEqual({ source: 'system' })

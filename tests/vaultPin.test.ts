@@ -8,7 +8,7 @@ import { join } from 'node:path'
 // reset only by a right answer), the clean-up when the stored key can no longer
 // work, and that the key never sits on disk in the clear.
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-vault-pin-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-vault-pin-'))
 const store = vi.hoisted(() => ({ available: true, backend: null as string | null, decryptFails: false }))
 
 vi.mock('electron', () => ({
@@ -35,8 +35,8 @@ const pins = await import('../src/main/services/vaultPin')
 
 const MASTER = 'a long enough master password'
 const PIN = '482916'
-const PIN_FILE = join(userData, 'opsmaxx-vault-pin.json')
-const VAULT_FILE = join(userData, 'opsmaxx-vault.json')
+const PIN_FILE = join(userData, 'pmf-ops-vault-pin.json')
+const VAULT_FILE = join(userData, 'pmf-ops-vault.json')
 
 const failures = (): number => (JSON.parse(readFileSync(PIN_FILE, 'utf8')) as { failures: number }).failures
 

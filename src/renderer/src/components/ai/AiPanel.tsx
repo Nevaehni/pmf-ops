@@ -35,9 +35,9 @@ function Overview(): React.JSX.Element {
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiMcp.listSessions().then((s) => setSessions(s ?? []))
-    void window.opsmaxx?.aiMcp.listApprovals().then((a) => setApprovals(a ?? []))
-    void window.opsmaxx?.aiMcp.status().then((s) => s && setStatus(s))
+    void window.pmfOps?.aiMcp.listSessions().then((s) => setSessions(s ?? []))
+    void window.pmfOps?.aiMcp.listApprovals().then((a) => setApprovals(a ?? []))
+    void window.pmfOps?.aiMcp.status().then((s) => s && setStatus(s))
   }
 
   useEffect(() => {
@@ -72,7 +72,7 @@ function Overview(): React.JSX.Element {
 
       <ConnectAgent onConnected={load} />
 
-      <h3 style={{ marginTop: 24 }}>{t('ai.overview.howItWorks')}</h3>
+      <h3>{t('ai.overview.howItWorks')}</h3>
       <ol className="s-desc" style={{ lineHeight: 1.8 }}>
         <li>{t('ai.overview.step1')}</li>
         <li>{t('ai.overview.step2')}</li>

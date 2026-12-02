@@ -12,13 +12,13 @@ docgov:
 ---
 # HTTP client
 
-Send REST, WebSocket and GraphQL requests from inside OpsMaxx, over the same routes your terminals use.
+Send REST, WebSocket and GraphQL requests from inside PMF Ops, over the same routes your terminals use.
 
 ## Goal
 
 The HTTP client is an API client with one difference that matters: **a request leaves from wherever you choose**. That can be this machine, one of your saved servers (over its SSH connection), or a VPN profile. So `http://localhost:8080` sent through `web-01` reaches the service on web-01's loopback, and `gitlab.internal` resolves inside that server's network. Nothing is exposed, and no tunnel has to be opened by hand.
 
-Requests are sent by OpsMaxx's main process, not by the window. That means:
+Requests are sent by PMF Ops's main process, not by the window. That means:
 - there are no CORS rules;
 - a private certificate authority can be trusted for one collection, with verification still on;
 - WebSocket handshakes can carry real headers such as `Authorization`.
@@ -45,11 +45,11 @@ A URL typed without a scheme gets one:
 ### 2. Build a REST request
 
 - **Method and URL.** Query parameters stay in step with the URL both ways. A disabled row stays in the table but is left out of the URL. `:id` and `{id}` segments are listed under **Path parameters**.
-- **Variables.** Write `{{name}}` anywhere. Hover a token, or press **⌘I** (Ctrl+I) with the caret in it, to see its value and where it comes from. If a token cannot be resolved, OpsMaxx stops before sending and names it. Add it, or choose **Send anyway** (offered unless the token is in the host part of the URL).
+- **Variables.** Write `{{name}}` anywhere. Hover a token, or press **⌘I** (Ctrl+I) with the caret in it, to see its value and where it comes from. If a token cannot be resolved, PMF Ops stops before sending and names it. Add it, or choose **Send anyway** (offered unless the token is in the host part of the URL).
 - **Auth.** The types are Inherit from collection, No auth, Bearer token, Basic, and API key (header or query).
   - A secret typed as plain text is sent but **not saved**. The field says "Not saved — kept for this session only" and offers **Move to vault…**, which creates or unlocks the [vault](../../vault.md) if needed and replaces the text with a `vault:` reference.
   - References resolve at send time: in headers, the URL, auth fields and form rows. They **never** resolve inside a JSON, XML or text body, because a server can echo a body back.
-- **Headers.** OpsMaxx sets some headers itself. Turn on **Auto-generated headers** in the Layout menu to see them, each with the reason it is there.
+- **Headers.** PMF Ops sets some headers itself. Turn on **Auto-generated headers** in the Layout menu to see them, each with the reason it is there.
   - `User-Agent`, `Content-Type`, `Authorization` and `Cookie`: a row of your own replaces each one.
   - `Content-Length` and `Host`: set by the connection, and cannot be overridden.
 - **Body.** The modes are None, JSON, Text, XML, Form URL-encoded, Multipart (a text or file field per row) and Binary file.
@@ -67,7 +67,7 @@ A URL typed without a scheme gets one:
   - **Copy value** and **Set as variable…**, which act on the JSON value under the caret. When the value looks like a credential (a token, or a name such as `access_token`), the dialog warns that a variable is saved and synced as plain text and offers **Store in vault…**;
   - **Copy response** and **Save response to file…**. Saving starts in your Downloads folder and writes the bytes unchanged.
 
-**Cookies** from responses go into a jar that lives until you quit OpsMaxx. The jar is kept per workspace **and per route**, because `localhost` through `web-01` is not the same machine as `localhost` here. A `Secure` cookie is never sent over `http://`. **Layout ▸ Cookies…** shows the jar and clears it.
+**Cookies** from responses go into a jar that lives until you quit PMF Ops. The jar is kept per workspace **and per route**, because `localhost` through `web-01` is not the same machine as `localhost` here. A `Secure` cookie is never sent over `http://`. **Layout ▸ Cookies…** shows the jar and clears it.
 
 ### 3. WebSocket
 
@@ -93,7 +93,7 @@ A URL typed without a scheme gets one:
 - **Environments** hold variables for each environment. **⌘E** (Ctrl+E) opens the picker. The narrowest scope wins: environment, then collection, then globals.
   - Tick **Production** on an environment. It is pre-ticked when the name contains `prod` or `production`.
   - A production target shows a red rule on the URL row and a `PROD` badge.
-- **The production confirm.** OpsMaxx asks "Send … to production (…)?" before any of these go to a production target:
+- **The production confirm.** PMF Ops asks "Send … to production (…)?" before any of these go to a production target:
   - a POST, PUT, PATCH or DELETE;
   - a GraphQL mutation;
   - a WebSocket connect or message.
@@ -183,7 +183,7 @@ The **Layout** menu (at the right of the tab strip) offers:
 | Request history | its own file on this device | **never** synced or backed up |
 | Responses, cookies, WebSocket logs, GraphQL schemas, chosen files | memory | gone when you quit |
 
-- **Typed credentials are not kept.** Before anything is saved or synced, OpsMaxx removes these, unless they are `{{variables}}` or vault references:
+- **Typed credentials are not kept.** Before anything is saved or synced, PMF Ops removes these, unless they are `{{variables}}` or vault references:
   - auth secret fields;
   - `Authorization`, `Proxy-Authorization` and `Cookie` header values;
   - URL passwords.
@@ -197,7 +197,7 @@ The **Layout** menu (at the right of the tab strip) offers:
 
   **Clear history** removes the file, and so does **Delete all data**.
 
-### 10. Upgrade from OpsMaxx 0.51.x
+### 10. Upgrade from PMF Ops 0.51.x
 
 The old client's collections and environments are converted the first time the new client opens, and a banner reports what moved.
 - A collection built from an OpenAPI description may need **Re-import**. For a file, choose the same file again: only its name was kept.

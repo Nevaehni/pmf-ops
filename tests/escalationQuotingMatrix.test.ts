@@ -90,8 +90,8 @@ function group(caps: Partial<AccessGroup['capabilities']>): AccessGroup {
 //
 // The whole of depth four, before a change to the command walk lands:
 //
-//   OPSMAXX_FULL_MATRIX=1 npx vitest run tests/escalationQuotingMatrix.test.ts
-const FULL = process.env.OPSMAXX_FULL_MATRIX === '1'
+//   PMF_OPS_FULL_MATRIX=1 npx vitest run tests/escalationQuotingMatrix.test.ts
+const FULL = process.env.PMF_OPS_FULL_MATRIX === '1'
 const SAMPLE_EVERY = 29
 const FULL_SWEEP_MS = 300_000
 

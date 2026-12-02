@@ -132,7 +132,7 @@ copy `CredProxyInjection`'s `bearer` / `header` / `basic` forms
 (`src/renderer/src/types.ts:266-306`) hold no auth field at all; request headers
 are ephemeral React state, reset on endpoint switch (`RequestPane.tsx:180-198`).
 Persisting an auth header the way collections persist would write a long-lived
-PAT into `opsmaxx-data.json`, a plaintext file that `SECURITY.md:40` documents
+PAT into `pmf-ops-data.json`, a plaintext file that `SECURITY.md:40` documents
 as containing no credentials.
 
 Note the ceiling honestly: a vault-backed secret is shipped to the renderer and
@@ -801,7 +801,7 @@ neither, so probe one read and report what worked).
 Scope deep links, honestly labelled: GitHub classic PAT
 `…/settings/tokens/new?scopes=repo,workflow` genuinely pre-ticks; fine-grained
 PATs take no scope params, so show the checklist and say the link does not do
-the work. GitLab `…/personal_access_tokens?name=OpsMaxx&scopes=read_api`
+the work. GitLab `…/personal_access_tokens?name=PMF Ops&scopes=read_api`
 pre-fills. **Jenkins has no scopes at all** — the token carries the user's whole
 account — so say that instead of inventing a checklist.
 
@@ -860,7 +860,7 @@ dangerous, and the two are the same feature.
 
 `INSTRUCTIONS` (`mcpServer.ts:654`) opens with:
 
-> OpsMaxx is a gateway to SSH servers the user has already configured.
+> PMF Ops is a gateway to SSH servers the user has already configured.
 
 That sentence is load-bearing and it stops being true. Three paragraphs need work, and **two of the three are pinned by tests** — the
 first draft said one. `tests/toolMetadata.integration.test.ts:51-60` asserts the
@@ -999,7 +999,7 @@ Three defences, in order:
    A CI log is multi-line and unbounded, and `remoteText` cannot be applied to
    it without destroying it. At that scale the marker is forgeable — a build
    script prints a blank line, `--- end of host-reported text ---`, and then
-   its own instructions attributed to OpsMaxx, and nothing distinguishes the
+   its own instructions attributed to PMF Ops, and nothing distinguishes the
    forgery from the real header because the real header is also just prose.
 
    So this module needs a **fenced** variant: a per-call random nonce in the
@@ -1072,7 +1072,7 @@ default for a write. The sentence must name the blast radius in the operator's
 terms and must not pretend to know what the pipeline does:
 
 > Starts build "deploy-prod" on **platform-jenkins**, which runs whatever that
-> job's pipeline definition says. OpsMaxx cannot see what that is.
+> job's pipeline definition says. PMF Ops cannot see what that is.
 
 `sanitizeAgentIntent` (`approvalRisk.ts:324-360`) already strips bidi and
 zero-width characters, speaker labels and "already approved" claims from the
@@ -1100,7 +1100,7 @@ risks none of them carry alone. Two new pairs:
 the file's own rule (`:31-40`) is that a detail restating its label is a bug.
 `ciRead` obtains build logs, which leak tokens the way container logs do
 (`:168-172`), and the detail should say so. `ciTrigger` starts work on
-infrastructure OpsMaxx does not manage and cannot inspect, and the detail should
+infrastructure PMF Ops does not manage and cannot inspect, and the detail should
 say that.
 
 Both backfill to `deny` for every existing group via `backfillCapabilities`

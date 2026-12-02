@@ -27,7 +27,7 @@ import {
 //    or symlinks out of an allowlisted root (E45).
 //
 // `resolveEngineBinary` is the two in order, and is what the OpenVPN and frp
-// drivers call: OpsMaxx ships `openvpn` on macOS and Linux but not Windows,
+// drivers call: PMF Ops ships `openvpn` on macOS and Linux but not Windows,
 // and ships `frpc` nowhere (see `BUNDLED_PLATFORMS` in shared/vpnEngines.ts) —
 // and someone may still want the copy they installed themselves. See its own
 // comment for why the ordering is not symmetric.
@@ -35,7 +35,7 @@ import {
 // Which engine each binary implements. The name alone reaches the caller, so
 // this is where it turns back into a `VpnKind` for the returned info.
 const ENGINE_KIND: Record<string, VpnKind> = {
-  'opsmaxx-netd': 'wireguard',
+  'pmf-ops-netd': 'wireguard',
   frpc: 'frp',
   openvpn: 'openvpn',
   // on why this engine is attached to rather than supervised. It still needs an
@@ -275,9 +275,9 @@ interface Candidate {
  *    not a drop-in for `openvpn` at all: different arguments entirely.
  *
  * So they are detected and named, and nothing more. "Tunnelblick is installed,
- * but OpsMaxx needs an `openvpn` program of its own" is a sentence somebody
+ * but PMF Ops needs an `openvpn` program of its own" is a sentence somebody
  * can act on; "not found" on a machine with a working VPN client in the Dock
- * reads as OpsMaxx being broken.
+ * reads as PMF Ops being broken.
  */
 export async function otherVpnClients(): Promise<string[]> {
   const probes: [string, string][] =
@@ -334,7 +334,7 @@ async function openVpnClientSentence(name: string): Promise<string> {
   )
 }
 
-/** What a tunnel interface is called, on every platform OpsMaxx runs on.
+/** What a tunnel interface is called, on every platform PMF Ops runs on.
  *  Shared by the two sources below so they cannot drift into disagreeing
  *  about which names count. */
 const TUNNEL_NAME = /^(utun|tun|tap|wg|ppp)\d*/i
@@ -582,7 +582,7 @@ async function winCandidates(name: string): Promise<Candidate[]> {
 // build. An unknown name falls back to `npm run build:engines`, which is
 // always right and only less specific.
 const BUILD_SCRIPT: Record<string, string> = {
-  'opsmaxx-netd': 'scripts/build-sidecar.sh',
+  'pmf-ops-netd': 'scripts/build-sidecar.sh',
   openvpn: 'scripts/build-openvpn.sh'
 }
 
@@ -619,7 +619,7 @@ function kindOf(name: string): VpnKind {
 }
 
 /**
- * Locate and integrity-check a binary OpsMaxx ships. Throws rather than
+ * Locate and integrity-check a binary PMF Ops ships. Throws rather than
  * returning an unavailable `VpnEngineInfo` so a caller cannot accidentally
  * treat a tampered binary as merely absent; `VpnDriver.probe()` catches and
  * shapes it for the UI.
@@ -830,7 +830,7 @@ async function describeIfNewEnough(
   return null
 }
 
-/** "frpc 0.61.0 is too old; OpsMaxx needs 0.62.0 or newer." first, because it
+/** "frpc 0.61.0 is too old; PMF Ops needs 0.62.0 or newer." first, because it
  *  is the whole story: the program IS installed, so "could not be found"
  *  would send the reader to look for something they can see. */
 async function outdatedError(name: string, found: Outdated[]): Promise<VpnError> {
@@ -945,7 +945,7 @@ const FRP_RELEASES = 'https://github.com/fatedier/frp/releases'
 /** frpc's advice, which unlike openvpn's has no bundled copy to defer to on
  *  any platform. The antivirus sentence is there because it is the most likely
  *  reason a copy the user just installed is "missing" again tomorrow — and
- *  because OpsMaxx stopped shipping frpc for exactly that reason, so the user
+ *  because PMF Ops stopped shipping frpc for exactly that reason, so the user
  *  should hear it from us before their antivirus tells them. */
 function frpcInstallAdvice(): string {
   const av =
@@ -977,7 +977,7 @@ function frpcInstallAdvice(): string {
 async function installAdvice(name: string): Promise<string> {
   if (name === 'frpc') return frpcInstallAdvice()
   if (name !== 'openvpn' || process.platform === 'win32') return ''
-  // AND NOT WHERE OPSMAXX SHIPS ONE.
+  // AND NOT WHERE PMFOPS SHIPS ONE.
   //
   // On macOS and Linux the bundled copy is the intended path, so reaching the
   // system search there means the bundled binary is missing — a build or
@@ -988,7 +988,7 @@ async function installAdvice(name: string): Promise<string> {
   // comment says it plainly — "installing OpenVPN is not what fixes it".
   //
   // The distribution detection below is kept rather than deleted: it is the
-  // correct answer for any engine on any platform OpsMaxx does not bundle for,
+  // correct answer for any engine on any platform PMF Ops does not bundle for,
   // which is the case this whole branch exists to serve.
   if (isEngineBundledOn(name, process.platform)) return ''
   if (process.platform === 'darwin') return 'You can install one with `brew install openvpn`.'
@@ -1015,7 +1015,7 @@ async function installAdvice(name: string): Promise<string> {
 }
 
 /**
- * Locate an engine: the copy OpsMaxx ships if there is one, otherwise the
+ * Locate an engine: the copy PMF Ops ships if there is one, otherwise the
  * copy the user installed.
  *
  * The order is not symmetric, and each step is a separate decision:
@@ -1027,7 +1027,7 @@ async function installAdvice(name: string): Promise<string> {
  *     manifest check runs before the first exec. A system install can be any
  *     version, patched or not, and on Windows arrives from a `PATH` we refuse
  *     to search at all.
- *  3. **Then the system allowlist.** OpsMaxx ships `openvpn` on macOS and
+ *  3. **Then the system allowlist.** PMF Ops ships `openvpn` on macOS and
  *     Linux only, so on Windows this is the sole path — and on the other two
  *     it still serves the person who deliberately runs their distribution's
  *     build.
@@ -1053,7 +1053,7 @@ export async function resolveEngineBinary(
   let bundledProblem: string
   try {
     // The bundled copy needs this as much as a system one — arguably more:
-    // OpsMaxx ships its own openvpn on macOS and Linux, which is exactly
+    // PMF Ops ships its own openvpn on macOS and Linux, which is exactly
     // where Tunnelblick and Viscosity also live.
     return await withAdvisories(name, resolveBundled(name))
   } catch (e) {
@@ -1095,7 +1095,7 @@ function detailOf(e: unknown): string {
 /** What else on this machine might be in the way. Empty on the ordinary
  *  machine, which is why it is a list and not a flag.
  *
- *  Empty is also what a machine OpsMaxx cannot see into returns, and the two
+ *  Empty is also what a machine PMF Ops cannot see into returns, and the two
  *  are not distinguishable from here — see `activeTunnelInterfaces`, which now
  *  reads the routing table as well but is still blind to a macOS split-tunnel
  *  NetworkExtension VPN. So the list says what was found and never that nothing

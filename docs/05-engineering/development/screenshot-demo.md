@@ -14,7 +14,7 @@ docgov:
 
 > Development Guide. Written for its reader, not for the architecture. Link depth rather than embedding it. Keep it under 500 lines; 800 triggers review.
 
-The screenshots on opsmaxx.dev come from a development build running against an
+The screenshots on pmfactory.nl come from a development build running against an
 invented estate: fifteen servers, three workspaces, a vault, an AI audit log and
 a pending approval. No network is used. Every SSH connection is answered by a
 fake client, and the app's own parsers turn those answers into what the screens
@@ -34,7 +34,7 @@ Nothing to set up. `scripts/demo.mjs` wipes and re-seeds a profile in the OS
 temp directory on every run, so a shot never depends on what the last run left.
 
 The profile is **never** the real one. A development run shares its data
-directory with an installed OpsMaxx, and seeding writes the data file, the vault
+directory with an installed PMF Ops, and seeding writes the data file, the vault
 and the audit log, so `src/main/demoGuard.ts` refuses the real path and
 `src/main/demo/index.ts` checks that every file resolved inside the demo profile
 before it writes anything.

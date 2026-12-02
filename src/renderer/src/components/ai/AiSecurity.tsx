@@ -22,7 +22,7 @@ import { Trans } from '../../lib/Trans'
  */
 async function buildsClause(): Promise<string> {
   try {
-    const runs = (await window.opsmaxx?.cicd?.agentRuns?.()) ?? []
+    const runs = (await window.pmfOps?.cicd?.agentRuns?.()) ?? []
     if (runs.length === 0) return ''
     const lines = runs
       .slice(0, 5)
@@ -59,7 +59,7 @@ export function AiSecurity(): React.JSX.Element {
   // For the Custom default profile's group.
   const [groups, setGroups] = useState<AccessGroup[]>([])
   useEffect(() => {
-    window.opsmaxx?.aiPolicy
+    window.pmfOps?.aiPolicy
       ?.listGroups?.()
       .then((g) => setGroups(g ?? []))
       .catch(() => setGroups([]))
@@ -72,8 +72,8 @@ export function AiSecurity(): React.JSX.Element {
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiMcp.getConfig().then((c) => c && setConfig(c))
-    void window.opsmaxx?.aiMcp.status().then((s) => {
+    void window.pmfOps?.aiMcp.getConfig().then((c) => c && setConfig(c))
+    void window.pmfOps?.aiMcp.status().then((s) => {
       if (!s) return
       setStatus(s)
       // However it came to be listening — this page, Connect an agent, or a
@@ -85,8 +85,8 @@ export function AiSecurity(): React.JSX.Element {
     // nobody measured — a "0 sessions" on an emergency stop is the one number
     // that must never be a guess.
     void Promise.all([
-      window.opsmaxx?.aiMcp.listSessions(),
-      window.opsmaxx?.aiMcp.listApprovals()
+      window.pmfOps?.aiMcp.listSessions(),
+      window.pmfOps?.aiMcp.listApprovals()
     ])
       .then(([sessions, approvals]) => {
         if (!sessions || !approvals) {
@@ -103,7 +103,7 @@ export function AiSecurity(): React.JSX.Element {
   useEffect(load, [])
 
   const update = async (patch: Partial<McpGlobalConfig>): Promise<void> => {
-    const result = await window.opsmaxx?.aiMcp.setConfig(patch).catch(() => null)
+    const result = await window.pmfOps?.aiMcp.setConfig(patch).catch(() => null)
     if (!result) {
       // The control already shows the new value; say that nothing changed.
       toast(t('ai.security.notSaved'), 'error')
@@ -157,7 +157,7 @@ export function AiSecurity(): React.JSX.Element {
         builds
     )
     if (!ok) return
-    const result = await window.opsmaxx?.aiMcp.killAllSessions()
+    const result = await window.pmfOps?.aiMcp.killAllSessions()
     load()
     if (!result) {
       toast(t('ai.security.stopFailed'), 'error', {
@@ -175,11 +175,11 @@ export function AiSecurity(): React.JSX.Element {
   if (!config) return <div className="settings-section" />
 
   const port = status.port ?? config.port
-  const cliCommand = `claude mcp add --transport http opsmaxx http://127.0.0.1:${port}/mcp --header "Authorization: Bearer <token>"`
+  const cliCommand = `claude mcp add --transport http pmf-ops http://127.0.0.1:${port}/mcp --header "Authorization: Bearer <token>"`
   const jsonConfig = JSON.stringify(
     {
       mcpServers: {
-        opsmaxx: {
+        'pmf-ops': {
           type: 'http',
           url: `http://127.0.0.1:${port}/mcp`,
           headers: { Authorization: 'Bearer <token>' }
@@ -286,7 +286,7 @@ export function AiSecurity(): React.JSX.Element {
         </button>
       </div>
 
-      <h3 style={{ marginTop: 24 }}>{t('ai.security.claudeTitle')}</h3>
+      <h3>{t('ai.security.claudeTitle')}</h3>
       <div className="setting-row" style={{ alignItems: 'flex-start' }}>
         <div className="s-info">
           <div className="s-desc">
@@ -309,7 +309,7 @@ export function AiSecurity(): React.JSX.Element {
         </button>
       </div>
 
-      <h3 style={{ marginTop: 18 }}>{t('ai.security.otherTitle')}</h3>
+      <h3>{t('ai.security.otherTitle')}</h3>
       <div className="s-desc">{t('ai.security.otherDesc')}</div>
       <div className="setting-row">
         <pre className="mono" style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{jsonConfig}</pre>
@@ -319,12 +319,12 @@ export function AiSecurity(): React.JSX.Element {
       </div>
       <div className="s-desc">{t('ai.security.portable')}</div>
 
-      <h3 style={{ marginTop: 18 }}>{t('ai.security.cliTitle')}</h3>
+      <h3>{t('ai.security.cliTitle')}</h3>
       <div className="s-desc">
         <Trans
           i18nKey="ai.security.cliDesc"
           components={{
-            install: <code className="mono">npm install -g opsmaxx</code>,
+            install: <code className="mono">npm install -g pmf-ops</code>,
             installLocal: <code className="mono">npm install -g .</code>,
             claude: <code className="mono">pmf-ops claude</code>,
             codex: <code className="mono">pmf-ops codex</code>,

@@ -78,7 +78,7 @@ export interface AddySidecar {
 export type AddydRole = '--crypto' | '--rtc'
 
 /** The bundled file's name, exactly as the build script writes it. */
-export const ADDYD_BINARY = 'opsmaxx-addyd'
+export const ADDYD_BINARY = 'pmf-ops-addyd'
 
 export async function openAddyd(
   role: AddydRole = '--crypto',
@@ -90,7 +90,7 @@ export async function openAddyd(
 ): Promise<AddySidecar> {
   let resolved
   try {
-    // `opsmaxx-addyd`, not `addyd`: the name is the one scripts/build-addyd.sh
+    // `pmf-ops-addyd`, not `addyd`: the name is the one scripts/build-addyd.sh
     // writes and resources/bin/manifest.json records, and the resolver looks up
     // a bundled file by exactly that name. addydBinaryName.test.ts reads both
     // files and pins them together, because the bare name shipped once and the

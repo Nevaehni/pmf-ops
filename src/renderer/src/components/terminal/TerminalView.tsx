@@ -226,7 +226,7 @@ function DeadSession({
   const serverId = transport.serverId
 
   /**
-   * What OpsMaxx actually offered, for an authentication failure.
+   * What PMF Ops actually offered, for an authentication failure.
    *
    * "All configured authentication methods failed" is the SERVER's sentence,
    * and it reads identically whether a key was rejected or no credential was
@@ -243,7 +243,7 @@ function DeadSession({
       return
     }
     let live = true
-    void window.opsmaxx?.ssh
+    void window.pmfOps?.ssh
       ?.credentialShape?.(serverId)
       .then((s) => {
         if (live) setCredential(s ?? null)

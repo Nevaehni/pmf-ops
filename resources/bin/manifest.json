@@ -1,32 +1,32 @@
 {
   "version": 1,
   "binaries": {
-    "darwin-x64/opsmaxx-netd": {
+    "darwin-x64/pmf-ops-netd": {
       "sha256": "0e8723f8db05c286d1ae6d1d04315aae94638235606090e826ed38a1652c4a1b",
       "size": 11466032,
       "version": "0.22.3"
     },
-    "darwin-arm64/opsmaxx-netd": {
+    "darwin-arm64/pmf-ops-netd": {
       "sha256": "38fe80ab58d1a6dbce5cdb576f4f11706a46df195246f635fac2e8921e9137f6",
       "size": 10726194,
       "version": "0.22.3"
     },
-    "linux-x64/opsmaxx-netd": {
+    "linux-x64/pmf-ops-netd": {
       "sha256": "55a04ea1366e4eeca64081f88da6e0fb6419f24c16434f9be71360c090d882e5",
       "size": 11309182,
       "version": "0.22.3"
     },
-    "linux-arm64/opsmaxx-netd": {
+    "linux-arm64/pmf-ops-netd": {
       "sha256": "836a8131138a470404aa72c3ab2ac4071a6059f39c3a430eedbf073f888d28ce",
       "size": 10551422,
       "version": "0.22.3"
     },
-    "win32-x64/opsmaxx-netd.exe": {
+    "win32-x64/pmf-ops-netd.exe": {
       "sha256": "7352baeec2d7673d3fb033d900963d79f254db444834d91853ccebcea26f2278",
       "size": 11605504,
       "version": "0.22.3"
     },
-    "win32-arm64/opsmaxx-netd.exe": {
+    "win32-arm64/pmf-ops-netd.exe": {
       "sha256": "0a29a27d7a2c7a8196c563dae780969e9ab40074505c6f99ef724f4eeadc8e93",
       "size": 10647552,
       "version": "0.22.3"
@@ -51,32 +51,32 @@
       "size": 6070424,
       "version": "2.6.22"
     },
-    "darwin-x64/opsmaxx-addyd": {
+    "darwin-x64/pmf-ops-addyd": {
       "sha256": "ec02d1a7a8b4b3aadf030a78708924a9258bdaf7aebf88efc13eae2e9b4338ad",
       "size": 10475408,
       "version": "0.48.0"
     },
-    "darwin-arm64/opsmaxx-addyd": {
+    "darwin-arm64/pmf-ops-addyd": {
       "sha256": "c30f3820b970432008c98cdf46b6ca4fb90f55f8ecf3e7636d52b9ee2e1564fc",
       "size": 9698114,
       "version": "0.48.0"
     },
-    "linux-x64/opsmaxx-addyd": {
+    "linux-x64/pmf-ops-addyd": {
       "sha256": "562f552a90f340f458b905b438515d43558b2d5fd25dc4ca5e6aa1402920eed8",
       "size": 10260606,
       "version": "0.48.0"
     },
-    "linux-arm64/opsmaxx-addyd": {
+    "linux-arm64/pmf-ops-addyd": {
       "sha256": "b8e8521ace3dd2c136dce3365b5c3a531ae18c4e1f8fc6e007ad0fe631fade06",
       "size": 9502846,
       "version": "0.48.0"
     },
-    "win32-x64/opsmaxx-addyd.exe": {
+    "win32-x64/pmf-ops-addyd.exe": {
       "sha256": "bb4f12b08c0048bca8303ca95f98fa30ca9d47512b037488f9a20dc2ee058753",
       "size": 10505216,
       "version": "0.48.0"
     },
-    "win32-arm64/opsmaxx-addyd.exe": {
+    "win32-arm64/pmf-ops-addyd.exe": {
       "sha256": "1acdbf7339df51962fa45d219766a84872da7d6972beaab5e8049400104a1145",
       "size": 9546752,
       "version": "0.48.0"

@@ -661,7 +661,7 @@ export function sanitiseRules(raw: unknown): Rule[] {
   return out
 }
 
-export const RULES_FILE = 'opsmaxx-rules.json'
+export const RULES_FILE = 'pmf-ops-rules.json'
 
 // ---------------------------------------------------------------------------
 // What crosses the IPC boundary

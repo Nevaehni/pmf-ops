@@ -44,7 +44,7 @@ const step = (run: (cb: (err?: Error | null) => void) => void): Promise<void> =>
 
 /** Write the image to the server and return the path to paste. */
 export async function uploadPastedImage(client: Client, png: Uint8Array): Promise<string> {
-  const dir = `/tmp/opsmaxx-paste-${randomBytes(8).toString('hex')}`
+  const dir = `/tmp/pmf-ops-paste-${randomBytes(8).toString('hex')}`
   const path = `${dir}/clipboard.png`
   let sftp: SFTPWrapper
   try {

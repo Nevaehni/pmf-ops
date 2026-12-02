@@ -1,6 +1,6 @@
 # Install
 
-Every install route for Windows, macOS and Linux — and what to do about the first-run security warning.
+How to install PMF Ops, and what to do about the first-run security warning.
 
 [← Back to the README](../README.md)
 
@@ -9,30 +9,14 @@ Every install route for Windows, macOS and Linux — and what to do about the fi
 ## Install
 
 
-Download the latest build from the [Releases](https://github.com/OpsMaxx/OpsMaxx/releases/latest) page.
+Download the latest build from the [Releases](https://github.com/Nevaehni/pmf-ops/releases/latest) page.
 
 | Platform | File | Notes |
 |---|---|---|
-| **Windows 10/11** | [`OpsMaxx-x.y.z-setup.exe`](https://github.com/OpsMaxx/OpsMaxx/releases/latest) | Installer, desktop + Start-menu shortcut. Pick this one if unsure. |
-| **Windows (portable)** | [`OpsMaxx-x.y.z-portable.exe`](https://github.com/OpsMaxx/OpsMaxx/releases/latest) | Single file, no install, keeps its data beside the `.exe` — runs from a USB stick |
-| **macOS (Apple Silicon)** | [`OpsMaxx-x.y.z-arm64.dmg`](https://github.com/OpsMaxx/OpsMaxx/releases/latest) | M1 and later |
-| **macOS (Intel)** | [`OpsMaxx-x.y.z-x64.dmg`](https://github.com/OpsMaxx/OpsMaxx/releases/latest) | Intel Macs |
-| **Linux** | [`OpsMaxx-x.y.z-x86_64.AppImage`](https://github.com/OpsMaxx/OpsMaxx/releases/latest) | `chmod +x OpsMaxx-*.AppImage` and run — works on any distribution |
-| **Linux (Debian / Ubuntu)** | [`OpsMaxx-x.y.z-amd64.deb`](https://github.com/OpsMaxx/OpsMaxx/releases/latest) | `sudo apt install ./OpsMaxx-*-amd64.deb` |
+| **Windows 10/11** | [`PMF-Ops-x.y.z-setup.exe`](https://github.com/Nevaehni/pmf-ops/releases/latest) | Installer, desktop + Start-menu shortcut. Pick this one if unsure. |
+| **Windows (portable)** | [`PMF-Ops-x.y.z-portable.exe`](https://github.com/Nevaehni/pmf-ops/releases/latest) | Single file, no install, keeps its data beside the `.exe` — runs from a USB stick |
 
-### Package managers
-
-| | |
-|---|---|
-| **macOS** | `brew trust opsmaxx/tap` then `brew install --cask opsmaxx/tap/opsmaxx` |
-
-Homebrew's main cask repository has a notability threshold OpsMaxx does not meet yet, so
-the cask lives in [its own tap](https://github.com/OpsMaxx/homebrew-tap) for now. The
-`brew trust` step is Homebrew refusing to load a third-party tap until you say you trust
-it; the cask it guards is a few lines of metadata you can read first. Homebrew clears the
-quarantine flag on install, so this route also sidesteps the first-run warning below.
-
-There is no winget package and none is planned; the `.exe` above is the Windows route.
+Releases are Windows only. On macOS and Linux, [build from source](#build-from-source).
 
 <details>
 <summary><b>What are the other files on the release page?</b></summary>
@@ -55,7 +39,7 @@ normally, offline included, with no right-click-Open workaround. You can check i
 yourself:
 
 ```bash
-spctl -a -vvv /Applications/OpsMaxx.app
+spctl -a -vvv /Applications/PMF Ops.app
 ```
 
 `source=Notarized Developer ID` is the answer that matters.
@@ -84,7 +68,7 @@ same missing-certificate cause. This happens on the first run only.
 </details>
 
 <details>
-<summary><b>macOS — "Apple could not verify OpsMaxx is free of malware"</b></summary>
+<summary><b>macOS — "Apple could not verify PMF Ops is free of malware"</b></summary>
 
 **You should not see this from 0.30.1 onward.** Those builds are signed with an Apple
 Developer ID, notarized, and have the ticket stapled in, so Gatekeeper clears them without
@@ -92,12 +76,12 @@ asking anything — offline included. If this message does appear, the build pre
 or the download did not finish. Check which you have:
 
 ```bash
-spctl -a -vvv /Applications/OpsMaxx.app
+spctl -a -vvv /Applications/PMF Ops.app
 ```
 
 `source=Notarized Developer ID` means the app is fine and something else is wrong. Anything
 else means the copy on disk is not one of ours — download it again from the
-[releases page](https://github.com/OpsMaxx/OpsMaxx/releases/latest) and check its SHA-256
+[releases page](https://github.com/Nevaehni/pmf-ops/releases/latest) and check its SHA-256
 against the release notes rather than clicking past the warning.
 
 On a pre-0.30.1 build the way through was **System Settings → Privacy & Security → Open
@@ -107,13 +91,13 @@ Upgrading is the better answer.
 </details>
 
 <details>
-<summary><b>macOS — "OpsMaxx is damaged and can't be opened" (releases 0.2.2 and earlier)</b></summary>
+<summary><b>macOS — "PMF Ops is damaged and can't be opened" (releases 0.2.2 and earlier)</b></summary>
 
-![macOS Gatekeeper dialog reading "OpsMaxx is damaged and can't be opened. You should move it to the Trash."](images/macos-damaged-dialog.png)
+![macOS Gatekeeper dialog reading "PMF Ops is damaged and can't be opened. You should move it to the Trash."](images/macos-damaged-dialog.png)
 
 **The download is not damaged, and this is fixed in releases after 0.2.2.** Builds up to and
 including 0.2.2 left the macOS app unsigned, which meant the bundle still carried the
-signature Electron itself ships with — a signature covering none of OpsMaxx's own files.
+signature Electron itself ships with — a signature covering none of PMF Ops's own files.
 Gatekeeper reads that mismatch as a corrupted download and words it this way instead of the
 ordinary "could not verify" message above. Unhelpfully, this particular dialog offers no
 **Open Anyway** button, so there is nothing to click through.
@@ -124,7 +108,7 @@ release's SHA-256 against your download — see [Verifying a download](#verifyin
 Do **not** move it to the Trash. Run this once instead:
 
 ```bash
-/usr/bin/xattr -cr /Applications/OpsMaxx.app
+/usr/bin/xattr -cr /Applications/PMF Ops.app
 ```
 
 Then open the app normally. If it still refuses:
@@ -148,7 +132,7 @@ Linux does not gatekeep unsigned binaries, so there is nothing to bypass. Just m
 AppImage executable:
 
 ```bash
-chmod +x OpsMaxx-*.AppImage
+chmod +x PMF-Ops-*.AppImage
 ```
 
 </details>
@@ -197,42 +181,37 @@ you downloaded — the builds are unsigned, so this is the strongest integrity
 check available:
 
 ```bash
-sha256sum OpsMaxx-x.y.z-x86_64.AppImage    # Linux
-shasum -a 256 OpsMaxx-x.y.z-arm64.dmg      # macOS
+sha256sum PMF-Ops-x.y.z-x86_64.AppImage    # Linux
+shasum -a 256 PMF-Ops-x.y.z-arm64.dmg      # macOS
 ```
 
 ```powershell
-Get-FileHash OpsMaxx-x.y.z-setup.exe -Algorithm SHA256    # Windows
+Get-FileHash PMF-Ops-x.y.z-setup.exe -Algorithm SHA256    # Windows
 ```
 
-### Upgrading from OpsMaxx to PMF Ops
+### Upgrading from an install made before the rename
 
-PMF Ops is the renamed build of this fork. An OpsMaxx build of the fork offers PMF Ops as an
-ordinary update, and installing it keeps everything:
+Earlier builds of this app went under another name. Installing PMF Ops over one keeps
+everything:
 
-- **Data.** An install that already has an OpsMaxx profile keeps running under that profile
-  (`%APPDATA%\OpsMaxx`, `~/Library/Application Support/OpsMaxx`, `~/.config/OpsMaxx`), so
-  servers, the vault, settings and trusted host keys are where they were. Only a fresh install
-  uses a `PMF Ops` folder. A portable copy keeps using `OpsMaxx-data` beside the `.exe`.
-- **Stored credentials.** Their encryption key is looked up under the same name as before, in
-  the macOS Keychain and the Linux secret service; Windows ties it to your account, not the name.
-- **The install itself.** The Windows installer carries the OpsMaxx installer's identity, so it
-  upgrades the existing install in place instead of adding a second program. Shortcuts are
-  renamed to PMF Ops.
-- **Connected agents.** Claude Code over HTTP needs nothing. Claude Desktop, Codex and
-  CLI-registered entries name the app's executable, which is now `PMF Ops.exe`; PMF Ops repoints
-  them at its next launch (Claude Desktop only once it is closed). The CLI is `pmf-ops`, and
-  `opsmaxx` still works.
-
-**Rolling back.** Install the previous OpsMaxx release over it. It uses the same installer identity
-and the same profile, so your data is untouched; agents connected through Claude Desktop or Codex
-need **Connect** pressed again, because their entries now name `PMF Ops.exe`.
+- **The old program is removed.** The installer runs the old uninstaller silently, which
+  closes the old app if it is running, and removes its shortcuts and its folder on `PATH`.
+  It does not touch your data.
+- **Your data moves.** On its first launch PMF Ops moves the old profile folder in
+  `%APPDATA%` to `%APPDATA%\PMF Ops` and renames the data files in it. A portable copy
+  renames its data folder beside the `.exe` to `PMF-Ops-data`. If the old folder is still in
+  use, PMF Ops opens it where it is and tries again at the next launch.
+- **Stored credentials** keep working: Windows ties their encryption key to your account,
+  and the key file moves with the folder.
+- **Connected agents.** Entries in Claude Desktop, Claude Code and Codex are renamed to
+  `pmf-ops` and pointed at the new executable at the next launch (Claude Desktop only once it
+  is closed).
 
 ### Build from source
 
 ```bash
-git clone https://github.com/OpsMaxx/OpsMaxx.git
-cd OpsMaxx
+git clone https://github.com/Nevaehni/pmf-ops.git
+cd PMF Ops
 npm install
 
 npm run dev          # run in development

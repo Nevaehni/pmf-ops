@@ -23,7 +23,7 @@ import {
 import { isVpnError } from '../src/main/services/vpn/errors'
 
 const PLATFORM_DIR = `${process.platform}-${process.arch}`
-const NETD = process.platform === 'win32' ? 'opsmaxx-netd.exe' : 'opsmaxx-netd'
+const NETD = process.platform === 'win32' ? 'pmf-ops-netd.exe' : 'pmf-ops-netd'
 const SHIM = '#!/bin/sh\necho "OpenVPN 2.6.99 fixture"\n'
 
 let root: string
@@ -71,17 +71,17 @@ beforeEach(() => {
   root = mkdtempSync(join(SANDBOX, 'sp-bin-'))
   binRoot = join(root, 'bin')
   mkdirSync(join(binRoot, PLATFORM_DIR), { recursive: true })
-  previousBinDir = process.env.OPSMAXX_VPN_BIN_DIR
+  previousBinDir = process.env.PMF_OPS_VPN_BIN_DIR
   previousPath = process.env.PATH
-  process.env.OPSMAXX_VPN_BIN_DIR = binRoot
+  process.env.PMF_OPS_VPN_BIN_DIR = binRoot
   resetBinaryCache()
 })
 
 afterEach(() => {
   if (platformDescriptor) Object.defineProperty(process, 'platform', platformDescriptor)
   platformDescriptor = undefined
-  if (previousBinDir === undefined) delete process.env.OPSMAXX_VPN_BIN_DIR
-  else process.env.OPSMAXX_VPN_BIN_DIR = previousBinDir
+  if (previousBinDir === undefined) delete process.env.PMF_OPS_VPN_BIN_DIR
+  else process.env.PMF_OPS_VPN_BIN_DIR = previousBinDir
   if (previousPath === undefined) delete process.env.PATH
   else process.env.PATH = previousPath
   resetBinaryCache()
@@ -95,7 +95,7 @@ describe('bundled binary integrity', () => {
     writeFileSync(file, body)
     writeManifest({ [`${PLATFORM_DIR}/${NETD}`]: { sha256: hash(body), size: body.length } })
 
-    const info = await resolveBundled('opsmaxx-netd')
+    const info = await resolveBundled('pmf-ops-netd')
     expect(info.available).toBe(true)
     expect(info.bundled).toBe(true)
     expect(info.kind).toBe('wireguard')
@@ -111,14 +111,14 @@ describe('bundled binary integrity', () => {
     // per-run verification exists to catch (E42).
     writeFileSync(file, 'the bytes we got')
 
-    await expect(resolveBundled('opsmaxx-netd')).rejects.toMatchObject({
+    await expect(resolveBundled('pmf-ops-netd')).rejects.toMatchObject({
       code: 'binary-untrusted'
     })
   })
 
   it('reports a missing binary by path and mentions antivirus', async () => {
     writeManifest({ [`${PLATFORM_DIR}/${NETD}`]: { sha256: hash('anything') } })
-    const err = await resolveBundled('opsmaxx-netd').catch((e) => e)
+    const err = await resolveBundled('pmf-ops-netd').catch((e) => e)
     expect(isVpnError(err) && err.code).toBe('binary-missing')
     expect(err.detail).toContain(join(binRoot, PLATFORM_DIR, NETD))
     expect(err.detail).toContain('antivirus')
@@ -130,7 +130,7 @@ describe('bundled binary integrity', () => {
     writeFileSync(join(binRoot, PLATFORM_DIR, NETD), '')
     writeManifest({ [`${PLATFORM_DIR}/${NETD}`]: { sha256: hash('') } })
 
-    await expect(resolveBundled('opsmaxx-netd')).rejects.toMatchObject({
+    await expect(resolveBundled('pmf-ops-netd')).rejects.toMatchObject({
       code: 'binary-missing'
     })
   })
@@ -141,7 +141,7 @@ describe('bundled binary integrity', () => {
     writeFileSync(join(binRoot, PLATFORM_DIR, NETD), 'built, but never recorded')
     writeManifest({})
 
-    const err = await resolveBundled('opsmaxx-netd').catch((e) => e)
+    const err = await resolveBundled('pmf-ops-netd').catch((e) => e)
     expect(isVpnError(err) && err.code).toBe('binary-missing')
     expect(err.detail).toContain('build-sidecar')
   })
@@ -152,11 +152,11 @@ describe('bundled binary integrity', () => {
     writeFileSync(file, body)
     writeManifest({ [`${PLATFORM_DIR}/${NETD}`]: { sha256: hash(body) } })
 
-    const first = await resolveBundled('opsmaxx-netd')
+    const first = await resolveBundled('pmf-ops-netd')
     rmSync(file)
     // Still cached: the check is a per-run gate before first exec, not a
     // filesystem watch.
-    expect((await resolveBundled('opsmaxx-netd')).sha256).toBe(first.sha256)
+    expect((await resolveBundled('pmf-ops-netd')).sha256).toBe(first.sha256)
   })
 })
 
@@ -252,7 +252,7 @@ describe('system binary resolution', () => {
 })
 
 describe('bundled first, system second', () => {
-  // OpsMaxx ships `openvpn` on macOS and Linux but not on Windows, and a
+  // PMF Ops ships `openvpn` on macOS and Linux but not on Windows, and a
   // user may still have their own copy anywhere. `resolveEngineBinary` is the
   // one place that decides between them, and the order it decides in is a
   // security property rather than a preference — so each rung is asserted
@@ -269,7 +269,7 @@ describe('bundled first, system second', () => {
     return file
   }
 
-  it('prefers the copy OpsMaxx ships', async () => {
+  it('prefers the copy PMF Ops ships', async () => {
     const file = bundleOpenVpn('#!/bin/sh\necho "OpenVPN 2.6.22 bundled"\n')
 
     const info = await resolveEngineBinary('openvpn', {})
@@ -352,7 +352,7 @@ describe('bundled first, system second', () => {
 
   it('does not mention a bundled OpenVPN on Windows, where there is none', async () => {
     // The opposite failure: telling a Windows user to run a build script for a
-    // target OpsMaxx deliberately does not produce.
+    // target PMF Ops deliberately does not produce.
     process.env.PATH = ''
     stubPlatform('win32')
 
@@ -363,7 +363,7 @@ describe('bundled first, system second', () => {
   })
 })
 
-describe('frpc, which OpsMaxx never ships', () => {
+describe('frpc, which PMF Ops never ships', () => {
   // Antivirus flags upstream frpc as a hacktool, so it is the user's install —
   // found on the same allowlist-then-PATH ladder as a system OpenVPN, held to
   // the same rules, and additionally refused when it is too old to drive.
@@ -552,7 +552,7 @@ describe('frpc, which OpsMaxx never ships', () => {
     expect(tooOld('frpc', '0.61.9')).toContain('frpc 0.61.9')
     expect(tooOld('frpc', undefined)).toContain('did not report a version')
     expect(tooOld('frpc', 'usage: frpc [flags]')).toContain('did not report a version')
-    // No minimum for an engine whose version OpsMaxx chose.
+    // No minimum for an engine whose version PMF Ops chose.
     expect(tooOld('openvpn', undefined)).toBeNull()
   })
 })

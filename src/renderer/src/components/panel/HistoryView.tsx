@@ -39,7 +39,7 @@ export function HistoryView({
   const [query, setQuery] = useState('')
 
   const load = useCallback(async () => {
-    const list = (await window.opsmaxx?.commandHistory?.list({ targets: [target], query, limit: 500 })) ?? []
+    const list = (await window.pmfOps?.commandHistory?.list({ targets: [target], query, limit: 500 })) ?? []
     setEntries(list)
   }, [target, query])
 
@@ -61,8 +61,8 @@ export function HistoryView({
     }
     const redacted = e.command.includes(REDACTED)
     const text = redacted ? e.command : `${e.command}\r`
-    if (local) window.opsmaxx?.local?.write(session, text)
-    else window.opsmaxx?.ssh?.write(session, text)
+    if (local) window.pmfOps?.local?.write(session, text)
+    else window.pmfOps?.ssh?.write(session, text)
     setTabView(tabId, 'terminal')
     if (redacted) toast(t('panel.history.fillRedacted'), 'info')
   }
@@ -71,7 +71,7 @@ export function HistoryView({
 
   const clear = async (): Promise<void> => {
     if (!window.confirm(t('panel.history.clearConfirm'))) return
-    await window.opsmaxx?.commandHistory?.clear(target)
+    await window.pmfOps?.commandHistory?.clear(target)
     void load()
   }
 

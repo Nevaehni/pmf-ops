@@ -586,6 +586,6 @@ export class RuleEngine {
     row: StoredAlertRow,
     outcome: 'notified' | 'job-started' | 'job-refused'
   ): Record<string, unknown> {
-    return { source: 'opsmaxx', version: this.deps.version(), ...ruleNotice(rule, row, outcome) }
+    return { source: 'pmf-ops', version: this.deps.version(), ...ruleNotice(rule, row, outcome) }
   }
 }

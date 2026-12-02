@@ -88,6 +88,25 @@ export interface ForwardSpec {
   keys?: string[]
 }
 
+export type ForwardSource = ForwardSpec['source']
+
+/**
+ * Where one server's forwarded keys come from: its own choice, made in the
+ * connection editor, or else the default in Settings, SSH. Read the same way
+ * by the renderer and by main (mcpDataCache), from the saved settings, which
+ * may be anything.
+ */
+export function forwardSourceOf(settings: unknown, serverId: string): ForwardSource {
+  const s = (settings && typeof settings === 'object' ? settings : {}) as {
+    sshAgentForwardSources?: unknown
+    sshAgentForwardSource?: unknown
+  }
+  const per = s.sshAgentForwardSources
+  const own = per && typeof per === 'object' ? (per as Record<string, unknown>)[serverId] : undefined
+  if (own === 'vault' || own === 'system') return own
+  return s.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+}
+
 export interface SshConnectConfig extends SshHop {
   sessionId: string
   cols: number

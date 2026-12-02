@@ -68,7 +68,7 @@ and when your machine **sleeps**. Locking the screen secures the vault rather th
 locking it, because a screensaver is you stepping away, not the machine going off.
 
 On Windows, **Keep the vault unlocked until Windows signs out** under **Settings →
-Vault** lets you close and reopen OpsMaxx without retyping the master password.
+Vault** lets you close and reopen PMF Ops without retyping the master password.
 The vault key is wrapped with Windows secure storage and held in the current Windows
 session. Signing out, shutting down, restarting, or choosing **Lock Now** requires
 the password again. The vault view can still be secured after idle time, screen lock,
@@ -114,7 +114,7 @@ A red **Backup out of date** indicator appears in the status bar, and as an entr
 | Section | What it covers |
 |---|---|
 | **General** | The version and update checks — channel, how often, automatic download, install on quit — starting with the computer, the notification area, and the walkthrough |
-| **Appearance** | Theme (OpsMaxx, the default / OpsMaxx Light / classic dark / classic light / system), density, and which sidebar sections show |
+| **Appearance** | Theme (PMF Ops, the default / PMF Ops Light / classic dark / classic light / system), density, and which sidebar sections show |
 | **Terminal** | Font family, **font size** (also <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>-</kbd>), **colour scheme** (see [Terminal](terminal.md)), cursor blink, scroll behaviour |
 | **SSH** | **How long an authenticated connection is kept** after its last session closes, a live list of shared connections with a Disconnect button, detached jobs, and the SSH agent |
 | **Editor** | Which editor opens remote files |

@@ -106,11 +106,11 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
       setReport(null)
       return
     }
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'import')) return
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'import')) return
     let live = true
     setParsing(true)
     const timer = setTimeout(() => {
-      void window.opsmaxx?.vpn.import(kind, body, baseDir).then((r) => {
+      void window.pmfOps?.vpn.import(kind, body, baseDir).then((r) => {
         if (!live) return
         setParsing(false)
         setReport(r ?? null)
@@ -133,7 +133,7 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
     // Read defensively: an older preload has no `pathFor`, and the answer to
     // that is an import without a folder — which now says so — rather than a
     // crash.
-    const sftp = window.opsmaxx?.sftp as { pathFor?: (f: File) => string } | undefined
+    const sftp = window.pmfOps?.sftp as { pathFor?: (f: File) => string } | undefined
     const path = sftp?.pathFor?.(file)
     setBaseDir(path ? path.replace(/[\\/][^\\/]*$/, '') || undefined : undefined)
     setPending(null)
@@ -195,13 +195,13 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
         // inline private key never crosses IPC and a path-form `ca ca.crt`
         // still resolves against the folder it lives in.
         pending
-          ? window.opsmaxx?.vpn.commitImportFile(
+          ? window.pmfOps?.vpn.commitImportFile(
               name.trim(),
               workspaceId,
               pending.kind,
               pending.sourcePath
             )
-          : window.opsmaxx?.vpn.commitImport(name.trim(), workspaceId, kind, text.trim(), baseDir)
+          : window.pmfOps?.vpn.commitImport(name.trim(), workspaceId, kind, text.trim(), baseDir)
       )
     )
     setSaving(false)
@@ -259,7 +259,7 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
   /**
    * Profiles already on this machine, offered rather than waited for.
    *
-   * The reported complaint was that OpsMaxx ignores an OpenVPN install that is
+   * The reported complaint was that PMF Ops ignores an OpenVPN install that is
    * already there: it neither found the binary nor offered the profiles the
    * official installers had left in their own directories. Discovery is a
    * read of a handful of known directories, so it runs when the modal opens
@@ -287,7 +287,7 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
     const already = known
       .map((profile) => (profile.spec as { sourcePath?: string } | undefined)?.sourcePath)
       .filter((path): path is string => !!path)
-    void window.opsmaxx.vpn
+    void window.pmfOps.vpn
       .discoverProfiles(already, [kind as DiscoveredVpnProfile['kind']])
       .then((list) => {
         if (live) setFound(list)
@@ -370,7 +370,7 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
             {found.map((profile) => {
               // A file that will not import is listed with its reason rather
               // than hidden: a profile the user can see in Explorer and cannot
-              // find here reads as OpsMaxx having missed it.
+              // find here reads as PMF Ops having missed it.
               const usable = profile.report.ok && !!profile.report.spec
               return (
                 <div key={profile.sourcePath} className="row" style={{ gap: 8 }}>

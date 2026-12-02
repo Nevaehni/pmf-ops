@@ -54,8 +54,8 @@ interface InspectState {
   forgetCa: () => Promise<void>
 }
 
-function bridge(): NonNullable<Window['opsmaxx']>['inspect'] | null {
-  return window.opsmaxx?.inspect ?? null
+function bridge(): NonNullable<Window['pmfOps']>['inspect'] | null {
+  return window.pmfOps?.inspect ?? null
 }
 
 /** Upserts a flow in place.

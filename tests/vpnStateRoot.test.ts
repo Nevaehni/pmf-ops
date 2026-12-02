@@ -14,7 +14,7 @@ import { createRunDir, createStateDir, sweepRunDirs, vpnRunRoot, vpnStateRoot } 
  * `sweepRunDirs([])` with an empty keep list, on every launch.
  *
  * So the identity was destroyed every time the app started: the node
- * registered afresh, the admin console filled with `opsmaxx`, `opsmaxx-1`,
+ * registered afresh, the admin console filled with `pmf-ops`, `pmf-ops-1`,
  * and the authorisation had to be done again after every restart.
  *
  * The two roots look alike and are opposites. These tests are the difference.
@@ -32,7 +32,7 @@ describe('the two roots', () => {
 
 describe('the startup sweep', () => {
   it('empties the run root wholesale, which is what it is for', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'opsmaxx-run-'))
+    const root = mkdtempSync(join(tmpdir(), 'pmf-ops-run-'))
     try {
       await createRunDir('run-1', root)
       // And a stray sibling, which is exactly the shape the node identity had.
@@ -51,8 +51,8 @@ describe('the startup sweep', () => {
   })
 
   it('does not reach into the durable root', async () => {
-    const run = mkdtempSync(join(tmpdir(), 'opsmaxx-run-'))
-    const state = mkdtempSync(join(tmpdir(), 'opsmaxx-state-'))
+    const run = mkdtempSync(join(tmpdir(), 'pmf-ops-run-'))
+    const state = mkdtempSync(join(tmpdir(), 'pmf-ops-state-'))
     try {
       const dir = await createStateDir('tailscale-abc', state)
       writeFileSync(join(dir, 'tailscaled.state'), 'the node key')
@@ -72,7 +72,7 @@ describe('the startup sweep', () => {
 
 describe('a durable directory', () => {
   it('is reused rather than replaced, so the key is still there', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'opsmaxx-state-'))
+    const root = mkdtempSync(join(tmpdir(), 'pmf-ops-state-'))
     try {
       const first = await createStateDir('tailscale-abc', root)
       writeFileSync(join(first, 'tailscaled.state'), 'the node key')
@@ -85,7 +85,7 @@ describe('a durable directory', () => {
   })
 
   it('refuses a profile id that would escape the root', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'opsmaxx-state-'))
+    const root = mkdtempSync(join(tmpdir(), 'pmf-ops-state-'))
     try {
       await expect(createStateDir('..', root)).rejects.toThrow()
     } finally {

@@ -22,7 +22,7 @@ import { resolve } from 'node:path'
 const store: Record<string, string> = {}
 
 vi.mock('electron', () => ({
-  app: { getPath: () => '/tmp/opsmaxx-test' },
+  app: { getPath: () => '/tmp/pmf-ops-test' },
   safeStorage: {
     encryptString: (v: string) => Buffer.from(v, 'utf8'),
     decryptString: (b: Buffer) => b.toString('utf8')
@@ -43,11 +43,11 @@ vi.mock('node:fs', async (orig) => {
     ...real,
     existsSync: () => true,
     readFileSync: (p: string, enc?: unknown) =>
-      String(p).endsWith('opsmaxx-secrets.json')
+      String(p).endsWith('pmf-ops-secrets.json')
         ? JSON.stringify(store)
         : real.readFileSync(p as never, enc as never),
     writeFileSync: (p: string, data: string) => {
-      if (!String(p).endsWith('opsmaxx-secrets.json')) return
+      if (!String(p).endsWith('pmf-ops-secrets.json')) return
       for (const k of Object.keys(store)) delete store[k]
       Object.assign(store, JSON.parse(data))
     }

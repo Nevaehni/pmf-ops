@@ -113,127 +113,59 @@
 
 /* ----------------------------------------------------------- operations */
 
-/* A different register, on purpose. Monitoring leads with an h1 and a stat
-   line; this leads with a statement about what the rail does. If Operations
-   looked like another Monitoring page, the split would have moved the problem
-   rather than fixed it. */
-.ops-banner {
+/* Operations uses Monitoring's header and tab strip, so the two halves of the
+   fleet destination read as one app. What sets it apart is the warning chip
+   beside the title, not a different layout to learn. */
+.ops-chip {
+  margin-left: var(--sp-3);
+  vertical-align: middle;
+}
+.ops-off-row {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.ops-off-row > .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ops-asked {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  background: var(--warn-soft);
-  border: 1px solid var(--border);
-  color: var(--warn);
-}
-.ops-banner-title {
-  font-size: var(--fs-lg);
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-.ops-banner-sub {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
 }
 
-/* A handful of tabs, so each one has room to say what it will do. Monitoring's
-   strip cannot afford that at thirteen; this one can at four, and a person who
-   reads only the tab still learns the consequence before arriving at the panel.
-   The ceiling is the argument rather than the number: if this rail ever needs a
-   strip with an overflow, the thing to fix is how many ways the app can change
-   a server, not the strip. */
-.ops-rail {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-.ops-rail-btn {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 8px 10px;
-  text-align: left;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--bg-card);
-  color: var(--text-muted);
-}
-.ops-rail-btn:hover {
-  background: var(--bg-hover);
-}
-.ops-rail-btn.active {
-  color: var(--text);
-  border-color: var(--accent-border);
-  box-shadow: inset 3px 0 0 0 var(--accent);
-}
-.ops-rail-label {
-  font-size: var(--fs-sm);
-  font-weight: 650;
-  color: var(--text);
-}
-.ops-rail-consequence {
-  /* Body size, not the caption step. This is the sentence that says what
-     pressing the tab will DO to a server, and 11px is reserved for tracked
-     all-caps labels that are recognised by shape rather than read. A
-     consequence has to be read. It is still demoted — by colour and weight,
-     against a label at 600 in full-strength text. */
-  font-size: var(--fs-body);
-  color: var(--text-muted);
-}
-
-/* Sub-tabs, inside one operate card.
-   Quieter than .ops-rail on purpose: it sits INSIDE a card that a tab has
-   already been chosen to reach, and two strips shouting equally would leave a
-   person unsure which one moved them. It still carries each sub-tab's own
-   consequence, because the parent tab's line is an umbrella over three
-   different writes and an umbrella is not a warning. */
-.ops-subrail {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-}
-.ops-subrail-btn {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 6px 8px;
-  text-align: left;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--text-muted);
-}
-.ops-subrail-btn:hover {
-  background: var(--bg-hover);
-}
-.ops-subrail-btn.active {
-  border-color: var(--border);
-  background: var(--bg-elevated);
-  color: var(--text);
-}
-.ops-subrail-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text);
-}
-.ops-subrail-consequence {
-  font-size: var(--fs-body);
-  color: var(--text-muted);
+/* Jobs' three sub-tabs: a plain segment inside the panel, quieter than the
+   strip above it. Each one's consequence is its tooltip. */
+.segment.ops-subrail {
+  align-self: flex-start;
+  margin-bottom: var(--sp-4);
 }
 
 .ops-empty {
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  max-width: 720px;
+  padding: var(--sp-4);
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
+}
+.ops-empty-title {
+  margin: 0;
+}
+.ops-empty-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--sp-3);
+}
+.ops-empty-list .mon-pop-row {
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--border);
 }
 /* NOT a card any more, despite the name — kept because it is the slot each
    operate module is mounted into and renaming it would touch every mount point

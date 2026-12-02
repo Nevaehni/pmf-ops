@@ -71,7 +71,7 @@ export function onCommandRecorded(cb: Listener): () => void {
  *  for attaching its output once it has finished. */
 export function recordCommand(target: string, command: string, cwd?: string): string {
   const id = crypto.randomUUID()
-  const api = window.opsmaxx?.commandHistory
+  const api = window.pmfOps?.commandHistory
   if (!api) return id
   void api
     .add({ id, at: Date.now(), target, command, ...(cwd ? { cwd } : {}) })
@@ -84,7 +84,7 @@ export function recordCommand(target: string, command: string, cwd?: string): st
 
 /** Attach a recorded command's output. Main redacts and caps it. */
 export function recordOutput(target: string, id: string, output: string): void {
-  void window.opsmaxx?.commandHistory
+  void window.pmfOps?.commandHistory
     ?.setOutput(id, output)
     .then((kept) => {
       if (kept) for (const l of listeners) l(target)

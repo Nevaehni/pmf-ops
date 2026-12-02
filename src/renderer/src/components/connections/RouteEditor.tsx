@@ -38,7 +38,7 @@ export function RouteEditor(): React.JSX.Element {
     let failure: string | undefined
     try {
       const r = await withVaultUnlock(t('connections.route.vaultReason', { name: server.name }), async () =>
-        window.opsmaxx?.sftp.connect(probeKey, {
+        window.pmfOps?.sftp.connect(probeKey, {
           sessionId: probeKey,
           serverId: server.id,
           host: server.host,
@@ -54,7 +54,7 @@ export function RouteEditor(): React.JSX.Element {
     } catch (err) {
       failure = errorText(err)
     }
-    void window.opsmaxx?.sftp.disconnect(probeKey)
+    void window.pmfOps?.sftp.disconnect(probeKey)
     setTesting(false)
     if (!failure) {
       setResult({

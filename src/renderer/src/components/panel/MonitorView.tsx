@@ -67,7 +67,7 @@ export function MonitorView({
   useEffect(() => {
     if (!visible || !real) return
     let live = true
-    void window.opsmaxx?.fleet
+    void window.pmfOps?.fleet
       ?.network?.(execTargetFor(server))
       .then((r) => {
         if (live) setNet(r)
@@ -97,7 +97,7 @@ export function MonitorView({
   useEffect(() => {
     if (!visible || !real) return
     let live = true
-    void window.opsmaxx?.fleet
+    void window.pmfOps?.fleet
       ?.listeningPorts?.(execTargetFor(server))
       .then((r) => {
         if (live) setPorts(r)

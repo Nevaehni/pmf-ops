@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(__dirname, '..')
-const plugin = resolve(root, 'plugins/opsmaxx')
+const plugin = resolve(root, 'plugins/pmf-ops')
 const json = (p: string): Record<string, unknown> =>
   JSON.parse(readFileSync(resolve(root, p), 'utf8')) as Record<string, unknown>
 
@@ -15,24 +15,24 @@ describe('the Claude Code plugin', () => {
       owner: { name: string }
       plugins: { name: string; source: string }[]
     }
-    expect(market.name).toBe('opsmaxx')
+    expect(market.name).toBe('pmf-ops')
     expect(market.owner.name).toBeTruthy()
     expect(market.plugins).toHaveLength(1)
     const entry = market.plugins[0]
-    expect(entry.source).toBe('./plugins/opsmaxx')
+    expect(entry.source).toBe('./plugins/pmf-ops')
     // The manifest has to be where the loader looks, and only plugin.json goes
     // inside .claude-plugin -- skills, hooks and .mcp.json live at plugin root.
-    const manifest = json('plugins/opsmaxx/.claude-plugin/plugin.json') as { name: string }
+    const manifest = json('plugins/pmf-ops/.claude-plugin/plugin.json') as { name: string }
     expect(manifest.name).toBe(entry.name)
   })
 
   it('wires the MCP server without putting a token in a config file', () => {
-    const mcp = json('plugins/opsmaxx/.mcp.json') as {
+    const mcp = json('plugins/pmf-ops/.mcp.json') as {
       mcpServers: Record<string, { command?: string; args?: string[]; env?: Record<string, string> }>
     }
-    const server = mcp.mcpServers.opsmaxx
+    const server = mcp.mcpServers['pmf-ops']
     expect(server).toBeTruthy()
-    // The relay reads the session the opsmaxx CLI already cached, so nothing
+    // The bundled bridge reads the session the pmf-ops CLI already cached, so nothing
     // secret belongs here. A token committed to a plugin would be published.
     const serialized = JSON.stringify(server)
     expect(serialized.toLowerCase()).not.toContain('token')
@@ -71,7 +71,7 @@ describe('the Claude Code plugin', () => {
     const payload = (command: string): string => JSON.stringify({ tool_input: { command } })
 
     it('is registered against the Bash tool by exact name', () => {
-      const hooks = json('plugins/opsmaxx/hooks/hooks.json') as {
+      const hooks = json('plugins/pmf-ops/hooks/hooks.json') as {
         hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] }
       }
       const entry = hooks.hooks.PreToolUse[0]

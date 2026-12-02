@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../../store/app'
+import type { ForwardSource } from '../../../../shared/ssh'
 import { useT } from '../../lib/i18n'
 import { clsx } from '../../lib/format'
 
@@ -10,29 +10,34 @@ interface KeyOption {
 }
 
 /**
- * Which keys a connection forwards: all of the source's, or only some.
+ * Where a connection's forwarded keys come from (this computer's agent, or
+ * the vault), and which of them: all, or only some.
  *
- * The source (this computer's agent, or the vault) is a setting in Settings,
- * SSH. The list is enforced in main, by the agent the server talks to: a key
- * left out is never offered and cannot be signed with.
+ * The source is the connection's own, so switching it is one click in the
+ * connection editor; Settings, SSH only holds the default for new ones. The
+ * list is enforced in main, by the agent the server talks to: a key left out
+ * is never offered and cannot be signed with.
  */
 export function ForwardKeysPicker({
+  source,
+  onSourceChange,
   value,
   onChange
 }: {
+  source: ForwardSource
+  onSourceChange: (next: ForwardSource) => void
   /** Chosen key ids for the current source; empty means all. */
   value: string[]
   onChange: (next: string[]) => void
 }): React.JSX.Element {
   const t = useT()
-  const source = useApp((s) => (s.settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'))
   const [options, setOptions] = useState<KeyOption[] | null>(null)
   const [choosing, setChoosing] = useState(value.length > 0)
 
   useEffect(() => {
     let live = true
     const load = async (): Promise<void> => {
-      const api = window.opsmaxx?.sshAgent
+      const api = window.pmfOps?.sshAgent
       if (source === 'vault') {
         const ids = (await api?.identities?.()) ?? []
         if (live)
@@ -52,6 +57,24 @@ export function ForwardKeysPicker({
 
   return (
     <div className="forward-keys">
+      <div className="segment" role="radiogroup" aria-label={t('connections.forwardKeys.sourceLabel')}>
+        {(['system', 'vault'] as const).map((s) => (
+          <button
+            key={s}
+            role="radio"
+            aria-checked={source === s}
+            className={clsx('seg-btn', source === s && 'active')}
+            title={t(s === 'vault' ? 'connections.forwardKeys.sourceVaultTip' : 'connections.forwardKeys.sourceSystemTip')}
+            onClick={() => {
+              if (s === source) return
+              setOptions(null)
+              onSourceChange(s)
+            }}
+          >
+            {t(s === 'vault' ? 'connections.forwardKeys.sourceVault' : 'connections.forwardKeys.sourceSystem')}
+          </button>
+        ))}
+      </div>
       <div className="segment" role="radiogroup" aria-label={t('connections.forwardKeys.label')}>
         <button
           role="radio"

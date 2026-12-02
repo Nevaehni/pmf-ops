@@ -37,7 +37,7 @@ export function vaultPinValid(pin: string): boolean {
  * is prefixed with "Error invoking remote method ...", so a class name does not
  * survive the trip. A stable token inside the message does.
  */
-export const VAULT_LOCKED = 'OPSMAXX_VAULT_LOCKED'
+export const VAULT_LOCKED = 'PMF_OPS_VAULT_LOCKED'
 
 // A free-form key/value pair on a vault entry. `secret` fields are masked in
 // the UI until revealed.
@@ -77,7 +77,7 @@ export interface VaultEntry {
   // leaves them empty, and absent on entries written before this existed.
   //
   // The private key is stored here rather than referenced by path: a path is
-  // the one credential OpsMaxx never actually held — not in the OS keychain,
+  // the one credential PMF Ops never actually held — not in the OS keychain,
   // not in the encrypted vault, just a filename pointing at plaintext on disk,
   // which also does not travel with an encrypted backup.
   privateKey?: string
@@ -109,7 +109,7 @@ export interface VaultEntry {
  * What `secured` gives up is stated precisely in SECURITY.md, and it is very
  * little: the hardened runtime, not this flag, is what defends the key in main
  * memory against a process running as the same user, and every other credential
- * this app stores has always sat at that same level in opsmaxx-secrets.json.
+ * this app stores has always sat at that same level in pmf-ops-secrets.json.
  * What it protects is the half an idle timer can actually protect — the
  * decrypted entries in the renderer, which renderer-side script injection
  * reaches, and the entry list on an unattended screen.

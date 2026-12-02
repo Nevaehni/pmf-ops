@@ -23,7 +23,7 @@ vi.mock('electron', async () => {
   const { mkdtempSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join: j } = await import('node:path')
-  const dir = mkdtempSync(j(tmpdir(), 'opsmaxx-secbackend-'))
+  const dir = mkdtempSync(j(tmpdir(), 'pmf-ops-secbackend-'))
   return {
     app: { getPath: (): string => dir },
     safeStorage: {

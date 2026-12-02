@@ -1,6 +1,6 @@
 import en from './locales/en.json'
 
-// The app's UI text, for main and the renderer alike. OpsMaxx is English only:
+// The app's UI text, for main and the renderer alike. PMF Ops is English only:
 // every user-visible string lives in `./locales/en.json`, one flat object with
 // `{{name}}` placeholders and plural forms as `key_one` / `key_other`. Keeping
 // the wording there rather than inline puts it in one place and type-checks

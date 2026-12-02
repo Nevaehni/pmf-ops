@@ -14,7 +14,7 @@ import type { VaultEntry } from '../src/shared/vault'
  * made with, its entries are added by id instead.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-vault-merge-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-vault-merge-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData },
   safeStorage: { isEncryptionAvailable: () => false }
@@ -24,7 +24,7 @@ vi.mock('../src/main/services/secrets', () => ({ getSecret: () => null }))
 const { vaultCreate, vaultUnlock, vaultLock, vaultList, vaultSave, vaultDestroy, vaultMergeFrom } =
   await import('../src/main/services/vault')
 
-const FILE = join(userData, 'opsmaxx-vault.json')
+const FILE = join(userData, 'pmf-ops-vault.json')
 const MINE = 'account-master-1234'
 const THEIRS = 'joining-machine-5678'
 

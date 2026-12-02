@@ -16,7 +16,7 @@ import {
 const valid = {
   version: PROVISION_MANIFEST_VERSION,
   description: 'A laptop for the on-call rotation',
-  opsmaxx: { bundle: { kind: 'file' as const, path: '/tmp/backup.spbackup' } }
+  pmfOps: { bundle: { kind: 'file' as const, path: '/tmp/backup.spbackup' } }
 }
 
 describe('what it will do', () => {
@@ -31,7 +31,7 @@ describe('what it will do', () => {
   })
 
   it('says when a restore would keep what is already there', () => {
-    const plan = planProvision({ ...valid, opsmaxx: { ...valid.opsmaxx, merge: true } })
+    const plan = planProvision({ ...valid, pmfOps: { ...valid.pmfOps, merge: true } })
     expect(plan.steps[0].summary).toContain('keeping')
   })
 })
@@ -113,7 +113,7 @@ describe('the parts this build cannot do', () => {
   })
 
   it('only claims the two it really implements', () => {
-    expect([...IMPLEMENTED_SECTIONS]).toEqual(['opsmaxx', 'postRestore'])
+    expect([...IMPLEMENTED_SECTIONS]).toEqual(['pmfOps', 'postRestore'])
   })
 })
 
@@ -201,25 +201,25 @@ describe('applying', () => {
 
   it('does not inherit the app’s environment', async () => {
     const { apply } = await import('../src/main/services/provision')
-    process.env.OPSMAXX_PROVISION_PROBE = 'must-not-leak'
+    process.env.PMF_OPS_PROVISION_PROBE = 'must-not-leak'
     try {
       const result = await apply({
         manifest: {
           version: PROVISION_MANIFEST_VERSION,
           postRestore: {
             interpreter: 'sh',
-            script: 'echo "probe=[${OPSMAXX_PROVISION_PROBE:-}]"'
+            script: 'echo "probe=[${PMF_OPS_PROVISION_PROBE:-}]"'
           }
         },
         passphrase: '',
         hookApproved: true
       })
-      // The app's environment carries whatever OpsMaxx was launched with,
+      // The app's environment carries whatever PMF Ops was launched with,
       // which on a desktop includes session secrets on some platforms. A
       // provisioning hook has no business inheriting them.
       expect(result.hookOutput).toContain('probe=[]')
     } finally {
-      delete process.env.OPSMAXX_PROVISION_PROBE
+      delete process.env.PMF_OPS_PROVISION_PROBE
     }
   })
 

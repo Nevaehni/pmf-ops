@@ -63,7 +63,7 @@ import { ALERT_HISTORY_KIND, DB_ALERT_HISTORY_KINDS } from '../../shared/webhook
 // ----------------------------------------------------------------------------
 // Its own file
 // ----------------------------------------------------------------------------
-// opsmaxx-history.db, never inside opsmaxx-data.json. That blob is the
+// pmf-ops-history.db, never inside pmf-ops-data.json. That blob is the
 // backup payload (backup.ts reads it into the encrypted export), so putting
 // observed host data there would silently change what a user's exported backup
 // contains. It is also renderer-owned and rewritten wholesale on a debounce.
@@ -610,7 +610,7 @@ export function steadyStateRows(hosts: number, cadenceMs: number): {
 // node:sqlite is not a native module and cannot fail to dlopen, but the rest of
 // the reasoning holds unchanged: an Electron whose bundled Node predates
 // node:sqlite, a read-only or full userData directory, a file that will not
-// open — none of those may stop OpsMaxx from starting. History is the
+// open — none of those may stop PMF Ops from starting. History is the
 // feature that fails, not the app. The renderer must render a fleet with no
 // history at all, which it does today: nothing reads from here yet.
 // ---------------------------------------------------------------------------
@@ -618,9 +618,9 @@ export function steadyStateRows(hosts: number, cadenceMs: number): {
 /** Kill switch, checked BEFORE the import so setting it genuinely prevents the
  *  module being loaded at all — the same contract as
  *  ELECTRON_DISABLE_LOCAL_TERMINAL. */
-export const DISABLE_ENV = 'OPSMAXX_DISABLE_HISTORY'
+export const DISABLE_ENV = 'PMF_OPS_DISABLE_HISTORY'
 
-export const HISTORY_FILE = 'opsmaxx-history.db'
+export const HISTORY_FILE = 'pmf-ops-history.db'
 
 type SqliteRow = Record<string, unknown>
 interface Stmt {

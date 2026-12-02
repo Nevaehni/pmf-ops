@@ -181,7 +181,7 @@ export function CollectionTab({ tabId }: CollectionTabProps): React.JSX.Element 
                 <button
                   type="button"
                   className="btn sm"
-                  onClick={() => void window.opsmaxx.http.chooseCaFile().then(offerCa, () => setCaError(t('http.collection.readFileFailed')))}
+                  onClick={() => void window.pmfOps.http.chooseCaFile().then(offerCa, () => setCaError(t('http.collection.readFileFailed')))}
                 >
                   {t('http.collection.chooseFile')}
                 </button>

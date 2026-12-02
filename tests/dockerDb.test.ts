@@ -12,7 +12,7 @@ import {
 
 const S = '\u0001'
 const LIST =
-  `===OPSMAXX-DBC===\n` +
+  `===PMFOPS-DBC===\n` +
   `/omx-redis${S}redis:7-alpine${S}bridge=172.17.0.2;${S}6379/tcp=;\n` +
   `/omx-pg${S}postgres:16-alpine${S}omx-int=172.20.0.2;${S}5432/tcp=;\n`
 
@@ -29,12 +29,12 @@ describe('listing database containers', () => {
   })
 
   it('leaves out containers that are not databases', () => {
-    const r = parseDbContainerList(`===OPSMAXX-DBC===\n/web${S}nginx:1.27${S}bridge=172.17.0.3;${S}80/tcp=8080;\n`, 0)
+    const r = parseDbContainerList(`===PMFOPS-DBC===\n/web${S}nginx:1.27${S}bridge=172.17.0.3;${S}80/tcp=8080;\n`, 0)
     expect(r).toEqual({ ok: true, containers: [] })
   })
 
   it('says when the port is also published, and picks the engine port among several', () => {
-    const r = parseDbContainerList(`===OPSMAXX-DBC===\n/db${S}mysql:8${S}app=10.0.0.4;${S}33060/tcp=;3306/tcp=13306;\n`, 0)
+    const r = parseDbContainerList(`===PMFOPS-DBC===\n/db${S}mysql:8${S}app=10.0.0.4;${S}33060/tcp=;3306/tcp=13306;\n`, 0)
     expect(r.ok && r.containers[0]).toMatchObject({ kind: 'mysql', port: 3306, published: true })
   })
 
@@ -68,7 +68,7 @@ describe('recognising an engine from its image', () => {
 
 describe('looking a container up by name', () => {
   it('returns its first network address', () => {
-    expect(parseDbContainerAddress('===OPSMAXX-DBC===\nomx-int=172.20.0.2;\n', 0)).toEqual({
+    expect(parseDbContainerAddress('===PMFOPS-DBC===\nomx-int=172.20.0.2;\n', 0)).toEqual({
       ok: true,
       ip: '172.20.0.2',
       network: 'omx-int'
@@ -77,7 +77,7 @@ describe('looking a container up by name', () => {
 
   it('tells a removed container from a stopped one', () => {
     expect(parseDbContainerAddress('error: no such object: omx-nope\n', 1)).toMatchObject({ reason: 'not-found' })
-    expect(parseDbContainerAddress('===OPSMAXX-DBC===\n\n', 0)).toMatchObject({ reason: 'no-address' })
+    expect(parseDbContainerAddress('===PMFOPS-DBC===\n\n', 0)).toMatchObject({ reason: 'no-address' })
   })
 
   it('refuses a name that is not a container name, before it reaches a shell', () => {

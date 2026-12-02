@@ -8,7 +8,7 @@ const base = (k: string): string => k.replace(PLURAL, '')
 
 describe('the string catalog', () => {
   it('is English and nothing else', () => {
-    // OpsMaxx is English only. A second pack would be dead weight no setting
+    // PMF Ops is English only. A second pack would be dead weight no setting
     // can reach, and a sign that someone is translating for nothing.
     expect(readdirSync('src/shared/locales').filter((f) => f.endsWith('.json'))).toEqual(['en.json'])
   })

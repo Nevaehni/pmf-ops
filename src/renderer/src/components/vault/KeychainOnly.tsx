@@ -31,7 +31,7 @@ export function KeychainOnly(): React.JSX.Element | null {
   const key = [...servers, ...databases].map((r) => r.id).join(',')
   useEffect(() => {
     const all = [...servers, ...databases].map((r) => r.id)
-    void window.opsmaxx?.secrets?.keychainOnly?.(all).then((r) => setIds(r ?? []))
+    void window.pmfOps?.secrets?.keychainOnly?.(all).then((r) => setIds(r ?? []))
     // Keyed on the ids, not the arrays: a status flip on any server would
     // otherwise ask main again on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -41,7 +41,7 @@ export function KeychainOnly(): React.JSX.Element | null {
   const move = async (): Promise<void> => {
     setBusy(true)
     try {
-      const r = await window.opsmaxx?.secrets?.moveToVault?.(ids)
+      const r = await window.pmfOps?.secrets?.moveToVault?.(ids)
       if (!r) return
       if (!r.ok) {
         toast(r.error ?? t('vault.keychainOnly.moveFailed'), 'error')

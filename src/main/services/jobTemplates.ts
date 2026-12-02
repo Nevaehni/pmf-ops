@@ -35,11 +35,11 @@ import { atomicWriteFileSync } from './atomicWrite'
 // red. An agent that could write a template would be choosing the text a
 // person later pastes into a live shell believing they wrote it.
 
-const TEMPLATES_FILE = 'opsmaxx-job-templates.json'
+const TEMPLATES_FILE = 'pmf-ops-job-templates.json'
 /** Where a file with a problem is moved. ONE fixed name, listed in
  *  ALL_DATA_FILES, so "delete everything" finds it; a timestamped name would be
  *  a copy of the user's commands that no wipe list knows about. */
-const ASIDE_FILE = 'opsmaxx-job-templates-aside.json'
+const ASIDE_FILE = 'pmf-ops-job-templates-aside.json'
 
 /** Versioned from the first write, as runbooks.ts's notes are. */
 interface TemplatesFile {

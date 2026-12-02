@@ -25,7 +25,7 @@ import { atomicWriteFileSync } from './atomicWrite'
  * renderer to ask.
  */
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-startup.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-startup.json')
 
 export interface StartupPrefs {
   /** Launch at login without putting a window on screen. */

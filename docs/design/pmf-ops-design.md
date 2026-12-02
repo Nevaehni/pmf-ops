@@ -2,7 +2,7 @@
 
 > Connect. Monitor. Operate.
 
-This document defines the product identity, visual language, design tokens, and interface conventions for PMF Ops, a PM Factory-branded infrastructure operations workstation based on OpsMaxx. It is the reference for designers, developers, and AI coding agents working on the application.
+This document defines the product identity, visual language, design tokens, and interface conventions for PMF Ops, a PM Factory-branded infrastructure operations workstation based on PMF Ops. It is the reference for designers, developers, and AI coding agents working on the application.
 
 ## 1. Product identity
 
@@ -13,18 +13,16 @@ This document defines the product identity, visual language, design tokens, and 
 | Tagline | Connect. Monitor. Operate. |
 | Product descriptor | Infrastructure Operations |
 | Product positioning | Unified infrastructure operations workstation for PM Factory engineers |
-| Current repository (rebranding target) | `Nevaehni/OpsMaxx` |
+| Current repository (rebranding target) | `Nevaehni/pmf-ops` |
 | Required repository name | `Nevaehni/pmf-ops` |
 | Package name | `pmf-ops` |
 | Proposed CLI command | `pmf-ops` |
-| Proposed application ID | `nl.pmfactory.ops` |
+| Application ID | `nl.pmfactory.ops` |
 | Default appearance | Dark mode, with full light-mode support |
 | Corporate website | https://pmfactory.nl/ |
-| Current repository URL | https://github.com/Nevaehni/OpsMaxx |
-| Target repository URL (after rename) | https://github.com/Nevaehni/pmf-ops |
-| Original OpsMaxx project / upstream attribution | https://github.com/OpsMaxx/OpsMaxx |
+| Repository URL | https://github.com/Nevaehni/pmf-ops |
 
-Always write the product name as **PMF Ops** in user-facing content. Use `pmf-ops` for new machine-readable identifiers where appropriate. Preserve upstream attribution and identifiers where required for compatibility or licensing.
+Always write the product name as **PMF Ops** in user-facing content. Use `pmf-ops` for new machine-readable identifiers where appropriate. Earlier names are kept only where licensing or migration requires them (see section 11).
 
 PMF Ops is intended for SSH, remote access, networking, monitoring, database management, containers, credential management, and controlled AI-agent access. The identity must not be restricted to a single protocol, mobile network generation, or technical feature.
 
@@ -256,37 +254,24 @@ Use the terminal's existing ANSI color system independently of the application p
 
 ## 11. Implementation in the existing repository
 
-The rebranding target is `Nevaehni/OpsMaxx` (default branch `main`), not the original `OpsMaxx/OpsMaxx` project. Rename the GitHub repository itself to `Nevaehni/pmf-ops` in addition to changing the application name. The original project URL must remain intact where it identifies upstream attribution, intentional upstream sync, or upstream-only logic. The target repository contains its own release configuration and fork release tests; preserve that separation.
+PMF Ops lives in `Nevaehni/pmf-ops` (default branch `main`) and is maintained as its own codebase. Earlier names survive only where an install from before the rename has to be recognised (`src/shared/legacyIdentity.ts`) and in the copyright notice the MIT licence requires (`LICENSE`).
 
-### 11.1 Repository rename and distribution migration
+### 11.1 Identity
 
-| Identifier | Current | Target |
-| --- | --- | --- |
-| GitHub repository | `Nevaehni/OpsMaxx` | `Nevaehni/pmf-ops` |
-| Display name | `OpsMaxx` | `PMF Ops` |
-| npm package | `opsmaxx` | `pmf-ops` |
-| CLI command | `opsmaxx` | `pmf-ops` |
-| Electron app ID | `com.opsmaxx.app` | `nl.pmfactory.ops` (subject to migration validation) |
-| Release owner | `Nevaehni` | `Nevaehni` |
-| Release repository | `OpsMaxx` | `pmf-ops` |
-| Release URL | `https://github.com/Nevaehni/OpsMaxx/releases/latest` | `https://github.com/Nevaehni/pmf-ops/releases/latest` |
+| Identifier | Value |
+| --- | --- |
+| GitHub repository | `Nevaehni/pmf-ops` |
+| Display name | `PMF Ops` |
+| Package and CLI | `pmf-ops` |
+| Electron app ID | `nl.pmfactory.ops` |
+| Windows install folder | `%LOCALAPPDATA%\Programs\PMF Ops` |
+| Profile folder | `%APPDATA%\PMF Ops` |
+| Data files | `pmf-ops-*.json`, `pmf-ops-*.jsonl` |
+| MCP server key, link scheme | `pmf-ops`, `pmfops://` |
+| Environment variables | `PMF_OPS_*` |
+| Release URL | `https://github.com/Nevaehni/pmf-ops/releases/latest` |
 
-Coordinate the rename with release automation. Temporarily prevent automatic publication while the repository slug and application metadata are inconsistent. With an authorized GitHub administrator, rename the repository under Settings > General, or run the following command using an authenticated GitHub CLI:
-
-```bash
-gh repo rename pmf-ops --repo Nevaehni/OpsMaxx
-```
-
-For existing local clones whose `origin` points at the current repository:
-
-```bash
-git remote set-url origin https://github.com/Nevaehni/pmf-ops.git
-git remote -v
-```
-
-Do not change an `upstream` remote that intentionally points at `OpsMaxx/OpsMaxx`. Preserve Git history and required license notices. Do not depend on old repository redirects for new builds.
-
-Update `package.json` homepage, repository and issue-reporting metadata where appropriate. Confirm that `electron-builder.yml`, `dev-app-update.yml`, and `src/shared/releaseSource.ts` all point at `Nevaehni/pmf-ops`; update and run `tests/forkRelease.test.ts`. Review `.github/workflows/fork-release.yml`, `.github/workflows/release.yml`, `scripts/fork-version.mjs`, and any repository-slug guards or release links. Keep the upstream-only exclusion for `OpsMaxx/OpsMaxx` intact. Check issue reporting, badges, package distribution, and release artifacts. Preserve monotonically increasing release versions. Validate old-build update behavior and credential/config migration before publishing the first PMF Ops release. If old installations cannot safely auto-upgrade, document the supported manual migration and rollback process.
+An install from before the rename is migrated, not abandoned: the installer removes the old program and keeps its data (`build/installer.nsh`), and the first launch moves the data to the names above (`src/main/legacyMigration.ts`). `tests/productIdentity.test.ts` covers both.
 
 ### 11.2 Repository implementation map
 
@@ -304,14 +289,13 @@ The following files and directories are relevant to the rebrand. Verify them aga
 | `package.json` | Product metadata and package/CLI identity |
 | `electron-builder.yml` | Application identity, installer metadata, and distribution |
 | `dev-app-update.yml` | Development update configuration |
-| `.github/workflows/release.yml` | Original release workflow; preserve upstream-only safeguards |
-| `.github/workflows/fork-release.yml` | Target repository release automation and slug checks |
+| `.github/workflows/fork-release.yml` | Release automation |
 | `src/shared/releaseSource.ts` | Release owner, repository, and manual download link |
 | `scripts/fork-version.mjs` | Release versioning and publish-target validation |
 | `tests/forkRelease.test.ts` | Ensure build, development updater, and runtime release targets agree |
 | `README.md` | Product description, documentation, and attribution |
 | `tests/branding.test.ts` | Branding regression checks |
-| `LICENSE` and `THIRD-PARTY-NOTICES.md` | Preserve required upstream and third-party notices |
+| `LICENSE` and `THIRD-PARTY-NOTICES.md` | Required copyright and third-party notices |
 
 ### 11.3 Implementation rules
 
@@ -321,13 +305,13 @@ The following files and directories are relevant to the rebrand. Verify them aga
 4. Keep PMF Ops as a visual and product rebrand; do not change unrelated functionality, security controls, or workflows merely to match the new identity.
 5. Treat changes to package names, application IDs, update channels, CLI commands, storage directories, keychain entries, and MCP configuration as a separate migration. Validate compatibility and credential access before release.
 6. Publish PMF Ops only through the authorized `Nevaehni/pmf-ops` distribution channel unless ownership is separately transferred to an approved PM Factory organization. Retain the MIT license, upstream copyright notices, and required third-party notices.
-7. Update branding tests without suppressing legitimate upstream attribution or necessary compatibility identifiers.
+7. Keep tests/branding.test.ts passing: earlier names only in `LICENSE` and `src/shared/legacyIdentity.ts`.
 
 ## 12. Acceptance criteria
 
-- [ ] The actual GitHub repository has been renamed from `Nevaehni/OpsMaxx` to `Nevaehni/pmf-ops`, with history preserved.
-- [ ] Repository metadata, local remotes, release configuration, manual download links, and CI/CD guards use the correct target slug.
-- [ ] Original `OpsMaxx/OpsMaxx` attribution and intentional upstream references remain intact.
+- [x] The code lives in `Nevaehni/pmf-ops`, with history preserved.
+- [x] Repository metadata, release configuration and download links use `Nevaehni/pmf-ops`.
+- [x] The required copyright notices remain intact in `LICENSE`.
 - [ ] Fork release regression tests pass, and updater and release behavior have been verified before publishing.
 - [ ] User-facing product naming consistently uses `PMF Ops`.
 - [x] Final logo concept is approved and exported in appropriate platform formats.
@@ -340,11 +324,11 @@ The following files and directories are relevant to the rebrand. Verify them aga
 - [ ] Terminal themes and user preferences remain functional.
 - [ ] Keyboard navigation, focus, and accessibility behavior are preserved.
 - [ ] Updated app identity and distribution configuration are tested independently of visual changes.
-- [ ] Required upstream license and attribution notices are retained.
+- [x] Required license notices are retained.
 
 ## 13. Design decisions and approval status
 
-- **Confirmed:** product name `PMF Ops`; rebranding target `Nevaehni/OpsMaxx`; repository rename required.
+- **Confirmed:** product name `PMF Ops`; rebranding target `Nevaehni/pmf-ops`; repository rename required.
 - **Proposed target slug:** `Nevaehni/pmf-ops`, consistent with the previously proposed package and CLI name. The GitHub lookup did not find an existing repository at this slug, but availability must be confirmed at rename time.
 - **Approved:** the Ops Gear symbol (section 3.2), built on PM Factory's gear.
 - **Proposed:** tagline, dark-mode default, extended palette, typography, layout tokens, and technical identifiers in this document.

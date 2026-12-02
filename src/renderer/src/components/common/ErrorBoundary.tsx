@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<Props, State> {
     // Built here rather than on the click, so the text is on screen BEFORE the
     // button is pressed. The crash block is the one part of it that carries
     // words nobody here wrote, and this is the only screen that copies it.
-    const api = window.opsmaxx?.diagnostics
+    const api = window.pmfOps?.diagnostics
     if (!bridgeHas(api as Record<string, unknown> | undefined, 'text')) return
     void api
       ?.text({ message: error.message, stack: error.stack ?? null, componentStack })
@@ -83,7 +83,7 @@ export class ErrorBoundary extends Component<Props, State> {
   private copyDiagnostics = (): void => {
     const { diagnostics } = this.state
     if (diagnostics === null) return
-    window.opsmaxx?.clipboard.write(diagnostics)
+    window.pmfOps?.clipboard.write(diagnostics)
   }
 
   render(): ReactNode {
@@ -113,11 +113,11 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
             <button
               className="btn"
-              onClick={() => window.opsmaxx?.clipboard.write(this.report())}
+              onClick={() => window.pmfOps?.clipboard.write(this.report())}
             >
               <Copy size={14} /> {t('ui.errorBoundary.copyDetails')}
             </button>
-            {bridgeHas(window.opsmaxx?.diagnostics as Record<string, unknown> | undefined, 'text') && (
+            {bridgeHas(window.pmfOps?.diagnostics as Record<string, unknown> | undefined, 'text') && (
               <button
                 className="btn"
                 disabled={diagnostics === null}

@@ -21,7 +21,7 @@
  * The alternative — put the real token in the variable and strip it on the way
  * out — needs the filter to be correct every time, forever, on a structure the
  * library owns and reshapes between versions. One missed path and a bearer
- * token is sitting in `opsmaxx-data.json` and in every backup taken since.
+ * token is sitting in `pmf-ops-data.json` and in every backup taken since.
  *
  * A reference cannot leak that way, because the secret is never in the
  * document to begin with. It is the same trade `Server` and the CI/CD

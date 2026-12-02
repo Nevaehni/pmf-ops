@@ -17,7 +17,7 @@ import { ComposeReader } from '../src/main/services/compose'
 // THE ROADMAP'S PREMISE WAS WRONG, and finding that out was most of the work.
 // It said the app does not remember the previous tag and so "a small per-project
 // last applied image record is new". It does not need one: the write path has
-// always run `cp -p <file> <file>.opsmaxx-bak` BEFORE writing, so the
+// always run `cp -p <file> <file>.pmf-ops-bak` BEFORE writing, so the
 // previous version of the file is already on the host — a better record than
 // anything this app could keep, because it survives the app being closed or run
 // from somebody else's laptop and cannot drift from the file it describes.
@@ -97,7 +97,7 @@ describe('what it refuses, and why each is its own answer', () => {
     expect(r.reason).toContain('only written when PMF Ops itself edits the file')
   })
 
-  // An empty `.opsmaxx-bak` is a file that IS there with nothing in it —
+  // An empty `.pmf-ops-bak` is a file that IS there with nothing in it —
   // what an interrupted `cp` leaves behind. Calling that "there is no backup
   // beside this compose file" is false in the direction that stops somebody
   // going to look at the file that is sitting right there.

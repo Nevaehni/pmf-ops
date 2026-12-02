@@ -10,7 +10,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js'
 
 // Pure protocol relay: an MCP client (Claude Code, Codex, ...) talks stdio to
-// this process; every message is forwarded, unmodified, to OpsMaxx's own
+// this process; every message is forwarded, unmodified, to PMF Ops's own
 // MCP server over the already-existing authenticated HTTP endpoint, and every
 // reply is forwarded back. No tool/session/policy logic lives here — that all
 // stays exactly where it already is, in mcpServer.ts and the services it
@@ -25,7 +25,7 @@ import {
 // wrong on the HTTP side and it is the reason people had to restart their MCP
 // client after quitting the app: stdio has no reconnect — the transport IS this
 // process's stdin and stdout — so once the bridge exits, the client's server is
-// gone until the client itself respawns it. Quitting OpsMaxx for thirty seconds
+// gone until the client itself respawns it. Quitting PMF Ops for thirty seconds
 // cost you a Claude restart.
 //
 // The HTTP endpoint is stateless (`sessionIdGenerator: undefined`, see
@@ -59,7 +59,7 @@ import {
 //
 // ECONNREFUSED is the one failure that proves the POST never left: nothing was
 // listening, so nothing can have run. Retrying that cannot run anything twice.
-// It is also exactly what happens when the MCP client starts before OpsMaxx
+// It is also exactly what happens when the MCP client starts before PMF Ops
 // does -- and there the first message is `initialize`. Answering it with an
 // error made Claude Desktop mark the server failed for good, so the reconnect
 // above only ever helped clients that had started while the app was already up.
@@ -94,7 +94,7 @@ function tokenRejected(err: unknown): string | null {
 //
 // Every reply comes back on an SSE stream that the SDK reads in the background,
 // after send() has already resolved. When that stream ends or breaks before the
-// reply -- OpsMaxx quit or restarted mid-call -- the SDK logs it and nothing
+// reply -- PMF Ops quit or restarted mid-call -- the SDK logs it and nothing
 // else: it only resumes streams that carried event ids, and this server sends
 // none. The request was simply never answered, and the client waited on it
 // until its own timeout, which for a tool call can be a long time. The bridge
@@ -233,7 +233,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
           if (refusedConnection(err) && Date.now() < deadline) {
             await new Promise((r) => setTimeout(r, REFUSED_RETRY_MS))
             // A call the client gave up on while it waited never reached
-            // OpsMaxx, so it is simply not sent. Nothing is owed: a cancelled
+            // PMF Ops, so it is simply not sent. Nothing is owed: a cancelled
             // request gets no reply.
             if (closing || state.cancelled) return
             continue

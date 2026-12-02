@@ -50,7 +50,7 @@ import { UNKNOWN_WORKSPACE } from './policyEngine'
  * The file is device-local (`NOT_SYNCED.syncTrust`): marks that synced would
  * let the device being guarded against clear its own.
  *
- * Values are stored as hashes, not hosts and URLs. `opsmaxx-data.json` is
+ * Values are stored as hashes, not hosts and URLs. `pmf-ops-data.json` is
  * sealed with the OS keystore because an estate is the reconnaissance half of
  * an attack, and a plaintext second copy beside it would undo that. A hash is
  * enough to say WHICH part changed; the record says what it changed to. The
@@ -63,7 +63,7 @@ import { UNKNOWN_WORKSPACE } from './policyEngine'
  * prove.
  */
 
-const FILE = (): string => join(app.getPath('userData'), 'opsmaxx-sync-trust.json')
+const FILE = (): string => join(app.getPath('userData'), 'pmf-ops-sync-trust.json')
 
 interface Mark {
   /** field → hash of the value as it ARRIVED. Held while the value still matches. */

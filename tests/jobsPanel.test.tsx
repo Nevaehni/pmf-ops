@@ -544,18 +544,18 @@ describe('a templates file main will not rewrite', () => {
       list: vi.fn(async () => ({
         templates: [],
         problem: 'The saved templates file could not be read.',
-        path: '/data/opsmaxx-job-templates.json'
+        path: '/data/pmf-ops-job-templates.json'
       })),
       save: vi.fn(),
       remove: vi.fn(),
-      setAside: vi.fn(async () => ({ ok: true, path: '/data/opsmaxx-job-templates-aside.json' }))
+      setAside: vi.fn(async () => ({ ok: true, path: '/data/pmf-ops-job-templates-aside.json' }))
     }
     stubBridge({ ...jobsStub(), jobTemplates: templates })
     render(<JobsPanel servers={[server(1)]} />)
     await userEvent.click(screen.getByRole('button', { name: /New job/ }))
-    await screen.findByText('/data/opsmaxx-job-templates.json')
+    await screen.findByText('/data/pmf-ops-job-templates.json')
     await userEvent.click(screen.getByRole('button', { name: 'Set aside and start fresh' }))
-    await screen.findByText(/Moved to \/data\/opsmaxx-job-templates-aside.json/)
+    await screen.findByText(/Moved to \/data\/pmf-ops-job-templates-aside.json/)
     expect(templates.setAside).toHaveBeenCalledTimes(1)
   })
 })

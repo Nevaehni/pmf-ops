@@ -274,7 +274,7 @@ export function RdpView({
    * Let go of held keys when this tab stops being the visible one.
    *
    * The component releases held input on exactly three events: window blur,
-   * visibilitychange, and mouseleave on the canvas. Switching OpsMaxx tabs is
+   * visibilitychange, and mouseleave on the canvas. Switching PMF Ops tabs is
    * none of them — WorkspacePanel sets `display: none`, which blurs the host
    * without any window-level event at all, while the OS window keeps focus.
    *
@@ -429,14 +429,14 @@ export function RdpView({
         // booted with, so a newly added namespace is undefined for the rest of
         // that session. Reaching through it throws "cannot read properties of
         // undefined", which describes the symptom and not the fix.
-        if (!bridgeHas(window.opsmaxx?.rdp as Record<string, unknown> | undefined, 'ticket')) {
+        if (!bridgeHas(window.pmfOps?.rdp as Record<string, unknown> | undefined, 'ticket')) {
           setError(tr('rdp.view.bridgeMissing'))
           setPhase('failed')
           return
         }
         // Main resolves the host, the account and the credential from the saved
         // record; this passes a server id and gets back what to connect with.
-        const result = await window.opsmaxx.rdp.ticket(server.id)
+        const result = await window.pmfOps.rdp.ticket(server.id)
         if (disposed) return
         if (!result?.ok || !result.ticket) {
           setError(result?.error ?? tr('rdp.view.bridgeUnavailable'))
@@ -505,7 +505,7 @@ export function RdpView({
         // connection -- it was never shown, and instead surfaced later glued to
         // the next unrelated failure on that server. The justification for the
         // fallback is that the downgrade is visible; this is what makes it so.
-        void window.opsmaxx?.rdp
+        void window.pmfOps?.rdp
           .advisory(server.id)
           .then((note) => {
             if (!disposed) setNotice(note ?? null)
@@ -698,8 +698,8 @@ export function RdpView({
         // The relay's reason follows, for the failures the client can only
         // describe as a 502. The advisory is last: it is not why this failed.
         const [reason, advisory] = await Promise.all([
-          window.opsmaxx?.rdp.lastError(server.id).catch(() => null) ?? null,
-          window.opsmaxx?.rdp.advisory(server.id).catch(() => null) ?? null
+          window.pmfOps?.rdp.lastError(server.id).catch(() => null) ?? null,
+          window.pmfOps?.rdp.advisory(server.id).catch(() => null) ?? null
         ])
         if (disposed) return
         setError([describeError(err), reason, advisory].filter(Boolean).join(' '))

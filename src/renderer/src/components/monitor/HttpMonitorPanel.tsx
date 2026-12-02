@@ -84,7 +84,7 @@ export function HttpMonitorPanel(): React.JSX.Element {
   const runCheck = async (check: HttpCheck): Promise<void> => {
     setRunning((s) => new Set(s).add(check.id))
     try {
-      const r = await window.opsmaxx?.http?.check({
+      const r = await window.pmfOps?.http?.check({
         url: check.url,
         method: check.method,
         headers: {},
@@ -117,16 +117,16 @@ export function HttpMonitorPanel(): React.JSX.Element {
    * filtering below is a matter of what to DISPLAY.
    */
   useEffect(() => {
-    void window.opsmaxx?.serviceChecks?.set(checks)
+    void window.pmfOps?.serviceChecks?.set(checks)
   }, [checks])
 
   useEffect(() => {
     // Whatever ran before this panel existed, so it opens with a chart rather
     // than an empty row waiting out an interval.
-    void window.opsmaxx?.serviceChecks?.history().then((h) => {
+    void window.pmfOps?.serviceChecks?.history().then((h) => {
       if (h) setHistory((current) => ({ ...h, ...current }))
     })
-    return window.opsmaxx?.serviceChecks?.onResult(({ checkId, result }) => {
+    return window.pmfOps?.serviceChecks?.onResult(({ checkId, result }) => {
       setHistory((h) => ({ ...h, [checkId]: appendResult(h[checkId] ?? [], result) }))
     })
   }, [])

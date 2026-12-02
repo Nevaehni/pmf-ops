@@ -19,7 +19,7 @@ import { raiseDemoApproval, seedDemoProfile } from './seed'
  *
  * Reached only from index.ts, behind `import.meta.env.DEV` (so a production
  * build does not contain this file) and behind portable.ts's `isDemo` (so a
- * dev run without OPSMAXX_DEMO_PROFILE never gets here, and userData has
+ * dev run without PMF_OPS_DEMO_PROFILE never gets here, and userData has
  * already been moved off the real profile when it does).
  *
  * MUST be called before index.ts registers its IPC handlers: the fakes below
@@ -95,7 +95,7 @@ export function installDemo(): void {
 
   // Registered now, not after seeding: the window can open while the vault is
   // still being written, and a listener added after it would never fire.
-  const outdir = process.env.OPSMAXX_DEMO_CAPTURE
+  const outdir = process.env.PMF_OPS_DEMO_CAPTURE
   if (outdir) prepareForCapture(outdir)
 
   void app.whenReady().then(async () => {
@@ -131,7 +131,7 @@ function prepareForCapture(outdir: string): void {
         reloaded = true
         void wc
           .executeJavaScript(
-            `localStorage.setItem('opsmaxx.onboarding.seen','1'); localStorage.setItem('opsmaxx.onboarding.setup','1'); localStorage.setItem('opsmaxx.vault.bioOfferDismissed','1')`
+            `localStorage.setItem('pmf-ops.onboarding.seen','1'); localStorage.setItem('pmf-ops.onboarding.setup','1'); localStorage.setItem('pmf-ops.vault.bioOfferDismissed','1')`
           )
           .then(() => wc.reload())
         return

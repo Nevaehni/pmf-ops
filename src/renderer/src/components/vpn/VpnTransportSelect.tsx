@@ -64,8 +64,8 @@ export function VpnTransportSelect({
   // can be opened without ever going there. Without this reconcile the chip
   // would confidently say "Stopped" about a tunnel that is up.
   useEffect(() => {
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'list')) return
-    void window.opsmaxx?.vpn.list().then((list) => {
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'list')) return
+    void window.pmfOps?.vpn.list().then((list) => {
       list?.forEach((st) => setVpnStatus(st.id, st))
     })
   }, [setVpnStatus])

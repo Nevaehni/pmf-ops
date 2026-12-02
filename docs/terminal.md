@@ -56,10 +56,11 @@ are available. The server must allow forwarding. Your private keys stay local, b
 privileged user on the server can use the forwarded agent while the SSH connection is open.
 The setting is off by default and saved in this device's settings.
 
-Keys come from this computer's SSH agent unless you choose **the PMF Ops vault** in
-**Settings → SSH → Forwarded keys come from** (hover the checkbox to see the current
-source). Vault keys need the vault unlocked, and every signature they make is asked about.
-Under the checkbox, pick **All keys** or **Only these**: a key you leave out is not listed
+Under the checkbox, choose where the keys come from: **This computer** (its SSH agent) or
+**Vault** (the PMF Ops vault). Each connection keeps its own choice, so switching is one
+click in its editor; **Settings → SSH → Default key source** only sets it for new
+connections. Vault keys need the vault unlocked, and every signature they make is asked about.
+Then pick **All keys** or **Only these**: a key you leave out is not listed
 to the server and cannot be used to sign. Commands an AI agent runs on that server
 forward the same keys, so `git push` over SSH works from an agent without a key on the
 server.
@@ -86,9 +87,9 @@ progress bar, and **Clear queue** drops it. **Cancel** stops the running transfe
   it points to, not the link.
 - Some files can only be **overwritten in place**: the folder does not let a
   temporary file be created beside them, or the new copy could not be given
-  the old one's owner. OpsMaxx asks first, because an overwrite in place that
+  the old one's owner. PMF Ops asks first, because an overwrite in place that
   fails or is cancelled can leave the file incomplete, and says so if it does. Cancelling removes the temporary
-  copy; if it cannot (the connection has gone), OpsMaxx names the file left
+  copy; if it cannot (the connection has gone), PMF Ops names the file left
   behind. Copies in this machine's Files view work the same way.
 - **Cancel** returns at once even on a connection that has stopped answering,
   and does not interrupt anything else using the same server, such as a save
@@ -283,7 +284,7 @@ terminal, same search, same copy-on-select, same scrollback. It is there so the
 not need a second application, and it runs as you, in your environment, exactly
 as your usual terminal would.
 
-OpsMaxx finds the shells rather than asking you to configure one:
+PMF Ops finds the shells rather than asking you to configure one:
 
 | Platform | What appears in the list |
 |---|---|
@@ -305,7 +306,7 @@ application is launched by launchd, whose `PATH` is the minimal
 assembled by `path_helper`, which runs from `/etc/zprofile` and `/etc/profile`,
 and those are read by a **login** shell only. Without `-l` you would get a
 terminal where `brew`, `node` and `git` are simply not found, and it would look
-like OpsMaxx had broken your machine. Terminal.app and iTerm2 start login
+like PMF Ops had broken your machine. Terminal.app and iTerm2 start login
 shells for the same reason. On Linux `bash` gets `-i` instead: a login bash reads
 `~/.bash_profile` and deliberately skips `~/.bashrc`, which is where Linux users
 keep their aliases and prompt, and the desktop session has already sourced
@@ -313,16 +314,16 @@ keep their aliases and prompt, and the desktop session has already sourced
 
 **macOS re-asks for folder access after every update, and that is expected.** The
 first time a command touches `~/Documents`, `~/Desktop`, `~/Downloads` or a
-removable volume, macOS shows its Files-and-Folders prompt naming OpsMaxx and
+removable volume, macOS shows its Files-and-Folders prompt naming PMF Ops and
 saying it is for locally run commands. macOS records that grant against the app's
-`cdhash`, and because OpsMaxx is [ad-hoc signed](install.md#first-run-why-windows-shows-a-warning)
+`cdhash`, and because PMF Ops is [ad-hoc signed](install.md#first-run-why-windows-shows-a-warning)
 rather than signed with a developer certificate, the `cdhash` changes with every
 build. So **every release starts from no grants and prompts again**. It is not a
 bug, and re-approving is the only way round it until the app is signed with a
 stable identity. A denial is an ordinary permission error, not a crash.
 
 **No AI agent can reach any of this.** The local terminal is deliberately absent
-from the MCP bridge and the `opsmaxx` CLI — not gated behind a capability or
+from the MCP bridge and the `pmf-ops` CLI — not gated behind a capability or
 an approval, absent — and a test fails the build if that changes. See the *Local
 terminal* section of [SECURITY.md](../SECURITY.md) for why, and what a local shell
 can read.
@@ -337,7 +338,9 @@ the mouse.
 ![Command palette](images/command-palette.png)
 
 Start typing to filter across **every** category at once, then <kbd>Enter</kbd>
-to run the highlighted entry.
+to run the highlighted entry. Results are grouped by kind, best match first, with
+at most eight per group. Words can come in any order: `agent vault` finds the
+setting for where forwarded keys come from.
 
 | Group | What it does |
 |---|---|
@@ -346,6 +349,9 @@ to run the highlighted entry.
 | **Workspaces** | Switch to any visible workspace by name |
 | **Servers** | Open a terminal on any server in the current workspace — matches on name *and* on `user@host` |
 | **Tunnels** | Jump to a tunnel, shown with its `listen → target` |
+| **Databases** | Open a saved database connection, matched on name, host and database (only once you type) |
+| **VPNs** | Open Tunnels & VPN for a VPN profile (only once you type) |
+| **Settings options** | A single setting, found by its name or what it does, opened with its row highlighted (only once you type) |
 
 | Key | Action |
 |---|---|
@@ -388,7 +394,7 @@ and it shows whatever you have rebound them to.
 
 | Shortcut | Action | Context |
 |---|---|---|
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Command palette — search servers, workspaces, tunnels and actions | Outside terminals |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Command palette: search servers, databases, settings, tunnels and actions | Outside terminals |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Command palette | Everywhere |
 | <kbd>Ctrl</kbd>+<kbd>B</kbd> | Show / hide the sidebar | Outside terminals |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> | Show / hide the sidebar | Everywhere |
@@ -470,7 +476,7 @@ Settings → Keyboard Shortcuts.
 - **Conflicts** — two commands sharing a combo are flagged, but only when their
   contexts actually overlap. A terminal binding and an outside-terminal binding
   can safely share keys, because they never see the same key press.
-- **Export / Import** — writes a small `opsmaxx-shortcuts.json` holding only
+- **Export / Import** — writes a small `pmf-ops-shortcuts.json` holding only
   the shortcuts you changed, so it stays valid across upgrades. Importing
   replaces your current overrides.
 
@@ -481,7 +487,7 @@ they survive a restart.
 
 | Key | Why |
 |---|---|
-| <kbd>Ctrl</kbd>+<kbd>R</kbd> | Reserved for the shell's reverse history search. OpsMaxx never reloads on it — a reload would destroy every open session. |
+| <kbd>Ctrl</kbd>+<kbd>R</kbd> | Reserved for the shell's reverse history search. PMF Ops never reloads on it — a reload would destroy every open session. |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Ctrl</kbd>+<kbd>E</kbd>, <kbd>Ctrl</kbd>+<kbd>O</kbd> | Passed to the remote shell so `vim`, `nano` and bash line editing behave normally. |
 | <kbd>F5</kbd> | Blocked — it would reload the window and close every terminal. |
 

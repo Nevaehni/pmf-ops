@@ -1,6 +1,6 @@
 # Features
 
-Everything OpsMaxx does, what it replaces, and the shapes of work it was built for.
+Everything PMF Ops does, what it replaces, and the shapes of work it was built for.
 
 [← Back to the README](../README.md)
 
@@ -17,7 +17,7 @@ Everything OpsMaxx does, what it replaces, and the shapes of work it was built f
 | **Cloud servers** | Google Cloud, AWS and Azure machines as ordinary servers — through the `gcloud`, `aws` or `az` you already have, signed in as you already are. No cloud credential is stored, and the result is a real SSH session, so files, monitoring and the rest work against it |
 | **Two-factor auth** | Answers keyboard-interactive challenges; connections are shared so you enter a code once, not per session |
 | **SFTP browser** | Browse, edit, upload, download, rename and delete files over the same connection, with a cancellable transfer queue |
-| **Folder shares** | Like `docker -v` for an SSH session: a folder from your computer, mounted on the server read-only or read-write while you are connected (needs sshfs and FUSE on the server, so most containers can't). Read-only is enforced by OpsMaxx. See [the guide](08-user/guides/mount-a-folder-from-this-computer.md) |
+| **Folder shares** | Like `docker -v` for an SSH session: a folder from your computer, mounted on the server read-only or read-write while you are connected (needs sshfs and FUSE on the server, so most containers can't). Read-only is enforced by PMF Ops. See [the guide](08-user/guides/mount-a-folder-from-this-computer.md) |
 | **Remote desktop** | RDP to a Windows host in a tab, through a bastion when the host is only reachable from one — with the server certificate pinned on first use |
 | **Server monitoring** | Live CPU, memory, disk and network docked under the terminal, with alerts on CPU, memory and failed systemd units |
 | **Background checking** | Sample every server on a schedule, so a server that runs hot or a unit that dies at 3am is noticed while you are looking at something else |
@@ -25,7 +25,7 @@ Everything OpsMaxx does, what it replaces, and the shapes of work it was built f
 | **SSH tunnels** | Local forwards, remote forwards and a SOCKS5 proxy |
 | **WireGuard** | Userspace WireGuard with **no administrator rights** — the tunnel appears as a local SOCKS5 proxy and forwards, and your routing table is never touched |
 | **OpenVPN** | Bundled on macOS and Linux, driven over its management interface, with one-time codes and split tunnelling |
-| **frp** | Publish a local port through an frp server, with a per-proxy confirmation naming exactly what becomes reachable. Uses an frpc you install (0.62.0 or newer) — OpsMaxx does not ship it, because antivirus flags it |
+| **frp** | Publish a local port through an frp server, with a per-proxy confirmation naming exactly what becomes reachable. Uses an frpc you install (0.62.0 or newer) — PMF Ops does not ship it, because antivirus flags it |
 | **Traffic inspector** | Read the HTTP and HTTPS a machine is actually making — a Burp- or Fiddler-style proxy with one-click certificate install, terminals and SSH sessions routed automatically, and a host that pins its certificate named rather than silently missing |
 | **SSH & databases over VPN** | Point a server or a database at a VPN profile and it is brought up, waited for, and torn down with the session |
 | **HTTP client** | REST, WebSocket and GraphQL requests sent from this machine, through a server's SSH connection or over a VPN — a service bound to a server's loopback is one request away. Collections, environments with a production confirm, cURL and OpenAPI import, and Copy as cURL with credentials masked. [How to use it](08-user/guides/http-client.md) |
@@ -88,14 +88,14 @@ on**, and an upgrade never switches a module on for an install that did not alre
   by hand are available to an agent, scoped by workspace and access group exactly like a second,
   more limited pair of hands.
 
-## OpsMaxx vs MobaXterm, PuTTY, Termius and SecureCRT
+## PMF Ops vs MobaXterm, PuTTY, Termius and SecureCRT
 
 
 If you are looking for a **free MobaXterm alternative**, a **modern PuTTY replacement**, or an
 **open-source Termius alternative** that does not put your saved servers behind a subscription,
 this is the short version:
 
-| | **OpsMaxx** | MobaXterm | PuTTY | Termius | SecureCRT |
+| | **PMF Ops** | MobaXterm | PuTTY | Termius | SecureCRT |
 |---|---|---|---|---|---|
 | Price | **Free, MIT** | Free tier; Pro $69/user | Free | Free tier; Pro $10/month | $119 with 1 year of updates |
 | Open source | **Yes** | No | Yes | No | No |

@@ -115,7 +115,7 @@ vi.mock('node:child_process', () => {
   return { execFile, default: { execFile } }
 })
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-trust-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-trust-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData },
   dialog: { showMessageBox: async () => ({ response: 0 }) }
@@ -173,9 +173,9 @@ ZHr66U+xoUl9FzWn1/AT75aUC6A9lgIADw==
 
 const ctx = (pem = CERT_PEM): TrustContext => ({
   platform: 'win32',
-  certPath: 'C:\\Users\\x\\AppData\\Roaming\\OpsMaxx\\inspect\\opsmaxx-inspector-ca.crt',
+  certPath: 'C:\\Users\\x\\AppData\\Roaming\\PMF Ops\\inspect\\pmf-ops-inspector-ca.crt',
   certPem: pem,
-  commonName: 'OpsMaxx Traffic Inspector CA'
+  commonName: 'PMF Ops Traffic Inspector CA'
 })
 
 /** `certutil` is always invoked as `-user <verb> Root …`, so the verb is

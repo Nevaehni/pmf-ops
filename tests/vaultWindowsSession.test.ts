@@ -24,7 +24,7 @@ it.skipIf(process.platform !== 'win32')('remembers across app exits and expires 
   expect((await vaultCreate(password)).ok).toBe(true)
   expect(setVaultWindowsSession(true).ok).toBe(true)
   const profile = app.getPath('userData')
-  const preference = JSON.parse(readFileSync(join(profile, 'opsmaxx-vault-windows-session.json'), 'utf8'))
+  const preference = JSON.parse(readFileSync(join(profile, 'pmf-ops-vault-windows-session.json'), 'utf8'))
   expect(preference).toEqual({ enabled: true, token: expect.any(String) })
 
   vaultDispose()
@@ -39,7 +39,7 @@ it.skipIf(process.platform !== 'win32')('remembers across app exits and expires 
   // preference stays as it would on the next sign-in.
   const id = createHash('sha256').update(resolve(profile).toLowerCase()).digest('hex')
   const reg = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe')
-  execFileSync(reg, ['delete', `HKCU\\Volatile Environment\\OpsMaxxVaultSession-${id}`, '/f'], { windowsHide: true })
+  execFileSync(reg, ['delete', `HKCU\\Volatile Environment\\PmfOpsVaultSession-${id}`, '/f'], { windowsHide: true })
   vaultDispose()
   restoreVaultWindowsSession()
   expect(vaultStatus().stage).toBe('locked')

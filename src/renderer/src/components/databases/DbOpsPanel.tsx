@@ -572,7 +572,7 @@ export function DbOpsPanel({ cfg, kind, onVerdict }: Props): React.JSX.Element {
     setLoading(true)
     setError(null)
     try {
-      const r = await window.opsmaxx?.db?.ops?.(cfg)
+      const r = await window.pmfOps?.db?.ops?.(cfg)
       if (mine !== generation.current) return
       if (!r) setError(t('databases.ops.noBridge'))
       else if (!r.ok) setError(r.error ?? t('databases.ops.readFailed'))
@@ -619,7 +619,7 @@ export function DbOpsPanel({ cfg, kind, onVerdict }: Props): React.JSX.Element {
     const mine = generation.current
     void (async () => {
       const call = (
-        window.opsmaxx as { capacity?: { dbGrowth?: CapacityBridge['dbGrowth'] } } | undefined
+        window.pmfOps as { capacity?: { dbGrowth?: CapacityBridge['dbGrowth'] } } | undefined
       )?.capacity?.dbGrowth
       if (typeof call !== 'function') return
       const r = await call(cfg.id, 90).catch(() => null)

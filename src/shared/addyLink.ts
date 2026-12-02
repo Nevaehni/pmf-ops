@@ -1,10 +1,10 @@
 /**
- * `opsmaxx://` links, which is how a relay address and an invite reach a second
+ * `pmfops://` links, which is how a relay address and an invite reach a second
  * machine without anybody retyping either.
  *
  * THE PROBLEM THIS SOLVES IS NOT TYPING, IT IS KNOWING. A new machine cannot
  * join a relay it cannot name, and nothing on that machine knows the name —
- * the person is expected to remember `https://addy.opsmaxx.dev` and type it
+ * the person is expected to remember `https://relay.example.com` and type it
  * correctly into a field before anything else can happen. A link carries the
  * address and the invite together, so the machine that has neither gets both
  * from one click or one paste.
@@ -21,12 +21,14 @@
  *     a dev relay is self-signed on localhost and a plain-text relay anywhere
  *     else is somebody reading your invite off the wire.
  *   - No credentials in the URL's userinfo, no ports on non-loopback hosts
- *     that would let `https://addy.opsmaxx.dev@evil.example` read as the
+ *     that would let `https://relay.example.com@evil.example` read as the
  *     expected host to a person skimming it.
  *   - Everything is length-bounded, because this string comes from a stranger.
  */
 
 /** What a link asks the app to do. Two, and both need a human press after. */
+import { LEGACY_SLUG } from './legacyIdentity'
+
 export type AddyLinkAction = 'sync' | 'pair'
 
 export interface AddyLink {
@@ -41,7 +43,7 @@ export interface AddyLink {
 }
 
 /** The scheme. One word, lowercase, registered with the OS at install. */
-export const ADDY_LINK_SCHEME = 'opsmaxx'
+export const ADDY_LINK_SCHEME = 'pmfops'
 
 // Bounds, not guesses: an invite is 32 random bytes base64url (43 chars) and a
 // pairing code is short. The ceilings are generous enough for a format change
@@ -71,12 +73,13 @@ export function parseAddyLink(raw: string): { link: AddyLink } | { reason: strin
   } catch {
     return { reason: 'That is not a link this app understands.' }
   }
-  if (url.protocol !== `${ADDY_LINK_SCHEME}:`) {
+  // A link made before the rename carries the old scheme. Pasted, it still works.
+  if (url.protocol !== `${ADDY_LINK_SCHEME}:` && url.protocol !== `${LEGACY_SLUG}:`) {
     return { reason: `A sync link starts with ${ADDY_LINK_SCHEME}://` }
   }
 
-  // `opsmaxx://sync?...` puts "sync" in the host on every platform's parser;
-  // `opsmaxx:///sync?...` would put it in the path. Accept both rather than
+  // `pmfops://sync?...` puts "sync" in the host on every platform's parser;
+  // `pmfops:///sync?...` would put it in the path. Accept both rather than
   // depend on which one the sender's client produced.
   const action = (url.hostname || url.pathname.replace(/^\/+/, '')).toLowerCase()
   if (action !== 'sync' && action !== 'pair') {
@@ -93,7 +96,7 @@ export function parseAddyLink(raw: string): { link: AddyLink } | { reason: strin
     return { reason: 'The relay in that link is not an address.' }
   }
   if (relay.username !== '' || relay.password !== '') {
-    // `https://addy.opsmaxx.dev@evil.example` reads as the first host to a
+    // `https://relay.example.com@evil.example` reads as the first host to a
     // person and resolves to the second.
     return { reason: 'That link hides a different address behind a familiar one.' }
   }

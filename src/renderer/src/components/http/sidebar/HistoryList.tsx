@@ -68,7 +68,7 @@ export function HistoryList({ query }: { query: string }): React.JSX.Element {
 
   useEffect(() => {
     let live = true
-    void window.opsmaxx.httpHistory
+    void window.pmfOps.httpHistory
       .sealed?.()
       .then((on) => live && setSealed(on))
       .catch(() => {})
@@ -83,7 +83,7 @@ export function HistoryList({ query }: { query: string }): React.JSX.Element {
       if (before === undefined) setState('loading')
       try {
         // Main keeps a page to this workspace's entries (historyInWorkspace), before paging.
-        const page = await window.opsmaxx.httpHistory.list({
+        const page = await window.pmfOps.httpHistory.list({
           limit: HISTORY_PAGE,
           before,
           query: query.trim() || undefined,
@@ -111,7 +111,7 @@ export function HistoryList({ query }: { query: string }): React.JSX.Element {
     openAsNew: openHistoryAsNew,
     saveToCollection: (e) => setSaving(e),
     remove: (e) => {
-      void window.opsmaxx.httpHistory
+      void window.pmfOps.httpHistory
         .remove(e.id)
         .then(() => setEntries((prev) => prev.filter((x) => x.id !== e.id)))
         .catch(() => toast(t('http.history.deleteFailed'), 'error'))
@@ -245,7 +245,7 @@ export function HistoryList({ query }: { query: string }): React.JSX.Element {
             destructive: true,
             onClick: () => {
               setClearing(false)
-              void window.opsmaxx.httpHistory
+              void window.pmfOps.httpHistory
                 .clear()
                 .then(() => setEntries([]))
                 .catch(() => toast(t('http.history.clearFailed'), 'error'))

@@ -1,6 +1,6 @@
 # Vendored from the addy server
 
-A copy of `internal/pair/` in [OpsMaxx/addy](https://github.com/OpsMaxx/addy),
+A copy of `internal/pair/` in [PMF Ops/addy](https://github.com/Nevaehni/addy),
 which is the source of truth, for the same reason as `../protocol/`: Go forbids
 importing another module's `internal/` package, and a public MIT repository
 whose build needs a second repository to resolve breaks for every contributor

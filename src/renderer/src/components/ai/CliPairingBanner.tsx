@@ -5,7 +5,7 @@ import { bridgeOn } from '../../lib/bridge'
 import { StartsInMode } from './ModePicker'
 import { useT } from '../../lib/i18n'
 
-// Mounted once at the app root, like ApprovalWatcher: the `opsmaxx
+// Mounted once at the app root, like ApprovalWatcher: the `pmf-ops
 // claude|codex|run` CLI launcher can pair from any tab the user happens to
 // be on. The code shown here is never sent back over the wire to whichever
 // local process asked for it — only display it and let the user type it into
@@ -16,7 +16,7 @@ export function CliPairingBanner(): React.JSX.Element | null {
   const t = useT()
 
   useEffect(() => {
-    const off = bridgeOn('aiMcp.onPairingEvent', window.opsmaxx?.aiMcp?.onPairingEvent, (e) => {
+    const off = bridgeOn('aiMcp.onPairingEvent', window.pmfOps?.aiMcp?.onPairingEvent, (e) => {
       if (e.type === 'created') setRequest(e.request)
       else setRequest((r) => (r && r.id === e.request.id ? null : r))
     })
@@ -35,7 +35,7 @@ export function CliPairingBanner(): React.JSX.Element | null {
   if (!request) return null
 
   const cancel = async (): Promise<void> => {
-    await window.opsmaxx?.aiMcp.cancelPairing(request.id)
+    await window.pmfOps?.aiMcp.cancelPairing(request.id)
     setRequest(null)
   }
 

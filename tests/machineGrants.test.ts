@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 const files: Record<string, string> = {}
 
 vi.mock('electron', () => ({
-  app: { getPath: () => '/tmp/opsmaxx-test' },
+  app: { getPath: () => '/tmp/pmf-ops-test' },
   safeStorage: {
     encryptString: (v: string) => Buffer.from(v, 'utf8'),
     decryptString: (b: Buffer) => b.toString('utf8')
@@ -38,8 +38,8 @@ vi.mock('node:fs', async (orig) => {
   const real = await orig<typeof import('node:fs')>()
   const key = (p: unknown): string | null => {
     const s = String(p)
-    if (s.endsWith('opsmaxx-secrets.json')) return 'secrets'
-    if (s.endsWith('opsmaxx-secret-grants.json')) return 'grants'
+    if (s.endsWith('pmf-ops-secrets.json')) return 'secrets'
+    if (s.endsWith('pmf-ops-secret-grants.json')) return 'grants'
     return null
   }
   return {

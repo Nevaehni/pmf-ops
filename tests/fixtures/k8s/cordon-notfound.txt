@@ -1,4 +1,4 @@
-===OPSMAXX-CORDON===
+===PMFOPS-CORDON===
 Error from server (NotFound): nodes "spk8s-nope" not found
-===OPSMAXX-NODE===
+===PMFOPS-NODE===
 Error from server (NotFound): nodes "spk8s-nope" not found

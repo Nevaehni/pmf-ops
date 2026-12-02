@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
-// `opsmaxx vpn list|status|up|down`.
+// `pmf-ops vpn list|status|up|down`.
 //
 // Deliberately implemented as MCP tool calls against the running app rather
 // than as a direct path into main. That is not a shortcut — it is the security
@@ -33,7 +33,7 @@ async function withClient<T>(
   port: number,
   fn: (c: Client) => Promise<T>
 ): Promise<T> {
-  const client = new Client({ name: 'opsmaxx-cli', version: '1' }, { capabilities: {} })
+  const client = new Client({ name: 'pmf-ops-cli', version: '1' }, { capabilities: {} })
   const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } }
   })

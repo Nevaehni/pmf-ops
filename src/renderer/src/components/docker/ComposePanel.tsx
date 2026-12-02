@@ -53,7 +53,7 @@ import type { Server } from '../../types'
 // engine that already knows how to run one.
 
 function bridge(): Partial<ComposeBridge> | undefined {
-  return (window as unknown as { opsmaxx?: { compose?: Partial<ComposeBridge> } }).opsmaxx
+  return (window as unknown as { pmfOps?: { compose?: Partial<ComposeBridge> } }).pmfOps
     ?.compose
 }
 
@@ -61,8 +61,8 @@ function jobsBridge():
   | { run: (req: unknown) => Promise<unknown> }
   | undefined {
   return (
-    window as unknown as { opsmaxx?: { jobs?: { run: (req: unknown) => Promise<unknown> } } }
-  ).opsmaxx?.jobs
+    window as unknown as { pmfOps?: { jobs?: { run: (req: unknown) => Promise<unknown> } } }
+  ).pmfOps?.jobs
 }
 
 const STATE_TONE: Record<ComposeServiceRunState, string> = {
@@ -159,7 +159,7 @@ export function ComposePanel({
     setRestartResult(null)
     try {
       const act = (
-        window.opsmaxx as
+        window.pmfOps as
           | {
               docker?: {
                 act?: (
@@ -358,7 +358,7 @@ export function ComposePanel({
   }
 
   /**
-   * Ask the host what this service was pinned to before OpsMaxx last wrote
+   * Ask the host what this service was pinned to before PMF Ops last wrote
    * the file, and pre-fill the ordinary edit form with it.
    *
    * The plan comes from main, which reads the backup beside the file. Every

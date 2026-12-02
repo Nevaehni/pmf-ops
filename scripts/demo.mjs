@@ -16,14 +16,14 @@ import { join, resolve } from 'node:path'
 
 const shots = process.argv[2] === '--shots'
 const outdir = shots ? resolve(process.argv[3] ?? 'out/shots') : ''
-const profile = join(tmpdir(), 'opsmaxx-demo-profile')
+const profile = join(tmpdir(), 'pmf-ops-demo-profile')
 
 rmSync(profile, { recursive: true, force: true })
 
 const env = {
   ...process.env,
-  OPSMAXX_DEMO_PROFILE: profile,
-  ...(shots ? { OPSMAXX_DEMO_CAPTURE: outdir } : {})
+  PMF_OPS_DEMO_PROFILE: profile,
+  ...(shots ? { PMF_OPS_DEMO_CAPTURE: outdir } : {})
 }
 const child = spawn('npx', ['electron-vite', 'dev'], { stdio: 'inherit', env, shell: process.platform === 'win32' })
 child.on('exit', (code) => process.exit(code ?? 0))

@@ -57,7 +57,7 @@ export function CheckNowButton({
 
   const run = useCallback(async (): Promise<void> => {
     setPhase({ kind: 'working' })
-    const bridge = window.opsmaxx?.fleet
+    const bridge = window.pmfOps?.fleet
     // The bridge can genuinely be missing a method: the renderer hot-reloads
     // while the process keeps the preload it booted with, so a method added
     // this session is undefined for the rest of it.

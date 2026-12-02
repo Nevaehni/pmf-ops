@@ -42,7 +42,7 @@ import { englishT } from '../../../shared/i18n'
  *
  * The defaults are GitHub's dark set, matching the normals that were already
  * here, and a program that asks for red gets red in every theme. A theme may
- * still restate a slot as `--ansi-<slot>` in tokens.css -- OpsMaxx Light does,
+ * still restate a slot as `--ansi-<slot>` in tokens.css -- PMF Ops Light does,
  * because GitHub's dark whites and yellows are unreadable on a light ground.
  * The literal stays as the fallback, so a theme that says nothing keeps it.
  */
@@ -215,7 +215,7 @@ export function createTerm(
   term.parser.registerOscHandler(52, (data) => {
     if (useApp.getState().settings.terminalOsc52 === false) return true
     const text = parseOsc52(data)
-    if (text !== null) window.opsmaxx?.clipboard.write(text)
+    if (text !== null) window.pmfOps?.clipboard.write(text)
     return true
   })
   const fit = new FitAddon()
@@ -263,7 +263,7 @@ export function setupTerminalUX(
 ): () => void {
   const copySel = (): void => {
     const sel = term.getSelection()
-    if (sel) window.opsmaxx?.clipboard.write(sel)
+    if (sel) window.pmfOps?.clipboard.write(sel)
   }
   // Every paste goes through here, whatever started it: the shortcut and
   // right-click read the clipboard themselves, and a DOM paste event (the
@@ -294,7 +294,7 @@ export function setupTerminalUX(
   // Asynchronous: the clipboard is read through main (see the preload). The
   // text still arrives here and nowhere else.
   const paste = (): void => {
-    void Promise.resolve(window.opsmaxx?.clipboard.read())
+    void Promise.resolve(window.pmfOps?.clipboard.read())
       .then((t) => guardedPaste(t ?? ''))
       .catch(() => undefined)
   }
@@ -494,7 +494,7 @@ export function useTerminalSession(
       transport.pasteImage && onConfirmImage
         ? async () => {
             if (!sessionRef.current) return false
-            const image = await window.opsmaxx?.clipboard.readImage()
+            const image = await window.pmfOps?.clipboard.readImage()
             if (!image) return false
             onConfirmImage(image)
             return true

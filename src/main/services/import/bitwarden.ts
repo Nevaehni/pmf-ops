@@ -198,7 +198,7 @@ async function login(base: string, source: BitwardenSource, hash: string): Promi
     // the file next door did not reproduce it. So this is offset-sensitive
     // rather than something to grep for, and the note lives on the line that
     // caused it rather than in a list somebody would have to match against.
-    deviceName: 'OpsMaxx'
+    deviceName: 'PMF Ops'
   })
   if (source.twoFactorCode) {
     form.set('twoFactorToken', source.twoFactorCode)

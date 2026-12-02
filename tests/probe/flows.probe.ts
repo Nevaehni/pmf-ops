@@ -62,7 +62,7 @@ vi.mock('../../src/main/services/addy/sidecar', async (orig) => {
           if (method === 'load' && params && typeof params === 'object') {
             const p = params as Record<string, unknown>
             if (!p.rootSignPub) {
-              const f = join(hereDir(), 'opsmaxx-addy.json')
+              const f = join(hereDir(), 'pmf-ops-addy.json')
               if (existsSync(f)) {
                 p.rootSignPub = (JSON.parse(readFileSync(f, 'utf8')) as { rootSignPub?: string }).rootSignPub
               }
@@ -138,11 +138,11 @@ async function on<T>(d: Device, label: string, fn: (s: Session) => Promise<T>): 
 }
 
 const enrolmentOf = (d: Device): { spki?: string; accountId?: string } | null => {
-  const p = join(d.dir, 'opsmaxx-addy.json')
+  const p = join(d.dir, 'pmf-ops-addy.json')
   return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as object) : null
 }
 const secretsOf = (d: Device): string[] => {
-  const p = join(d.dir, 'opsmaxx-secrets.json')
+  const p = join(d.dir, 'pmf-ops-secrets.json')
   return existsSync(p)
     ? Object.keys(JSON.parse(readFileSync(p, 'utf8')) as object).map((k) => k.replace('__machine__addy-', ''))
     : []
@@ -451,8 +451,8 @@ describe('addy device-sync flow matrix', () => {
     // The wipe is fire-and-forget, so give it a moment before judging it.
     await new Promise((r) => setTimeout(r, 3000))
     say('  D onRevoked fired with:', wiped)
-    say('  D tombstone:', existsSync(join(d.dir, 'opsmaxx-addy-revoked.json'))
-      ? readFileSync(join(d.dir, 'opsmaxx-addy-revoked.json'), 'utf8')
+    say('  D tombstone:', existsSync(join(d.dir, 'pmf-ops-addy-revoked.json'))
+      ? readFileSync(join(d.dir, 'pmf-ops-addy-revoked.json'), 'utf8')
       : 'NONE')
     await on(d, 'D status', (s) => s.status())
     snapshot(d, 'after being revoked')
@@ -516,7 +516,7 @@ describe('addy device-sync flow matrix', () => {
     if (!(await pair(host, h))) return
     snapshot(h, 'on the account')
 
-    const p = join(h.dir, 'opsmaxx-secrets.json')
+    const p = join(h.dir, 'pmf-ops-secrets.json')
     const map = JSON.parse(readFileSync(p, 'utf8')) as Record<string, string>
     const gone = Object.keys(map).find((k) => k.includes(':device-enc'))
     if (!gone) { say('  no device-enc secret to remove'); return }

@@ -14,7 +14,7 @@ import {
 // process and the renderer in agreement. `binaries.ts` asks it whether to look
 // for a bundled binary; three pieces of UI copy ask it whether to offer a
 // download link. Those used to be separate `platform === 'win32'` checks, and
-// the failure mode when they drifted was not a crash — it was OpsMaxx
+// the failure mode when they drifted was not a crash — it was PMF Ops
 // telling a macOS user to go and install an OpenVPN that was already on their
 // disk, hash-verified, a directory away.
 
@@ -47,14 +47,14 @@ describe('isEngineBundledOn', () => {
     // make a quarantined sidecar look like something the user should download
     // from the WireGuard project, which is the wrong project entirely.
     for (const platform of EVERY_PLATFORM) {
-      expect(isEngineBundledOn('opsmaxx-netd', platform)).toBe(true)
-      expect(isEngineBundledOn('opsmaxx-netd.exe', platform)).toBe(true)
+      expect(isEngineBundledOn('pmf-ops-netd', platform)).toBe(true)
+      expect(isEngineBundledOn('pmf-ops-netd.exe', platform)).toBe(true)
     }
   })
 
   it('ships frpc nowhere', () => {
     // Antivirus engines flag upstream frpc as a hacktool, and a flagged file
-    // inside the installer quarantined all of OpsMaxx. An empty list — not an
+    // inside the installer quarantined all of PMF Ops. An empty list — not an
     // absent entry, which would mean "everywhere" — is what says so.
     for (const platform of EVERY_PLATFORM) {
       expect(isEngineBundledOn('frpc', platform)).toBe(false)
@@ -73,7 +73,7 @@ describe('userSuppliesEngine', () => {
 
   it('is never true for an engine that always ships', () => {
     for (const platform of EVERY_PLATFORM) {
-      expect(userSuppliesEngine('opsmaxx-netd', platform)).toBe(false)
+      expect(userSuppliesEngine('pmf-ops-netd', platform)).toBe(false)
     }
   })
 
@@ -81,7 +81,7 @@ describe('userSuppliesEngine', () => {
     for (const platform of EVERY_PLATFORM) {
       expect(userSuppliesEngine('frpc', platform)).toBe(true)
       expect(engineForKindIsUserSupplied('frp', platform)).toBe(true)
-      // So a missing frpc is never "Reinstall OpsMaxx".
+      // So a missing frpc is never "Reinstall PMF Ops".
       expect(engineForKindIsBundled('frp', platform)).toBe(false)
     }
     // Kinds with no engine of ours have nothing for the user to install.
@@ -99,7 +99,7 @@ describe('userSuppliesEngine', () => {
     // every macOS and Linux user on startup.
     expect(userSuppliesEngine('openvpn', null)).toBe(false)
     expect(userSuppliesEngine('openvpn.exe', null)).toBe(false)
-    expect(userSuppliesEngine('opsmaxx-netd', null)).toBe(false)
+    expect(userSuppliesEngine('pmf-ops-netd', null)).toBe(false)
   })
 
   it('is exactly the negation of isEngineBundledOn once the platform is known', () => {
@@ -108,7 +108,7 @@ describe('userSuppliesEngine', () => {
     // engine the resolver is about to find is the bug this module exists to
     // prevent.
     for (const platform of EVERY_PLATFORM) {
-      for (const name of ['openvpn', 'openvpn.exe', 'opsmaxx-netd', 'frpc']) {
+      for (const name of ['openvpn', 'openvpn.exe', 'pmf-ops-netd', 'frpc']) {
         expect(userSuppliesEngine(name, platform)).toBe(!isEngineBundledOn(name, platform))
       }
     }

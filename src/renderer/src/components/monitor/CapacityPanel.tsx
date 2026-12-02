@@ -104,7 +104,7 @@ const CHART = { width: 640, height: 96 }
 const DAY_MS = 86_400_000
 
 function bridge(): Partial<CapacityBridge> | undefined {
-  return (window.opsmaxx as unknown as { capacity?: Partial<CapacityBridge> } | undefined)?.capacity
+  return (window.pmfOps as unknown as { capacity?: Partial<CapacityBridge> } | undefined)?.capacity
 }
 
 function tone(v: number): string {
@@ -593,7 +593,7 @@ function TrendChart({ trend, report }: { trend: Trend; report: CapacityReport })
       {gaps.map((s, i) => (
         <div key={i} className={s.gapKnown === 'not-running' ? 'faint' : 'state-unknown'}>
           {/* Two different facts, and only one of them is about the server.
-              A gap OpsMaxx caused by not running is not a warning about the
+              A gap PMF Ops caused by not running is not a warning about the
               host, so it does not get the warning colour or the triangle. */}
           {s.gapKnown === 'not-running' ? (
             t('monitor.capacity.chart.gapNotRunning', { span: span(s.gapBefore) })
@@ -763,7 +763,7 @@ export function CapacityPanel({ servers }: { servers: Server[] }): React.JSX.Ele
     setStorage(null)
     try {
       const call = (
-        window.opsmaxx as
+        window.pmfOps as
           | { fleet?: { storage?: (cfg: OnDemandTarget) => Promise<StorageLayout | { error: string }> } }
           | undefined
       )?.fleet?.storage

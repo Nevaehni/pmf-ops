@@ -23,7 +23,7 @@ import { useT } from '../../lib/i18n'
  *     into a red note:
  *
  *       Error invoking remote method 'services:collect':
- *       OPSMAXX_VAULT_LOCKED: this server authenticates with a vault
+ *       PMF_OPS_VAULT_LOCKED: this server authenticates with a vault
  *       credential, and the vault is locked.
  *
  *     An internal token, an IPC channel name, and no way to act. The whole

@@ -4,7 +4,7 @@ import { classifyConnectionError, faultAdvice } from '../lib/connectionError'
 // Carrying a terminal across a reboot.
 //
 // Typing `reboot` used to end like this: "[session closed]", then one manual
-// Reconnect, then "Connection lost before handshake" over a card saying OpsMaxx
+// Reconnect, then "Connection lost before handshake" over a card saying PMF Ops
 // could not tell what went wrong. Every word of that is true and none of it is
 // useful — the user knows what went wrong, they rebooted the box. The app knew
 // enough to wait thirty seconds and try again, and did not.
@@ -105,7 +105,7 @@ export function shouldAutoRecover(reason: string | null | undefined): boolean {
 export async function evictPooledConnection(serverId: string | undefined): Promise<void> {
   if (!serverId) return
   try {
-    await window.opsmaxx?.ssh?.poolEvict?.(serverId)
+    await window.pmfOps?.ssh?.poolEvict?.(serverId)
   } catch {
     /* A pool we could not reach is not a reason to skip the attempt. */
   }

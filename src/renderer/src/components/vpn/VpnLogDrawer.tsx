@@ -67,7 +67,7 @@ export function VpnLogDrawer({
 
   /** The whole log as text, timestamps included, in the order it is read. */
   const copyAll = (): void => {
-    window.opsmaxx?.clipboard?.write(
+    window.pmfOps?.clipboard?.write(
       collapse(lines)
         .map((l) => `${clock(l.at)} ${l.stream} ${l.text}${l.repeats > 1 ? ` (x${l.repeats})` : ''}`)
         .join('\n')
@@ -84,7 +84,7 @@ export function VpnLogDrawer({
   // drawer is the subscription, unmounting it is the unsubscribe.
   useEffect(() => {
     let live = true
-    const vpn = window.opsmaxx?.vpn
+    const vpn = window.pmfOps?.vpn
     const ns = vpn as Record<string, unknown> | undefined
 
     // Backfill first: lines that arrived before the drawer opened stopped at

@@ -99,11 +99,11 @@ import { useT, t as currentT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import { englishT, type MessageKey } from '../../../../shared/i18n'
 
-// The OpsMaxx pair first, the classic pair after. Labelled rather than
-// capitalised, because "OpsMaxx" is not what capitalising "opsmaxx" gives.
+// The PMF Ops pair first, the classic pair after. Labelled rather than
+// capitalised, because "PMF Ops" is not what capitalising "pmf-ops" gives.
 const THEME_OPTIONS: [ThemeMode, MessageKey][] = [
-  ['opsmaxx', 'settingsPage.appearance.theme.opsmaxx'],
-  ['opsmaxx-light', 'settingsPage.appearance.theme.opsmaxxLight'],
+  ['pmf-ops', 'settingsPage.appearance.theme.pmfOps'],
+  ['pmf-ops-light', 'settingsPage.appearance.theme.pmfOpsLight'],
   ['dark', 'settingsPage.appearance.theme.classicDark'],
   ['light', 'settingsPage.appearance.theme.classicLight'],
   ['system', 'settingsPage.appearance.theme.system']
@@ -225,7 +225,7 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'general', titleKey: 'settings.updatePanel.auto.installLabel', descKey: 'settingsPage.index.installOnQuit.desc', aliases: 'update upgrade restart' },
   { section: 'general', titleKey: 'settings.updatePanel.channel.title', descKey: 'settingsPage.index.channel.desc', aliases: 'beta stable release channel update' },
   // Appearance
-  { section: 'appearance', titleKey: 'settingsPage.appearance.theme.title', descKey: 'settingsPage.appearance.theme.desc', aliases: 'opsmaxx dark light system colour color' },
+  { section: 'appearance', titleKey: 'settingsPage.appearance.theme.title', descKey: 'settingsPage.appearance.theme.desc', aliases: 'pmf-ops dark light system colour color' },
   {
     section: 'general',
     titleKey: 'settingsPage.autoStart.title',
@@ -419,6 +419,17 @@ function settingMatches(entry: SettingEntry, query: string): boolean {
   return words.length > 0 && words.every((w) => hay.includes(w))
 }
 
+/** Every indexed setting, for the command palette: its section, its title
+ *  and the words it should be found by. */
+export function settingIndex(): { section: SettingsSection; titleKey: MessageKey; title: string; keywords: string }[] {
+  return SETTING_INDEX.map((e) => ({
+    section: e.section,
+    titleKey: e.titleKey,
+    title: currentT(e.titleKey),
+    keywords: [currentT(e.descKey), englishT(e.titleKey), e.aliases ?? ''].join(' ')
+  }))
+}
+
 /** Matching entries, each with its title in the current language. */
 export function searchSettings(query: string): (SettingEntry & { title: string })[] {
   if (!query.trim()) return []
@@ -471,7 +482,7 @@ function SettingSwitch({
  * Starting with the machine.
  *
  * This pairs with background checking rather than being a cosmetic preference:
- * the fleet poll runs from the app root, so an OpsMaxx that starts at login
+ * the fleet poll runs from the app root, so a PMF Ops that starts at login
  * is a fleet watched from login. Without it, "background checking" only means
  * background of whenever somebody last opened the app.
  *
@@ -485,7 +496,7 @@ function AutoStartSetting(): React.JSX.Element | null {
   const [state, setState] = useState<AutoStartState | null>(null)
 
   useEffect(() => {
-    void window.opsmaxx!.autoStart.get().then(setState)
+    void window.pmfOps!.autoStart.get().then(setState)
   }, [])
 
   if (!state) return null
@@ -502,7 +513,7 @@ function AutoStartSetting(): React.JSX.Element | null {
   }
 
   const set = (next: Partial<AutoStartSettings>): void => {
-    void window.opsmaxx!.autoStart
+    void window.pmfOps!.autoStart
       .set({ openAtLogin: state.openAtLogin, openAsHidden: state.openAsHidden, ...next })
       .then(setState)
   }
@@ -540,7 +551,7 @@ function TraySetting(): React.JSX.Element | null {
   const [prefs, setPrefs] = useState<{ minimizeToTray: boolean; closeToTray: boolean } | null>(null)
 
   useEffect(() => {
-    void window.opsmaxx?.window
+    void window.pmfOps?.window
       ?.trayPrefs?.()
       .then(setPrefs)
       .catch(() => setPrefs(null))
@@ -548,7 +559,7 @@ function TraySetting(): React.JSX.Element | null {
 
   if (!prefs) return null
   const set = (patch: { minimizeToTray?: boolean; closeToTray?: boolean }): void => {
-    void window.opsmaxx?.window
+    void window.pmfOps?.window
       .setTrayPrefs(patch)
       .then(setPrefs)
       .catch(() => toast(t('settingsPage.tray.notSaved'), 'error'))
@@ -648,7 +659,7 @@ function KnownHosts(): React.JSX.Element {
   const [hosts, setHosts] = useState<{ id: string; fingerprint: string; addedAt: string }[]>([])
 
   const load = (): void => {
-    void window.opsmaxx?.knownHosts.list().then((h) => setHosts(h ?? []))
+    void window.pmfOps?.knownHosts.list().then((h) => setHosts(h ?? []))
   }
   useEffect(load, [])
 
@@ -689,7 +700,7 @@ function KnownHosts(): React.JSX.Element {
           <button
             className="btn sm danger"
             onClick={async () => {
-              for (const h of stale) await window.opsmaxx?.knownHosts.forget(h.id)
+              for (const h of stale) await window.pmfOps?.knownHosts.forget(h.id)
               toast(t('settingsPage.knownHosts.stale.removedToast', { count: stale.length }), 'ok')
               load()
             }}
@@ -709,7 +720,7 @@ function KnownHosts(): React.JSX.Element {
           <button
             className="btn sm danger"
             onClick={async () => {
-              await window.opsmaxx?.knownHosts.forget(h.id)
+              await window.pmfOps?.knownHosts.forget(h.id)
               toast(t('settingsPage.knownHosts.forgotToast', { host: h.id }), 'ok')
               load()
             }}
@@ -740,7 +751,7 @@ function VaultState(): React.JSX.Element {
     // The vault can lock itself on the inactivity timer configured just below
     // this row, and a row that goes on saying "unlocked" after that is worse
     // than no row at all.
-    const off = bridgeOn('vault.onAutoLocked', window.opsmaxx?.vault?.onAutoLocked, () => void refresh())
+    const off = bridgeOn('vault.onAutoLocked', window.pmfOps?.vault?.onAutoLocked, () => void refresh())
     return () => off()
   }, [refresh])
 
@@ -875,7 +886,7 @@ function DebugPanel(): React.JSX.Element {
   const [status, setStatus] = useState<DebugStatus | null>(null)
 
   const refresh = useCallback((): void => {
-    const api = window.opsmaxx?.debug
+    const api = window.pmfOps?.debug
     if (!bridgeHas(api as Record<string, unknown> | undefined, 'status')) return
     void api
       ?.status()
@@ -917,7 +928,7 @@ function DebugPanel(): React.JSX.Element {
           <button
             className="btn sm"
             onClick={() => {
-              const api = window.opsmaxx?.debug
+              const api = window.pmfOps?.debug
               if (!bridgeHas(api as Record<string, unknown> | undefined, 'delete')) return
               void api?.delete().then(refresh)
               toast(t('settingsPage.debug.deletedToast'))
@@ -936,7 +947,7 @@ function DiagnosticsPanel(): React.JSX.Element {
   const [text, setText] = useState<string | null>(null)
 
   useEffect(() => {
-    const api = window.opsmaxx?.diagnostics
+    const api = window.pmfOps?.diagnostics
     if (!bridgeHas(api as Record<string, unknown> | undefined, 'text')) return
     let live = true
     void api
@@ -964,7 +975,7 @@ function DiagnosticsPanel(): React.JSX.Element {
           disabled={text === null}
           onClick={() => {
             if (text === null) return
-            window.opsmaxx?.clipboard.write(text)
+            window.pmfOps?.clipboard.write(text)
             toast(t('settingsPage.diagnostics.copiedToast'))
           }}
         >
@@ -1003,6 +1014,14 @@ export function Settings(): React.JSX.Element {
   // SETTING_INDEX for why both halves of that are true.
   const [query, setQuery] = useState('')
   const [jumpTo, setJumpTo] = useState<MessageKey | null>(null)
+  // A row the command palette asked for. Taken over into `jumpTo`, which does
+  // the scrolling, and cleared so coming back later does not jump again.
+  const navJump = useNav((s) => s.settingsJump)
+  useEffect(() => {
+    if (!navJump) return
+    setJumpTo(navJump)
+    useNav.setState({ settingsJump: null })
+  }, [navJump])
   const results = searchSettings(query)
 
   // Landing on the section is most of the answer; landing on the ROW is the
@@ -1014,22 +1033,36 @@ export function Settings(): React.JSX.Element {
   // six components, only one of which this change is allowed to touch. The
   // trade is that a renamed label silently stops jumping — which is why
   // SETTING_INDEX says, at its `titleKey` field, that the two are the same key.
+  //
+  // Retried for a moment rather than looked up once: arriving from the command
+  // palette mounts this page and switches its section in the same step, and
+  // the row is not in the document yet on the first pass.
   useEffect(() => {
     if (!jumpTo) return undefined
     const wanted = t(jumpTo)
-    const title = [...document.querySelectorAll('.settings-content .s-title')].find(
-      (el) => el.textContent?.trim() === wanted
-    )
-    const row = title?.closest('.setting-row')
-    if (!row) return undefined
-    row.classList.add('setting-hit')
-    // Absent in jsdom, and a missing scroll is not worth an exception in a
-    // renderer.
-    row.scrollIntoView?.({ block: 'center' })
-    const timer = setTimeout(() => row.classList.remove('setting-hit'), 2600)
+    let row: Element | null = null
+    let tries = 0
+    let clear: ReturnType<typeof setTimeout> | undefined
+    const find = (): void => {
+      const title = [...document.querySelectorAll('.settings-content .s-title')].find(
+        (el) => el.textContent?.trim() === wanted
+      )
+      row = title?.closest('.setting-row') ?? null
+      if (!row) {
+        if (++tries < 20) retry = setTimeout(find, 50)
+        return
+      }
+      row.classList.add('setting-hit')
+      // Absent in jsdom, and a missing scroll is not worth an exception in a
+      // renderer.
+      row.scrollIntoView?.({ block: 'center' })
+      clear = setTimeout(() => row?.classList.remove('setting-hit'), 2600)
+    }
+    let retry: ReturnType<typeof setTimeout> | undefined = setTimeout(find, 0)
     return () => {
-      clearTimeout(timer)
-      row.classList.remove('setting-hit')
+      clearTimeout(retry)
+      clearTimeout(clear)
+      row?.classList.remove('setting-hit')
     }
   }, [jumpTo, section, t])
 
@@ -1196,7 +1229,7 @@ export function Settings(): React.JSX.Element {
                   className="btn sm"
                   onClick={() => {
                     if (window.confirm(t('settingsPage.terminal.historyClear.confirm')))
-                      void window.opsmaxx?.commandHistory?.clear()
+                      void window.pmfOps?.commandHistory?.clear()
                   }}
                 >
                   {t('settingsPage.terminal.historyClear.button')}
@@ -1254,7 +1287,7 @@ export function Settings(): React.JSX.Element {
                     className="btn sm"
                     onClick={() => {
                       void (async () => {
-                        const text = await window.opsmaxx?.dialog.openScheme()
+                        const text = await window.pmfOps?.dialog.openScheme()
                         // Cancelled, or unreadable. Neither is worth a toast:
                         // the user either chose nothing or already knows.
                         if (!text) return
@@ -1373,13 +1406,15 @@ export function Settings(): React.JSX.Element {
           )}
 
           {section === 'modules' && (
-            <>
+            <div className="settings-section">
               <h2>{t('settingsPage.modules.heading')}</h2>
-              <p className="muted">{t('settingsPage.modules.intro')}</p>
               {/* A module added by an update is off until you switch it on,
                   even though a new install would have it on. An upgrade is not
-                  consent — see backfillModules. */}
-              <p className="muted">{t('settingsPage.modules.addedByUpdate')}</p>
+                  consent, see backfillModules. Said on hover: it is true of
+                  every row, and read once. */}
+              <div className="sub" title={t('settingsPage.modules.addedByUpdate')}>
+                {t('settingsPage.modules.intro')}
+              </div>
               {/* Grouped by what a module DOES to a server, which is the one
                   division this registry already commits to: `surface` is
                   load-bearing, and "nothing on a read surface may write to a
@@ -1397,7 +1432,7 @@ export function Settings(): React.JSX.Element {
                 return (
                   <div key={g.id} className="settings-group">
                     <h3 className="settings-group-title">{t(g.labelKey)}</h3>
-                    <p className="muted settings-group-detail">{t(g.detailKey)}</p>
+                    <div className="settings-group-detail">{t(g.detailKey)}</div>
                     {rows.map((m) => (
                       <div className="setting-row" key={m.id}>
                         <div className="s-info">
@@ -1416,7 +1451,7 @@ export function Settings(): React.JSX.Element {
                   </div>
                 )
               })}
-            </>
+            </div>
           )}
 
           {section === 'monitoring' && (
@@ -1526,7 +1561,7 @@ export function Settings(): React.JSX.Element {
               <div className="sub">{t('settingsPage.ssh.sub')}</div>
               <SshSessions />
               {/* Spelled out rather than summarised, because it is the one
-                  setting here that decides whether OpsMaxx writes anything
+                  setting here that decides whether PMF Ops writes anything
                   to your machines. An operator is owed the exact list, and the
                   honest description of what turning it OFF costs — which is not
                   "less is written", it is "a long command dies with the

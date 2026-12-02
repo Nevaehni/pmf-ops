@@ -104,7 +104,7 @@ export function useServerMetrics(
          * production host. So the marker is sent as itself rather than mixed
          * into the config above.
          */
-        const res = await window.opsmaxx?.metrics.sample(
+        const res = await window.pmfOps?.metrics.sample(
           server.id,
           server.id === LOCAL_ID ? (LOCAL_TARGET as unknown as typeof cfg) : cfg,
           interactive

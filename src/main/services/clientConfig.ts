@@ -9,6 +9,8 @@ import {
   CODEX_BLOCK_END,
   CODEX_BLOCK_PREFIX,
   CODEX_BLOCK_START,
+  LEGACY_BRIDGE_TOKEN_ENVS,
+  LEGACY_CODEX_BLOCKS,
   LEGACY_MCP_SERVER_KEYS,
   MCP_SERVER_KEY,
   spliceCodexBlock
@@ -21,7 +23,7 @@ import {
 
 const SERVER_KEY = MCP_SERVER_KEY
 
-// process.execPath is OpsMaxx's own Electron binary. With
+// process.execPath is PMF Ops's own Electron binary. With
 // ELECTRON_RUN_AS_NODE it runs plain JS, so the bridge needs no separate Node
 // install and does not depend on PATH — which Claude Desktop does not inherit
 // from a login shell, and which is the usual reason a `"command": "node"` entry
@@ -60,10 +62,10 @@ export function httpUrl(port: number): string {
 // needs no bridge process at all.
 //
 // Removes first, because `claude mcp add` refuses a name that already exists
-// ("MCP server opsmaxx already exists in user config") rather than replacing
+// ("MCP server pmf-ops already exists in user config") rather than replacing
 // it. Every time after the first is a re-registration — a new session, or a
 // revoked one being replaced — so the plain add would have failed exactly when
-// it was needed most. `opsmaxx claude` has always done remove-then-add for
+// it was needed most. `pmf-ops claude` has always done remove-then-add for
 // this reason (src/cli/agents.ts); this just matches it.
 //
 // The legacy keys are removed too. Removing only the current one left an entry
@@ -90,9 +92,9 @@ export function claudeCodeCommand(token: string, port: number): string {
 // The Code tab of Claude Desktop runs Claude Code and reads the same user-scope
 // entries from ~/.claude.json as the terminal CLI. An entry there WITHOUT a
 // bearer header -- one added by hand, with the CLI then signing in through
-// OpsMaxx's OAuth pages -- works in the terminal and not in Desktop: Desktop
+// PMF Ops's OAuth pages -- works in the terminal and not in Desktop: Desktop
 // refuses to open a sign-in page that is not https ("Refused to open sign-in
-// URL for opsmaxx: must be https"), and OpsMaxx's are on http://127.0.0.1. With
+// URL for pmfOps: must be https"), and PMF Ops's are on http://127.0.0.1. With
 // the token in a header there is nothing to sign in to. Copying a command for
 // the user to paste fixed it only where someone could open a terminal, so the
 // button now writes the entry itself.
@@ -168,7 +170,7 @@ export function writeClaudeCodeConfigTo(file: string, token: string, port: numbe
 
   try {
     mkdirSync(dirname(file), { recursive: true })
-    atomicWriteFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 0o600, `${file}.opsmaxx-tmp`)
+    atomicWriteFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 0o600, `${file}.pmf-ops-tmp`)
   } catch (err) {
     return { ok: false, path: file, error: `Could not write ${file}: ${(err as Error).message}` }
   }
@@ -186,7 +188,7 @@ export function writeClaudeCodeConfigTo(file: string, token: string, port: numbe
           changed = true
         }
       }
-      if (changed) atomicWriteFileSync(cacheFile, JSON.stringify(cache), 0o600, `${cacheFile}.opsmaxx-tmp`)
+      if (changed) atomicWriteFileSync(cacheFile, JSON.stringify(cache), 0o600, `${cacheFile}.pmf-ops-tmp`)
     } catch {
       /* the entry is written; a stale cache only delays the first connect */
     }
@@ -233,10 +235,10 @@ export interface WriteResult {
 // Claude Desktop loads claude_desktop_config.json once, at launch, and writes
 // its in-memory copy back over the file on routine actions -- opening a
 // session, changing a preference. So an entry added while it is open lasts
-// only until its next write: seen on a real machine, the opsmaxx entry was
+// only until its next write: seen on a real machine, the pmf-ops entry was
 // written at 08:06 and gone at 08:26, the file byte-for-byte the size of the
 // backup taken just before it was added. The button reported success, the
-// user restarted Desktop as told, and Desktop came back without OpsMaxx. The
+// user restarted Desktop as told, and Desktop came back without PMF Ops. The
 // only write that sticks is one made while Desktop is closed.
 //
 // macOS asks LaunchServices by bundle id rather than matching a process path:
@@ -280,7 +282,7 @@ export function writeClaudeDesktopConfig(token: string, port: number, running = 
   return writeClaudeDesktopConfigTo(file, token, port)
 }
 
-// Merges a `opsmaxx` entry into whatever is already in the file. A user's
+// Merges a `pmf-ops` entry into whatever is already in the file. A user's
 // other MCP servers are none of our business, so an unreadable or non-JSON file
 // is a hard stop rather than something to overwrite with a clean config — the
 // entry can always be added by hand from the docs.
@@ -313,7 +315,7 @@ export function writeClaudeDesktopConfigTo(file: string, token: string, port: nu
         }
       }
     }
-    backedUpTo = `${file}.opsmaxx-backup`
+    backedUpTo = `${file}.pmf-ops-backup`
     try {
       // The same helper, for the same two reasons, as the real write below — a
       // copy of a token-bearing config is as sensitive as the config. `mode` on
@@ -322,7 +324,7 @@ export function writeClaudeDesktopConfigTo(file: string, token: string, port: nu
       // destination, and follows a symlink planted there. This path is as
       // predictable as the temp path was. `raw` is the bytes just read, so
       // nothing is read twice.
-      atomicWriteFileSync(backedUpTo, raw, 0o600, `${backedUpTo}.opsmaxx-tmp`)
+      atomicWriteFileSync(backedUpTo, raw, 0o600, `${backedUpTo}.pmf-ops-tmp`)
     } catch {
       // A backup is a courtesy, not a precondition — the merge below preserves
       // every key it did not write, so failing to copy is not worth aborting for.
@@ -361,7 +363,7 @@ export function writeClaudeDesktopConfigTo(file: string, token: string, port: nu
     // in a `finally`, whereas these two are long-lived files this app places in
     // somebody else's config directory on its own initiative and then leaves
     // there.
-    atomicWriteFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 0o600, `${file}.opsmaxx-tmp`)
+    atomicWriteFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 0o600, `${file}.pmf-ops-tmp`)
   } catch (err) {
     return { ok: false, path: file, error: `Could not write ${file}: ${(err as Error).message}` }
   }
@@ -374,7 +376,7 @@ export function writeClaudeDesktopConfigTo(file: string, token: string, port: nu
 //
 // There is no TOML dependency in this project and adding one for three
 // key/value pairs is not worth it, so the entry is spliced in as a marked
-// block, the same approach `opsmaxx codex` already uses (src/cli/agents.ts),
+// block, the same approach `pmf-ops codex` already uses (src/cli/agents.ts),
 // with the same markers (shared/mcpClientKeys.ts). TOML basic-string escaping
 // is a subset of JSON's, which makes JSON.stringify a safe way to quote each
 // value.
@@ -405,11 +407,11 @@ export function writeCodexConfigTo(file: string, token: string, port: number): W
     } catch (err) {
       return { ok: false, path: file, error: `Could not read ${file}: ${(err as Error).message}` }
     }
-    backedUpTo = `${file}.opsmaxx-backup`
+    backedUpTo = `${file}.pmf-ops-backup`
     try {
       // Same reasoning as writeClaudeDesktopConfigTo above, and the block this
       // file is a backup of carries the token either way.
-      atomicWriteFileSync(backedUpTo, existing, 0o600, `${backedUpTo}.opsmaxx-tmp`)
+      atomicWriteFileSync(backedUpTo, existing, 0o600, `${backedUpTo}.pmf-ops-tmp`)
     } catch {
       backedUpTo = undefined
     }
@@ -423,7 +425,7 @@ export function writeCodexConfigTo(file: string, token: string, port: number): W
     mkdirSync(dirname(file), { recursive: true })
     // Same reasoning as writeClaudeDesktopConfigTo above: outside userData, and
     // the block it splices in carries the token.
-    atomicWriteFileSync(file, next, 0o600, `${file}.opsmaxx-tmp`)
+    atomicWriteFileSync(file, next, 0o600, `${file}.pmf-ops-tmp`)
   } catch (err) {
     return { ok: false, path: file, error: `Could not write ${file}: ${(err as Error).message}` }
   }
@@ -437,7 +439,7 @@ export function writeCodexConfigTo(file: string, token: string, port: number): W
 //
 // A stdio entry names this app's executable and its bridge script by absolute
 // path: Claude Desktop's and Codex's entries, and Claude Code's when the CLI
-// registered it. The rename to PMF Ops renamed the executable (OpsMaxx.exe
+// registered it. The rename to PMF Ops renamed the executable (PMF Ops.exe
 // became "PMF Ops.exe"), so after an upgrade those entries named a file that
 // was gone, and the agent lost its connection with nothing to say why.
 //
@@ -459,34 +461,121 @@ function stale(entry: { command: string; script: string }, target: BridgeTarget,
   return !exists(entry.command) || !exists(entry.script)
 }
 
-/** Claude Desktop's or Claude Code's JSON config. */
+type JsonEntry = { command?: unknown; args?: unknown; env?: Record<string, unknown>; type?: unknown; url?: unknown }
+
+/** Whether an entry is one this app wrote: our bridge, or our local HTTP endpoint. */
+function ours(entry: JsonEntry | undefined): boolean {
+  if (!entry || typeof entry !== 'object') return false
+  if (entry.type === 'http') return typeof entry.url === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/mcp$/.test(entry.url)
+  return [BRIDGE_TOKEN_ENV, ...LEGACY_BRIDGE_TOKEN_ENVS].some((k) => typeof entry.env?.[k] === 'string')
+}
+
+/**
+ * Moves an entry an older build wrote under its old key to the current key,
+ * with its token under the current variable name. Only when there is no
+ * current entry already, and only an entry this app wrote. Returns whether
+ * anything changed.
+ */
+function adoptLegacyEntry(servers: Record<string, unknown>): boolean {
+  let changed = false
+  for (const key of LEGACY_MCP_SERVER_KEYS) {
+    const entry = servers[key] as JsonEntry | undefined
+    if (!ours(entry)) continue
+    delete servers[key]
+    changed = true
+    if (servers[SERVER_KEY]) continue
+    for (const legacy of LEGACY_BRIDGE_TOKEN_ENVS) {
+      if (entry!.env && typeof entry!.env[legacy] === 'string') {
+        entry!.env[BRIDGE_TOKEN_ENV] = entry!.env[legacy]
+        delete entry!.env[legacy]
+      }
+    }
+    servers[SERVER_KEY] = entry
+  }
+  return changed
+}
+
+/**
+ * Claude Desktop's or Claude Code's JSON config: renames an entry from before
+ * the rename, then repoints a stdio entry whose executable is gone.
+ */
 export function retargetJsonConfig(file: string, target: BridgeTarget, exists: (p: string) => boolean = existsSync): RetargetResult {
   if (!exists(file)) return 'absent'
   let raw: string
-  let parsed: { mcpServers?: Record<string, unknown> }
+  let parsed: { mcpServers?: Record<string, unknown>; projects?: Record<string, { mcpServers?: Record<string, unknown> }> }
   try {
     raw = readFileSync(file, 'utf8')
     parsed = JSON.parse(raw) as typeof parsed
   } catch {
     return 'error'
   }
-  const entry = parsed?.mcpServers?.[SERVER_KEY] as
-    | { command?: unknown; args?: unknown; env?: Record<string, unknown> }
-    | undefined
-  if (!entry || typeof entry.command !== 'string' || !Array.isArray(entry.args) || typeof entry.args[0] !== 'string') {
-    return 'absent'
+  if (!parsed || typeof parsed !== 'object') return 'error'
+  let changed = false
+  if (parsed.mcpServers && typeof parsed.mcpServers === 'object') changed = adoptLegacyEntry(parsed.mcpServers)
+  if (parsed.projects && typeof parsed.projects === 'object') {
+    for (const project of Object.values(parsed.projects)) {
+      if (project?.mcpServers && typeof project.mcpServers === 'object' && adoptLegacyEntry(project.mcpServers)) changed = true
+    }
   }
-  if (typeof entry.env?.[BRIDGE_TOKEN_ENV] !== 'string') return 'absent'
-  if (!stale({ command: entry.command, script: entry.args[0] }, target, exists)) return 'unchanged'
-  entry.command = target.command
-  entry.args = [target.script, ...entry.args.slice(1)]
+
+  const entry = parsed.mcpServers?.[SERVER_KEY] as JsonEntry | undefined
+  const stdio =
+    !!entry &&
+    typeof entry.command === 'string' &&
+    Array.isArray(entry.args) &&
+    typeof entry.args[0] === 'string' &&
+    typeof entry.env?.[BRIDGE_TOKEN_ENV] === 'string'
+  if (stdio && stale({ command: entry.command as string, script: (entry.args as string[])[0] }, target, exists)) {
+    entry.command = target.command
+    entry.args = [target.script, ...(entry.args as unknown[]).slice(1)]
+    changed = true
+  }
+  if (!changed) return stdio ? 'unchanged' : 'absent'
   try {
-    atomicWriteFileSync(`${file}.opsmaxx-backup`, raw, 0o600, `${file}.opsmaxx-backup.opsmaxx-tmp`)
-    atomicWriteFileSync(file, JSON.stringify(parsed, null, 2) + '\n', 0o600, `${file}.opsmaxx-tmp`)
+    atomicWriteFileSync(`${file}.pmf-ops-backup`, raw, 0o600, `${file}.pmf-ops-backup.pmf-ops-tmp`)
+    atomicWriteFileSync(file, JSON.stringify(parsed, null, 2) + '\n', 0o600, `${file}.pmf-ops-tmp`)
   } catch {
     return 'error'
   }
   return 'updated'
+}
+
+/** The token and port of a Codex block an older build wrote, if there is one. */
+function readLegacyCodexBlock(raw: string): { token: string; port: number } | null {
+  for (const [start, end] of LEGACY_CODEX_BLOCKS) {
+    const s = raw.indexOf(start)
+    const e = raw.indexOf(end)
+    if (s === -1 || e <= s) continue
+    const block = raw.slice(s, e)
+    const port = /"--port",\s*"(\d+)"/.exec(block)
+    for (const name of LEGACY_BRIDGE_TOKEN_ENVS) {
+      const token = new RegExp(`\\b${name} = ("(?:[^"\\\\]|\\\\.)*")`).exec(block)
+      if (token && port) {
+        try {
+          return { token: JSON.parse(token[1]) as string, port: Number(port[1]) }
+        } catch {
+          return null
+        }
+      }
+    }
+  }
+  return null
+}
+
+/** The managed Codex block for a bridge at `target`. */
+function codexBlock(target: BridgeTarget, token: string, port: number): string {
+  const args = [target.script, 'bridge', '--port', String(port)]
+  const env: Record<string, string> = { ELECTRON_RUN_AS_NODE: '1', [BRIDGE_TOKEN_ENV]: token }
+  return [
+    CODEX_BLOCK_START,
+    `[mcp_servers.${SERVER_KEY}]`,
+    `command = ${JSON.stringify(target.command)}`,
+    `args = [${args.map((a) => JSON.stringify(a)).join(', ')}]`,
+    `env = { ${Object.entries(env)
+      .map(([k, v]) => `${k} = ${JSON.stringify(v)}`)
+      .join(', ')} }`,
+    CODEX_BLOCK_END
+  ].join('\n')
 }
 
 /** Codex's config.toml: only inside the block this app wrote. */
@@ -497,6 +586,19 @@ export function retargetCodexConfig(file: string, target: BridgeTarget, exists: 
     raw = readFileSync(file, 'utf8')
   } catch {
     return 'error'
+  }
+  const legacy = readLegacyCodexBlock(raw)
+  if (legacy) {
+    // Rewritten whole under the current key and markers, keeping its token and
+    // port. spliceCodexBlock removes the old block.
+    const next = spliceCodexBlock(raw, codexBlock(target, legacy.token, legacy.port))
+    try {
+      atomicWriteFileSync(`${file}.pmf-ops-backup`, raw, 0o600, `${file}.pmf-ops-backup.pmf-ops-tmp`)
+      atomicWriteFileSync(file, next, 0o600, `${file}.pmf-ops-tmp`)
+    } catch {
+      return 'error'
+    }
+    return 'updated'
   }
   const s = raw.indexOf(CODEX_BLOCK_PREFIX)
   const e = raw.indexOf(CODEX_BLOCK_END)
@@ -518,8 +620,8 @@ export function retargetCodexConfig(file: string, target: BridgeTarget, exists: 
     .replace(cmd[0], `command = ${JSON.stringify(target.command)}`)
     .replace(args[0], `args = [${JSON.stringify(target.script)}${args[2]}]`)
   try {
-    atomicWriteFileSync(`${file}.opsmaxx-backup`, raw, 0o600, `${file}.opsmaxx-backup.opsmaxx-tmp`)
-    atomicWriteFileSync(file, raw.slice(0, s) + next + raw.slice(e), 0o600, `${file}.opsmaxx-tmp`)
+    atomicWriteFileSync(`${file}.pmf-ops-backup`, raw, 0o600, `${file}.pmf-ops-backup.pmf-ops-tmp`)
+    atomicWriteFileSync(file, raw.slice(0, s) + next + raw.slice(e), 0o600, `${file}.pmf-ops-tmp`)
   } catch {
     return 'error'
   }

@@ -26,7 +26,7 @@ import { createHash } from 'node:crypto'
  *
  * WHAT IS KEPT AS THE BASE. Not the records — a fingerprint per id. It answers
  * both questions the merge asks ("was this record present" and "has it changed
- * since") and nothing else, so `opsmaxx-addy-sync.json` does not become a
+ * since") and nothing else, so `pmf-ops-addy-sync.json` does not become a
  * second plaintext copy of the estate sitting beside the sealed one. Ids are
  * generated and opaque; hostnames, usernames and labels are not in here.
  */

@@ -63,7 +63,7 @@ const land = (name: keyof typeof SOURCES, value: unknown): void =>
   SOURCES[name]!.write(Buffer.from(JSON.stringify(value), 'utf8'))
 
 beforeEach(() => {
-  for (const f of ['opsmaxx-data.json', 'opsmaxx-data.json.bak', 'opsmaxx-sync-trust.json', 'opsmaxx-known-hosts.json', 'opsmaxx-env-secrets.json']) {
+  for (const f of ['pmf-ops-data.json', 'pmf-ops-data.json.bak', 'pmf-ops-sync-trust.json', 'pmf-ops-known-hosts.json', 'pmf-ops-env-secrets.json']) {
     rmSync(join(userData, f), { force: true })
   }
   secrets.clear()
@@ -142,12 +142,12 @@ describe('a CI connection changed by sync', () => {
 
   it('fails closed when the trust file is damaged', () => {
     saveData({ cicdConnections: [ci()] })
-    writeFileSync(join(userData, 'opsmaxx-sync-trust.json'), '{not json')
+    writeFileSync(join(userData, 'pmf-ops-sync-trust.json'), '{not json')
     expect(() => resolveSecret(ci())).toThrow(trust.SyncHeldError)
   })
 
   it('treats a workspace move as unknown when the trust file is damaged: no AI access', async () => {
-    writeFileSync(join(userData, 'opsmaxx-sync-trust.json'), '{not json')
+    writeFileSync(join(userData, 'pmf-ops-sync-trust.json'), '{not json')
     const { resolveRestriction, UNKNOWN_WORKSPACE } = await import('../src/main/services/policyEngine')
     const former = trust.pendingWorkspace('s1', 'ws-open')
     expect(former).toBe(UNKNOWN_WORKSPACE)
@@ -233,7 +233,7 @@ describe('known hosts that arrived by sync', () => {
 
   it('cannot swap the key of a host this device already trusts', async () => {
     writeFileSync(
-      join(userData, 'opsmaxx-known-hosts.json'),
+      join(userData, 'pmf-ops-known-hosts.json'),
       JSON.stringify({ 'prod.internal:22': { id: 'prod.internal:22', fingerprint: fingerprint(realKey), addedAt: '' } })
     )
     land('knownHosts', {
@@ -249,7 +249,7 @@ describe('known hosts that arrived by sync', () => {
 
   it('cost nothing for a host whose key this device already agrees with', async () => {
     const entry = { 'prod.internal:22': { id: 'prod.internal:22', fingerprint: fingerprint(realKey), addedAt: '' } }
-    writeFileSync(join(userData, 'opsmaxx-known-hosts.json'), JSON.stringify(entry))
+    writeFileSync(join(userData, 'pmf-ops-known-hosts.json'), JSON.stringify(entry))
     land('knownHosts', entry)
     expect(await verifyHostKey('prod.internal', 22, realKey, false)).toBe(true)
   })
@@ -326,7 +326,7 @@ describe('env pointers arriving by sync', () => {
   it('are added to, never removed: redaction survives a synced empty list', () => {
     const mine = { serverId: 's1', vaultEntryId: 'v-db', slot: 'password' }
     const theirs = { serverId: 's2', vaultEntryId: 'v-api', slot: 'password' }
-    writeFileSync(join(userData, 'opsmaxx-env-secrets.json'), JSON.stringify([mine]))
+    writeFileSync(join(userData, 'pmf-ops-env-secrets.json'), JSON.stringify([mine]))
     land('env', [])
     land('env', [theirs])
     expect(JSON.parse(SOURCES.env!.read()!.toString('utf8'))).toEqual(
@@ -375,10 +375,10 @@ describe('the trust file', () => {
     const { NOT_SYNCED } = await import('../src/shared/addy')
     const { ALL_DATA_FILES } = await import('../src/main/services/backup')
     expect(NOT_SYNCED).toHaveProperty('syncTrust')
-    expect(ALL_DATA_FILES).toContain('opsmaxx-sync-trust.json')
+    expect(ALL_DATA_FILES).toContain('pmf-ops-sync-trust.json')
     saveData({ cicdConnections: [] })
     land('cicdConnections', [ci()])
-    expect(existsSync(join(userData, 'opsmaxx-sync-trust.json'))).toBe(true)
+    expect(existsSync(join(userData, 'pmf-ops-sync-trust.json'))).toBe(true)
   })
 })
 

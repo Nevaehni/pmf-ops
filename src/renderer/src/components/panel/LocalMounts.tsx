@@ -38,7 +38,7 @@ export const FolderSharesSection = forwardRef<
   { shares: LocalShare[]; onChange: (next: LocalShare[]) => void; username: string; unavailable?: string }
 >(function FolderSharesSection({ shares, onChange, username, unavailable }, ref) {
   const t = useT()
-  const pickFolder = async (): Promise<string | null> => (await window.opsmaxx?.mounts?.pickFolder()) ?? null
+  const pickFolder = async (): Promise<string | null> => (await window.pmfOps?.mounts?.pickFolder()) ?? null
   const update = (id: string, patch: Partial<LocalShare>): void =>
     onChange(shares.map((s) => (s.id === id ? { ...s, ...patch } : s)))
   const add = async (): Promise<void> => {
@@ -165,8 +165,8 @@ export function FolderSharesIndicator({ server }: { server: Server }): React.JSX
 
   useEffect(() => {
     let alive = true
-    void window.opsmaxx?.mounts?.view(server.id).then((v) => alive && setView(v))
-    const off = bridgeOn('mounts.onChanged', window.opsmaxx?.mounts?.onChanged, (serverId, v) => {
+    void window.pmfOps?.mounts?.view(server.id).then((v) => alive && setView(v))
+    const off = bridgeOn('mounts.onChanged', window.pmfOps?.mounts?.onChanged, (serverId, v) => {
       if (serverId === server.id) setView(v)
     })
     return () => {
@@ -256,7 +256,7 @@ function FolderSharesDialog({
   const openServerEditor = useApp((s) => s.openServerEditor)
   const [busy, setBusy] = useState<string | null>(null)
   const [refused, setRefused] = useState<{ shareId: string; error: string; fix?: string } | null>(null)
-  const api = window.opsmaxx?.mounts
+  const api = window.pmfOps?.mounts
   const byShare = new Map(view.mounts.map((s) => [s.shareId, s]))
   const orphans = view.mounts.filter((s) => !view.shares.some((sh) => sh.id === s.shareId))
   const noTerminal = t('panel.shares.noTerminal')

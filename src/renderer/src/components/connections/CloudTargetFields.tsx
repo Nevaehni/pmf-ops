@@ -247,7 +247,7 @@ export function CloudTargetFields({
    */
   const detect = useCallback(async (force = false): Promise<void> => {
     setDetection({ ...NOT_CHECKED, checked: false })
-    const found = await window.opsmaxx?.cloud.detect(provider, force)
+    const found = await window.pmfOps?.cloud.detect(provider, force)
     if (!found || !found.ok) {
       setDetection({ ...NOT_CHECKED, checked: true, error: found?.error ?? tr('connections.cloud.detectionFailed') })
       return
@@ -264,7 +264,7 @@ export function CloudTargetFields({
     // Authentication is asked separately because "installed" and "signed in"
     // are different problems with different fixes, and collapsing them sends
     // the user to reinstall a tool that is already there.
-    const auth = await window.opsmaxx?.cloud.authStatus(provider)
+    const auth = await window.pmfOps?.cloud.authStatus(provider)
     setDetection({
       checked: true,
       installed: true,
@@ -286,7 +286,7 @@ export function CloudTargetFields({
     let cancelled = false
     setAccounts({ items: [], loading: true, error: '' })
     void (async () => {
-      const res = await window.opsmaxx?.cloud.accounts(provider)
+      const res = await window.pmfOps?.cloud.accounts(provider)
       if (cancelled) return
       setAccounts(
         res?.ok
@@ -307,7 +307,7 @@ export function CloudTargetFields({
     let cancelled = false
     setLocations({ items: [], loading: true, error: '' })
     void (async () => {
-      const res = await window.opsmaxx?.cloud.locations(provider, draft.account.trim())
+      const res = await window.pmfOps?.cloud.locations(provider, draft.account.trim())
       if (cancelled) return
       setLocations(
         res?.ok
@@ -328,7 +328,7 @@ export function CloudTargetFields({
     let cancelled = false
     setInstances({ items: [], loading: true, error: '' })
     void (async () => {
-      const res = await window.opsmaxx?.cloud.instances(
+      const res = await window.pmfOps?.cloud.instances(
         provider,
         draft.account.trim(),
         draft.location.trim()
@@ -443,7 +443,7 @@ export function CloudTargetFields({
 }
 
 /**
- * Exactly what OpsMaxx will ask the provider CLI to do.
+ * Exactly what PMF Ops will ask the provider CLI to do.
  *
  * Built by calling the same builders the connection itself calls, so the
  * preview cannot drift from what runs - a preview assembled from a template
@@ -451,7 +451,7 @@ export function CloudTargetFields({
  * disagree the first time either changed.
  *
  * It shows the REAL invocations rather than the familiar `gcloud compute ssh`
- * one-liner. OpsMaxx does not run that: it asks the provider to broker a
+ * one-liner. PMF Ops does not run that: it asks the provider to broker a
  * tunnel and a short-lived credential and then connects itself, and printing a
  * command it never executes would be a plausible-looking lie in the one place
  * a user goes to find out what is actually happening.
@@ -708,7 +708,7 @@ function Picker({
 }
 
 /**
- * What OpsMaxx found on this machine, and whether it is signed in.
+ * What PMF Ops found on this machine, and whether it is signed in.
  *
  * The path and version are shown because this is the one screen that can say
  * exactly which binary is about to be executed on the user's behalf, and a

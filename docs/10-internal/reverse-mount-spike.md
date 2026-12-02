@@ -22,18 +22,18 @@ docgov:
 > The sections below record the spike as it was measured. **What changed after the spike** lists where the
 > feature differs.
 
-**The ask:** mount folders from the user's own machine (where OpsMaxx runs) onto the server a
+**The ask:** mount folders from the user's own machine (where PMF Ops runs) onto the server a
 session is connected to, each read-only or read-write.
 
 ## How it works
 
 An SSH client has no way to export a local folder, so this is reverse sshfs:
 
-1. On the session's pooled connection, OpsMaxx opens an exec channel running
+1. On the session's pooled connection, PMF Ops opens an exec channel running
    `sh -c '… exec sshfs -f -o passive -o idmap=user [-o ro] :/ <mountpoint>'`.
    `passive` is what sshfs 3.7.2+ calls `slave`; the script picks whichever the server's
    sshfs knows. In that mode sshfs speaks SFTP on its stdin/stdout instead of starting ssh.
-2. OpsMaxx is the SFTP **server** on the other end of that channel. It uses ssh2's own
+2. PMF Ops is the SFTP **server** on the other end of that channel. It uses ssh2's own
    SFTP state machine in server mode, fed from the channel (`sftpOverStream`). No local
    `sftp-server` binary is involved, so Windows works the same as macOS and Linux.
 3. `/` in the SFTP namespace is the shared folder. Every request is answered by
@@ -146,7 +146,7 @@ sshfs was installed for the run and removed after it.
   state, Unmount and Retry, and a shortcut back to that section (`openServerEditor(id, 'shares')`).
 - **Per-machine shares, never on the server record** (after expert review). Server records sync between
   devices (addy) and ride inside every backup, so a share on one would arrive on another machine and mount
-  that machine's folder there. Shares now live in main's `opsmaxx-folder-shares.json`, which is not in the
+  that machine's folder there. Shares now live in main's `pmf-ops-folder-shares.json`, which is not in the
   backup payload or any addy collection. backup.ts lists it only in `ALL_DATA_FILES`, so "delete everything"
   removes it. The editor reads and writes them over `mounts:view` / `mounts:set-shares`, and main reconciles
   live mounts on save.

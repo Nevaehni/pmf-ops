@@ -29,7 +29,7 @@ import {
 /**
  * The bridge method this panel needs.
  *
- * Narrowed here rather than read off `OpsMaxxApi` because the preload line and
+ * Narrowed here rather than read off `PmfOpsApi` because the preload line and
  * the `secrets:machineGrants` handler land alongside this component; once they
  * have, this is exactly what that method resolves to. `secrets.delete` is
  * already on the bridge and is what revoking calls.
@@ -37,11 +37,11 @@ import {
 type GrantsBridge = { machineGrants?: () => Promise<MachineGrant[]> }
 
 const grantsBridge = (): GrantsBridge | undefined =>
-  window.opsmaxx?.secrets as unknown as GrantsBridge | undefined
+  window.pmfOps?.secrets as unknown as GrantsBridge | undefined
 
 function granted(t: Translate, at: string | undefined): string {
   if (!at) {
-    // Said, not hidden. Every grant made before OpsMaxx recorded the date has
+    // Said, not hidden. Every grant made before PMF Ops recorded the date has
     // none, and a blank cell reads as "just now" to anyone skimming.
     return t('settings.machineGrants.grantedUndated')
   }
@@ -64,7 +64,7 @@ export function MachineGrants(): React.JSX.Element {
     }
     const [grants, targets] = await Promise.all([
       list(),
-      window.opsmaxx?.backup?.destinations?.() ?? Promise.resolve(null)
+      window.pmfOps?.backup?.destinations?.() ?? Promise.resolve(null)
     ])
     const destinations: GrantDestination[] = targets?.destinations ?? []
     setRows(grants.map((g) => machineGrantView(g, destinations)))
@@ -84,7 +84,7 @@ export function MachineGrants(): React.JSX.Element {
     })
     if (!window.confirm(question)) return
     try {
-      await window.opsmaxx?.secrets?.delete(row.id)
+      await window.pmfOps?.secrets?.delete(row.id)
       toast(t('settings.machineGrants.revoked'), 'ok')
     } catch (err) {
       toast(

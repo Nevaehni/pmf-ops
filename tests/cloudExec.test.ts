@@ -65,7 +65,7 @@ beforeEach(() => {
   installFake('aws', 'aws')
   installFake('az', 'azure')
   realPath = process.env.PATH ?? ''
-  process.env.OPSMAXX_CLOUD_BIN_DIR = dir
+  process.env.PMF_OPS_CLOUD_BIN_DIR = dir
   process.env.FAKE_CLOUD_ARGV_LOG = argvLog
   process.env.FAKE_CLOUD_MODE = 'ok'
   delete process.env.FAKE_CLOUD_STDOUT
@@ -77,7 +77,7 @@ afterEach(() => {
   // Restored, not left mutated: a test that rewrites PATH and walks away
   // changes the environment every later test in this worker runs in.
   process.env.PATH = realPath
-  delete process.env.OPSMAXX_CLOUD_BIN_DIR
+  delete process.env.PMF_OPS_CLOUD_BIN_DIR
   delete process.env.FAKE_CLOUD_ARGV_LOG
   delete process.env.FAKE_CLOUD_MODE
   delete process.env.FAKE_CLOUD_STDOUT
@@ -113,7 +113,7 @@ describe.skipIf(!POSIX_ONLY)('detecting a provider CLI', () => {
   it(
     'reports a missing tool as absent rather than throwing',
     async () => {
-      process.env.OPSMAXX_CLOUD_BIN_DIR = join(dir, 'nowhere')
+      process.env.PMF_OPS_CLOUD_BIN_DIR = join(dir, 'nowhere')
       resetCloudBinaryCache()
       // PATH may legitimately contain a real gcloud on a developer machine, so
       // this asserts only that the call is total - never that nothing is found.

@@ -50,15 +50,15 @@ export function AiAuthorizations(): React.JSX.Element {
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiMcp
+    void window.pmfOps?.aiMcp
       .listAuthorizations()
       .then((a) => {
         setPending(a ?? [])
         setUnreadable(false)
       })
       .catch(() => setUnreadable(true))
-    void window.opsmaxx?.aiPolicy.listWorkspaces().then((w) => setWorkspaces(w ?? []))
-    void window.opsmaxx?.aiPolicy.listGroups().then((g) => setGroups(g ?? []))
+    void window.pmfOps?.aiPolicy.listWorkspaces().then((w) => setWorkspaces(w ?? []))
+    void window.pmfOps?.aiPolicy.listGroups().then((g) => setGroups(g ?? []))
   }
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export function AiAuthorizations(): React.JSX.Element {
     setBusy(id)
     setError(null)
     try {
-      const result = await window.opsmaxx?.aiMcp.approveAuthorization(id, {
+      const result = await window.pmfOps?.aiMcp.approveAuthorization(id, {
         groupId: group?.id ?? null,
         groupName: group?.name ?? sessionModeLabel(profile ?? 'custom', undefined, englishT),
         workspaces: chosen.map((w) => ({ id: w.id, name: w.name })),
@@ -115,7 +115,7 @@ export function AiAuthorizations(): React.JSX.Element {
   const deny = async (id: string): Promise<void> => {
     setBusy(id)
     try {
-      await window.opsmaxx?.aiMcp.denyAuthorization(id)
+      await window.pmfOps?.aiMcp.denyAuthorization(id)
     } finally {
       setBusy(null)
       load()

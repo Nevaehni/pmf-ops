@@ -22,7 +22,7 @@ const hop = (extra: Partial<SshHop>): SshHop => ({
 })
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-cert-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-cert-'))
   writeFileSync(join(dir, 'id_ed25519-cert.pub'), 'CONVENTION')
   writeFileSync(join(dir, 'custom.pub'), 'NAMED')
 })

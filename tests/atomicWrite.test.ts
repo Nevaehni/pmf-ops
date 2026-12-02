@@ -66,7 +66,7 @@ describe('the write itself', () => {
   })
 
   it('honours a custom temp path, because two suffixes are in use', () => {
-    const tmp = `${FILE}.opsmaxx-tmp`
+    const tmp = `${FILE}.pmf-ops-tmp`
     atomicWriteFileSync(FILE, 'x', 0o600, tmp)
     expect(readFileSync(FILE, 'utf8')).toBe('x')
     expect(existsSync(tmp)).toBe(false)
@@ -273,7 +273,7 @@ describe('a crash between the write and the rename', () => {
 // --------------------------------------------------------------------------
 
 describe('the SSH host-key store refuses a symlink at its temp path', () => {
-  const file = join(app.getPath('userData'), 'opsmaxx-known-hosts.json')
+  const file = join(app.getPath('userData'), 'pmf-ops-known-hosts.json')
 
   it('pins the host without writing through the link', async () => {
     const victim = join(dir, 'knownhosts-victim')
@@ -317,7 +317,7 @@ describe('the MCP client config refuses a symlink at its temp path', () => {
     const victim = join(dir, 'clientconfig-victim')
     const real = join(dir, 'claude_desktop_config.json')
     writeFileSync(victim, 'precious')
-    symlinkSync(victim, `${real}.opsmaxx-tmp`)
+    symlinkSync(victim, `${real}.pmf-ops-tmp`)
 
     const result = writeClaudeDesktopConfigTo(real, 'tok-abc', 5177)
 

@@ -181,10 +181,10 @@ export function InventoryPanel({
       // And a read of what main already holds, which is the part that fills the
       // table immediately: the sampler has been collecting facts since its
       // first sweep whether or not this panel was ever open.
-      if (!bridgeHas(window.opsmaxx?.fleet as Record<string, unknown> | undefined, 'facts')) return
+      if (!bridgeHas(window.pmfOps?.fleet as Record<string, unknown> | undefined, 'facts')) return
       await Promise.all(
         servers.map(async (s) => {
-          const r = await window.opsmaxx?.fleet?.facts(s.id)
+          const r = await window.pmfOps?.fleet?.facts(s.id)
           if (!r) return
           if (r.facts && r.at !== undefined) reportFacts(s.id, r.facts, r.at)
           if (r.error) reportFactsError(s.id, r.error, r.errorAt ?? Date.now())

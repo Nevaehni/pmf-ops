@@ -117,7 +117,7 @@ describe('a reply stream that ends before the reply', () => {
     expect(exit).not.toHaveBeenCalled()
   })
 
-  // OpsMaxx ends a cancelled call's stream on purpose. The client asked for no
+  // PMF Ops ends a cancelled call's stream on purpose. The client asked for no
   // reply, so it must not get an error for that call either.
   it('stays silent for a call the client cancelled', async () => {
     behaviour = 'end-without-reply'

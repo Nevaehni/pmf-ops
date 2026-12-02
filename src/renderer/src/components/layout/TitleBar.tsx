@@ -18,14 +18,14 @@ export function TitleBar(): React.JSX.Element {
   const [isMac, setIsMac] = useState(false)
 
   useEffect(() => {
-    window.opsmaxx?.platform().then((p) => setIsMac(p === 'darwin'))
-    window.opsmaxx?.window.isMaximized().then(setMaximized)
-    const off = bridgeOn('window.onMaximizedChange', window.opsmaxx?.window?.onMaximizedChange, setMaximized)
+    window.pmfOps?.platform().then((p) => setIsMac(p === 'darwin'))
+    window.pmfOps?.window.isMaximized().then(setMaximized)
+    const off = bridgeOn('window.onMaximizedChange', window.pmfOps?.window?.onMaximizedChange, setMaximized)
     return off
   }, [])
 
   const ctrl = (a: 'minimize' | 'toggle-maximize' | 'close'): void => {
-    window.opsmaxx?.window.control(a)
+    window.pmfOps?.window.control(a)
   }
 
   return (

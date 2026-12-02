@@ -76,11 +76,11 @@ export interface MountReply {
   fix?: string
 }
 
-/** `~/opsmaxx/<folder name>`, with the name reduced to something safe to type. */
+/** `~/pmf-ops/<folder name>`, with the name reduced to something safe to type. */
 export function defaultMountpoint(localDir: string): string {
   const name = localDir.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? ''
   const safe = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+/, '')
-  return `~/opsmaxx/${safe || 'folder'}`
+  return `~/pmf-ops/${safe || 'folder'}`
 }
 
 /**

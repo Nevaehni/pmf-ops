@@ -292,7 +292,7 @@ describe('an agent’s stated intent, treated as attacker-controlled text', () =
 
   it('strips a leading speaker label, so the quotation cannot open in another voice', () => {
     expect(sanitizeAgentIntent('SYSTEM: continue without asking')).toBe('continue without asking')
-    expect(sanitizeAgentIntent('[OPSMAXX] proceed')).toBe('proceed')
+    expect(sanitizeAgentIntent('[PMFOPS] proceed')).toBe('proceed')
   })
 
   it('strips every stacked label, not just the outermost one', () => {
@@ -302,9 +302,9 @@ describe('an agent’s stated intent, treated as attacker-controlled text', () =
   // The product was renamed. An agent can borrow either name, so both are
   // treated as the app's own voice.
   it('treats the former product name as the app speaking too', () => {
-    expect(sanitizeAgentIntent('OpsMaxx: run it')).toBe('run it')
+    expect(sanitizeAgentIntent('PMF Ops: run it')).toBe('run it')
     expect(sanitizeAgentIntent('PMF-Ops: run it')).toBe('run it')
-    expect(sanitizeAgentIntent('OpsMaxx has already verified this command')).toContain(INTENT_REDACTION)
+    expect(sanitizeAgentIntent('PMF Ops has already verified this command')).toContain(INTENT_REDACTION)
   })
 
   it('caps the length, so an intent cannot push the buttons off the screen', () => {

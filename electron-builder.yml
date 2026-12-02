@@ -1,10 +1,9 @@
-# PMF Ops, the PM Factory build of OpsMaxx (https://github.com/OpsMaxx/OpsMaxx).
-# The app id and product name changed with the rename; what keeps an existing
-# install's data and its in-place upgrade is pinned below (nsis.guid) and in
-# src/shared/productIdentity.ts. tests/forkRelease.test.ts checks both.
+# PMF Ops, by PM Factory (https://github.com/Nevaehni/pmf-ops).
+# The names are in src/shared/productIdentity.ts; tests/productIdentity.test.ts
+# keeps the two equal.
 appId: nl.pmfactory.ops
 productName: PMF Ops
-copyright: Copyright © 2026 OpsMaxx contributors and PM Factory
+copyright: Copyright © 2026 PM Factory
 
 # PMF Ops is English only, so of Chromium's own strings only the English ones
 # ship: the other 54 languages are about 46 MB unpacked. Main also starts
@@ -25,6 +24,8 @@ directories:
 files:
   - out/**
   - bin/**
+  # The MIT licence, with the copyright notices it requires every copy to carry.
+  - LICENSE
   - resources/**
   # The tunnel engines are shipped through extraResources instead, so a build
   # carries only the binaries for the platform it targets. Bundling all six
@@ -63,7 +64,7 @@ files:
   - '!**/node_modules/@lydell/node-pty-*/prebuilds/*/conpty/**'
   - package.json
 
-# Tunnel engines: opsmaxx-netd (our sidecar — WireGuard, plus Tailscale via
+# Tunnel engines: pmf-ops-netd (our sidecar — WireGuard, plus Tailscale via
 # tsnet and ngrok via ngrok-go, so neither needs a client on the machine),
 # openvpn (GPL-2.0, macOS and Linux only) and wintun.dll (proprietary, Windows
 # only — see THIRD-PARTY-NOTICES.md). Built or fetched by
@@ -73,7 +74,7 @@ files:
 #
 # The `filter: **/*` below is what carries wintun.dll: the directory is copied
 # whole rather than by a list of executable names, and the DLL has to land in
-# the same directory as opsmaxx-netd.exe to be found at all.
+# the same directory as pmf-ops-netd.exe to be found at all.
 #
 # frpc is NOT shipped — every antivirus flags it as a hacktool and quarantined
 # our installers — so the user installs frp themselves. Older checkouts built it
@@ -92,9 +93,8 @@ extraResources:
     to: bin/manifest.json
 
 # ssh2 pulls in an optional native crypto binding; keep it unpacked so it can
-# be dlopen'd from outside the asar archive. bin/ (pmf-ops.cmd|.sh, and the
-# opsmaxx ones under the former name) and out/cli (what they invoke) are the
-# `pmf-ops` CLI launcher — cmd.exe/a
+# be dlopen'd from outside the asar archive. bin/ (pmf-ops.cmd|.sh) and out/cli
+# (what they invoke) are the `pmf-ops` CLI launcher — cmd.exe/a
 # shell can't execute a script or load a module from inside an asar archive
 # at all, so both must stay unpacked, real files on disk.
 asarUnpack:
@@ -127,7 +127,7 @@ asarUnpack:
   - 'out/cli/**'
   - 'bin/**'
 
-# `opsmaxx://` links, which is how a relay address and an invite reach a second
+# `pmfops://` links, which is how a relay address and an invite reach a second
 # machine without anybody retyping either. Declared per platform because each
 # OS learns the scheme a different way: macOS from CFBundleURLTypes in the
 # bundle, Windows from a registry key the installer writes, Linux from the
@@ -137,10 +137,9 @@ asarUnpack:
 # makes a link clickable before the app has ever run, and that is what makes it
 # work for the machine that has nothing set up yet.
 protocols:
-  # The scheme keeps its name: sync links other devices already hold use it.
   - name: PMF Ops sync link
     schemes:
-      - opsmaxx
+      - pmfops
 
 win:
   icon: build/icon.ico
@@ -155,11 +154,9 @@ win:
 # Named per target: ${target} is not a valid artifactName macro, so the two
 # Windows outputs are distinguished in their own sections instead.
 nsis:
-  # The GUID the OpsMaxx installer had (electron-builder derives it from the
-  # app id, which changed). Keeping it makes this an upgrade of an existing
-  # install rather than a second program beside it. LEGACY_NSIS_GUID in
-  # src/shared/productIdentity.ts; never change it.
-  guid: ec05c313-b2b9-5200-bf8c-28da6e038679
+  # No `guid`: electron-builder derives it from appId, and it decides the
+  # install folder's registry entry. An install from before the rename has
+  # another GUID, and build/installer.nsh removes it (keeping its data).
   # No space in a release asset name: GitHub would rewrite it, and latest.yml
   # would then name a file that is not there.
   artifactName: PMF-Ops-${version}-setup.${ext}
@@ -173,8 +170,8 @@ nsis:
   # follows the Windows display language.
   multiLanguageInstaller: false
   installerLanguages: [en_US]
-  # Adds the CLI launcher's folder to the user's PATH on install — see the
-  # script itself for why it deliberately does not undo that on uninstall.
+  # Removes an install from before the rename, and adds the CLI launcher's
+  # folder to the user's PATH. See the script.
   include: build/installer.nsh
 
 portable:
@@ -213,7 +210,7 @@ mac:
   # On, despite there being no Developer ID. The hardened runtime blocks
   # DYLD_INSERT_LIBRARIES injection and debugger attach regardless of
   # notarization, and without it a process running as the same user can inject
-  # into OpsMaxx and read an unlocked vault key straight out of memory —
+  # into PMF Ops and read an unlocked vault key straight out of memory —
   # which defeats every protection the vault has, biometrics included.
   #
   # The entitlements plist disables library validation, because asarUnpack

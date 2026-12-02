@@ -6,7 +6,7 @@ import { mt } from './locale'
  * The notification-area icon, for minimizing and closing to it.
  *
  * Asked for as "minimize to the notification area". Closing to it matters at
- * least as much: OpsMaxx's background checks, alerts and samplers run in the
+ * least as much: PMF Ops's background checks, alerts and samplers run in the
  * renderer, so a window closed the ordinary way stops all of them, and the only
  * way to keep them running used to be leaving a window open on the taskbar.
  *

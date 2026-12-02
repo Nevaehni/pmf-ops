@@ -20,13 +20,13 @@ const row = (ns: string, name: string): string =>
 const out = (parts: { all?: string; nsPods?: string; ns?: string }): string =>
   [
     '{"clientVersion":{"gitVersion":"v1.29.2"}}',
-    '===OPSMAXX-CTX===',
+    '===PMFOPS-CTX===',
     '*         prod    prod    admin      default',
-    '===OPSMAXX-NS===',
+    '===PMFOPS-NS===',
     parts.ns ?? 'default\nsecurity\ninfra',
-    '===OPSMAXX-PODS-ALL===',
+    '===PMFOPS-PODS-ALL===',
     parts.all ?? '',
-    '===OPSMAXX-PODS-NS===',
+    '===PMFOPS-PODS-NS===',
     parts.nsPods ?? ''
   ].join('\n')
 

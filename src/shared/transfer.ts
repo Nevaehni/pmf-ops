@@ -4,7 +4,7 @@ import { rdpSecretId } from './rdp'
 /**
  * A connection transfer: chosen workspaces' connections, and optionally the
  * app's portable settings and the credentials those connections use, in one
- * file that another OpsMaxx can MERGE into what it already has.
+ * file that another PMF Ops can MERGE into what it already has.
  *
  * Not a backup. A backup (backup.ts) is everything, and restoring one replaces
  * this machine's estate and relaunches. A transfer is for moving or sharing a
@@ -15,7 +15,7 @@ import { rdpSecretId } from './rdp'
  * a backup uses. A file written without one is plain JSON with no credential
  * in it, and an importer ignores any it finds in such a file.
  */
-export const TRANSFER_MAGIC = 'opsmaxx-transfer'
+export const TRANSFER_MAGIC = 'pmf-ops-transfer'
 export const TRANSFER_VERSION = 1
 
 /** A record as the app keeps it, carried whole. */

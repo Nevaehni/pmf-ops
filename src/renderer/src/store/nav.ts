@@ -234,6 +234,9 @@ interface NavState {
    *  honoured, like `aiGroupId`. */
   aiSessionId: string | null
   settingsSection: SettingsSection
+  /** A setting row to scroll to and highlight, by its title key. Set by the
+   *  command palette, cleared by Settings once honoured. */
+  settingsJump: MessageKey | null
   /**
    * Held here rather than in FleetMonitor's own useState, for exactly the
    * reason at the top of this file: the status-bar alert chip is a pointer at
@@ -269,6 +272,7 @@ export const useNav = create<NavState>((set) => ({
   aiGroupId: null,
   aiSessionId: null,
   settingsSection: 'appearance',
+  settingsJump: null,
   monitorTab: 'overview',
   // Broadcast rather than patch, because it is the cheaper thing to land on:
   // an empty command box does nothing until it is filled in, where the patch
@@ -453,7 +457,7 @@ export function openTunnels(intent?: TunnelIntent): void {
 }
 
 /** Open a page of Settings. */
-export function openSettings(section: SettingsSection): void {
-  useNav.setState({ settingsSection: section })
+export function openSettings(section: SettingsSection, row?: MessageKey): void {
+  useNav.setState({ settingsSection: section, settingsJump: row ?? null })
   useApp.getState().setActivity('settings')
 }

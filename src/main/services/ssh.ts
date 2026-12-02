@@ -489,7 +489,7 @@ async function connectClient(
     // Set by the host verifier below when WE hung up, so the error handler can
     // tell that apart from the host going away.
     let refusedHostKey = false
-    // ...and when that was because OpsMaxx had no window to ask in.
+    // ...and when that was because PMF Ops had no window to ask in.
     let noWindowToAsk = false
 
     const config: ConnectConfig = {

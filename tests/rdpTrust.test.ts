@@ -23,7 +23,7 @@ const { verifyRdpCertificate, certFingerprint, trustedRdpCertList, forgetRdpCert
   '../src/main/services/rdpTrust'
 )
 
-const STORE = join(app.getPath('userData'), 'opsmaxx-rdp-certs.json')
+const STORE = join(app.getPath('userData'), 'pmf-ops-rdp-certs.json')
 const VICTIM = join(app.getPath('userData'), 'rdp-trust-victim.txt')
 
 const CERT_A = Buffer.from('certificate-alpha')

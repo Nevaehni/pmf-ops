@@ -110,7 +110,7 @@ function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   const ready = chosen.length > 0 && pwOk && (!needsMaster || master !== '') && !busy
 
   const run = async (): Promise<void> => {
-    const api = window.opsmaxx?.transfer
+    const api = window.pmfOps?.transfer
     if (!ready || !api) return
     setBusy(true)
     setError(null)
@@ -265,7 +265,7 @@ function ImportDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   const committed = useRef(false)
 
   const open = async (request: { path?: string; passphrase?: string }): Promise<void> => {
-    const api = window.opsmaxx?.transfer
+    const api = window.pmfOps?.transfer
     if (!api) return
     setError(null)
     const r = await api.open(request)
@@ -306,7 +306,7 @@ function ImportDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   tokenRef.current = opened?.token ?? null
   useEffect(
     () => () => {
-      if (!committed.current && tokenRef.current) void window.opsmaxx?.transfer.discard(tokenRef.current)
+      if (!committed.current && tokenRef.current) void window.pmfOps?.transfer.discard(tokenRef.current)
     },
     []
   )

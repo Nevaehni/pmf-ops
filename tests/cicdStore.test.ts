@@ -14,7 +14,7 @@ import type { CicdConnection } from '../src/shared/cicd'
  *     token, so a connection that leaves the store without releasing it leaves
  *     an entry nothing can ever reach again. Both delete paths have to do it —
  *     the workspace cascade never passes through `deleteCicdConnection`.
- *  2. It REACHES DISK. The array is written into `opsmaxx-data.json`, which
+ *  2. It REACHES DISK. The array is written into `pmf-ops-data.json`, which
  *     SECURITY.md:40 documents as plaintext containing no credentials.
  */
 
@@ -161,7 +161,7 @@ describe('restoring a save', () => {
 })
 
 describe('no credential reaches the saved blob', () => {
-  // SECURITY.md:40 documents opsmaxx-data.json as plaintext containing no
+  // SECURITY.md:40 documents pmf-ops-data.json as plaintext containing no
   // credentials, and this array is written into it verbatim. `vaultEntryId` is
   // a pointer; anything token-shaped is stripped at the door rather than
   // trusted never to have been set.

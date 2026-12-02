@@ -212,7 +212,7 @@ function BodyView({
           onClick={() => {
             setLoading(true)
             setError(null)
-            void window.opsmaxx?.inspect
+            void window.pmfOps?.inspect
               .body(flow.id, side, offset, PAGE)
               .then((page) => {
                 setPages((p) => [...p, decode(page.base64)])

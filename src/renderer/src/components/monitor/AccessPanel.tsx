@@ -201,11 +201,11 @@ export function AccessPanel({
   }
 
   const load = useCallback(async (): Promise<void> => {
-    if (!bridgeHas(window.opsmaxx?.fleet as Record<string, unknown> | undefined, 'access')) return
+    if (!bridgeHas(window.pmfOps?.fleet as Record<string, unknown> | undefined, 'access')) return
     const next: Record<string, Entry> = {}
     await Promise.all(
       servers.map(async (s) => {
-        const r = await window.opsmaxx?.fleet?.access(s.id)
+        const r = await window.pmfOps?.fleet?.access(s.id)
         if (r) next[s.id] = { access: r.access, at: r.at, error: r.error, errorAt: r.errorAt }
       })
     )
@@ -360,7 +360,7 @@ export function AccessPanel({
   const writeOptIn = useApp((st) => st.settings.accessWriteEnabled)
   const canWrite =
     (ACCESS_WRITE_ENABLED || writeOptIn) &&
-    bridgeHas(window.opsmaxx?.fleet as Record<string, unknown> | undefined, 'accessPlan')
+    bridgeHas(window.pmfOps?.fleet as Record<string, unknown> | undefined, 'accessPlan')
 
   return (
     <PanelShell

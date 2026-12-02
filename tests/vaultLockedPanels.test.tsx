@@ -12,7 +12,7 @@ import type { Server } from '../src/renderer/src/types'
 // the resolver's internal marker into a red box:
 //
 //   Error invoking remote method 'services:collect':
-//   OPSMAXX_VAULT_LOCKED: this server authenticates with a vault credential,
+//   PMF_OPS_VAULT_LOCKED: this server authenticates with a vault credential,
 //   and the vault is locked.
 //
 // The apparatus to do better already existed — withVaultUnlock, the vault
@@ -25,7 +25,7 @@ import type { Server } from '../src/renderer/src/types'
 // sentence with the unlock attached rather than the marker.
 
 const VAULT_LOCKED_ERROR =
-  "Error invoking remote method 'services:collect': OPSMAXX_VAULT_LOCKED: this server " +
+  "Error invoking remote method 'services:collect': PMF_OPS_VAULT_LOCKED: this server " +
   'authenticates with a vault credential, and the vault is locked.'
 
 function server(id: string, name: string): Server {
@@ -119,7 +119,7 @@ describe('an on-demand read against a locked vault', () => {
     const text = document.body.textContent ?? ''
     expect(text).toMatch(/the vault is locked/i)
     // The two things a person cannot act on.
-    expect(text).not.toContain('OPSMAXX_VAULT_LOCKED')
+    expect(text).not.toContain('PMF_OPS_VAULT_LOCKED')
     expect(text).not.toContain('invoking remote method')
   })
 
@@ -174,7 +174,7 @@ describe('a failure that is not the vault', () => {
 // ---------------------------------------------------------------------------
 describe('recognising a locked vault however it arrives', () => {
   const MARKER =
-    'OPSMAXX_VAULT_LOCKED: this server authenticates with a vault credential, and the vault is locked.'
+    'PMF_OPS_VAULT_LOCKED: this server authenticates with a vault credential, and the vault is locked.'
 
   it('a rejection — fleet:storage, which resolves credentials in the handler argument', () => {
     expect(isVaultLocked(new Error(MARKER))).toBe(true)
@@ -233,7 +233,7 @@ describe('recognising a locked vault however it arrives', () => {
 
 describe('the shape the real services:collect handler produces', () => {
   const MARKER =
-    'OPSMAXX_VAULT_LOCKED: this server authenticates with a vault credential, and the vault is locked.'
+    'PMF_OPS_VAULT_LOCKED: this server authenticates with a vault credential, and the vault is locked.'
 
   /** Resolves with a per-host reading, exactly as the handler does — it catches
    *  per target and never rejects. */
@@ -275,7 +275,7 @@ describe('the shape the real services:collect handler produces', () => {
     await userEvent.click(screen.getByRole('button', { name: /Read services/ }))
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Unlock vault/ })).toBeTruthy())
-    expect(document.body.textContent ?? '').not.toContain('OPSMAXX_VAULT_LOCKED')
+    expect(document.body.textContent ?? '').not.toContain('PMF_OPS_VAULT_LOCKED')
   })
 })
 
@@ -293,7 +293,7 @@ describe('the shape the real services:collect handler produces', () => {
 // that preceded it named that one server and that one unit.
 // ---------------------------------------------------------------------------
 describe('a write that hits a locked vault', () => {
-  const MARKER = 'OPSMAXX_VAULT_LOCKED: this server authenticates with a vault credential.'
+  const MARKER = 'PMF_OPS_VAULT_LOCKED: this server authenticates with a vault credential.'
 
   it('installs a unit again after an unlock, because nothing was written', async () => {
     const { UnitInstallPanel } = await import(

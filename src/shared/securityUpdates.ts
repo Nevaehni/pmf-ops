@@ -18,10 +18,10 @@
 // count as a package count anywhere.
 
 export const SEC_MARKERS = {
-  manager: '===OPSMAXX-SECPM===',
-  check: '===OPSMAXX-SECCHECK===',
-  list: '===OPSMAXX-SECLIST===',
-  summary: '===OPSMAXX-SECSUM==='
+  manager: '===PMFOPS-SECPM===',
+  check: '===PMFOPS-SECCHECK===',
+  list: '===PMFOPS-SECLIST===',
+  summary: '===PMFOPS-SECSUM==='
 } as const
 
 /**

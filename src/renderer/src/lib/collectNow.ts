@@ -22,10 +22,10 @@ import { bridgeHas } from './bridge'
  * better than a thrown error.
  */
 export async function collectNow(serverIds?: readonly string[]): Promise<void> {
-  const fleet = window.opsmaxx?.fleet as Record<string, unknown> | undefined
+  const fleet = window.pmfOps?.fleet as Record<string, unknown> | undefined
   if (bridgeHas(fleet, 'collectNow')) {
-    await window.opsmaxx?.fleet?.collectNow(serverIds ? [...serverIds] : undefined)
+    await window.pmfOps?.fleet?.collectNow(serverIds ? [...serverIds] : undefined)
     return
   }
-  if (bridgeHas(fleet, 'sampleNow')) await window.opsmaxx?.fleet?.sampleNow()
+  if (bridgeHas(fleet, 'sampleNow')) await window.pmfOps?.fleet?.sampleNow()
 }

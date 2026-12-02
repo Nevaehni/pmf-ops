@@ -40,57 +40,57 @@ import { vpnRunRoot, vpnStateRoot } from '../src/main/services/vpn/runDir'
 //     grep -rn "getPath('userData')" src/main/
 //
 // That is how eleven of these were found missing from ALL_DATA_FILES — all three
-// of the append-only logs next to the AI audit log (`opsmaxx-local-sessions`,
-// `opsmaxx-job-approvals`, `opsmaxx-credproxy-audit`), and eight state files
-// besides: `opsmaxx-credproxy`, `opsmaxx-env-secrets`, `opsmaxx-vault-bio`,
-// `opsmaxx-rdp-certs`, `opsmaxx-rules`, `opsmaxx-runbooks`, `opsmaxx-processes`
-// and `opsmaxx-backup-targets`. Spelled out rather than counted, because a
+// of the append-only logs next to the AI audit log (`pmf-ops-local-sessions`,
+// `pmf-ops-job-approvals`, `pmf-ops-credproxy-audit`), and eight state files
+// besides: `pmf-ops-credproxy`, `pmf-ops-env-secrets`, `pmf-ops-vault-bio`,
+// `pmf-ops-rdp-certs`, `pmf-ops-rules`, `pmf-ops-runbooks`, `pmf-ops-processes`
+// and `pmf-ops-backup-targets`. Spelled out rather than counted, because a
 // number in a comment is the thing that goes stale first.
 const WRITES_TO_USERDATA = [
   'instance-id',
-  'opsmaxx-addy-sync.json',
-  'opsmaxx-addy.json',
-  'opsmaxx-ai-audit.jsonl',
-  'opsmaxx-ai-policy.json',
-  'opsmaxx-backup-targets.json',
-  'opsmaxx-command-history.jsonl',
-  'opsmaxx-credproxy-audit.jsonl',
-  'opsmaxx-credproxy.json',
-  'opsmaxx-data.json',
-  'opsmaxx-debug.jsonl',
-  'opsmaxx-folder-shares.json',
+  'pmf-ops-addy-sync.json',
+  'pmf-ops-addy.json',
+  'pmf-ops-ai-audit.jsonl',
+  'pmf-ops-ai-policy.json',
+  'pmf-ops-backup-targets.json',
+  'pmf-ops-command-history.jsonl',
+  'pmf-ops-credproxy-audit.jsonl',
+  'pmf-ops-credproxy.json',
+  'pmf-ops-data.json',
+  'pmf-ops-debug.jsonl',
+  'pmf-ops-folder-shares.json',
   // Built as `${FILE}.bak` in store.ts, so the derived grep below cannot see
   // it — the case its own comment calls the author's job. It is a complete
   // second copy of the estate, so it is data, not a setting.
-  'opsmaxx-data.json.bak',
-  'opsmaxx-env-secrets.json',
-  'opsmaxx-http-history.jsonl',
-  'opsmaxx-job-approvals.jsonl',
-  'opsmaxx-job-templates-aside.json',
-  'opsmaxx-job-templates.json',
-  'opsmaxx-known-hosts.json',
-  'opsmaxx-local-sessions.jsonl',
-  'opsmaxx-mcp-config.json',
-  'opsmaxx-mcp-oauth.json',
-  'opsmaxx-mcp-sessions.json',
-  'opsmaxx-processes.json',
-  'opsmaxx-rdp-certs.json',
-  'opsmaxx-rules.json',
-  'opsmaxx-runbooks.json',
-  'opsmaxx-secret-grants.json',
-  'opsmaxx-secrets.json',
+  'pmf-ops-data.json.bak',
+  'pmf-ops-env-secrets.json',
+  'pmf-ops-http-history.jsonl',
+  'pmf-ops-job-approvals.jsonl',
+  'pmf-ops-job-templates-aside.json',
+  'pmf-ops-job-templates.json',
+  'pmf-ops-known-hosts.json',
+  'pmf-ops-local-sessions.jsonl',
+  'pmf-ops-mcp-config.json',
+  'pmf-ops-mcp-oauth.json',
+  'pmf-ops-mcp-sessions.json',
+  'pmf-ops-processes.json',
+  'pmf-ops-rdp-certs.json',
+  'pmf-ops-rules.json',
+  'pmf-ops-runbooks.json',
+  'pmf-ops-secret-grants.json',
+  'pmf-ops-secrets.json',
   // Written by older versions only: the HTTP client's spec-file allowlist and
   // its seed marker. Still deleted, so a wipe leaves nothing an upgrade left.
-  'opsmaxx-spec-files.json',
-  'opsmaxx-spec-files.seeded',
-  'opsmaxx-startup.json',
-  'opsmaxx-sync-trust.json',
-  'opsmaxx-addy-clipboard-seen.json',
-  'opsmaxx-vault-bio.json',
-  'opsmaxx-vault-pin.json',
-  'opsmaxx-vault-windows-session.json',
-  'opsmaxx-vault.json',
-  'opsmaxx-wslocks.json',
+  'pmf-ops-spec-files.json',
+  'pmf-ops-spec-files.seeded',
+  'pmf-ops-startup.json',
+  'pmf-ops-sync-trust.json',
+  'pmf-ops-addy-clipboard-seen.json',
+  'pmf-ops-vault-bio.json',
+  'pmf-ops-vault-pin.json',
+  'pmf-ops-vault-windows-session.json',
+  'pmf-ops-vault.json',
+  'pmf-ops-wslocks.json',
   'update-prefs.json'
 ]
 
@@ -101,7 +101,7 @@ const WRITES_TO_USERDATA = [
 // instead of a subtraction — a file must be in one list or the other.
 const KEPT_ON_PURPOSE = [
   'instance-id',
-  'opsmaxx-startup.json',
+  'pmf-ops-startup.json',
   'update-prefs.json'
 ]
 
@@ -113,8 +113,8 @@ const EXPECTED_DATA_FILES = WRITES_TO_USERDATA.filter((f) => !KEPT_ON_PURPOSE.in
  * `WRITES_TO_USERDATA` is hand-maintained — the comment above it even prints
  * the grep to run — and a hand-maintained list of what the code does is a list
  * that is correct until the next commit. It was already wrong twice over when
- * this was added: `opsmaxx-mcp-oauth.json`, which holds MCP access and refresh
- * tokens, and `opsmaxx-debug.jsonl` were both written to userData and named in
+ * this was added: `pmf-ops-mcp-oauth.json`, which holds MCP access and refresh
+ * tokens, and `pmf-ops-debug.jsonl` were both written to userData and named in
  * neither list, so "delete everything" left them on disk. That is the same
  * failure as the eleven the comment above records, found the same way, and
  * that is twice too many.
@@ -159,7 +159,7 @@ describe('the hand-maintained userData list', () => {
 // CERTIFICATE — the one the user installs into their OS trust store — survived
 // "delete everything", along with the record of the system proxy settings the
 // inspector replaced. (Its private key was never here; setSecret seals that into
-// opsmaxx-secrets.json, which the file list above already covered.)
+// pmf-ops-secrets.json, which the file list above already covered.)
 const DIRS_UNDER_USERDATA = [
   'addy-transfers',
   'external-edit',
@@ -232,7 +232,7 @@ describe('the list of everything to delete', () => {
     // The bug this exists for: ALL_DATA_FILES called itself "deliberately
     // exhaustive" and was missing eleven of the twenty files it now names,
     // including the wrapped vault key that biometric unlock leaves on disk — so a
-    // "delete everything" removed opsmaxx-vault.json and left a usable key for it
+    // "delete everything" removed pmf-ops-vault.json and left a usable key for it
     // behind. The eleven are enumerated above WRITES_TO_USERDATA.
     expect([...ALL_DATA_FILES].sort()).toEqual([...EXPECTED_DATA_FILES].sort())
   })
@@ -371,7 +371,7 @@ describe('deleteAllData', () => {
   })
 
   it('deletes the history database, its sidecars, its backup and its corrupt copies', () => {
-    // "Delete all data" that leaves opsmaxx-history.db behind relaunches the
+    // "Delete all data" that leaves pmf-ops-history.db behind relaunches the
     // app on a file still holding every hostname, kernel version, systemd unit
     // and listening port in the estate — for ninety days — and then goes on
     // appending to it. history.ts chmods that file 0600 precisely because it is
@@ -450,7 +450,7 @@ async function writeBundle(
   writeFileSync(
     file,
     JSON.stringify({
-      magic: 'opsmaxx-backup',
+      magic: 'pmf-ops-backup',
       version: 1,
       kdf: 'scrypt',
       salt: salt.toString('base64'),
@@ -556,7 +556,7 @@ describe('the restore writes its files the hardened way', () => {
     // chooses where the contents land AND what the app reads back as the host
     // keys it trusts. The old form wrote THROUGH the link and then renamed the
     // victim's inode into place as the real pin file.
-    const real = join(app.getPath('userData'), 'opsmaxx-known-hosts.json')
+    const real = join(app.getPath('userData'), 'pmf-ops-known-hosts.json')
     writeFileSync(victim, 'precious')
     rmSync(`${real}.tmp`, { force: true })
     symlinkSync(victim, `${real}.tmp`)
@@ -583,7 +583,7 @@ describe('the restore writes its files the hardened way', () => {
       //
       // The precondition is set with chmodSync: writeFileSync's `mode` option is
       // masked by the umask, so setting 0o666 that way asserts nothing.
-      const real = join(app.getPath('userData'), 'opsmaxx-vault.json')
+      const real = join(app.getPath('userData'), 'pmf-ops-vault.json')
       writeFileSync(`${real}.tmp`, 'stale')
       chmodSync(`${real}.tmp`, 0o666)
       expect(modeOf(`${real}.tmp`)).toBe(0o666)

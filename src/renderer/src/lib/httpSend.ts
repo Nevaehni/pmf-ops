@@ -209,7 +209,7 @@ function recordHistory(ctx: SendCtx, sent: SentView, result: Extract<ResponseSta
       routeLabel: sent.route.label,
       ...(ctx.tab.ref?.requestId ? { requestRef: { collectionId: ctx.tab.ref.collectionId, requestId: ctx.tab.ref.requestId } } : {})
     })
-    void window.opsmaxx.httpHistory.append(entry).catch(() => {})
+    void window.pmfOps.httpHistory.append(entry).catch(() => {})
   } catch {
     // History is a convenience. A failure to record must never fail a send.
   }
@@ -247,9 +247,9 @@ async function dispatch(ctx: SendCtx, built: BuildResult, production: Omit<Produ
   useHttpRuntime.setState((s) => ({ inflight: { ...s.inflight, [tabId]: requestId } }))
   setResponse(tabId, { status: 'sending', startedAt: Date.now(), requestId })
 
-  let result: Awaited<ReturnType<typeof window.opsmaxx.http.request>>
+  let result: Awaited<ReturnType<typeof window.pmfOps.http.request>>
   try {
-    result = await window.opsmaxx.http.request(built.spec)
+    result = await window.pmfOps.http.request(built.spec)
   } catch (err) {
     result = { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
@@ -294,7 +294,7 @@ export function cancel(tabId: Id): void {
     return { inflight }
   })
   useHttp.getState().setResponse(tabId, { status: 'error', errorClass: 'aborted', message: 'Cancelled.' })
-  void window.opsmaxx.http.cancel(requestId).catch(() => {})
+  void window.pmfOps.http.cancel(requestId).catch(() => {})
 }
 
 /** The type of the operation that will run: the named one, or the only one. */
@@ -465,9 +465,9 @@ export async function introspect(
   }
   const built = unkeptFailure(ctx) ?? buildGraphQlSpec({ ...ctx.req, query, variables: '', operationName: undefined }, ctx.build)
   if (!built.ok) return { ok: false, errorClass: built.errorClass, message: maskUrlsIn(built.message) }
-  let result: Awaited<ReturnType<typeof window.opsmaxx.http.request>>
+  let result: Awaited<ReturnType<typeof window.pmfOps.http.request>>
   try {
-    result = await window.opsmaxx.http.request(built.spec)
+    result = await window.pmfOps.http.request(built.spec)
   } catch (err) {
     result = { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
@@ -536,7 +536,7 @@ export async function copyAsCurl(tabId: Id, opts: { secrets: 'mask' | 'include' 
     return false
   }
   const { text, notes } = toCurl(r.req, include ? r.built.spec : r.built.sent, opts)
-  window.opsmaxx.clipboard.write(text)
+  window.pmfOps.clipboard.write(text)
   useToasts.getState().push([t('lib.httpSend.copiedCurl'), ...notes].join(' '), 'ok')
   return true
 }
@@ -565,5 +565,5 @@ useHttp.subscribe((s, prev) => {
     }
     return { inflight, files }
   })
-  for (const requestId of aborted) void window.opsmaxx?.http?.cancel?.(requestId)?.catch?.(() => {})
+  for (const requestId of aborted) void window.pmfOps?.http?.cancel?.(requestId)?.catch?.(() => {})
 })

@@ -14,6 +14,7 @@ import { Modal } from '../common/Modal'
 import { useApp, useWorkspaceFolders } from '../../store/app'
 import { rdpSecretId } from '../../../../shared/rdp'
 import type { CredentialShape } from '../../../../shared/credentialShape'
+import { forwardSourceOf, type ForwardSource } from '../../../../shared/ssh'
 import { RouteHops } from './RouteHops'
 import { toast } from '../../store/toast'
 import { clsx } from '../../lib/format'
@@ -165,7 +166,7 @@ function missingField(
    *
    * OpenSSH with no `IdentityFile` does not refuse — it tries the default
    * identities, `~/.ssh/id_ed25519` first. Demanding one here would make
-   * OpsMaxx stricter than the tool it is standing in for, over a field whose
+   * PMF Ops stricter than the tool it is standing in for, over a field whose
    * own grey placeholder already reads `~/.ssh/id_ed25519`.
    *
    * The connection resolves the default at dial time and names the file it
@@ -255,7 +256,10 @@ export function AddServerModal(): React.JSX.Element {
   const [forwardAgentFor, setForwardAgentFor] = useState(
     () => (existing && useApp.getState().settings.sshAgentForwarding?.[existing.id]) ?? null
   )
-  const forwardSource = useApp((s) => (s.settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'))
+  const [forwardSource, setForwardSource] = useState<ForwardSource>(() => {
+    const settings = useApp.getState().settings
+    return existing ? forwardSourceOf(settings, existing.id) : settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+  })
   // Per source, so switching the source in Settings keeps each list.
   const [forwardKeys, setForwardKeys] = useState<{ system?: string[]; vault?: string[] }>(
     () => (existing && useApp.getState().settings.sshAgentForwardKeys?.[existing.id]) ?? {}
@@ -269,7 +273,7 @@ export function AddServerModal(): React.JSX.Element {
   useEffect(() => {
     if (!editId) return
     let alive = true
-    void window.opsmaxx?.mounts
+    void window.pmfOps?.mounts
       ?.view(editId)
       .then((v) => {
         if (!alive) return
@@ -313,7 +317,7 @@ export function AddServerModal(): React.JSX.Element {
   useEffect(() => {
     if (!editId) return
     let live = true
-    void window.opsmaxx?.ssh
+    void window.pmfOps?.ssh
       ?.credentialShape?.(editId)
       .then((sh) => {
         if (!live) return
@@ -384,7 +388,7 @@ export function AddServerModal(): React.JSX.Element {
   const [descriptors, setDescriptors] = useState<VaultEntryDescriptor[] | null>(null)
   useEffect(() => {
     let live = true
-    void (window.opsmaxx?.vaultIndex as { list?: () => Promise<VaultIndexResult> } | undefined)
+    void (window.pmfOps?.vaultIndex as { list?: () => Promise<VaultIndexResult> } | undefined)
       ?.list?.()
       .then((r) => {
         if (live) setDescriptors(r?.ok ? r.entries : null)
@@ -497,25 +501,25 @@ export function AddServerModal(): React.JSX.Element {
     // dialog just returned — the person picked it in a native window, which is
     // the whole of the authorisation. A null body means they picked something
     // that is not a private key, and the path is kept exactly as before.
-    const picked = await window.opsmaxx?.dialog.openKeyMaterial?.()
+    const picked = await window.pmfOps?.dialog.openKeyMaterial?.()
     if (picked) {
       chooseKey(picked.path, picked.material)
       return
     }
     // Older preload without the method. The path still works; it just cannot
     // become a vault record.
-    const p = await window.opsmaxx?.dialog.openKey()
+    const p = await window.pmfOps?.dialog.openKey()
     if (p) chooseKey(p, null)
   }
 
   const pickCertificate = async (): Promise<void> => {
-    const p = await window.opsmaxx?.dialog.openKey(t('connections.addServer.pickCertificateTitle'))
+    const p = await window.pmfOps?.dialog.openKey(t('connections.addServer.pickCertificateTitle'))
     if (p) setCertificatePath(p)
   }
 
   const pickFoundKey = async (fileName: string, path: string): Promise<void> => {
     chooseKey(path, null)
-    const material = await window.opsmaxx?.ssh.keyMaterial?.(fileName)
+    const material = await window.pmfOps?.ssh.keyMaterial?.(fileName)
     // Only if the path is still the one we asked about. The read is a round
     // trip and the user can click a second chip inside it.
     setKeyPath((current) => {
@@ -529,14 +533,14 @@ export function AddServerModal(): React.JSX.Element {
   // until the user clicks it.
   useEffect(() => {
     if (auth !== 'key' || foundKeys.length > 0) return
-    void window.opsmaxx?.ssh.defaultKeys().then((k) => setFoundKeys(k ?? []))
+    void window.pmfOps?.ssh.defaultKeys().then((k) => setFoundKeys(k ?? []))
   }, [auth, foundKeys.length])
 
   // Retryable on purpose: an OS keychain that refuses a write is usually a
   // login keyring nobody has unlocked yet, which is fixed outside this app and
   // then works. Without the button the credential is simply lost.
   const storeSecret = async (id: string, secret: Record<string, string | undefined>, label: string): Promise<void> => {
-    const ok = await window.opsmaxx?.secrets.set(id, JSON.stringify(secret))
+    const ok = await window.pmfOps?.secrets.set(id, JSON.stringify(secret))
     if (ok !== false) return
     toast(t('connections.addServer.storeFailed', { label }), 'error', {
       label: t('connections.addServer.tryAgain'),
@@ -559,7 +563,7 @@ export function AddServerModal(): React.JSX.Element {
     setTesting(true)
     setTestResult(null)
     try {
-      const fn = window.opsmaxx?.ssh?.test
+      const fn = window.pmfOps?.ssh?.test
       if (!fn) {
         // Said, rather than a button that quietly does nothing. The same rule
         // the rest of the app applies to an unwired bridge.
@@ -617,7 +621,7 @@ export function AddServerModal(): React.JSX.Element {
       // WHEN WE CANNOT EXPLAIN IT, THE SERVER'S OWN WORDS BEAT OUR ADMISSION.
       //
       // `unknown` exists to admit the classifier did not recognise the text —
-      // and this dialog then dropped that text, leaving "OpsMaxx could not tell
+      // and this dialog then dropped that text, leaving "PMF Ops could not tell
       // what went wrong from what the server said" with the thing the server
       // said thrown away. connectionError.ts already says the raw text is the
       // honest thing to show for exactly this case; the terminal's failure card
@@ -705,12 +709,23 @@ export function AddServerModal(): React.JSX.Element {
     const id = editId ?? addServer(fields)
     const store = useApp.getState()
     const forwarding = store.settings.sshAgentForwarding
+    const sources = store.settings.sshAgentForwardSources ?? {}
     if (speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity) {
-      store.setSettings({ sshAgentForwarding: { ...forwarding, [id]: forwardingIdentity } })
-    } else if (forwarding && Object.hasOwn(forwarding, id)) {
-      const next = { ...forwarding }
-      delete next[id]
-      store.setSettings({ sshAgentForwarding: next })
+      store.setSettings({
+        sshAgentForwarding: { ...forwarding, [id]: forwardingIdentity },
+        sshAgentForwardSources: { ...sources, [id]: forwardSource }
+      })
+    } else {
+      if (forwarding && Object.hasOwn(forwarding, id)) {
+        const next = { ...forwarding }
+        delete next[id]
+        store.setSettings({ sshAgentForwarding: next })
+      }
+      if (Object.hasOwn(sources, id)) {
+        const next = { ...sources }
+        delete next[id]
+        store.setSettings({ sshAgentForwardSources: next })
+      }
     }
     {
       const all = store.settings.sshAgentForwardKeys ?? {}
@@ -725,7 +740,7 @@ export function AddServerModal(): React.JSX.Element {
     if (sharesLoaded && (shares.length || editId)) {
       // Stamped with who the server is as saved, so a later change of address
       // — by anyone, an agent included — stops the shares mounting there.
-      void window.opsmaxx?.mounts?.setShares(
+      void window.pmfOps?.mounts?.setShares(
         id,
         shares,
         serverIdentity({ host: fields.host, port: fields.port, username: fields.username ?? '', cloud: fields.cloud })
@@ -742,7 +757,7 @@ export function AddServerModal(): React.JSX.Element {
      * A cloud server stores nothing.
      *
      * There is no credential to keep: the provider mints a short-lived key or
-     * certificate for each connection and OpsMaxx never sees a token. Falling
+     * certificate for each connection and PMF Ops never sees a token. Falling
      * through to the branches below would write whatever happened to be left in
      * the SSH fields, producing a stored secret that nothing ever reads.
      */
@@ -800,7 +815,7 @@ export function AddServerModal(): React.JSX.Element {
        * The key's MATERIAL into the vault, not a path to it.
        *
        * `shared/vault.ts` names this as the worst of the lot: a `keyPath` is
-       * "the one credential OpsMaxx never actually held — not in the OS
+       * "the one credential PMF Ops never actually held — not in the OS
        * keychain, not in the encrypted vault, just a filename pointing at
        * plaintext on disk", and the one thing an encrypted backup could not
        * carry to another machine. An `sshkey` entry holds the PEM and the
@@ -1399,7 +1414,7 @@ export function AddServerModal(): React.JSX.Element {
               disabled={forgetting || !editId}
               onClick={() => {
                 setForgetting(true)
-                void window.opsmaxx?.ssh
+                void window.pmfOps?.ssh
                   ?.forgetKbAnswer?.(editId as string)
                   .then(() => setStored((sh) => (sh ? { ...sh, savedAnswer: false } : sh)))
                   .finally(() => setForgetting(false))
@@ -1446,17 +1461,7 @@ export function AddServerModal(): React.JSX.Element {
             style={{ marginTop: 3 }}
           />
           <span className="col" style={{ gap: 2 }}>
-            <span
-              id="ssh-agent-forwarding-label"
-              title={t('connections.addServer.forwardAgentSource', {
-                source:
-                  forwardSource === 'vault'
-                    ? t('connections.addServer.forwardSourceVault')
-                    : t('connections.addServer.forwardSourceSystem')
-              })}
-            >
-              {t('connections.addServer.forwardAgentLabel')}
-            </span>
+            <span id="ssh-agent-forwarding-label">{t('connections.addServer.forwardAgentLabel')}</span>
             <span className="field-hint" id="ssh-agent-forwarding-hint">
               {t('connections.addServer.forwardAgentHint')}
             </span>
@@ -1465,6 +1470,8 @@ export function AddServerModal(): React.JSX.Element {
       )}
       {speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity && (
         <ForwardKeysPicker
+          source={forwardSource}
+          onSourceChange={setForwardSource}
           value={forwardKeys[forwardSource] ?? []}
           onChange={(next) => setForwardKeys((k) => ({ ...k, [forwardSource]: next }))}
         />

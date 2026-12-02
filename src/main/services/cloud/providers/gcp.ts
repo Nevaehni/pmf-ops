@@ -193,7 +193,7 @@ async function prepareGcp(target: GcpTarget): Promise<PreparedCloudConnection> {
  * connection behind in the temp directory is its own small mess.
  */
 function writeTempPublicKey(publicKey: string): string {
-  const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-gcp-'))
+  const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-gcp-'))
   const path = join(dir, 'id.pub')
   writeFileSync(path, `${publicKey}\n`, { mode: 0o600 })
   setTimeout(() => rmSync(dir, { recursive: true, force: true }), 60_000).unref()

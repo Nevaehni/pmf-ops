@@ -31,7 +31,7 @@ let dir: string
 let file: string
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-clientconfig-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-clientconfig-'))
   file = join(dir, 'claude_desktop_config.json')
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
@@ -42,7 +42,7 @@ describe('bridge invocation', () => {
   it('runs the bundled Electron binary as plain Node', () => {
     const inv = bridgeInvocation('tok', 5177)
     expect(inv.command).toBe(process.execPath)
-    expect(inv.env).toEqual({ ELECTRON_RUN_AS_NODE: '1', OPSMAXX_MCP_TOKEN: 'tok' })
+    expect(inv.env).toEqual({ ELECTRON_RUN_AS_NODE: '1', PMF_OPS_MCP_TOKEN: 'tok' })
     expect(inv.args.slice(1)).toEqual(['bridge', '--port', '5177'])
   })
 
@@ -58,7 +58,7 @@ describe('bridge invocation', () => {
   it('points at the unpacked copy of the CLI when running from an asar archive', async () => {
     const electron = await import('electron')
     const original = electron.app.getAppPath
-    ;(electron.app as any).getAppPath = (): string => join('/Apps', 'OpsMaxx.app', 'Contents', 'Resources', 'app.asar')
+    ;(electron.app as any).getAppPath = (): string => join('/Apps', 'PMF Ops.app', 'Contents', 'Resources', 'app.asar')
     try {
       // A child process cannot be spawned from inside an asar archive, which is
       // why electron-builder.yml keeps out/cli unpacked.
@@ -76,7 +76,7 @@ describe('claude code command', () => {
     // rotated token, or a revoked session being replaced. A plain add would
     // fail exactly when it is needed.
     const cmd = claudeCodeCommand('tok', 5177)
-    expect(cmd).toContain('claude mcp remove opsmaxx -s user')
+    expect(cmd).toContain('claude mcp remove pmf-ops -s user')
     expect(cmd.indexOf('mcp remove')).toBeLessThan(cmd.indexOf('mcp add'))
     // A missing entry is not an error worth stopping on.
     expect(cmd).toContain('2>/dev/null')
@@ -103,8 +103,8 @@ describe('writing the claude desktop config', () => {
     const result = writeClaudeDesktopConfigTo(nested, 'tok', 5177)
     expect(result.ok).toBe(true)
     const written = JSON.parse(readFileSync(nested, 'utf8'))
-    expect(written.mcpServers.opsmaxx.args).not.toContain('tok')
-    expect(written.mcpServers.opsmaxx.env).toEqual({ ELECTRON_RUN_AS_NODE: '1', OPSMAXX_MCP_TOKEN: 'tok' })
+    expect(written.mcpServers['pmf-ops'].args).not.toContain('tok')
+    expect(written.mcpServers['pmf-ops'].env).toEqual({ ELECTRON_RUN_AS_NODE: '1', PMF_OPS_MCP_TOKEN: 'tok' })
   })
 
   it('keeps other mcp servers and unrelated top-level keys', () => {
@@ -119,22 +119,22 @@ describe('writing the claude desktop config', () => {
     const next = read()
     expect(next.globalShortcut).toBe('Alt+Space')
     expect(next.mcpServers.burp).toEqual({ command: 'python', args: ['burp.py'] })
-    expect(next.mcpServers.opsmaxx).toBeDefined()
+    expect(next.mcpServers['pmf-ops']).toBeDefined()
   })
 
   it('replaces its own previous entry rather than accumulating duplicates', () => {
     writeClaudeDesktopConfigTo(file, 'old-token', 5177)
     writeClaudeDesktopConfigTo(file, 'new-token', 6000)
-    const entry = read().mcpServers.opsmaxx as { args: string[]; env: Record<string, string> }
-    expect(entry.env.OPSMAXX_MCP_TOKEN).toBe('new-token')
+    const entry = read().mcpServers['pmf-ops'] as { args: string[]; env: Record<string, string> }
+    expect(entry.env.PMF_OPS_MCP_TOKEN).toBe('new-token')
     expect(entry.args[entry.args.indexOf('--port') + 1]).toBe('6000')
-    expect(Object.keys(read().mcpServers)).toEqual(['opsmaxx'])
+    expect(Object.keys(read().mcpServers)).toEqual(['pmf-ops'])
   })
 
   it('backs the file up before overwriting it', () => {
     writeFileSync(file, JSON.stringify({ mcpServers: {} }))
     const result = writeClaudeDesktopConfigTo(file, 'tok', 5177)
-    expect(result.backedUpTo).toBe(`${file}.opsmaxx-backup`)
+    expect(result.backedUpTo).toBe(`${file}.pmf-ops-backup`)
     expect(existsSync(result.backedUpTo!)).toBe(true)
   })
 
@@ -150,18 +150,18 @@ describe('writing the claude desktop config', () => {
   it('treats an empty file as an empty config rather than an error', () => {
     writeFileSync(file, '   \n')
     expect(writeClaudeDesktopConfigTo(file, 'tok', 5177).ok).toBe(true)
-    expect(read().mcpServers.opsmaxx).toBeDefined()
+    expect(read().mcpServers['pmf-ops']).toBeDefined()
   })
 
   it('replaces a non-object mcpServers value instead of crashing on it', () => {
     writeFileSync(file, JSON.stringify({ mcpServers: 'nonsense' }))
     expect(writeClaudeDesktopConfigTo(file, 'tok', 5177).ok).toBe(true)
-    expect(read().mcpServers.opsmaxx).toBeDefined()
+    expect(read().mcpServers['pmf-ops']).toBeDefined()
   })
 })
 
 // Claude Desktop's Code tab reads ~/.claude.json like the CLI, but refuses to
-// open OpsMaxx's http sign-in page, so an entry with no header can never
+// open PMF Ops's http sign-in page, so an entry with no header can never
 // connect there. The button writes one that carries the token itself.
 describe('writing the claude code config', () => {
   const cc = (): string => join(dir, '.claude.json')
@@ -170,7 +170,7 @@ describe('writing the claude code config', () => {
 
   it('adds a user-scope entry that carries the token as a header', () => {
     expect(writeClaudeCodeConfigTo(cc(), 'tok', 5177).ok).toBe(true)
-    expect(readCc().mcpServers.opsmaxx).toEqual({
+    expect(readCc().mcpServers['pmf-ops']).toEqual({
       type: 'http',
       url: httpUrl(5177),
       headers: { Authorization: 'Bearer tok' }
@@ -183,7 +183,7 @@ describe('writing the claude code config', () => {
       JSON.stringify({
         numStartups: 412,
         oauthAccount: { emailAddress: 'someone@example.com' },
-        mcpServers: { opsmaxx: { type: 'http', url: httpUrl(5177) }, other: { command: 'x' } }
+        mcpServers: { 'pmf-ops': { type: 'http', url: httpUrl(5177) }, other: { command: 'x' } }
       })
     )
     expect(writeClaudeCodeConfigTo(cc(), 'tok', 5177).ok).toBe(true)
@@ -191,7 +191,7 @@ describe('writing the claude code config', () => {
     expect(next.numStartups).toBe(412)
     expect(next.oauthAccount).toEqual({ emailAddress: 'someone@example.com' })
     expect(next.mcpServers.other).toEqual({ command: 'x' })
-    expect(next.mcpServers.opsmaxx.headers.Authorization).toBe('Bearer tok')
+    expect(next.mcpServers['pmf-ops'].headers.Authorization).toBe('Bearer tok')
   })
 
   // `claude mcp add` defaults to project scope, and a project entry under the
@@ -203,7 +203,7 @@ describe('writing the claude code config', () => {
         projects: {
           '/work/app': {
             allowedTools: ['Bash'],
-            mcpServers: { opsmaxx: { type: 'http', url: httpUrl(5177) }, [LEGACY_MCP_SERVER_KEYS[0]]: {}, db: { command: 'pg' } }
+            mcpServers: { 'pmf-ops': { type: 'http', url: httpUrl(5177) }, [LEGACY_MCP_SERVER_KEYS[0]]: {}, db: { command: 'pg' } }
           },
           '/work/other': { history: [] }
         }
@@ -218,7 +218,7 @@ describe('writing the claude code config', () => {
   it('drops a legacy user entry, which would list every tool twice', () => {
     writeFileSync(cc(), JSON.stringify({ mcpServers: { [LEGACY_MCP_SERVER_KEYS[0]]: { type: 'http' } } }))
     writeClaudeCodeConfigTo(cc(), 'tok', 5177)
-    expect(Object.keys(readCc().mcpServers)).toEqual(['opsmaxx'])
+    expect(Object.keys(readCc().mcpServers)).toEqual(['pmf-ops'])
   })
 
   it('never replaces a file it cannot parse. It holds all of Claude Code’s state', () => {
@@ -228,8 +228,8 @@ describe('writing the claude code config', () => {
     expect(readFileSync(cc(), 'utf8')).toBe('{ not json')
   })
 
-  it('forgets that OpsMaxx once needed a sign-in, and nothing else in that cache', () => {
-    writeFileSync(cache(), JSON.stringify({ opsmaxx: { timestamp: 1 }, 'plugin:x': { timestamp: 2 } }))
+  it('forgets that PMF Ops once needed a sign-in, and nothing else in that cache', () => {
+    writeFileSync(cache(), JSON.stringify({ 'pmf-ops': { timestamp: 1 }, 'plugin:x': { timestamp: 2 } }))
     writeClaudeCodeConfigTo(cc(), 'tok', 5177, cache())
     expect(JSON.parse(readFileSync(cache(), 'utf8'))).toEqual({ 'plugin:x': { timestamp: 2 } })
   })
@@ -237,7 +237,7 @@ describe('writing the claude code config', () => {
 
 // Desktop writes the copy of this file it loaded at launch back over it on
 // routine actions, so an entry added while it is open is silently dropped --
-// the button reported success and Desktop came back without OpsMaxx.
+// the button reported success and Desktop came back without PMF Ops.
 describe('writing the claude desktop config while Desktop is open', () => {
   it('refuses, and says why, rather than writing an entry Desktop will erase', () => {
     const result = writeClaudeDesktopConfig('tok', 5177, true)
@@ -261,8 +261,8 @@ describe('writing the codex config', () => {
   it('writes a bridge entry Codex can launch', () => {
     expect(writeCodexConfigTo(codex(), 'tok', 5177).ok).toBe(true)
     const toml = readToml()
-    expect(toml).toContain('[mcp_servers.opsmaxx]')
-    expect(toml).toContain('OPSMAXX_MCP_TOKEN = "tok"')
+    expect(toml).toContain('[mcp_servers.pmf-ops]')
+    expect(toml).toContain('PMF_OPS_MCP_TOKEN = "tok"')
     expect(toml).not.toContain('--token')
     expect(toml).toContain('ELECTRON_RUN_AS_NODE = "1"')
   })
@@ -273,7 +273,7 @@ describe('writing the codex config', () => {
     const toml = readToml()
     expect(toml).toContain('model = "gpt-5"')
     expect(toml).toContain('[mcp_servers.other]')
-    expect(toml).toContain('[mcp_servers.opsmaxx]')
+    expect(toml).toContain('[mcp_servers.pmf-ops]')
   })
 
   it('replaces its own block instead of appending another', () => {
@@ -282,25 +282,25 @@ describe('writing the codex config', () => {
     const toml = readToml()
     expect(toml).toContain('new-token')
     expect(toml).not.toContain('old-token')
-    expect(toml.match(/\[mcp_servers\.opsmaxx\]/g)).toHaveLength(1)
-    expect(toml.match(/opsmaxx managed block/g)).toHaveLength(2)
+    expect(toml.match(/\[mcp_servers\.pmf-ops\]/g)).toHaveLength(1)
+    expect(toml.match(/pmf-ops managed block/g)).toHaveLength(2)
   })
 
   it('backs up an existing file first', () => {
     writeFileSync(codex(), 'model = "gpt-5"\n')
     const result = writeCodexConfigTo(codex(), 'tok', 5177)
-    expect(result.backedUpTo).toBe(`${codex()}.opsmaxx-backup`)
+    expect(result.backedUpTo).toBe(`${codex()}.pmf-ops-backup`)
     expect(existsSync(result.backedUpTo!)).toBe(true)
   })
 
   it('creates the .codex directory when it does not exist', () => {
     const nested = join(dir, '.codex', 'config.toml')
     expect(writeCodexConfigTo(nested, 'tok', 5177).ok).toBe(true)
-    expect(readFileSync(nested, 'utf8')).toContain('[mcp_servers.opsmaxx]')
+    expect(readFileSync(nested, 'utf8')).toContain('[mcp_servers.pmf-ops]')
   })
 })
 
-// Both writers back the file up at `${file}.opsmaxx-backup` — a fully
+// Both writers back the file up at `${file}.pmf-ops-backup` — a fully
 // predictable path — one line above a write that is narrowed to 0600 because the
 // token is in it. A copy of a token-bearing config is as sensitive as the
 // config, and `copyFileSync` offered no mode control: it takes the source's mode
@@ -308,7 +308,7 @@ describe('writing the codex config', () => {
 // follows a symlink planted there.
 describe('the backup copy', () => {
   const modeOf = (f: string): number => statSync(f).mode & 0o777
-  const backupOf = (f: string): string => `${f}.opsmaxx-backup`
+  const backupOf = (f: string): string => `${f}.pmf-ops-backup`
 
   const writers = [
     {
@@ -387,7 +387,7 @@ describe('entries left from before the rename', () => {
     const legacy = Object.fromEntries(LEGACY_MCP_SERVER_KEYS.map((k) => [k, { command: 'node', args: ['old'] }]))
     writeFileSync(file, JSON.stringify({ mcpServers: { ...legacy, burp: { command: 'python' } } }))
     expect(writeClaudeDesktopConfigTo(file, 'tok', 5177).ok).toBe(true)
-    expect(Object.keys(read().mcpServers).sort()).toEqual(['burp', 'opsmaxx'])
+    expect(Object.keys(read().mcpServers).sort()).toEqual(['burp', 'pmf-ops'])
   })
 
   it('are dropped from the Codex config, sub-tables included, and nothing else is', () => {
@@ -401,13 +401,13 @@ describe('entries left from before the rename', () => {
     for (const k of LEGACY_MCP_SERVER_KEYS) expect(toml).not.toContain(`mcp_servers.${k}`)
     expect(toml).toContain('model = "gpt-5"')
     expect(toml).toContain('[mcp_servers.other]')
-    expect(toml.match(/\[mcp_servers\.opsmaxx\]/g)).toHaveLength(1)
+    expect(toml.match(/\[mcp_servers\.pmf-ops\]/g)).toHaveLength(1)
   })
 })
 
 // The app and the CLI both write a Codex block. They used to open it with
 // different marker sentences, so neither recognised the other's and running
-// both stacked two [mcp_servers.opsmaxx] tables in one file.
+// both stacked two [mcp_servers.pmf-ops] tables in one file.
 describe('the CLI and the app writing the same Codex config', () => {
   const skipOnWindows = process.platform === 'win32' ? it.skip : it
   let home: string | undefined
@@ -421,29 +421,29 @@ describe('the CLI and the app writing the same Codex config', () => {
 
   skipOnWindows('replace one block rather than stacking two, in either order', () => {
     const codex = join(dir, '.codex', 'config.toml')
-    registerCodexMcp('/bin/opsmaxx', '/cli.js', 'cli-token', 5177)
+    registerCodexMcp('/bin/pmf-ops', '/cli.js', 'cli-token', 5177)
     expect(writeCodexConfigTo(codex, 'app-token', 5177).ok).toBe(true)
-    registerCodexMcp('/bin/opsmaxx', '/cli.js', 'cli-token-2', 5177)
+    registerCodexMcp('/bin/pmf-ops', '/cli.js', 'cli-token-2', 5177)
     const toml = readFileSync(codex, 'utf8')
-    expect(toml.match(/\[mcp_servers\.opsmaxx\]/g)).toHaveLength(1)
+    expect(toml.match(/\[mcp_servers\.pmf-ops\]/g)).toHaveLength(1)
     expect(toml).toContain('cli-token-2')
     expect(toml).not.toContain('app-token')
   })
 
   skipOnWindows('recognises a block an older CLI wrote under its old marker sentence', () => {
     const codex = join(dir, '.codex', 'config.toml')
-    registerCodexMcp('/bin/opsmaxx', '/cli.js', 'x', 5177)
+    registerCodexMcp('/bin/pmf-ops', '/cli.js', 'x', 5177)
     const old = readFileSync(codex, 'utf8').replace(
-      'written by OpsMaxx, safe to remove',
-      'edited by `opsmaxx codex`, safe to remove'
+      'written by PMF Ops, safe to remove',
+      'edited by `pmf-ops codex`, safe to remove'
     )
     writeFileSync(codex, old)
     expect(writeCodexConfigTo(codex, 'tok', 5177).ok).toBe(true)
-    expect(readFileSync(codex, 'utf8').match(/\[mcp_servers\.opsmaxx\]/g)).toHaveLength(1)
+    expect(readFileSync(codex, 'utf8').match(/\[mcp_servers\.pmf-ops\]/g)).toHaveLength(1)
   })
 
   skipOnWindows('writes the token-bearing file 0600 from the CLI too', () => {
-    registerCodexMcp('/bin/opsmaxx', '/cli.js', 'tok', 5177)
+    registerCodexMcp('/bin/pmf-ops', '/cli.js', 'tok', 5177)
     expect(statSync(join(dir, '.codex', 'config.toml')).mode & 0o777).toBe(0o600)
   })
 })

@@ -121,7 +121,7 @@ describe('the disarm is issued only after an independent session', () => {
     // connection.
     expect(s.ran.findIndex(isVerify)).toBeLessThan(s.ran.findIndex(isDisarm))
     expect(report.outcome).toBe('committed')
-    expect(report.backupPath).toBe('/home/ops/.ssh/authorized_keys.opsmaxx-t42.bak')
+    expect(report.backupPath).toBe('/home/ops/.ssh/authorized_keys.pmf-ops-t42.bak')
   })
 
   it('issues nothing at all when no second session can be opened', async () => {
@@ -135,7 +135,7 @@ describe('the disarm is issued only after an independent session', () => {
     // claim about something this process cannot see. It says the rollback was
     // proved running before anything was replaced, and where it restores from.
     expect(report.detail).toContain('armed and confirmed running')
-    expect(report.detail).toContain('/home/ops/.ssh/authorized_keys.opsmaxx-t42.bak')
+    expect(report.detail).toContain('/home/ops/.ssh/authorized_keys.pmf-ops-t42.bak')
   })
 
   it('does not confirm when the check fails on the server', async () => {
@@ -264,7 +264,7 @@ describe('a change staged as another account', () => {
     // Not "contains sudo": the whole script has to be inside the wrapper, or
     // the parts outside it run as the wrong user.
     expect(f.ran[0].startsWith("sudo -n -H -u raymon sh -c '")).toBe(true)
-    expect(f.ran[0]).toContain('.opsmaxx-')
+    expect(f.ran[0]).toContain('.pmf-ops-')
   })
 
   it('writes the confirmation marker as that account too', async () => {

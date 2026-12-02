@@ -61,8 +61,8 @@ export type AddyStatus = AddyStatusSnapshot
  * renderer — that is the ordinary state of a dev server that was not
  * restarted, and of a window that outlived an update — and the honest
  * rendering of it is "this build cannot answer", not a crash. */
-function statusBridge(): typeof window.opsmaxx.addy | undefined {
-  return window.opsmaxx?.addy
+function statusBridge(): typeof window.pmfOps.addy | undefined {
+  return window.pmfOps?.addy
 }
 
 /** Whether this build can answer the question at all. */

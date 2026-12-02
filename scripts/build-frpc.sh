@@ -3,7 +3,7 @@
 # Build frpc (the frp client) from pinned upstream source for the HOST platform,
 # for the nightly real-engine test (.github/workflows/vpn-e2e.yml) only.
 #
-# OpsMaxx does not ship frpc. Every antivirus flags it as a hacktool, which got
+# PMF Ops does not ship frpc. Every antivirus flags it as a hacktool, which got
 # the installers quarantined, so frp is an engine the user installs themselves.
 # This binary is test infrastructure: it is written to $FRPC_OUT (default
 # .frp-build/bin/), never to resources/bin, so electron-builder cannot pick it
@@ -40,7 +40,7 @@ echo "==> frp source $FRP_VERSION ($SRC_SHA)"
 
 # frpc embeds its admin dashboard with `//go:embed dist`, and an embed pattern
 # that matches nothing is a compile error — upstream builds those assets with a
-# separate Vue toolchain and only ships them in release tarballs. OpsMaxx
+# separate Vue toolchain and only ships them in release tarballs. PMF Ops
 # drives frpc through its HTTP API (/api/*, /healthz), which is registered
 # independently of the static asset routes, so the dashboard is dead weight
 # here. A placeholder satisfies the embed without pulling a JS build into this
@@ -53,7 +53,7 @@ if [ ! -f "$WORK/frp/web/frpc/dist/index.html" ]; then
 <!doctype html>
 <meta charset="utf-8">
 <title>frpc</title>
-<p>This frpc was built by OpsMaxx, which uses the frpc HTTP API and does not
+<p>This frpc was built by PMF Ops, which uses the frpc HTTP API and does not
 build the dashboard assets. The API under /api and /healthz is unaffected.</p>
 HTML
 fi

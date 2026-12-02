@@ -14,7 +14,7 @@
 // offline attacker has to do against a file they already hold. This password
 // derives no key and decrypts nothing: it is a scrypt verifier compared in
 // main, and what it gates is which workspaces the renderer will show. The data
-// it hides is plaintext in opsmaxx-data.json either way (see wslock.ts's note,
+// it hides is plaintext in pmf-ops-data.json either way (see wslock.ts's note,
 // and SECURITY.md's table), so someone who can read the file does not need to
 // beat this number, and someone who cannot read the file is typing guesses
 // into a UI. Twelve characters would not buy a bit of security it could spend;

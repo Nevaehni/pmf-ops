@@ -128,8 +128,8 @@ export function PublicUrlWizard({
       const running = st ? isVpnRunning(st.state) : false
       const result = await withVaultUnlock(t('vpn.publicUrl.unlockReason', { local }), () =>
         running
-          ? window.opsmaxx!.vpn.reload(ngrokProfile.id)
-          : window.opsmaxx!.vpn.start(ngrokProfile.id)
+          ? window.pmfOps!.vpn.reload(ngrokProfile.id)
+          : window.pmfOps!.vpn.start(ngrokProfile.id)
       )
       if (result && result.ok === false) {
         // The endpoint stays on the profile: it is valid and confirmed, and
@@ -151,7 +151,7 @@ export function PublicUrlWizard({
 
   const copy = (): void => {
     if (!url) return
-    window.opsmaxx?.clipboard.write(url)
+    window.pmfOps?.clipboard.write(url)
     toast(t('vpn.publicUrl.copied'), 'ok')
   }
 

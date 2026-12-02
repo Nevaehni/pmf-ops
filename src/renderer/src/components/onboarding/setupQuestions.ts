@@ -110,7 +110,7 @@ export const SETUP_QUESTIONS: SetupQuestion[] = [
     costKey: 'onboarding.questions.cicd.cost',
     // `cicd` only. `cicdTrigger` is a module this card deliberately cannot
     // reach, for the reason `keyRevoke` cannot: "do you use CI" is a question
-    // about what you have, and starting builds on infrastructure OpsMaxx does
+    // about what you have, and starting builds on infrastructure PMF Ops does
     // not administer is a decision about what you do. One tick should not
     // answer both.
     modules: ['cicd'],
@@ -385,10 +385,10 @@ export const PREF_GROUPS: PrefGroup[] = [
         key: 'theme',
         labelKey: 'onboarding.prefs.theme.label',
         detailKey: 'onboarding.prefs.theme.detail',
-        fallback: 'opsmaxx',
+        fallback: 'pmf-ops',
         options: [
-          { value: 'opsmaxx', labelKey: 'onboarding.prefs.theme.opsmaxx' },
-          { value: 'opsmaxx-light', labelKey: 'onboarding.prefs.theme.opsmaxxLight' },
+          { value: 'pmf-ops', labelKey: 'onboarding.prefs.theme.pmfOps' },
+          { value: 'pmf-ops-light', labelKey: 'onboarding.prefs.theme.pmfOpsLight' },
           { value: 'dark', labelKey: 'onboarding.prefs.theme.dark' },
           { value: 'light', labelKey: 'onboarding.prefs.theme.light' },
           { value: 'system', labelKey: 'onboarding.prefs.theme.system' }

@@ -16,7 +16,7 @@ import { resolveDefaultSessionGroup } from '../src/shared/mcp'
 
 // Exercises exactly what the "Connect Claude Code" / "Connect Claude Desktop"
 // buttons do, end to end: mint a session (writing no assignment),
-// then reach OpsMaxx with the credential each button hands out. Clicking the
+// then reach PMF Ops with the credential each button hands out. Clicking the
 // buttons proves a session was created; only this proves the agent on the other
 // end can actually see a server, which is the part that silently fails.
 const PORT = 18734
@@ -44,7 +44,7 @@ const sampleData = {
 let dir: string
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-connect-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-connect-'))
   resetPolicyCacheForTests()
   resetMcpAuthForTests()
   refreshMcpDataCache(sampleData)
@@ -180,7 +180,7 @@ describe('connect flow', () => {
     const file = join(dir, '.claude.json')
     const token = newSession('Claude Code (written)', 'grp-read-only', 'Read Only')
     expect(writeClaudeCodeConfigTo(file, token, PORT).ok).toBe(true)
-    const entry = JSON.parse(readFileSync(file, 'utf8')).mcpServers.opsmaxx as {
+    const entry = JSON.parse(readFileSync(file, 'utf8')).mcpServers['pmf-ops'] as {
       url: string
       headers: Record<string, string>
     }
@@ -235,7 +235,7 @@ describe('connect flow', () => {
 
     // Spawn strictly from what was written to disk — nothing hardcoded — so
     // this fails if the entry Claude Desktop would read is wrong in any way.
-    const entry = JSON.parse(readFileSync(file, 'utf8')).mcpServers.opsmaxx as {
+    const entry = JSON.parse(readFileSync(file, 'utf8')).mcpServers['pmf-ops'] as {
       command: string
       args: string[]
       env: Record<string, string>

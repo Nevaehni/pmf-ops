@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/protocol"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/protocol"
 )
 
 // Device-to-device mail: clipboards and file notices.

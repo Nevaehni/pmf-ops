@@ -113,12 +113,12 @@ export function CredProxyPanel(): React.JSX.Element {
   const [newTokenExpiry, setNewTokenExpiry] = useState('')
 
   const loadTokens = useCallback(async (): Promise<void> => {
-    const list = await window.opsmaxx?.credproxy?.tokens?.()
+    const list = await window.pmfOps?.credproxy?.tokens?.()
     setTokens(list ?? [])
   }, [])
 
   const createToken = async (): Promise<void> => {
-    const res = await window.opsmaxx?.credproxy?.createToken?.(
+    const res = await window.pmfOps?.credproxy?.createToken?.(
       newTokenName.trim(),
       // A date input gives a day, and a token should last to the END of the day
       // it names rather than expiring at midnight as somebody starts work.
@@ -139,7 +139,7 @@ export function CredProxyPanel(): React.JSX.Element {
   }
 
   const copyToken = async (id: string): Promise<void> => {
-    const value = await window.opsmaxx?.credproxy?.tokenValue?.(id)
+    const value = await window.pmfOps?.credproxy?.tokenValue?.(id)
     if (value) {
       await navigator.clipboard?.writeText(value).catch(() => {})
       setMsg({ tone: 'ok', text: t('settings.credProxy.token.copied') })
@@ -154,7 +154,7 @@ export function CredProxyPanel(): React.JSX.Element {
     if (!window.confirm(t('settings.credProxy.token.revokeConfirm', { name }))) {
       return
     }
-    const res = await window.opsmaxx?.credproxy?.revokeToken?.(id)
+    const res = await window.pmfOps?.credproxy?.revokeToken?.(id)
     if (res?.ok) {
       setMsg({ tone: 'ok', text: t('settings.credProxy.token.revoked', { name }) })
       await loadTokens()
@@ -167,7 +167,7 @@ export function CredProxyPanel(): React.JSX.Element {
   const [portDraft, setPortDraft] = useState('')
 
   const refresh = useCallback(async (): Promise<void> => {
-    const api = window.opsmaxx?.credproxy
+    const api = window.pmfOps?.credproxy
     if (!api) {
       setUnavailable(true)
       return
@@ -191,7 +191,7 @@ export function CredProxyPanel(): React.JSX.Element {
   // never used here — a rule stores an entry id, and main reads the credential
   // at request time.
   useEffect(() => {
-    void window.opsmaxx?.vault?.list().then((res) => {
+    void window.pmfOps?.vault?.list().then((res) => {
       if (res?.ok && res.entries) setEntries(res.entries)
     })
   }, [])
@@ -206,7 +206,7 @@ export function CredProxyPanel(): React.JSX.Element {
 
   const toggle = async (on: boolean): Promise<void> => {
     setMsg(null)
-    const api = window.opsmaxx?.credproxy
+    const api = window.pmfOps?.credproxy
     if (!api) return
     if (!on) {
       const s = await api.stop()
@@ -225,7 +225,7 @@ export function CredProxyPanel(): React.JSX.Element {
   const save = async (): Promise<void> => {
     if (!draft) return
     setMsg(null)
-    const res = await window.opsmaxx?.credproxy?.saveRule({
+    const res = await window.pmfOps?.credproxy?.saveRule({
       id: draft.id,
       name: draft.name,
       origin: draft.origin,
@@ -247,7 +247,7 @@ export function CredProxyPanel(): React.JSX.Element {
   }
 
   const remove = async (id: string): Promise<void> => {
-    await window.opsmaxx?.credproxy?.removeRule(id)
+    await window.pmfOps?.credproxy?.removeRule(id)
     await refresh()
   }
 

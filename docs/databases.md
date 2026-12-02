@@ -8,7 +8,7 @@ PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse, reached directly o
 
 
 
-OpsMaxx speaks **PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse**. Add a connection with discrete fields or a full connection string, browse tables and collections in the sidebar, and open each database in its own tab.
+PMF Ops speaks **PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse**. Add a connection with discrete fields or a full connection string, browse tables and collections in the sidebar, and open each database in its own tab.
 
 Every engine gets an **interactive shell** alongside the query editor:
 
@@ -19,7 +19,7 @@ Every engine gets an **interactive shell** alongside the query editor:
 
 **ClickHouse** is reached over its HTTP interface — port 8123, or 8443 with TLS — not the native protocol on 9000. A connection string is an `http://` or `https://` URL, such as `https://user:pass@host:8443/default`. A JDBC string (`jdbc:clickhouse://host:8443/db?ssl=true`) works too. Each connection keeps one server session, so temporary tables, `SET` and `USE` carry over to the next statement, as they do in `clickhouse-client`. Behind a load balancer that doesn't keep a client on the same replica, the session can land on a fresh server. With TLS, the server certificate is checked by default against the system's trusted certificates as well as Node's bundled ones. The check uses the server's real name even through a bastion. *Verify server certificate* turns it off for a server with a self-signed certificate.
 
-**Databases over SSH:** pick a bastion in the *SSH tunnel* field and OpsMaxx opens a forward automatically, so you can reach a database that is only routable from inside the network.
+**Databases over SSH:** pick a bastion in the *SSH tunnel* field and PMF Ops opens a forward automatically, so you can reach a database that is only routable from inside the network.
 
 **Databases over a VPN:** pick a WireGuard or OpenVPN profile in the *Network* field and the tunnel is brought up before the connection is attempted. A bastion and a VPN can both be set — the VPN is the outer transport, and the bastion is reached through it.
 

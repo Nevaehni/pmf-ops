@@ -95,7 +95,7 @@ function header(res: CicdResponse, name: string): string | undefined {
  * not take -- it answers 302 to the realm's login entry point, because that is
  * what it would do for a browser. The bare status is useless to the reader: an
  * instance whose anonymous reads return 200 and whose token-authenticated reads
- * return 302 looks like an OpsMaxx fault and is not one.
+ * return 302 looks like a PMF Ops fault and is not one.
  *
  * Matched on the Location, not on the status alone, because a redirect to a
  * canonical URL is a different and harmless thing.
@@ -114,7 +114,7 @@ function expectOk(res: CicdResponse, what: string): CicdResponse {
       )
     }
     // Still worth distinguishing from a 4xx: a redirect means Jenkins is there
-    // and answering, and OpsMaxx does not follow one because the target does not
+    // and answering, and PMF Ops does not follow one because the target does not
     // inherit the credential.
     throw new Error(
       `${what}: Jenkins redirected (${res.status})${to ? ` to ${to}` : ''}, and a redirect target does not inherit the credential, so it was not followed.`
@@ -501,7 +501,7 @@ const shortClass = (kind: string): string => kind.replace(/^.*[.$]/, '')
  * would in Jenkins. What is NOT claimed is that the box is the right control,
  * because for two of these it cannot be: a file parameter needs a multipart
  * body that `buildWithParameters` is not being given here, and a credentials
- * parameter is a pointer into Jenkins' own credential store that OpsMaxx has no
+ * parameter is a pointer into Jenkins' own credential store that PMF Ops has no
  * business picking on the user's behalf. The note goes on the field, where the
  * person about to type into it will read it.
  *

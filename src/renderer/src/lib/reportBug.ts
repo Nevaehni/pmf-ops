@@ -33,7 +33,7 @@ import type { ReportOs } from '../../../shared/debug'
  * releases (shared/releaseSource.ts). GitHub turns issues off on a fork by
  * default, so a link to the fork's tracker would land on nothing.
  */
-export const ISSUES_BASE = 'https://github.com/OpsMaxx/OpsMaxx/issues/new'
+export const ISSUES_BASE = 'https://github.com/Nevaehni/pmf-ops/issues/new'
 
 /** The template filename, which is also what `?template=` names. */
 export const ISSUE_TEMPLATE = 'bug_report.yml'

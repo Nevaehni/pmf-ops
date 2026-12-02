@@ -24,7 +24,7 @@ vi.mock('../src/main/services/store', () => ({
 const { vaultWaiting } = await import('../src/main/services/vaultWaiting')
 const { reload } = await import('../src/main/services/cicd/wiring')
 
-const TARGETS = join(app.getPath('userData'), 'opsmaxx-backup-targets.json')
+const TARGETS = join(app.getPath('userData'), 'pmf-ops-backup-targets.json')
 
 interface Dest {
   id: string

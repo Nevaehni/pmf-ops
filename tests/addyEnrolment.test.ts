@@ -17,14 +17,14 @@ import { join } from 'node:path'
  * and, as firmly, what must NOT be in the file.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-enrol-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-enrol-'))
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 
 const { saveEnrolment, loadEnrolment, forgetEnrolment } = await import(
   '../src/main/services/addy/enrolment'
 )
 
-const FILE = join(userData, 'opsmaxx-addy.json')
+const FILE = join(userData, 'pmf-ops-addy.json')
 const read = (): string => (existsSync(FILE) ? require('node:fs').readFileSync(FILE, 'utf8') : '')
 
 beforeEach(() => rmSync(FILE, { force: true }))

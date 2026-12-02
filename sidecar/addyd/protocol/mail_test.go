@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Vendored from github.com/opsmaxx/addy internal/protocol/mail_test.go
+// Vendored from github.com/nevaehni/addy internal/protocol/mail_test.go
 //
 // Edit it THERE and copy it here. A fix made only in this copy is a
 // protocol divergence with no symptom until an AEAD tag fails on somebody
@@ -19,7 +19,7 @@ import (
 )
 
 // The same fixed inputs and the same expected bytes in both copies of this
-// package: a mail signed by one OpsMaxx must verify on another.
+// package: a mail signed by one PMF Ops must verify on another.
 func TestMailVector(t *testing.T) {
 	key := ed25519.NewKeyFromSeed(make([]byte, 32))
 	var acct AccountID
@@ -167,7 +167,7 @@ func TestMailBlobRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(sealed)-len("file bytes") != 58 {
-		t.Fatalf("a blob adds %d bytes; OpsMaxx sizes transfers by 58 (transfer.ts)", len(sealed)-len("file bytes"))
+		t.Fatalf("a blob adds %d bytes; PMF Ops sizes transfers by 58 (transfer.ts)", len(sealed)-len("file bytes"))
 	}
 	got, err := OpenMailBlob(key, sealed)
 	if err != nil || string(got) != "file bytes" {

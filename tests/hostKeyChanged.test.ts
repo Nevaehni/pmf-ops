@@ -22,12 +22,12 @@ vi.mock('../src/main/services/promptWindow', () => ({
 const { verifyHostKey, fingerprint } = await import('../src/main/services/knownhosts')
 
 const userData = app.getPath('userData')
-const FILE = join(userData, 'opsmaxx-known-hosts.json')
+const FILE = join(userData, 'pmf-ops-known-hosts.json')
 const oldKey = Buffer.from('old-host-key')
 const newKey = Buffer.from('new-host-key')
 
 beforeEach(() => {
-  rmSync(join(userData, 'opsmaxx-sync-trust.json'), { force: true })
+  rmSync(join(userData, 'pmf-ops-sync-trust.json'), { force: true })
   writeFileSync(FILE, JSON.stringify({ 'h.example:22': { id: 'h.example:22', fingerprint: fingerprint(oldKey), addedAt: '' } }))
   answers.length = 0
   shown.length = 0

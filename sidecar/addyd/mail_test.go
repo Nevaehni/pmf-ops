@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/protocol"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/protocol"
 )
 
 // Three devices on one account. The vault holds one device at a time, so a

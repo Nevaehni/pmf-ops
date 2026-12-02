@@ -284,7 +284,7 @@ export function HttpRequestPane({ tabId }: HttpRequestPaneProps): React.JSX.Elem
             onSubmit={() => void sendTab(tabId)}
             hasFile={(key) => !!files && Object.hasOwn(files, key)}
             onChooseFile={async (key) => {
-              const picked = await window.opsmaxx.http.chooseBodyFile()
+              const picked = await window.pmfOps.http.chooseBodyFile()
               if (!picked) return null
               if ('error' in picked) {
                 push(picked.error, 'error')

@@ -90,3 +90,22 @@ export function isUpdatePending(status: UpdaterStatus): boolean {
 export function channelOfVersion(version: string): UpdateChannel {
   return /-/.test(version) ? 'beta' : 'stable'
 }
+
+/** Why an update check failed, in terms the user can act on. */
+export type UpdateErrorKind = 'unreachable-releases' | 'offline' | 'rate-limited' | 'other'
+
+/**
+ * Sorts electron-updater's error text, which carries the full HTTP response
+ * (headers and cookies included) and is unreadable as a status line. The raw
+ * text stays available as a tooltip.
+ *
+ * A 404 on the releases feed almost always means the repository is private or
+ * renamed: GitHub answers 404, not 401, to an unauthenticated request for a
+ * private repository.
+ */
+export function updateErrorKind(message: string): UpdateErrorKind {
+  if (/\b404\b/.test(message)) return 'unreachable-releases'
+  if (/\b(403|429)\b/.test(message) && /rate limit/i.test(message)) return 'rate-limited'
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|net::ERR_/.test(message)) return 'offline'
+  return 'other'
+}

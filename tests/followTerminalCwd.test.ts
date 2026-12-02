@@ -79,7 +79,7 @@ function cwdsReported(out: string): string[] {
   for (const m of out.matchAll(/\x1b\]7;([^\x07\x1b]*)(?:\x07|\x1b\\)/g)) {
     // The host field must be EMPTY. macOS ships its own OSC 7 emitter in
     // /etc/zshrc and /etc/bashrc which reports `file://<hostname>/path`; without
-    // this the test would pass on a Mac whatever OpsMaxx emitted.
+    // this the test would pass on a Mac whatever PMF Ops emitted.
     if (!m[1].startsWith('file:///')) continue
     const p = parseOsc7(m[1])
     if (p) found.push(p)
@@ -122,8 +122,8 @@ async function transcript(
  * A shell environment with none of the developer's own configuration in it.
  *
  * Not to make the test easier: a machine whose ~/.zshrc opens a prompt
- * framework would hang a pty forever, and the thing under test is OpsMaxx's
- * snippet, not the tester's dotfiles. Everything OpsMaxx itself contributes —
+ * framework would hang a pty forever, and the thing under test is PMF Ops's
+ * snippet, not the tester's dotfiles. Everything PMF Ops itself contributes —
  * the arguments, the ZDOTDIR redirection, the file contents — is left exactly
  * as it ships.
  */
@@ -133,7 +133,7 @@ function bareEnv(home: string): Record<string, string> {
     HOME: home,
     TERM: 'xterm-256color',
     // macOS's /etc/zshrc and /etc/bashrc emit their own OSC 7 when this is set,
-    // and an OpsMaxx that emitted nothing would inherit the credit.
+    // and a PMF Ops that emitted nothing would inherit the credit.
     TERM_PROGRAM: ''
   }
 }
@@ -142,12 +142,12 @@ let home = ''
 let target = ''
 
 beforeAll(() => {
-  setShellIntegrationRoot(mkdtempSync(join(tmpdir(), 'opsmaxx-si-')))
-  home = mkdtempSync(join(tmpdir(), 'opsmaxx-home-'))
+  setShellIntegrationRoot(mkdtempSync(join(tmpdir(), 'pmf-ops-si-')))
+  home = mkdtempSync(join(tmpdir(), 'pmf-ops-home-'))
   // A literal path with no symlink in it: `cd /tmp` on macOS leaves PWD as
   // `/tmp` while the real directory is `/private/tmp`, and a test that asserted
   // either one would be asserting the platform rather than the report.
-  target = mkdtempSync(join(tmpdir(), 'opsmaxx-cd-'))
+  target = mkdtempSync(join(tmpdir(), 'pmf-ops-cd-'))
 })
 
 function shell(path: string): LocalShell {
@@ -168,7 +168,7 @@ describe('a local shell reports where it is', () => {
         // zsh's snippet sources the user's own .zshrc from here. Pointed at an
         // empty directory it finds none, which is a legitimate configuration —
         // the redirection itself, the part that can go wrong, still happens.
-        if ('OPSMAXX_USER_ZDOTDIR' in env) env.OPSMAXX_USER_ZDOTDIR = home
+        if ('PMF_OPS_USER_ZDOTDIR' in env) env.PMF_OPS_USER_ZDOTDIR = home
 
         const out = await transcript(path, add!.args, env, [`cd '${target}'\n`])
         const seen = cwdsReported(out)

@@ -70,7 +70,7 @@ const dial = (host = 'prod.example'): { password?: string; privateKey?: string }
   resolveSecrets({ host, port: 22, username: 'root', auth: 'password', serverId: 's1' } as never) as never
 
 beforeEach(() => {
-  for (const f of ['opsmaxx-data.json', 'opsmaxx-data.json.bak', 'opsmaxx-sync-trust.json']) {
+  for (const f of ['pmf-ops-data.json', 'pmf-ops-data.json.bak', 'pmf-ops-sync-trust.json']) {
     rmSync(join(userData, f), { force: true })
   }
   secrets.clear()

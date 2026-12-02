@@ -60,7 +60,7 @@ beforeAll(async () => {
     return
   }
   try {
-    root = mkdtempSync(join(tmpdir(), 'opsmaxx-certauth-'))
+    root = mkdtempSync(join(tmpdir(), 'pmf-ops-certauth-'))
     const kg = (args: string[]): void => {
       execFileSync('ssh-keygen', args, { stdio: 'pipe' })
     }
@@ -69,8 +69,8 @@ beforeAll(async () => {
     kg(['-t', 'ed25519', '-f', join(root, 'user'), '-N', '', '-q', '-C', 'user'])
     kg(['-t', 'rsa', '-b', '2048', '-f', join(root, 'rsauser'), '-N', '', '-q', '-C', 'rsa'])
     // Signed for THIS user, because that is who sshd will be asked to admit.
-    kg(['-s', join(root, 'ca'), '-I', 'opsmaxx-test', '-n', username, join(root, 'user.pub')])
-    kg(['-s', join(root, 'ca'), '-I', 'opsmaxx-rsa', '-n', username, join(root, 'rsauser.pub')])
+    kg(['-s', join(root, 'ca'), '-I', 'pmf-ops-test', '-n', username, join(root, 'user.pub')])
+    kg(['-s', join(root, 'ca'), '-I', 'pmf-ops-rsa', '-n', username, join(root, 'rsauser.pub')])
     chmodSync(join(root, 'host'), 0o600)
 
     port = await freePort()
@@ -158,11 +158,11 @@ async function connectWithCertificate(keyName: string): Promise<void> {
 
 describe('authenticating to a real sshd with an OpenSSH certificate', () => {
   // A skipped run looks identical to a passing one, and this suite is the only
-  // evidence the ssh2 certificate patch works. CI sets OPSMAXX_REQUIRE_SSHD=1
+  // evidence the ssh2 certificate patch works. CI sets PMF_OPS_REQUIRE_SSHD=1
   // so that "sshd was missing" is a failure there rather than a silent pass.
   it('actually ran, where the environment is meant to support it', () => {
-    if (process.env.OPSMAXX_REQUIRE_SSHD === '1') {
-      expect(skip, 'OPSMAXX_REQUIRE_SSHD=1 but the suite skipped itself').toBe('')
+    if (process.env.PMF_OPS_REQUIRE_SSHD === '1') {
+      expect(skip, 'PMF_OPS_REQUIRE_SSHD=1 but the suite skipped itself').toBe('')
     }
     expect(typeof skip).toBe('string')
   })

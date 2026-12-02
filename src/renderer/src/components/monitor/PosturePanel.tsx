@@ -677,7 +677,7 @@ export function PosturePanel({
   const [openRules, setOpenRules] = useState<string | null>(null)
 
   const load = useCallback(async (): Promise<void> => {
-    const fleet = window.opsmaxx?.fleet as Record<string, unknown> | undefined
+    const fleet = window.pmfOps?.fleet as Record<string, unknown> | undefined
     if (!bridgeHas(fleet, 'posture')) return
     const nextEntries: Record<string, Entry> = {}
     const nextFacts: Record<string, HostFacts | null> = {}
@@ -689,7 +689,7 @@ export function PosturePanel({
       if (!bridgeHas(fleet, 'postureLocal')) return
       const at = Date.now()
       try {
-        const r = await window.opsmaxx?.fleet?.postureLocal?.()
+        const r = await window.pmfOps?.fleet?.postureLocal?.()
         if (!r) return
         nextEntries[LOCAL_ID] = r.ok
           ? { posture: r.posture, at }
@@ -702,12 +702,12 @@ export function PosturePanel({
     await Promise.all([
       readLocal(),
       ...servers.map(async (s) => {
-        const r = await window.opsmaxx?.fleet?.posture(s.id)
+        const r = await window.pmfOps?.fleet?.posture(s.id)
         if (r) nextEntries[s.id] = { posture: r.posture, at: r.at, error: r.error, errorAt: r.errorAt }
         // Item C's collection, read alongside. The security update count is
         // ITS answer, and this panel shows it rather than deriving one.
         if (bridgeHas(fleet, 'facts')) {
-          const f = await window.opsmaxx?.fleet?.facts(s.id)
+          const f = await window.pmfOps?.fleet?.facts(s.id)
           nextFacts[s.id] = f?.facts ?? null
         }
       })
@@ -743,7 +743,7 @@ export function PosturePanel({
       // Only when the channel is actually wired. A build without it would
       // otherwise show a row that can never be filled, which reads as a host
       // that has never been collected rather than as a missing feature.
-      ...(bridgeHas(window.opsmaxx?.fleet as Record<string, unknown> | undefined, 'postureLocal')
+      ...(bridgeHas(window.pmfOps?.fleet as Record<string, unknown> | undefined, 'postureLocal')
         ? [{ id: LOCAL_ID, name: t('monitor.posture.localName'), online: true }]
         : [])
     ],

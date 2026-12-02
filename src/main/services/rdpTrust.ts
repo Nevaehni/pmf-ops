@@ -24,7 +24,7 @@ import { atomicWriteFileSync } from './atomicWrite'
 // unchecked would mean the one setup that cannot use CredSSP is also the one
 // with no certificate check at all.
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-rdp-certs.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-rdp-certs.json')
 
 export interface TrustedRdpCert {
   /** "host:port" — the RDP host, never the bastion it was reached through. */

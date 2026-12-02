@@ -48,17 +48,17 @@ export function AiAuditLog(): React.JSX.Element {
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiMcp.listAudit(FETCH_LIMIT).then((e) => setEntries(e ?? []))
+    void window.pmfOps?.aiMcp.listAudit(FETCH_LIMIT).then((e) => setEntries(e ?? []))
     // Separately, because the rows below are the ones that were written and
     // this is about the ones that were not. A log that has stopped accepting
     // appends still lists everything it accepted before, so without this the
     // view for an install whose audit file is a symlink is indistinguishable
     // from the view for an install where nothing happened today.
-    void window.opsmaxx?.aiMcp.auditFailure?.().then((f) => setAppendFailure(f ?? null))
+    void window.pmfOps?.aiMcp.auditFailure?.().then((f) => setAppendFailure(f ?? null))
     // And whether what IS written still matches the chain it was written into.
     // The two are different questions: one is about rows that never arrived,
     // this is about rows that arrived and then changed.
-    void window.opsmaxx?.aiMcp.auditIntegrity?.().then((v) => setIntegrity(v ?? null))
+    void window.pmfOps?.aiMcp.auditIntegrity?.().then((v) => setIntegrity(v ?? null))
   }
   useEffect(() => {
     load()
@@ -210,8 +210,8 @@ export function AiAuditLog(): React.JSX.Element {
               disabled={filtered.length === 0}
               onClick={() => {
                 void (async () => {
-                  const name = `opsmaxx-audit-${new Date().toISOString().slice(0, 10)}.json`
-                  const ok = await window.opsmaxx?.dialog.saveJson(name, auditExport(filtered))
+                  const name = `pmf-ops-audit-${new Date().toISOString().slice(0, 10)}.json`
+                  const ok = await window.pmfOps?.dialog.saveJson(name, auditExport(filtered))
                   // Said either way. A silent no-op after a save is
                   // indistinguishable from a save that worked.
                   if (ok) toast(t('ai.audit.exported', { count: filtered.length }), 'ok')

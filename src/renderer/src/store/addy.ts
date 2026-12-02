@@ -55,7 +55,7 @@ export const useAddyUi = create<AddyUiState>(() => ({
 
 /** Ask main again which synced records are waiting for a confirmation. */
 export function refreshHeld(): void {
-  void window.opsmaxx?.addy?.held?.().then(
+  void window.pmfOps?.addy?.held?.().then(
     (held) => useAddyUi.setState({ held }),
     () => undefined
   )
@@ -96,7 +96,7 @@ export async function confirmHeldRecord(r: HeldRecord): Promise<void> {
   )
   if (!ok) return
   try {
-    const held = await window.opsmaxx?.addy?.confirmHeld(r.kind, r.id)
+    const held = await window.pmfOps?.addy?.confirmHeld(r.kind, r.id)
     if (held) useAddyUi.setState({ held })
     toast(t('store.addy.confirm.done', { name: r.name }), 'ok')
   } catch (err) {
@@ -144,7 +144,7 @@ export function pruneDeferred(existing: number[]): void {
 }
 
 /**
- * Collect `opsmaxx://` links for the life of the window. Returns the stop.
+ * Collect `pmfops://` links for the life of the window. Returns the stop.
  *
  * PULLED, NOT ONLY PUSHED. Main keeps the latest link until something asks for
  * it, and this asks once at start and again on every nudge — so a link that
@@ -156,7 +156,7 @@ export function pruneDeferred(existing: number[]): void {
  * upgraded install) the setup flow lives in Settings → Backup & Sync instead.
  */
 export function startAddyLinkWatch(): () => void {
-  const bridge = window.opsmaxx?.addy
+  const bridge = window.pmfOps?.addy
   if (typeof bridge?.takeLink !== 'function') return () => {}
   const go = (): void => {
     if (moduleEnabled(useApp.getState().settings.modules, 'addy')) openMonitor('addy')

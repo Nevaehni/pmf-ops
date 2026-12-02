@@ -106,7 +106,7 @@ describe('a template never holds targets or an approval', () => {
 describe('the templates file', () => {
   let dir: string
   let deps: JobTemplateDeps
-  const file = (): string => join(dir, 'opsmaxx-job-templates.json')
+  const file = (): string => join(dir, 'pmf-ops-job-templates.json')
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'jobtpl-'))
     deps = { dir, now: () => 1234 }
@@ -171,7 +171,7 @@ describe('the templates file', () => {
     const oversize = { ...base, id: 'tpl-big', name: 'x'.repeat(121) }
     const before = JSON.stringify({ v: 1, templates: [base, oversize] })
     writeFileSync(file(), before, { mode: 0o600 })
-    const aside = join(dir, 'opsmaxx-job-templates-aside.json')
+    const aside = join(dir, 'pmf-ops-job-templates-aside.json')
     expect(setAsideJobTemplates(deps)).toEqual({ ok: true, path: aside })
     // The original, bad row and all, is in the aside copy...
     expect(readFileSync(aside, 'utf8')).toBe(before)
@@ -184,7 +184,7 @@ describe('the templates file', () => {
   it('sets a problem file aside, never deletes it, and never overwrites an earlier one', () => {
     expect(setAsideJobTemplates(deps).ok).toBe(false)
     writeFileSync(file(), '{ not json', { mode: 0o600 })
-    const aside = join(dir, 'opsmaxx-job-templates-aside.json')
+    const aside = join(dir, 'pmf-ops-job-templates-aside.json')
     expect(setAsideJobTemplates(deps)).toEqual({ ok: true, path: aside })
     expect(readFileSync(aside, 'utf8')).toBe('{ not json')
     expect(saveJobTemplate(deps, base).ok).toBe(true)
@@ -210,7 +210,7 @@ const PORT = 18771
 // Names are held to the broad word; descriptions to the specific concepts, so an
 // unrelated "template" (trivy's `--format template`, say) cannot turn this red.
 const TEMPLATE_NAME = /template|snippet|preset|saved.?command|job.?steps?/i
-const TEMPLATE_CONCEPT = /job.?templates?|saved.?(job.?)?templates?|opsmaxx-job-templates|jobTemplates|saved.?commands?/i
+const TEMPLATE_CONCEPT = /job.?templates?|saved.?(job.?)?templates?|pmf-ops-job-templates|jobTemplates|saved.?commands?/i
 
 describe('the MCP bridge exposes no job template', () => {
   let token: string
@@ -260,7 +260,7 @@ describe('the MCP bridge exposes no job template', () => {
   })
 
   it('recognises the concepts it is looking for, and not an unrelated template', () => {
-    for (const d of ['List saved templates', 'Run a job template', 'reads opsmaxx-job-templates.json']) {
+    for (const d of ['List saved templates', 'Run a job template', 'reads pmf-ops-job-templates.json']) {
       expect(TEMPLATE_CONCEPT.test(d), d).toBe(true)
     }
     expect(TEMPLATE_CONCEPT.test('trivy is read with --format template')).toBe(false)
@@ -270,7 +270,7 @@ describe('the MCP bridge exposes no job template', () => {
     const cli = readdirSync(resolve(__dirname, '..', 'src/cli')).map((f) => `src/cli/${f}`)
     for (const file of ['src/main/services/mcpServer.ts', ...cli]) {
       const src = readFileSync(resolve(__dirname, '..', file), 'utf8')
-      expect(src, file).not.toMatch(/job-templates|jobTemplates|opsmaxx-job-templates/)
+      expect(src, file).not.toMatch(/job-templates|jobTemplates|pmf-ops-job-templates/)
     }
   })
 })

@@ -39,7 +39,7 @@ export type DbContainerAddress =
   | { ok: true; ip: string; network: string }
   | { ok: false; reason: DockerFailure | 'not-found' | 'no-address'; detail: string }
 
-const MARK = '===OPSMAXX-DBC==='
+const MARK = '===PMFOPS-DBC==='
 
 /**
  * Docker's own rule for a container name, and the reason a name can be put on

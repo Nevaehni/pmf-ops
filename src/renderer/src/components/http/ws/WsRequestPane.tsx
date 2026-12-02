@@ -456,7 +456,7 @@ function WsSettings({
   const secret = req.protocols.find((p) => p !== '' && !protocolKeptOnSave(p))
 
   const paste = async (): Promise<void> => {
-    const pasted = (await window.opsmaxx.clipboard.read()).trim()
+    const pasted = (await window.pmfOps.clipboard.read()).trim()
     if (pasted) set(req.protocols.map((p, i) => (i === lost ? pasted : p)))
   }
   const asVariable = (e: React.MouseEvent<HTMLElement>, value: string): void => {

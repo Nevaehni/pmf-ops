@@ -1,5 +1,5 @@
-===OPSMAXX-SUDOERS===
-===OPSMAXX-SUDOERS-FILE:/etc/sudoers===
+===PMFOPS-SUDOERS===
+===PMFOPS-SUDOERS-FILE:/etc/sudoers===
 #
 # This file MUST be edited with the 'visudo' command as root.
 #
@@ -54,11 +54,11 @@ root	ALL=(ALL:ALL) ALL
 # See sudoers(5) for more information on "@include" directives:
 
 @includedir /etc/sudoers.d
-===OPSMAXX-SUDOERS-FILE:/etc/sudoers.d/10-ops===
+===PMFOPS-SUDOERS-FILE:/etc/sudoers.d/10-ops===
 ops ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart nginx
-===OPSMAXX-SUDOERS-FILE:/etc/sudoers.d/20-deploy===
+===PMFOPS-SUDOERS-FILE:/etc/sudoers.d/20-deploy===
 %deployers ALL=(ALL) ALL
-===OPSMAXX-SUDOERS-FILE:/etc/sudoers.d/README===
+===PMFOPS-SUDOERS-FILE:/etc/sudoers.d/README===
 #
 # The default /etc/sudoers file created on installation of the
 # sudo  package now includes the directive:

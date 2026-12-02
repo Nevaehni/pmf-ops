@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path'
  * was looking at: the flag was computed in the sidecar and dropped.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-lifecycle-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-lifecycle-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
   safeStorage: {

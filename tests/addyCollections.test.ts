@@ -21,7 +21,7 @@ import { SYNCED_COLLECTIONS, NOT_SYNCED } from '../src/shared/addy'
  */
 
 vi.mock('electron', () => ({
-  app: { getPath: () => mkdtempSync(join(tmpdir(), 'opsmaxx-addy-cols-')), getVersion: () => '0' }
+  app: { getPath: () => mkdtempSync(join(tmpdir(), 'pmf-ops-addy-cols-')), getVersion: () => '0' }
 }))
 
 const { SOURCES, PENDING, unaccountedCollections } = await import(
@@ -64,7 +64,7 @@ describe('the collection registry', () => {
 
   it('reads absent as absent, not as empty', () => {
     // THE DISTINCTION THE ENGINE IS BUILT ON. A machine with no
-    // `opsmaxx-data.json` has never had a `servers` list; a machine whose list
+    // `pmf-ops-data.json` has never had a `servers` list; a machine whose list
     // is `[]` has deleted its last server. The first must never be pushed over
     // another device's data, and the second must be. Both would be a Buffer if
     // this returned `Buffer.from('[]')` for a missing key.
@@ -73,7 +73,7 @@ describe('the collection registry', () => {
   })
 
   it('knows which collections the renderer also holds in memory', () => {
-    // The ones inside `opsmaxx-data.json`. Writing the file without telling
+    // The ones inside `pmf-ops-data.json`. Writing the file without telling
     // the renderer means the next keystroke in that window overwrites the
     // inbound copy — a sync that looks like it silently did nothing.
     expect(SOURCES.servers!.inRendererStore).toBe(true)

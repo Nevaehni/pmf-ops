@@ -1,34 +1,22 @@
 name: Fork release
 
-# Builds and publishes THIS FORK's releases, which is where its builds look for
-# their updates (electron-builder.yml `publish`, src/shared/releaseSource.ts).
+# Builds and publishes PMF Ops releases, which is where installed builds look
+# for their updates (electron-builder.yml `publish`, src/shared/releaseSource.ts).
 #
-# Upstream releases through release.yml when a version tag is pushed. That
-# workflow insists on Apple signing secrets, a Cloudflare deploy hook and a
-# Homebrew tap token, none of which this fork has, and its comments explain why
-# it must not run without them. So releases here go through this file, and
-# nothing in it runs in upstream's repository.
-#
-# WHEN: on every push to main, with no tests or lint first (CI does not run in
-# a fork; see ci.yml). A build that fails publishes nothing. Or by hand, from
-# the Actions tab, which releases the current main even if nothing the app is
-# built from has changed.
+# WHEN: on every push to main, with no tests or lint first: run those locally.
+# A build that fails publishes nothing. Or by hand, from the Actions tab, which
+# releases the current main even if nothing the app is built from has changed.
 #
 # WHAT: Windows only (installer and portable), plus the update manifest
 # (latest.yml) the updater reads. Linux is switched off for now: it is one
 # commented-out matrix entry below, and the Linux-only steps (the OpenVPN
 # toolchain and its GPL corresponding source) are kept, guarded by runner.os, so
-# restoring that entry is all it takes. Linux installs from earlier releases
-# stop seeing updates while it is off, because no latest-linux.yml is published.
-# No macOS:
-# Squirrel.Mac applies only an update signed with a Developer ID, and this fork
-# has no signing identity, so a macOS build from here could be downloaded but
-# never updated. Porting release.yml's signing steps, with the secrets they
-# name, is what it would take.
+# restoring that entry is all it takes. No macOS: Squirrel.Mac applies only an
+# update signed with a Developer ID, and there is no signing identity, so a
+# macOS build could be downloaded but never updated.
 #
-# VERSION: scripts/fork-version.mjs. PMF Ops numbers its own releases from
-# 0.1.0, each one patch above the previous one. package.json keeps upstream's
-# number, so syncing from upstream never conflicts on it.
+# VERSION: scripts/fork-version.mjs numbers releases from 0.1.0, each one patch
+# above the previous one. package.json's version is not used for releases.
 
 on:
   push:
@@ -47,7 +35,6 @@ concurrency:
 jobs:
   plan:
     name: Decide whether and what to release
-    if: github.repository != 'OpsMaxx/OpsMaxx'
     runs-on: ubuntu-latest
     outputs:
       release: ${{ steps.decide.outputs.release }}

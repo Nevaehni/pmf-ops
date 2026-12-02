@@ -72,7 +72,7 @@ export function ConnectAgent({ onConnected }: { onConnected?: () => void }): Rea
   const t = useT()
 
   useEffect(() => {
-    void Promise.all([window.opsmaxx?.aiPolicy.listGroups(), window.opsmaxx?.aiMcp.getConfig?.()]).then(
+    void Promise.all([window.pmfOps?.aiPolicy.listGroups(), window.pmfOps?.aiMcp.getConfig?.()]).then(
       ([g, cfg]) => {
         const list = g ?? []
         setGroups(list)
@@ -104,11 +104,11 @@ export function ConnectAgent({ onConnected }: { onConnected?: () => void }): Rea
   // that could not be remembered still works for this visit.
   const pickMode = (next: SessionMode): void => {
     setMode(next)
-    window.opsmaxx?.aiMcp.rememberProfile?.(next)?.catch(() => {})
+    window.pmfOps?.aiMcp.rememberProfile?.(next)?.catch(() => {})
   }
 
   const connect = async (target: Target, agentName: string): Promise<void> => {
-    const api = window.opsmaxx
+    const api = window.pmfOps
     if (!api) return
     setBusy(target)
     setError(null)

@@ -454,7 +454,7 @@ export function driftWatch(id: string): DriftWatch | undefined {
 export interface DriftNormaliseContext {
   /** The host's own hostname, as the metrics probe reported it. */
   hostname?: string
-  /** The server's name in OpsMaxx, which is often the short hostname. */
+  /** The server's name in PMF Ops, which is often the short hostname. */
   serverName?: string
   /**
    * The comment character the `comments` rule uses, from the WATCH.
@@ -598,8 +598,8 @@ export function normaliseForWatch(
 // The collector protocol
 // ---------------------------------------------------------------------------
 
-export const DRIFT_MARKER = '===OPSMAXX-DRIFT==='
-export const DRIFT_STATUS_MARKER = '===OPSMAXX-DRIFT-STATUS==='
+export const DRIFT_MARKER = '===PMFOPS-DRIFT==='
+export const DRIFT_STATUS_MARKER = '===PMFOPS-DRIFT-STATUS==='
 
 /**
  * The biggest file the collector will carry back, in bytes.
@@ -655,7 +655,7 @@ export const DRIFT_PREVIEW_CHARS = 4_000
  *
  * CONTENT IS BASE64. The alternative is dumping file text between markers,
  * which is fine in cron.ts and is not fine here: a watched file is exactly the
- * sort of place a line reading `===OPSMAXX-DRIFT-STATUS===` could be
+ * sort of place a line reading `===PMFOPS-DRIFT-STATUS===` could be
  * planted. Base64's alphabet contains no space, no `-` and no `=` except as
  * terminator, and every content line is prefixed anyway, so file content cannot
  * forge a record tag or a marker.

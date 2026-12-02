@@ -64,7 +64,7 @@ export async function apply(opts: ApplyOptions): Promise<ApplyResult> {
 
   const done: string[] = []
 
-  const section = opts.manifest.opsmaxx
+  const section = opts.manifest.pmfOps
   if (section) {
     if (section.bundle.kind !== 'file') {
       // The addy path needs an attached account and a generation to fetch,
@@ -117,7 +117,7 @@ async function runHook(
   interpreter: string,
   script: string
 ): Promise<{ ok: boolean; text: string; error?: string }> {
-  const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-provision-'))
+  const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-provision-'))
   const ext = interpreter.startsWith('pwsh') || interpreter === 'powershell' ? 'ps1' : 'sh'
   const file = join(dir, `hook.${ext}`)
   // 0600: the script is the user's, it may carry anything, and a
@@ -128,7 +128,7 @@ async function runHook(
     const { stdout, stderr } = await run(interpreter, [file], {
       timeout: HOOK_TIMEOUT_MS,
       maxBuffer: 4 * 1024 * 1024,
-      // NOT the app's environment. It carries whatever OpsMaxx was launched
+      // NOT the app's environment. It carries whatever PMF Ops was launched
       // with, which on a desktop includes the session's own secrets on some
       // platforms -- and a provisioning hook has no business inheriting them.
       env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' }

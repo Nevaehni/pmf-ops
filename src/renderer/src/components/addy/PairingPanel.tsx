@@ -141,7 +141,7 @@ function JoinKeeps(): React.JSX.Element | null {
   const [vault, setVault] = useState(false)
   useEffect(() => {
     let live = true
-    void window.opsmaxx?.vault
+    void window.pmfOps?.vault
       ?.status()
       .then((v) => live && setVault(v.exists))
       .catch(() => undefined)
@@ -237,7 +237,7 @@ export function PairingPanel({
   // only thing holding the shared secret.
   useEffect(() => {
     return () => {
-      if (active.current) void window.opsmaxx?.addy.cancelPairing()
+      if (active.current) void window.pmfOps?.addy.cancelPairing()
     }
   }, [])
 
@@ -263,7 +263,7 @@ export function PairingPanel({
     const mine = ++attempt.current
     setError(null)
     try {
-      const handle = await window.opsmaxx!.addy.beginPairing(baseURL)
+      const handle = await window.pmfOps!.addy.beginPairing(baseURL)
       if (mine !== attempt.current) return
       active.current = true
       setCode(handle.code)
@@ -274,7 +274,7 @@ export function PairingPanel({
       // Resolves when the other device answers, which may be a minute away.
       // The code is already on screen by then, which is the point of the
       // split.
-      const confirmed = await window.opsmaxx!.addy.awaitPairing()
+      const confirmed = await window.pmfOps!.addy.awaitPairing()
       if (mine !== attempt.current) return
       setDeadline(null)
       setConfirmation(confirmed)
@@ -290,7 +290,7 @@ export function PairingPanel({
     active.current = false
     setDeadline(null)
     setBusy(false)
-    void window.opsmaxx?.addy.cancelPairing()
+    void window.pmfOps?.addy.cancelPairing()
     setStage(stage === 'showing' ? 'choose' : 'joining')
   }
 
@@ -300,7 +300,7 @@ export function PairingPanel({
     active.current = false
     setDeadline(null)
     setBusy(false)
-    void window.opsmaxx?.addy.cancelPairing()
+    void window.pmfOps?.addy.cancelPairing()
     setError(why)
     setStage('failed')
   }
@@ -374,7 +374,7 @@ export function PairingPanel({
     setDeadline(Date.now() + PAIRING_WINDOW_MS)
     try {
       active.current = true
-      const confirmed = await window.opsmaxx!.addy.joinPairing(baseURL, parts.code, parts.pairingId)
+      const confirmed = await window.pmfOps!.addy.joinPairing(baseURL, parts.code, parts.pairingId)
       if (mine !== attempt.current) return
       setDeadline(null)
       setConfirmation(confirmed)
@@ -408,11 +408,11 @@ export function PairingPanel({
     try {
       if (joining) {
         // This device typed the code: take the key, store it, attach.
-        await window.opsmaxx!.addy.finishJoin()
+        await window.pmfOps!.addy.finishJoin()
       } else {
         // This device showed the code: hand the key over, add them to the
         // roster.
-        await window.opsmaxx!.addy.completePairing(confirmation, newLabel)
+        await window.pmfOps!.addy.completePairing(confirmation, newLabel)
       }
       if (mine !== attempt.current) return
       active.current = false
@@ -433,7 +433,7 @@ export function PairingPanel({
     active.current = false
     // The same call as an ordinary completion: forgetting the session IS the
     // remedy, because the session is what holds the shared secret.
-    void window.opsmaxx?.addy.cancelPairing()
+    void window.pmfOps?.addy.cancelPairing()
     setError(t('addy.pairing.rejected'))
     setStage('failed')
   }
@@ -580,7 +580,7 @@ export function PairingPanel({
           <p className="fine">
             <Trans i18nKey="addy.pairing.showing.never" components={{ strong: <strong /> }} />
           </p>
-          {/* THE LINK NOBODY WAS EMITTING. `opsmaxx://` was registered, parsed
+          {/* THE LINK NOBODY WAS EMITTING. `pmfops://` was registered, parsed
               and tested, and the only thing that ever produced one was the
               relay console's invite — so a person told "use the link" while
               PAIRING had nothing to use. It carries the relay address too,

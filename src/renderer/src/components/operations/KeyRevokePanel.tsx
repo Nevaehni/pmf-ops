@@ -90,11 +90,11 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
   const [honoured, setHonoured] = useState(0)
 
   const load = useCallback(async (): Promise<void> => {
-    if (!bridgeHas(window.opsmaxx?.fleet as Record<string, unknown> | undefined, 'access')) return
+    if (!bridgeHas(window.pmfOps?.fleet as Record<string, unknown> | undefined, 'access')) return
     const next: Record<string, Entry> = {}
     await Promise.all(
       servers.map(async (s) => {
-        const r = await window.opsmaxx?.fleet?.access(s.id)
+        const r = await window.pmfOps?.fleet?.access(s.id)
         if (r) next[s.id] = { access: r.access, error: r.error }
       })
     )
@@ -124,7 +124,7 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
   // fact about this install. Main enforces the first two again in both
   // handlers, so this is the honest UI and not the boundary.
   const hasBridge = bridgeHas(
-    window.opsmaxx?.fleet as Record<string, unknown> | undefined,
+    window.pmfOps?.fleet as Record<string, unknown> | undefined,
     'accessPlan'
   )
   const canWrite = (ACCESS_WRITE_ENABLED || writeOptIn) && hasBridge
@@ -245,7 +245,7 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
     setResult(null)
     setRunning(true)
     try {
-      const preview = await window.opsmaxx?.fleet?.accessPlan({
+      const preview = await window.pmfOps?.fleet?.accessPlan({
         kind: 'revoke',
         fingerprint,
         targets: targetsFor(fingerprint)
@@ -269,7 +269,7 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
     setRunning(true)
     setProblem(null)
     try {
-      const r = await window.opsmaxx?.fleet?.accessRun({
+      const r = await window.pmfOps?.fleet?.accessRun({
         kind: 'revoke',
         fingerprint: pending.fingerprint,
         token: pending.preview.token,

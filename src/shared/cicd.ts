@@ -60,7 +60,7 @@ export type CicdRoute =
  *
  * NO SECRET LIVES HERE. `vaultEntryId` is a pointer; main merges the token at
  * request time through `credentialResolver`, exactly as SSH and databases do.
- * This record is persisted into `opsmaxx-data.json`, which SECURITY.md
+ * This record is persisted into `pmf-ops-data.json`, which SECURITY.md
  * documents as plaintext containing no credentials, and that has to stay true.
  */
 export interface CicdConnection {
@@ -547,7 +547,7 @@ export interface CicdConfigSource {
  * cannot express: `FileParameterDefinition` (an upload, which needs a multipart
  * body the trigger path does not build), `RunParameterDefinition` (a picker over
  * another job's builds), `CredentialsParameterDefinition` (a pointer into
- * Jenkins' own credential store, which OpsMaxx must not be in the business of
+ * Jenkins' own credential store, which PMF Ops must not be in the business of
  * choosing), and the plugin types -- Active Choices, Git Parameter, Extended
  * Choice. Each of those arrives here as `string`, with whatever default Jenkins
  * reported, and is submitted verbatim as a form field. That is what Jenkins'

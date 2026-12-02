@@ -76,7 +76,7 @@ export function BackupPanel(): React.JSX.Element {
   const runExport = async (masterPassword?: string): Promise<void> => {
     if (!exportReady || busy) return
     setBusy('export')
-    const r = await window.opsmaxx?.backup.export(exportPw, masterPassword)
+    const r = await window.pmfOps?.backup.export(exportPw, masterPassword)
     setBusy(null)
     if (r?.needsMasterPassword) {
       setAskMaster({ error: masterPassword ? r.error : undefined })
@@ -106,7 +106,7 @@ export function BackupPanel(): React.JSX.Element {
   const runInspect = async (path?: string): Promise<void> => {
     if (!importPw || busy) return
     setBusy('inspect')
-    const r = await window.opsmaxx?.backup.inspect(importPw, path)
+    const r = await window.pmfOps?.backup.inspect(importPw, path)
     setBusy(null)
     if (r?.cancelled) return
     if (failed(r)) {
@@ -132,7 +132,7 @@ export function BackupPanel(): React.JSX.Element {
   const runImport = async (): Promise<void> => {
     if (!staged || busy) return
     setBusy('import')
-    const r = await window.opsmaxx?.backup.import(importPw, staged.path)
+    const r = await window.pmfOps?.backup.import(importPw, staged.path)
     setBusy(null)
     if (failed(r)) {
       setError({
@@ -151,7 +151,7 @@ export function BackupPanel(): React.JSX.Element {
       return
     }
     toast(t('settings.backupPanel.toast.restored'), 'ok')
-    setTimeout(() => void window.opsmaxx?.backup.relaunch(), 700)
+    setTimeout(() => void window.pmfOps?.backup.relaunch(), 700)
   }
 
   const errorFor = (where: PanelError['where']): React.JSX.Element | null =>
@@ -340,7 +340,7 @@ export function DeleteAllData(): React.JSX.Element {
   const runDeleteAll = async (): Promise<void> => {
     if (settings.backupDirty || deleteTyped !== 'DELETE' || busy) return
     setBusy(true)
-    const r = await window.opsmaxx?.backup.deleteAll()
+    const r = await window.pmfOps?.backup.deleteAll()
     setBusy(false)
     if (!r || r.cancelled) return
     if (!r.ok) {
@@ -350,7 +350,7 @@ export function DeleteAllData(): React.JSX.Element {
       return
     }
     toast(t('settings.backupPanel.toast.deleted'), 'ok')
-    setTimeout(() => void window.opsmaxx?.backup.relaunch(), 700)
+    setTimeout(() => void window.pmfOps?.backup.relaunch(), 700)
   }
 
   return (

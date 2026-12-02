@@ -24,7 +24,7 @@ import { englishT, st, type MessageKey, type Translate } from './i18n'
 // Patch and update management — roadmap item 17.
 //
 // The most common recurring task in the job this app is named for, and the
-// first thing in OpsMaxx that does it. Everything it stands on already
+// first thing in PMF Ops that does it. Everything it stands on already
 // exists: item C collects the counts (shared/hostFacts.ts), B1/B2 make a job
 // durable and detached, B3 makes its approval a record, and B4's staging lives
 // here rather than being paid for twice.
@@ -51,7 +51,7 @@ import { englishT, st, type MessageKey, type Translate } from './i18n'
 //    and waits forever; a kernel upgrade wants a reboot the app cannot decide
 //    to take; a mirror serves a half-published repository. Each of those needs
 //    a person, and an unattended run's only options are to hang or to guess.
-//  * It cannot know what the host does. OpsMaxx has never seen your load
+//  * It cannot know what the host does. PMF Ops has never seen your load
 //    balancer, your replication topology or your maintenance window. See
 //    shared/topology.ts for the full version of that argument; the short form
 //    is that the two facts it genuinely holds are not enough to schedule
@@ -228,7 +228,7 @@ export function patchCommandFor(
  * went down, which is precisely the `orphaned` case B2 named and refused to
  * paper over.
  */
-export const REBOOT_BOOT_ID_MARK = 'opsmaxx-boot-id='
+export const REBOOT_BOOT_ID_MARK = 'pmf-ops-boot-id='
 
 /**
  * Issue the restart.
@@ -279,7 +279,7 @@ export function parseRebootBootId(output: string): string | null {
  */
 export function buildRebootVerify(): string {
   return [
-    "echo 'opsmaxx-postboot/1';",
+    "echo 'pmf-ops-postboot/1';",
     'echo "boot-id=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)";',
     'echo "uptime=$(cut -d. -f1 /proc/uptime 2>/dev/null)";',
     'if command -v systemctl >/dev/null 2>&1; then',
@@ -301,7 +301,7 @@ export interface RebootVerification {
 }
 
 export function parseRebootVerify(stdout: string): RebootVerification {
-  if (!stdout.includes('opsmaxx-postboot/1')) {
+  if (!stdout.includes('pmf-ops-postboot/1')) {
     return { answered: false, bootId: null, uptimeSeconds: null, unitState: null, failed: null }
   }
   const fields = new Map<string, string>()

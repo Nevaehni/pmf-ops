@@ -543,7 +543,7 @@ export function AlertsPanel(): React.JSX.Element {
   const [runbookOpen, setRunbookOpen] = useState(false)
 
   const read = useCallback(() => {
-    const history = window.opsmaxx?.alerts?.history
+    const history = window.pmfOps?.alerts?.history
     if (!history) {
       setFailed(true)
       return

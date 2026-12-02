@@ -27,7 +27,7 @@ import { join, resolve } from 'node:path'
  * line quite happily.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-arrive-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-arrive-'))
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 
 const { collectFiles, TRANSFER_DIR, sweepQuarantine, QUARANTINE_MS } = await import(

@@ -30,19 +30,19 @@ export function AiApprovals(): React.JSX.Element {
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiMcp
+    void window.pmfOps?.aiMcp
       .listApprovals()
       .then((a) => {
         setApprovals(a ?? [])
         setUnreadable(false)
       })
       .catch(() => setUnreadable(true))
-    void window.opsmaxx?.aiMcp.recentApprovals?.().then((a) => setRecent(a ?? []))
+    void window.pmfOps?.aiMcp.recentApprovals?.().then((a) => setRecent(a ?? []))
   }
 
   useEffect(() => {
     load()
-    const off = bridgeOn('aiMcp.onApprovalEvent', window.opsmaxx?.aiMcp?.onApprovalEvent, load)
+    const off = bridgeOn('aiMcp.onApprovalEvent', window.pmfOps?.aiMcp?.onApprovalEvent, load)
     const timer = setInterval(load, 3000)
     return () => {
       off?.()
@@ -51,7 +51,7 @@ export function AiApprovals(): React.JSX.Element {
   }, [])
 
   const respond = async (id: string, decision: 'approved' | 'denied', scope?: ApprovalScope): Promise<void> => {
-    const bridge = window.opsmaxx?.aiMcp
+    const bridge = window.pmfOps?.aiMcp
     await (scope ? bridge?.respondApproval(id, decision, scope) : bridge?.respondApproval(id, decision))
     load()
   }
@@ -154,7 +154,7 @@ export function AiApprovals(): React.JSX.Element {
           resolved and the agent has long since been answered. */}
       {recent.length > 0 && (
         <>
-          <h3 style={{ marginTop: 20 }}>{t('ai.approvals.recentTitle')}</h3>
+          <h3>{t('ai.approvals.recentTitle')}</h3>
           <div className="sub">{t('ai.approvals.recentSub')}</div>
           {recent.map((a) => (
             <div className="list-row" key={a.id} style={{ opacity: 0.75 }}>

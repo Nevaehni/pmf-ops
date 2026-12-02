@@ -1,4 +1,4 @@
-===OPSMAXX-CORDON===
+===PMFOPS-CORDON===
 node/spk8s-worker uncordoned
-===OPSMAXX-NODE===
+===PMFOPS-NODE===
 spk8s-worker   Ready   <none>   7m51s   v1.33.1

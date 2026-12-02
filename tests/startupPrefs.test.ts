@@ -28,7 +28,7 @@ vi.mock('electron', async () => {
   const { mkdtempSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
-  const d = mkdtempSync(join(tmpdir(), 'opsmaxx-startup-'))
+  const d = mkdtempSync(join(tmpdir(), 'pmf-ops-startup-'))
   return {
     app: {
       getPath: () => d,
@@ -77,7 +77,7 @@ describe('the preference itself', () => {
     const { writeFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     const { app } = await import('electron')
-    const file = join((app as unknown as { getPath: () => string }).getPath(), 'opsmaxx-startup.json')
+    const file = join((app as unknown as { getPath: () => string }).getPath(), 'pmf-ops-startup.json')
 
     for (const raw of ['{"openAsHidden":"yes"}', '{"openAsHidden":1}', '{}', 'not json at all']) {
       writeFileSync(file, raw)
@@ -142,7 +142,7 @@ describe('the notification-area preferences beside it', () => {
     const { writeFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     const { app } = await import('electron')
-    const file = join((app as unknown as { getPath: () => string }).getPath(), 'opsmaxx-startup.json')
+    const file = join((app as unknown as { getPath: () => string }).getPath(), 'pmf-ops-startup.json')
     writeFileSync(file, '{"closeToTray":"yes","minimizeToTray":1}')
     expect(m.startupPrefs()).toMatchObject({ minimizeToTray: false, closeToTray: false })
   })

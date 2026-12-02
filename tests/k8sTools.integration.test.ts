@@ -210,7 +210,7 @@ describe('pod_command', () => {
     const a = watch('approved')
     const c = await clientFor(CONFIRMING)
     try {
-      reply = { ok: true, stdout: '===OPSMAXX-EXEC===\nhello\n', code: 0 }
+      reply = { ok: true, stdout: '===PMFOPS-EXEC===\nhello\n', code: 0 }
       await call(c, 'pod_command', { serverName: 'Kube', namespace: 'default', pod: 'web-1', command: 'echo hello' })
       await call(c, 'pod_command', { serverName: 'Kube', namespace: 'default', pod: 'web-1', command: 'echo hello' })
       expect(a.count()).toBe(2)

@@ -191,7 +191,7 @@ describe('a profile can be checked before it is saved', () => {
    * The one case where the driver string IS the honest answer.
    *
    * `unknown` exists to admit the classifier did not recognise the text, and
-   * this dialog used to drop that text — leaving "OpsMaxx could not tell what
+   * this dialog used to drop that text — leaving "PMF Ops could not tell what
    * went wrong from what the server said" with the thing the server said thrown
    * away. lib/connectionError.ts says as much in its own comment: for an
    * unrecognised failure the raw text underneath is the honest thing to show.

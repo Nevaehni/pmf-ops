@@ -251,7 +251,7 @@ const PROXY_AUTH_METHODS = new Set(['basic', 'ntlm', 'ntlm2', 'none'])
 /** The only blocks allowed inline, and the only directives allowed to name a
  *  file. Everything here ends up inside the re-emitted config as a block. */
 // `crl-verify` is here for item 48: it was falling through the switch's default
-// branch into "not a setting OpsMaxx carries over", which silently turned a
+// branch into "not a setting PMF Ops carries over", which silently turned a
 // profile that CHECKS REVOCATION into one that does not. That is the one
 // direction a dropped directive must never go -- every other drop makes the
 // profile refuse to do something, and this one made it accept a certificate the
@@ -777,7 +777,7 @@ function directive(ctx: Ctx, tokens: string[], lineNo: number, raw: string): voi
     // ------------------------------------------ who the server has to be
     //
     // The three below used to fall through the switch into "Not a setting
-    // OpsMaxx carries over". They are SERVER IDENTITY checks, which is the one
+    // PMF Ops carries over". They are SERVER IDENTITY checks, which is the one
     // direction a dropped directive must never go — every other drop makes the
     // profile refuse to do something, and dropping one of these makes it ACCEPT
     // a server the profile was written to reject. Handled explicitly, the way

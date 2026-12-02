@@ -6,9 +6,9 @@ import { listCachedWorkspaces } from './mcpDataCache'
 import { listGroups } from './policyStore'
 import { createSession, getMcpConfig } from './mcpAuth'
 
-// Bootstraps a session for the `opsmaxx claude|codex|run` CLI launcher
+// Bootstraps a session for the `pmf-ops claude|codex|run` CLI launcher
 // without weakening the existing consent model: the code is only ever shown
-// inside OpsMaxx itself (never returned to whichever local process called
+// inside PMF Ops itself (never returned to whichever local process called
 // /pair/start), so completing a pairing proves the human at the keyboard can
 // see both the app window and the terminal — the same property a TV-app or
 // `gh auth login` device code gets from a physically separate screen.

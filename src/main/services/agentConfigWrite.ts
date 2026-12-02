@@ -1,4 +1,4 @@
-// Writing to OpsMaxx's own configuration has to happen in the renderer: it owns
+// Writing to PMF Ops's own configuration has to happen in the renderer: it owns
 // the connection list, the tunnel list and the persistence that auto-saves from
 // them — and that save is what refreshes the MCP cache main reads back. Main
 // asks for the work and awaits the answer, the same shape as the

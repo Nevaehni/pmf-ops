@@ -74,15 +74,15 @@ export function ShortcutManager(): React.JSX.Element {
   }, [recording, setShortcut])
 
   const exportJson = async (): Promise<void> => {
-    const ok = await window.opsmaxx?.dialog.saveJson(
-      'opsmaxx-shortcuts.json',
+    const ok = await window.pmfOps?.dialog.saveJson(
+      'pmf-ops-shortcuts.json',
       JSON.stringify({ shortcuts: overrides }, null, 2)
     )
     if (ok) toast(t('settings.shortcuts.exported'), 'ok')
   }
 
   const importJson = async (): Promise<void> => {
-    const raw = await window.opsmaxx?.dialog.openJson()
+    const raw = await window.pmfOps?.dialog.openJson()
     if (!raw) return
     const parsed = parseShortcutFile(raw)
     if (!parsed) {

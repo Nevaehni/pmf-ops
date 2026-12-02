@@ -199,7 +199,7 @@ export function JobsPanel({ servers, jump }: Props): React.JSX.Element {
   const chosenTemplate = templates.find((x) => x.id === templateId)
   const loadTemplates = useCallback(async (): Promise<void> => {
     try {
-      const read = await window.opsmaxx?.jobTemplates?.list()
+      const read = await window.pmfOps?.jobTemplates?.list()
       if (!read) return
       setTemplates(read.templates)
       setTemplateFile(read.problem ? { problem: read.problem, path: read.path } : null)
@@ -215,7 +215,7 @@ export function JobsPanel({ servers, jump }: Props): React.JSX.Element {
    *  stamps it, and hands back what it stored -- or why it did not. */
   const storeTemplate = async (tpl: JobTemplate | null): Promise<void> => {
     const result = tpl
-      ? await window.opsmaxx?.jobTemplates?.save(tpl)
+      ? await window.pmfOps?.jobTemplates?.save(tpl)
       : { ok: false as const, reason: t('monitor.jobs.template.needsName') }
     if (!result?.ok) {
       setTemplateNote(result?.reason ?? t('monitor.jobs.template.notSaved'))
@@ -235,7 +235,7 @@ export function JobsPanel({ servers, jump }: Props): React.JSX.Element {
       return
     }
     setConfirmDelete(false)
-    const result = await window.opsmaxx?.jobTemplates?.remove(chosenTemplate.id)
+    const result = await window.pmfOps?.jobTemplates?.remove(chosenTemplate.id)
     if (!result?.ok) {
       setTemplateNote(result?.reason ?? t('monitor.jobs.template.notDeleted'))
       return
@@ -249,7 +249,7 @@ export function JobsPanel({ servers, jump }: Props): React.JSX.Element {
   /** The way out of a file main will not rewrite: move it aside, never delete
    *  it, and say where it went. */
   const setAsideTemplates = async (): Promise<void> => {
-    const result = await window.opsmaxx?.jobTemplates?.setAside()
+    const result = await window.pmfOps?.jobTemplates?.setAside()
     setTemplateNote(
       result?.ok
         ? t('monitor.jobs.template.movedAside', { path: result.path })
@@ -261,8 +261,8 @@ export function JobsPanel({ servers, jump }: Props): React.JSX.Element {
   const openId = useRef<string | null>(null)
   const sampled = useFleet((s) => s.hosts)
 
-  const bridge = (): NonNullable<typeof window.opsmaxx>['jobs'] | undefined =>
-    window.opsmaxx?.jobs
+  const bridge = (): NonNullable<typeof window.pmfOps>['jobs'] | undefined =>
+    window.pmfOps?.jobs
 
   const refresh = useCallback(async (): Promise<void> => {
     const b = bridge()

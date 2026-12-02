@@ -97,7 +97,7 @@ import { resolve } from 'node:path'
  * WIDER than 0600 because another process must read the file is the one that
  * must not assume it got what it asked for.
  *
- * `tmpPath` defaults to `${file}.tmp`; `.opsmaxx-tmp` is the convention where
+ * `tmpPath` defaults to `${file}.tmp`; `.pmf-ops-tmp` is the convention where
  * the file sits in a directory this app does not own (see clientConfig.ts, and
  * shared/compose.ts for the remote equivalent).
  *
@@ -115,7 +115,7 @@ export function atomicWriteFileSync(
   // The temp path is CLEARED before it is created, so if it is also the real
   // path the rmSync deletes the file this call was supposed to replace and the
   // caller's data is gone before the open. No current caller can reach this —
-  // every tmpPath is `${file}.tmp` or `${file}.opsmaxx-tmp` — which is exactly
+  // every tmpPath is `${file}.tmp` or `${file}.pmf-ops-tmp` — which is exactly
   // why it is worth one line now rather than after a future caller defaults the
   // argument wrong.
   //

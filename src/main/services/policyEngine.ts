@@ -188,7 +188,7 @@ export interface CommandClassification {
 // start-of-string tests are still OR'd in: nothing that was sudo or refused
 // before this is anything less now.
 //
-// Only the MCP bridge calls this, through evaluateCommand. OpsMaxx's own
+// Only the MCP bridge calls this, through evaluateCommand. PMF Ops's own
 // `sudo -n` privileged reads never pass through it.
 
 /** Names that run the rest of the line as another user. */
@@ -1916,7 +1916,7 @@ export function evaluateWorkspaceWrite(group: AccessGroup | null, act: 'create' 
 // not help: "Start VPN office" is indistinguishable, to the person clicking it,
 // from consent to publish a port. So it is not expressed as a permission an
 // administrator could raise to 'allow' — it is refused here, in code, and the
-// user opens an frp profile themselves in OpsMaxx or it does not open.
+// user opens an frp profile themselves in PMF Ops or it does not open.
 const AI_REFUSED_VPN_KINDS: ReadonlySet<VpnKind> = new Set<VpnKind>(['frp'])
 
 export function isVpnKindRefusedForAi(kind: VpnKind): boolean {
@@ -1952,7 +1952,7 @@ export function evaluateVpnControl(
 // Starting a build is the same shape of act as starting a VPN, one step
 // further out. A VPN changes which network the user's own sessions travel
 // over; a run starts work on a third party's infrastructure, running a
-// definition OpsMaxx has never read, and OpsMaxx cannot stop it once the
+// definition PMF Ops has never read, and PMF Ops cannot stop it once the
 // provider has accepted it -- STOP ALL AI ACCESS does not reach a build
 // already running.
 //

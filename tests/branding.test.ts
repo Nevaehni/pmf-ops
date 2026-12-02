@@ -2,21 +2,22 @@ import { describe, it, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
-// Upstream renamed the product and its repo to OpsMaxx, and the name before
-// that is retired everywhere: user-facing text, code, config, and URLs alike.
-// That rename happened twice, and both times a stray literal survived it, so
-// this is the ratchet that keeps it gone.
+// The product has had two names before PMF Ops, and both are retired:
+// user-facing text, code, config, and URLs alike. Each rename left a stray
+// literal behind at least once, so these are the ratchets that keep them gone.
 //
-// This fork has since been renamed again, to PMF Ops. OpsMaxx is NOT retired:
-// it is upstream's name, kept for attribution and for identifiers an existing
-// install depends on (see shared/productIdentity.ts). The last test below
-// checks the other direction: that the app shows PMF Ops.
+// The oldest name is gone without exception. The one just before PMF Ops is
+// still needed in exactly two places: shared/legacyIdentity.ts, which is how
+// an install from that time is recognised and migrated, and LICENSE, whose
+// copyright notice the MIT licence requires every copy to keep. Nothing else.
 //
-// The needle is assembled at runtime rather than written out, so that this
+// The needles are assembled at runtime rather than written out, so that this
 // file is not itself a hit and does not need to exempt itself. An allowlist
 // with one entry that is the test doing the checking is how a gate like this
 // quietly stops working.
 const NEEDLE = ['shell', 'pilot'].join('')
+const PREVIOUS = new RegExp(['ops', '[-_ ]?', 'maxx'].join(''), 'i')
+const PREVIOUS_ALLOWED = new Set(['LICENSE', 'src/shared/legacyIdentity.ts'])
 
 
 describe('branding', () => {
@@ -103,10 +104,27 @@ describe('branding', () => {
     expect(paths, `retired product name in path(s):\n${paths.join('\n')}`).toEqual([])
   })
 
-  it('shows PMF Ops, not OpsMaxx, as the product name', () => {
-    const en = JSON.parse(readFileSync('src/shared/locales/en.json', 'utf8')) as Record<string, string>
-    const named = Object.entries(en).filter(([, v]) => /(?<![\w/.@-])OpsMaxx(?![\w/-])/.test(v))
-    expect(named.map(([k]) => k)).toEqual([])
+  it('has no trace of the previous name outside the migration and the licence', () => {
+    const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean)
+    const hits: string[] = []
+    for (const file of files) {
+      if (PREVIOUS.test(file)) hits.push(`path: ${file}`)
+      if (PREVIOUS_ALLOWED.has(file)) continue
+      let text: string
+      try {
+        text = readFileSync(file, 'latin1')
+      } catch {
+        continue
+      }
+      const lines = text.split('\n')
+      lines.forEach((line, i) => {
+        if (PREVIOUS.test(line)) hits.push(`${file}:${i + 1}: ${line.trim().slice(0, 120)}`)
+      })
+    }
+    expect(hits, `previous product name found:\n${hits.join('\n')}`).toEqual([])
+  })
+
+  it('names the app PMF Ops', () => {
     expect(readFileSync('src/renderer/index.html', 'utf8')).toContain('<title>PMF Ops</title>')
   })
 })

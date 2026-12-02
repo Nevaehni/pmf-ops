@@ -121,7 +121,7 @@ export function UrlBar({ tabId, ghost }: UrlBarProps): React.JSX.Element | null 
     const r = useHttp.getState().responses[tabId]
     if (r?.status !== 'done') return
     const name = suggestedFileName(r.sentAs.url, headerValue(r.response.headers, 'content-type'))
-    const path = await window.opsmaxx.http.saveResponse(name, r.response.body)
+    const path = await window.pmfOps.http.saveResponse(name, r.response.body)
     if (path) push(t('http.urlBar.savedTo', { path }), 'ok')
   }
 
@@ -173,16 +173,16 @@ export function UrlBar({ tabId, ghost }: UrlBarProps): React.JSX.Element | null 
         label: t('http.urlBar.cut'),
         disabled: !sel,
         onClick: () => {
-          window.opsmaxx.clipboard.write(sel)
+          window.pmfOps.clipboard.write(sel)
           v?.dispatch(v.state.replaceSelection(''))
         }
       },
-      { label: t('common.copy'), disabled: !sel, onClick: () => window.opsmaxx.clipboard.write(sel) },
+      { label: t('common.copy'), disabled: !sel, onClick: () => window.pmfOps.clipboard.write(sel) },
       {
         label: t('http.urlBar.paste'),
         disabled: !v,
         onClick: () =>
-          void window.opsmaxx.clipboard.read().then((text) => {
+          void window.pmfOps.clipboard.read().then((text) => {
             if (!onPaste(text) && v) v.dispatch(v.state.replaceSelection(text.replace(/\s*\n\s*/g, '')))
           })
       },
@@ -211,7 +211,7 @@ export function UrlBar({ tabId, ghost }: UrlBarProps): React.JSX.Element | null 
       {
         label: t('http.urlBar.copyResolvedUrl'),
         // Variables resolved; vault values and sensitive query values masked.
-        onClick: () => window.opsmaxx.clipboard.write(maskUrl(resolveTemplate(req.url, chain).text))
+        onClick: () => window.pmfOps.clipboard.write(maskUrl(resolveTemplate(req.url, chain).text))
       }
     ]
   }

@@ -92,7 +92,7 @@ describe('argv builders', () => {
   })
 
   it('builds the EC2 Instance Connect key push', () => {
-    const publicKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample opsmaxx'
+    const publicKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample pmf-ops'
     expect(awsSendPublicKeyArgs(AWS, publicKey)).toEqual([
       'ec2-instance-connect',
       'send-ssh-public-key',

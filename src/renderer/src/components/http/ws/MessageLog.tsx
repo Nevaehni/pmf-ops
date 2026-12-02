@@ -29,7 +29,7 @@ function DirIcon({ frame }: { frame: WsFrame }): React.JSX.Element {
 
 function saveFrame(frame: WsFrame): void {
   const data = frame.bytes ?? new TextEncoder().encode(frameText(frame)).buffer
-  void window.opsmaxx.http.saveResponse(`frame-${frame.id}.${frame.binary ? 'bin' : 'txt'}`, data as ArrayBuffer)
+  void window.pmfOps.http.saveResponse(`frame-${frame.id}.${frame.binary ? 'bin' : 'txt'}`, data as ArrayBuffer)
 }
 
 export interface LogView {
@@ -125,11 +125,11 @@ export function MessageLog({
     const text = frameText(f)
     const pretty = prettyJson(text)
     return [
-      { label: t('http.ws.copyMessage'), onClick: () => window.opsmaxx.clipboard.write(text) },
+      { label: t('http.ws.copyMessage'), onClick: () => window.pmfOps.clipboard.write(text) },
       {
         label: t('http.ws.copyAsPrettyJson'),
         disabled: pretty === null,
-        onClick: () => pretty && window.opsmaxx.clipboard.write(pretty)
+        onClick: () => pretty && window.pmfOps.clipboard.write(pretty)
       },
       { label: t('http.ws.loadIntoComposer'), disabled: f.dir === 'system', onClick: () => onLoadIntoComposer(text) },
       {

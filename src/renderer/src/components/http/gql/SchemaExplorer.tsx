@@ -152,8 +152,8 @@ function SchemaTree({ schema }: { schema: GraphQLSchema }): React.JSX.Element {
   }
 
   const fieldMenu = (m: Member): MenuEntry[] => [
-    { label: t('http.schema.copyFieldName'), onClick: () => window.opsmaxx.clipboard.write(m.name) },
-    { label: t('http.schema.copyType'), onClick: () => window.opsmaxx.clipboard.write(String(m.type)) },
+    { label: t('http.schema.copyFieldName'), onClick: () => window.pmfOps.clipboard.write(m.name) },
+    { label: t('http.schema.copyType'), onClick: () => window.pmfOps.clipboard.write(String(m.type)) },
     { label: t('http.schema.goToType'), onClick: () => goTo(getNamedType(m.type).name) }
   ]
 

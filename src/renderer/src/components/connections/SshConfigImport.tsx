@@ -61,7 +61,7 @@ export function SshConfigImport(): React.JSX.Element {
   const [intoFolder, setIntoFolder] = useState(true)
 
   useEffect(() => {
-    void window.opsmaxx?.sshConfig.read().then((r) => {
+    void window.pmfOps?.sshConfig.read().then((r) => {
       setLoading(false)
       if (!r) return
       setPath(r.path)
@@ -119,7 +119,7 @@ export function SshConfigImport(): React.JSX.Element {
       if (h.identityFile) secret.keyPath = h.identityFile
       if (h.identityAgent) secret.agentSocket = h.identityAgent
       if (Object.keys(secret).length > 0) {
-        const ok = await window.opsmaxx?.secrets.set(id, JSON.stringify(secret))
+        const ok = await window.pmfOps?.secrets.set(id, JSON.stringify(secret))
         if (ok === false) unsaved.push(h.alias)
       }
     }

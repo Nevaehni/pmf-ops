@@ -20,7 +20,7 @@ const { appendCommand, clearCommandHistory, listCommands, resetCommandHistoryFor
 safeStorage.encryptString = (s: string) => Buffer.from(Buffer.from(s, 'utf8').map((b) => b ^ 0x5a))
 safeStorage.decryptString = (b: Buffer) => Buffer.from(b.map((x) => x ^ 0x5a)).toString('utf8')
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-command-history.jsonl')
+const FILE = join(app.getPath('userData'), 'pmf-ops-command-history.jsonl')
 
 /** A screen from plain lines; a line starting with "+" continues the one above. */
 function screen(lines: string[], cols = 40): ScreenRows {

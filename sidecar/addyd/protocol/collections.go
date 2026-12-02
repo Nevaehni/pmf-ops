@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Vendored from github.com/opsmaxx/addy internal/protocol/collections.go @ fe66709
+// Vendored from github.com/nevaehni/addy internal/protocol/collections.go @ fe66709
 //
 // Edit it THERE and copy it here. A fix made only in this copy is a
 // protocol divergence with no symptom until an AEAD tag fails on somebody
@@ -14,7 +14,7 @@ import (
 
 // The collections addy syncs, and the ones it deliberately does not.
 //
-// THIS LIST IS THE CONTRACT BETWEEN TWO IMPLEMENTATIONS. The OpsMaxx client
+// THIS LIST IS THE CONTRACT BETWEEN TWO IMPLEMENTATIONS. The PMF Ops client
 // decides what to put in each collection; addy decides nothing about their
 // contents and cannot read them. What both sides must agree on is the NAMES,
 // because a name appears in every object's AAD -- so a client writing `servers`
@@ -56,7 +56,7 @@ var Synced = []string{
 	"monitorGroups",
 	"servers",
 	"tunnels",
-	// The vault travels as opaque bytes -- opsmaxx-vault.json verbatim, already
+	// The vault travels as opaque bytes -- pmf-ops-vault.json verbatim, already
 	// ciphertext under the user's master password. Nothing in the sync path
 	// ever opens it, which is what makes the lock state irrelevant to sync and
 	// stops the mnemonic being a skeleton key for it.

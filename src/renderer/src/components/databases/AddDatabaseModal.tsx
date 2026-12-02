@@ -101,7 +101,7 @@ export function AddDatabaseModal(): React.JSX.Element {
   const [descriptors, setDescriptors] = useState<VaultEntryDescriptor[] | null>(null)
   useEffect(() => {
     let live = true
-    void (window.opsmaxx?.vaultIndex as { list?: () => Promise<VaultIndexResult> } | undefined)
+    void (window.pmfOps?.vaultIndex as { list?: () => Promise<VaultIndexResult> } | undefined)
       ?.list?.()
       .then((r) => {
         if (live) setDescriptors(r?.ok ? r.entries : null)
@@ -176,7 +176,7 @@ export function AddDatabaseModal(): React.JSX.Element {
     secret: { uri: string } | { password: string } | { vaultEntryId: string } | { vaultUriEntryId: string },
     label: string
   ): Promise<void> => {
-    const ok = await window.opsmaxx?.secrets.set(id, JSON.stringify(secret))
+    const ok = await window.pmfOps?.secrets.set(id, JSON.stringify(secret))
     if (ok !== false) return
     toast(t('databases.add.secretNotStored', { name: label }), 'error', {
       label: t('databases.add.tryAgain'),
@@ -227,7 +227,7 @@ export function AddDatabaseModal(): React.JSX.Element {
     setTesting(true)
     setTestResult(null)
     try {
-      const fn = window.opsmaxx?.db?.test
+      const fn = window.pmfOps?.db?.test
       if (!fn) {
         // Said, rather than a button that quietly does nothing — the same rule
         // the rest of the app applies to an unwired bridge.

@@ -128,7 +128,7 @@ describe('overwrite', () => {
     render(<SftpView tabId="t" />)
     await screen.findByText('app.conf')
     // The listing taken when the upload starts fails.
-    const bridge = (window as unknown as { opsmaxx: { sftp: { list: ReturnType<typeof vi.fn> } } }).opsmaxx
+    const bridge = (window as unknown as { pmfOps: { sftp: { list: ReturnType<typeof vi.fn> } } }).pmfOps
     bridge.sftp.list.mockResolvedValueOnce({ ok: false, error: 'Permission denied' })
 
     await drop('new.conf')

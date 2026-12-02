@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { currentTheme } from '../../../shared/legacyIdentity'
 import { useShallow } from 'zustand/react/shallow'
 import { FLEET_INTERVAL_DEFAULT_MS } from '../../../shared/fleet'
 import { defaultModuleState, type ModuleState } from '../../../shared/modules'
@@ -56,7 +57,7 @@ const DEFAULT_WORKSPACE: Workspace = {
 let seq = 0
 const uid = (p: string): string => `${p}-${Date.now().toString(36)}-${seq++}`
 
-export type ThemeMode = 'opsmaxx' | 'opsmaxx-light' | 'dark' | 'light' | 'system'
+export type ThemeMode = 'pmf-ops' | 'pmf-ops-light' | 'dark' | 'light' | 'system'
 
 /** The sections of the Connections sidebar, which Settings can switch off. */
 export const SIDEBAR_SECTIONS = ['thisMachine', 'favorites', 'connections', 'recent'] as const
@@ -167,12 +168,15 @@ export interface AppSettings {
   monitorCollapsed?: string[]
   /** Keep each recorded command's output with it. On unless false. */
   commandHistoryOutput?: boolean
+  /** The key source a connection forwards from unless it chose its own. */
   sshAgentForwardSource?: 'system' | 'vault'
+  /** Per server, its own key source, set in the connection editor. */
+  sshAgentForwardSources?: Record<string, 'system' | 'vault'>
   /** Per server, the keys to forward for each source: fingerprints for
    *  `system`, vault entry ids for `vault`. Absent or empty forwards all. */
   sshAgentForwardKeys?: Record<string, { system?: string[]; vault?: string[] }>
   /**
-   * The SSH agent OpsMaxx SERVES, for other tools to use.
+   * The SSH agent PMF Ops SERVES, for other tools to use.
    *
    * Persisted here rather than in main so it travels with the rest of the
    * user's settings -- including into a backup, which matters: a restored
@@ -298,7 +302,7 @@ export interface AppSettings {
    */
   accessWriteEnabled: boolean
   /**
-   * Whether main is writing a debug trace to `opsmaxx-debug.jsonl`.
+   * Whether main is writing a debug trace to `pmf-ops-debug.jsonl`.
    *
    * ABSENCE READS AS FALSE, for `accessWriteEnabled`'s reason directly above
    * rather than `localTerminalEnabled`'s: a capture nobody switched on is a
@@ -468,7 +472,7 @@ export interface AppSettings {
   // main, for localTerminalEnabled's reason a few lines above: a `false` that
   // ever shipped as a default would be written into every install's data file
   // and outrank a later change. Off yields B1's behaviour — nothing whatsoever
-  // is written to a host, and a job that was running when OpsMaxx stopped is
+  // is written to a host, and a job that was running when PMF Ops stopped is
   // abandoned, which for a package operation means dpkg took a SIGHUP.
   jobsDetached: boolean
   // Keyboard shortcut overrides, command id -> canonical combo ("Ctrl+Shift+P").
@@ -580,7 +584,7 @@ interface AppState {
    * Workspace-scoped like the rest, and the only slice here that points at the
    * vault: `vaultEntryId` is a reference, never a token. Everything that puts a
    * connection into this array goes through `normalizeCicd` below, because this
-   * array is written verbatim into `opsmaxx-data.json`.
+   * array is written verbatim into `pmf-ops-data.json`.
    */
   cicdConnections: CicdConnection[]
 
@@ -949,7 +953,7 @@ type PaneSlice = Pick<AppState, 'tabSession' | 'tabCwd' | 'panes'>
 // long as the app runs, and one this cheap to route through one place.
 /**
  * `shares` was briefly a field of the server record. Folder shares are
- * per-machine now (main's opsmaxx-folder-shares.json), and a copy left in a
+ * per-machine now (main's pmf-ops-folder-shares.json), and a copy left in a
  * data file, a restored backup or a synced record is dropped on the way in so
  * it is never written back out.
  */
@@ -1400,9 +1404,9 @@ function retireServerConnections(id: string): void {
   const quietly = (p: Promise<unknown> | undefined): void => {
     p?.catch(() => {})
   }
-  quietly(window.opsmaxx?.ssh?.poolEvict?.(id))
-  quietly(window.opsmaxx?.sftp?.disconnect?.(id))
-  quietly(window.opsmaxx?.metrics?.disconnect?.(id))
+  quietly(window.pmfOps?.ssh?.poolEvict?.(id))
+  quietly(window.pmfOps?.sftp?.disconnect?.(id))
+  quietly(window.pmfOps?.metrics?.disconnect?.(id))
 }
 
 /**
@@ -1419,9 +1423,9 @@ function hangUpServer(id: string): void {
   const quietly = (p: Promise<unknown> | undefined): void => {
     p?.catch(() => {})
   }
-  quietly(window.opsmaxx?.ssh?.disconnectServer?.(id))
-  quietly(window.opsmaxx?.sftp?.disconnect?.(id))
-  quietly(window.opsmaxx?.metrics?.disconnect?.(id))
+  quietly(window.pmfOps?.ssh?.disconnectServer?.(id))
+  quietly(window.pmfOps?.sftp?.disconnect?.(id))
+  quietly(window.pmfOps?.metrics?.disconnect?.(id))
 }
 
 // Releases the vault entries a set of doomed profiles owned. Fire-and-forget:
@@ -1434,10 +1438,10 @@ function releaseVpnSecrets(profiles: VpnProfile[]): void {
   // `environment: 'node'`, where every deleteWorkspace/removeVpnProfile call
   // used to throw here before reaching the state it was asserting on.
   if (typeof window === 'undefined') return
-  if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'deleteSecrets')) return
+  if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'deleteSecrets')) return
   for (const p of profiles) {
     for (const entryId of vpnVaultEntryIds(p.spec)) {
-      void window.opsmaxx?.vpn.deleteSecrets(entryId)
+      void window.pmfOps?.vpn.deleteSecrets(entryId)
     }
   }
 }
@@ -1452,7 +1456,7 @@ const CICD_PROVIDERS = new Set<string>(['jenkins', 'gitlab', 'github'])
  *
  * Every path a connection enters the store by runs through this — `replaceAll`
  * on restore and `setCicdConnections` at runtime — because the array is written
- * verbatim into `opsmaxx-data.json`, which `SECURITY.md:40` documents as
+ * verbatim into `pmf-ops-data.json`, which `SECURITY.md:40` documents as
  * plaintext containing NO credentials. Field-by-field rather than
  * `{ ...c, enabled }`, so a record that somehow arrived carrying a literal
  * token (a hand-edited file, a form that kept the field, a future adapter)
@@ -1496,7 +1500,7 @@ function releaseCicdSecrets(connections: CicdConnection[]): void {
   // The `cicd` preload namespace arrives with the main-process half of this
   // module. Until it does — and under `electron-vite dev`, where the renderer
   // reloads ahead of the preload bundle — this is a no-op, not a crash.
-  const ns = (window.opsmaxx as unknown as { cicd?: Record<string, unknown> } | undefined)?.cicd
+  const ns = (window.pmfOps as unknown as { cicd?: Record<string, unknown> } | undefined)?.cicd
   if (!bridgeHas(ns, 'deleteSecrets')) return
   const deleteSecrets = ns!.deleteSecrets as (vaultEntryId: string) => Promise<void>
   for (const c of connections) {
@@ -1558,7 +1562,7 @@ export const useApp = create<AppState>((set, get) => ({
   editServerSection: null,
   newServerFolderId: null,
   paletteOpen: false,
-  theme: 'opsmaxx',
+  theme: 'pmf-ops',
   settings: DEFAULT_SETTINGS,
   unlockedWorkspaces: [],
   pendingWorkspaceId: null,
@@ -1904,7 +1908,7 @@ export const useApp = create<AppState>((set, get) => ({
     // with, so a method added in this session is undefined for the rest of it.
     // A missing shell list is an empty menu, never a thrown effect.
     if (typeof window === 'undefined') return
-    const ns = window.opsmaxx?.local
+    const ns = window.pmfOps?.local
     if (!ns || !bridgeHas(ns as Record<string, unknown> | undefined, 'shells')) return
     const shells = await ns.shells(refresh)
     set({ localShells: Array.isArray(shells) ? shells : [] })
@@ -3060,14 +3064,11 @@ export const useApp = create<AppState>((set, get) => ({
       // treats anything that is not a theme it knows as light -- so a corrupt
       // field would silently mean light mode rather than falling back to the
       // store's own default.
-      theme:
-        data.theme === 'opsmaxx' ||
-        data.theme === 'opsmaxx-light' ||
-        data.theme === 'dark' ||
-        data.theme === 'light' ||
-        data.theme === 'system'
-          ? data.theme
-          : s.theme,
+      // An older build saved its own themes under their old ids.
+      theme: ((t) =>
+        t === 'pmf-ops' || t === 'pmf-ops-light' || t === 'dark' || t === 'light' || t === 'system' ? t : s.theme)(
+        currentTheme(data.theme)
+      ),
       // Narrowed for the same reason: ids only, and never more than the list
       // keeps.
       recentServerIds: Array.isArray(data.recentServerIds)

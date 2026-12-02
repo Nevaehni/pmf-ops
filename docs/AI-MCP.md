@@ -1,6 +1,6 @@
 # AI & MCP — technical guide
 
-This is the detailed reference for OpsMaxx's [MCP](https://modelcontextprotocol.io) bridge —
+This is the detailed reference for PMF Ops's [MCP](https://modelcontextprotocol.io) bridge —
 how it's built, what each screen does, and how to connect Claude Code, Claude Desktop, Codex or
 another MCP client. For the short pitch and the security summary, see the
 [README's AI Agent Access section](ai-agents.md). For the threat model, see
@@ -17,7 +17,7 @@ another MCP client. For the short pitch and the security summary, see the
 - [Approvals](#approvals)
 - [Audit Log](#audit-log)
 - [Credential isolation](#credential-isolation)
-- [The `pmf-ops` CLI and pairing](#the-opsmaxx-cli-and-pairing)
+- [The `pmf-ops` CLI and pairing](#the-pmf-ops-cli-and-pairing)
 - [Connecting Claude Code](#connecting-claude-code)
 - [Connecting Codex, Gemini CLI and other HTTP clients](#connecting-codex-gemini-cli-and-other-http-clients)
 - [Connecting Claude Desktop](#connecting-claude-desktop)
@@ -25,12 +25,12 @@ another MCP client. For the short pitch and the security summary, see the
 
 ## Architecture
 
-![Architecture: AI agent to MCP to OpsMaxx policy to approval to SSH/SFTP/database to servers](images/ai-mcp-architecture.svg)
+![Architecture: AI agent to MCP to PMF Ops policy to approval to SSH/SFTP/database to servers](images/ai-mcp-architecture.svg)
 
 1. An MCP client (Claude Code, Claude Desktop, Codex, Gemini CLI, ...) sends a tool call over
    MCP — either **stdio** (via the `pmf-ops` CLI's `bridge` subcommand) or **Streamable HTTP**
-   with an `Authorization: Bearer <token>` header, directly to OpsMaxx.
-2. OpsMaxx's MCP server (`src/main/services/mcpServer.ts`) is an HTTP server bound to
+   with an `Authorization: Bearer <token>` header, directly to PMF Ops.
+2. PMF Ops's MCP server (`src/main/services/mcpServer.ts`) is an HTTP server bound to
    **`127.0.0.1` only** (`startMcpServer`, `mcpServer.ts`). Nothing outside the machine can reach
    it, regardless of firewall or network configuration.
 3. Every tool call authenticates the bearer token against a session (`mcpAuth.ts`), then resolves
@@ -45,7 +45,7 @@ another MCP client. For the short pitch and the security summary, see the
    [Permission profiles](#permission-profiles).
 5. `ask` blocks on a human decision (`approvals.ts`) before anything happens. `deny` returns an
    error immediately. `allow` proceeds.
-6. Only at this point does OpsMaxx resolve the server's actual SSH/database credential
+6. Only at this point does PMF Ops resolve the server's actual SSH/database credential
    (`credentialResolver.ts`) and open the connection — using the exact same connection-pooling
    path (`ssh.ts`) an interactive terminal session uses.
 7. Command/file output is redacted (`secretRedaction.ts`) before it is returned to the agent, and
@@ -102,7 +102,7 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `list_containers` | `containers` | Containers on one server: image, state, the runtime's own status line, published ports and compose project. It says when it fell back to root, and distinguishes "not in a project" from "the runtime could not say" |
 | `container_logs` | `containers`, weighed higher at the prompt than the list | The last lines a container wrote. **It never follows** — a stream would outlive the approval that authorised it, and the stop-all-AI-access switch works by resolving requests still pending |
 | `fleet_inventory` | `fleetRead`, resolved on the **workspace** | One row per server from what the sampler already collected, each stamped with when. Drift is deliberately absent from it |
-| `container_action` | `containerControl`, graded **high** at the prompt | Starts, stops or restarts exactly one container per call — there is no shape in which one approval acts on a host's worth of them. Starting is graded no lower than stopping: an agent starting a container begins serving traffic nobody asked for. Where Docker refuses the account OpsMaxx signs in as, running it as root is a question of its own, answered by the session's `sudo`: refused where that is deny, asked for where it asks |
+| `container_action` | `containerControl`, graded **high** at the prompt | Starts, stops or restarts exactly one container per call — there is no shape in which one approval acts on a host's worth of them. Starting is graded no lower than stopping: an agent starting a container begins serving traffic nobody asked for. Where Docker refuses the account PMF Ops signs in as, running it as root is a question of its own, answered by the session's `sudo`: refused where that is deny, asked for where it asks |
 | `k8s_overview` | `containers` | Contexts, namespaces, nodes, workloads, pods and warning events from the cluster one saved server's kubeconfig reaches. A section RBAC refused reports that, not an empty list. A named context is validated and refused if bad, never silently dropped |
 | `k8s_logs` | `containers`, weighed higher at the prompt | The last lines of every container in one pod, redacted. **It never follows** |
 | `k8s_diagnose` | `containers`, weighed higher at the prompt | One pod's description, events and previous container's last lines |
@@ -113,7 +113,7 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `k8s_rollout_restart` | `containerControl`, graded **high**, **never cached**, **asks even at allow** (only Bypass skips it) | A rolling restart of one Deployment, StatefulSet or DaemonSet |
 | `k8s_node_action` | `containerControl`, graded **high**, **never cached**, **asks even at allow** (only Bypass skips it) | Cordon, uncordon or drain one node. A drain re-takes its own preflight and **refuses on any blocker**; there is no force option |
 | `pod_command` | `terminal` + the command rules, as `execute_command`; graded **high**, **never cached**, **asks even at allow** (only Bypass skips it) | One command inside a container, no TTY or stdin, 60-second limit, output redacted. Not the panel's exec: that verifies an approval record only a person can mint |
-| `list_services` | `serverMetrics` | The `systemd --user` units of the account OpsMaxx connects as, with load/active/sub state and whether that account is **lingering** — without linger they stop when its last session ends. Not the system unit list; failed system units are in `get_server_metrics` |
+| `list_services` | `serverMetrics` | The `systemd --user` units of the account PMF Ops connects as, with load/active/sub state and whether that account is **lingering** — without linger they stop when its last session ends. Not the system unit list; failed system units are in `get_server_metrics` |
 | `service_action` | Evaluated as the command it runs, `sudo -n systemctl <action> '<unit>'` — so `sudo`, the command rules and **risky** exactly as `execute_command`; graded **high**, **never cached** | One start, stop, restart, reload, enable or disable of one system unit, then a check that the unit reached that state. The unit name is checked with the same rules as the job step, and stopping, restarting, reloading or disabling ssh/sshd is refused at every setting |
 | `list_cron` | `readFiles`, with the path rules for `/etc/crontab`, `/etc/cron.d`, and the crontab spool; entries from a single file a stricter rule covers are withheld | Every crontab source and systemd timer, what each entry runs and as whom, and which sources could actually be read. Retries unreadable sources with `sudo -n` unless the session's `sudo` is deny. Commands are redacted. **There is no tool that edits a crontab**: a scheduled line outlives the session that wrote it, where the stop-all-AI-access switch cannot reach it |
 | `backup_status` | `backupRead`, resolved on the **workspace** | Every backup destination and how late each is against its own schedule. Destinations and kinds, never their credentials. It cannot run a backup or restore one at any setting |
@@ -233,9 +233,9 @@ future template string cannot leak one by accident.
 Eight tools reach Jenkins, GitLab and GitHub Actions. They are the only tools on this bridge
 annotated `openWorldHint: true` besides `execute_command`, `query_database`, `test_connection` and
 `test_database`, and the reason is
-narrower than "they use the network": every other tool acts on something OpsMaxx holds a record
+narrower than "they use the network": every other tool acts on something PMF Ops holds a record
 for, while these act on a third party the user does not administer, running a pipeline definition
-OpsMaxx has never read.
+PMF Ops has never read.
 
 **Connections are a second name space.** `connectionName` comes from `list_ci_connections` and a
 server name does not resolve there. The cached shape the bridge reads from (`CachedCicdConnection`,
@@ -281,18 +281,18 @@ job (GitHub the first, GitLab the last) as if it were the run. That bounds
 context cost, not risk — the last lines of a failing build are exactly what an attacker's step
 prints before exiting non-zero. The body goes through `redactOutput` with the connection's own API
 token as a known secret, which is close to free and worth very little: that token never reaches a
-runner, so a job leaking `$CI_JOB_TOKEN` is leaking the *platform's* credential, which OpsMaxx has
+runner, so a job leaking `$CI_JOB_TOKEN` is leaking the *platform's* credential, which PMF Ops has
 never seen and cannot enumerate. Only the pattern layer applies, and it is not exhaustive.
 
 ### Managing connections
 
 `add_server`, `update_server` and `remove_server` share the `manageServers` capability, and
 `test_connection` needs only `viewServer`. None of them touches the machine at the far end — they
-edit OpsMaxx's own records.
+edit PMF Ops's own records.
 
 `add_database`, `update_database` and `remove_database` are the same three acts on saved database
 connections, under the same capability and the same rules below — `manageServers` is the
-permission to edit OpsMaxx's connection list, and a second switch for the same act would be one an
+permission to edit PMF Ops's connection list, and a second switch for the same act would be one an
 administrator could leave open while believing they had shut it. `test_database` needs
 `databaseAccess`. A database reached through an SSH server rides on it, so that server being
 Protected caps all four at ask, as it does `query_database`. The VPN a database travels over is
@@ -326,7 +326,7 @@ consequences of closing that are deliberate and are not left to the capability's
 
 **Jump hosts.** `jumpHosts` names servers that already exist, by friendly name, in dial order.
 Each hop authenticates with that saved server's own stored credential, so no credential is passed
-for it, and an agent cannot describe a bastion OpsMaxx has not been told about — it never sees an
+for it, and an agent cannot describe a bastion PMF Ops has not been told about — it never sees an
 address to type. Without this, an estate reachable only through a bastion could not be onboarded
 over the bridge at all: every entry dialled direct, timed out at TCP, and was still reported as
 added.
@@ -369,7 +369,7 @@ Descriptions are written to route an agent to the narrowest tool that does the j
 
 - The server's `instructions` state that servers are addressed by friendly name, that
   `list_servers` must be called first, that credentials are never visible, and which capabilities
-  do not exist at all (running jobs, defining rules, a shell on the OpsMaxx machine itself,
+  do not exist at all (running jobs, defining rules, a shell on the PMF Ops machine itself,
   reading the vault, restoring a backup, deleting a workspace or adding one to a session) so an
   agent does not shell out to
   reach them. Tunnels
@@ -392,7 +392,7 @@ imports nothing from the Vault but its locked or open status, and
 `tests/vaultEntryCreate.integration.test.ts` fails if that changes.
 
 The server also exposes two unauthenticated bootstrap endpoints used only by the CLI pairing flow:
-`POST /pair/start` and `POST /pair/confirm` (see [Pairing](#the-opsmaxx-cli-and-pairing) below).
+`POST /pair/start` and `POST /pair/confirm` (see [Pairing](#the-pmf-ops-cli-and-pairing) below).
 
 ## Sessions
 
@@ -404,7 +404,7 @@ CLI pairing. Each one has:
 - an **agent name** (a label, e.g. "Claude Code")
 - **one or more workspaces**, chosen explicitly — never "all workspaces including future ones"
 - a **profile** — Read only, Ask first, Auto, Bypass permissions or Custom — which only the human
-  sets, in the OpsMaxx window; see [Permission profiles](#permission-profiles)
+  sets, in the PMF Ops window; see [Permission profiles](#permission-profiles)
 - for the **Custom** profile only, exactly **one access group**, which is the grant — see
   [Access Groups](#access-groups). The predefined profiles use none
 - an **expiry**: 15 minutes, 1 hour, 8 hours, 7 days, or never (CLI pairing always issues 8 hours —
@@ -412,13 +412,13 @@ CLI pairing. Each one has:
 - a bearer token, shown **once** at creation
 
 Only the token's SHA-256 hash and a 4-character preview (`tokenPreview`) are ever persisted
-(`mcpAuth.ts`) — there is no way to recover a lost token from OpsMaxx's own storage. Revoking a
+(`mcpAuth.ts`) — there is no way to recover a lost token from PMF Ops's own storage. Revoking a
 session, or the global **Stop all AI access** switch (Security tab), sets `revoked: true`
 immediately; a revoked or expired token fails authentication on its next use.
 
 ![Active Sessions: every session that exists, with Revoke and Stop all AI access](images/ai-active-sessions.png)
 
-Sessions are stored at `opsmaxx-mcp-sessions.json` in OpsMaxx's userData directory.
+Sessions are stored at `pmf-ops-mcp-sessions.json` in PMF Ops's userData directory.
 
 ## Workspaces
 
@@ -511,11 +511,11 @@ rules — a rule saying `ask` or `deny` for a path still does so.
 Two of them gate no tool at all. **Firewall rules** and **sudoers** are the addresses a host
 accepts traffic on and the accounts that can become root on it — between them, the shortest
 description of how to take the machine — so no MCP tool exposes either at any setting. What
-`allow` grants there is OpsMaxx's own hourly collection, for a person to read in Security posture
+`allow` grants there is PMF Ops's own hourly collection, for a person to read in Security posture
 and in Keys and access. Anything short of `allow` and they are never asked for: the sweep is
 unattended, so there is nobody at the screen an `ask` could interrupt.
 
-Five built-in groups ship with OpsMaxx (`policyStore.ts`), in this order:
+Five built-in groups ship with PMF Ops (`policyStore.ts`), in this order:
 
 | Group | What it grants |
 |---|---|
@@ -523,7 +523,7 @@ Five built-in groups ship with OpsMaxx (`policyStore.ts`), in this order:
 | **Commands, no writes** (`grp-read-only`) | Runs commands, queries databases, reads and controls containers, reads the fleet. What is `deny` here is file writes, SFTP upload, SSH tunnels and sudo — "no writes" means no *file* writes, and a group that runs arbitrary commands is not a read-only one |
 | **Read & Write** (`grp-read-write`) | The above plus writes, SFTP upload, SSH tunnels, adding servers and VPN control — each at `ask`. Sudo is `deny` |
 | **Sudo Access** (`grp-sudo`) | Read & Write with sudo raised from `deny` to `ask` |
-| **Full Access** (`grp-full`) | Every capability an agent tool uses at `allow`, including host facts, CI read, CI trigger, managing servers and VPN control — except **sudo, which stays at `ask`**, so root is asked for until you raise it yourself. Firewall rules and sudoers stay `deny`: no agent tool uses either, and they are consent for OpsMaxx's own background collection (below). **Confirm risky actions is off**, so on this group `allow` means allow |
+| **Full Access** (`grp-full`) | Every capability an agent tool uses at `allow`, including host facts, CI read, CI trigger, managing servers and VPN control — except **sudo, which stays at `ask`**, so root is asked for until you raise it yourself. Firewall rules and sudoers stay `deny`: no agent tool uses either, and they are consent for PMF Ops's own background collection (below). **Confirm risky actions is off**, so on this group `allow` means allow |
 
 Confirm risky actions is on for the first four and off for Full Access. The default file path rules
 (`/etc/shadow`, SSH keys, shell histories and the rest denied; writes under `/etc/nginx` and
@@ -546,7 +546,7 @@ narrower groups would quietly hand it to every upgraded install.
 gives every group an explicit Confirm risky actions value — on for custom groups and the other four
 built-ins, which is the behaviour they already had, and off for Full Access. It then moves Full
 Access's `hostFacts`, `ciRead` and `ciTrigger` from `deny` to `allow`, and `manageServers` and
-`vpnControl` from `ask` to `allow`, **only where each still holds the value OpsMaxx shipped**. A
+`vpnControl` from `ask` to `allow`, **only where each still holds the value PMF Ops shipped**. A
 value you edited is left as you set it. If you want the old Full Access, edit those five values
 back, or turn Confirm risky actions on.
 
@@ -567,7 +567,7 @@ does — see [Permission profiles](#permission-profiles).
 
 **The session's group is the grant; an assignment is an optional restriction.** The session's
 group — its profile's baseline, or the Custom group chosen for it — decides what it may do. A group assigned to a server or workspace
-under **Server & workspace assignment** can only narrow that: `serverCheck`/`workspaceCheck`
+under **Limits** can only narrow that: `serverCheck`/`workspaceCheck`
 (`mcpServer.ts`) evaluate both and take whichever is stricter (`mostRestrictive`,
 `policyEngine.ts`). Assigning **No AI Access** takes the target out of every session's reach.
 A restriction group's answer is a permission like any other, so Bypass lifts it; No AI Access is
@@ -580,7 +580,7 @@ one rule matches a path, **the longest pattern string wins** (`evaluateFilePath`
 `policyEngine.ts`) — not "most specific" in any deeper sense, just the longest string. A path
 matching no rule falls back to the blanket capability.
 
-**Server & workspace assignment** is optional. With nothing assigned, the session's own group
+**Limits** is optional. With nothing assigned, the session's own group
 applies as written. The **Effective access** panel on a session lists every restriction in its
 reach, with a **Remove** button on each, and groups the capabilities by what they resolve to. Assign a group to a workspace, or override one server, to hold that target
 below what a session's group allows; a server with no override inherits its workspace's
@@ -612,7 +612,7 @@ because someone edited a group:
 - every capability an agent tool uses is `allow` — Auto alone sets `sudo` to `ask` and turns
   Confirm risky actions on;
 - `firewallRules` and `sudoersRead` stay `deny`: no agent tool uses them, and they are consent for
-  OpsMaxx's own background collection;
+  PMF Ops's own background collection;
 - the seeded sensitive-path `deny` rules come along — `/etc/shadow`, SSH keys, shell history — so no
   predefined profile short of Bypass reads them. The seeded write-`ask` rules do not, because asking
   is the profile's job;
@@ -632,7 +632,7 @@ Pick it for a policy the four predefined profiles do not express.
 A "change" is any call on a capability that changes something (`MUTATING_CAPABILITIES`,
 `policyEngine.ts`: terminal, sudo, file writes and SFTP upload, tunnels, managing servers, VPN
 control, container control and CI triggers), plus a database statement that is not classified as a
-read. **Every `execute_command` counts as a change**, because OpsMaxx cannot tell from a command
+read. **Every `execute_command` counts as a change**, because PMF Ops cannot tell from a command
 line that it only reads: on Read only every command is refused, and on Ask first every command
 asks. Use `read_file`, `list_files` and the other read tools there.
 
@@ -642,7 +642,7 @@ any restriction on the target have produced their answer. `serverCheck` and `wor
 `describe_capabilities` read the same function, so what a screen shows is what a tool enforces.
 A restriction assigned to the server or workspace narrows every profile except Bypass.
 
-**Who sets it.** Only the human, in the OpsMaxx window. A new session starts on the profile chosen
+**Who sets it.** Only the human, in the PMF Ops window. A new session starts on the profile chosen
 when it was created; a session created with no picker in front of it takes the default configured
 for the bridge (`defaultSessionMode`), and with none configured, **Custom** on the default access
 group (`initialMode`, `mcpAuth.ts`). That fallback is deliberate: CLI pairing has no
@@ -696,7 +696,7 @@ asked for) **or assign it No AI Access** (unreachable). Assigning it a narrower 
   `bypassed`, never as `not-required`. After the fact, the log alone says which actions only
   happened because of Bypass.
 - **Saving a connection to a fenced machine.** `add_server` and `update_server` refuse an address
-  that is the OpsMaxx machine itself (loopback, its hostname, its own interface addresses) and one
+  that is the PMF Ops machine itself (loopback, its hostname, its own interface addresses) and one
   that matches a No AI Access entry by host and port, on every profile; one matching a Protected
   entry is held at Ask first. Protected and No AI Access are set per entry, and this is what stops a
   second entry for the same machine from escaping them.
@@ -779,7 +779,7 @@ Alpha — the whole workspace, no single server* (`gateWorkspaces`, `mcpServer.t
   once per workspace that says Ask, in turn; each dialog says *Workspace 2 of 3 this call asks
   about* and that the call returns nothing unless every one is approved. Workspaces that allow
   outright are not asked about. A no to any one refuses the whole call, and a session grant given
-  earlier in that same call is taken back, because the call it was given for never ran. If OpsMaxx
+  earlier in that same call is taken back, because the call it was given for never ran. If PMF Ops
   would decline to ask about any of them (deny cooldown, withdrawal limit, too many open
   requests), the call is refused before anyone is asked, rather than after you have approved the
   others for nothing. `backup_status` answers for the whole machine, so every workspace the
@@ -846,10 +846,10 @@ once it is answered. A write carried on a session approval shows no preview, bec
 ![Audit Log showing agent, session, workspace/server, action and outcome](images/ai-audit-log.png)
 
 Every gated action — allowed outright, approved, denied, or failed — is appended to
-`opsmaxx-ai-audit.jsonl` (`auditLog.ts`) as exactly one JSON object per call, including a call
+`pmf-ops-ai-audit.jsonl` (`auditLog.ts`) as exactly one JSON object per call, including a call
 whose connection fails after it was allowed (`tests/auditOneRowPerCall.integration.test.ts`). A
 refusal by the policy itself is shown as **Blocked by policy** with the rule that refused it, never
-as allowed. A request OpsMaxx declined to put to anyone,
+as allowed. A request PMF Ops declined to put to anyone,
 because the session already had too many open or the same action was just denied, is shown as
 **Denied — not asked**, never as a refusal by you, and one whose agent disconnected while it waited
 as **Cancelled — agent disconnected**. A call that ran without asking only because the session was
@@ -877,40 +877,40 @@ servers.
 ## The `pmf-ops` CLI and pairing
 
 `src/cli/index.ts` is a small Node launcher, built to `out/cli/index.js` and wrapped by
-`bin/opsmaxx.cmd` / `bin/opsmaxx.sh`:
+`bin/pmf-ops.cmd` / `bin/pmf-ops.sh`:
 
 ```
-pmf-ops claude            Registers OpsMaxx with Claude Code, then launches `claude`
-pmf-ops codex             Registers OpsMaxx with Codex, then launches `codex`
-pmf-ops run -- <command>  Sets OPSMAXX_MCP_COMMAND/ARGS, then launches <command>
+pmf-ops claude            Registers PMF Ops with Claude Code, then launches `claude`
+pmf-ops codex             Registers PMF Ops with Codex, then launches `codex`
+pmf-ops run -- <command>  Sets PMF_OPS_MCP_COMMAND/ARGS, then launches <command>
 ```
 
-`pmf-ops bridge --port <port>`, with the token in `OPSMAXX_MCP_TOKEN`, is the fourth, internal subcommand these three
+`pmf-ops bridge --port <port>`, with the token in `PMF_OPS_MCP_TOKEN`, is the fourth, internal subcommand these three
 configure their target client to run — a pure stdio↔HTTP relay (`src/cli/bridge.ts`) with no
 tool/session/policy logic of its own. Whatever client spawns it gets the exact same
-authenticated, audited, policy-gated path an HTTP client talking to OpsMaxx directly would.
+authenticated, audited, policy-gated path an HTTP client talking to PMF Ops directly would.
 
 **Pairing** (`getOrPairSession`, `src/cli/pairing.ts`; `startCliPairing`/`confirmCliPairing`,
 `src/main/services/cliPairing.ts`) is a device-code-style flow:
 
 1. The CLI `POST`s `/pair/start` with an agent name and gets back a `pairingId` — never a code.
-2. OpsMaxx generates a random 6-digit code and shows it **only in the OpsMaxx window**,
+2. PMF Ops generates a random 6-digit code and shows it **only in the PMF Ops window**,
    never over the HTTP response. The code expires in **60 seconds** (`CODE_TTL_MS`).
 3. You read the code off your screen and type it into the terminal running the CLI.
 4. The CLI `POST`s `/pair/confirm` with the code. **5 wrong attempts** (`MAX_ATTEMPTS`) expires the
    pairing outright; the same code cannot be replayed once accepted.
-5. On success, OpsMaxx mints a real session (8-hour TTL) in every workspace that exists, on the
+5. On success, PMF Ops mints a real session (8-hour TTL) in every workspace that exists, on the
    bridge's default profile — or, with none configured, Custom on the default access group — and
    hands back the token — which the CLI then caches
-   (`~/.config/opsmaxx/cli/sessions.json` on Linux, `%APPDATA%\OpsMaxx\cli\sessions.json` on
-   Windows, `~/Library/Application Support/OpsMaxx/cli` on macOS) so it doesn't re-pair on
+   (`~/.config/pmf-ops/cli/sessions.json` on Linux, `%APPDATA%\PMF Ops\cli\sessions.json` on
+   Windows, `~/Library/Application Support/PMF Ops/cli` on macOS) so it doesn't re-pair on
    every launch.
 
 The property this buys: completing a pairing proves the human at the keyboard can see **both** the
-OpsMaxx window and the terminal — the same property a TV-app or `gh auth login` device code
+PMF Ops window and the terminal — the same property a TV-app or `gh auth login` device code
 relies on, from a physically separate screen. Nothing sent back to the CLI process ever contains
 the code, so a local process cannot complete a pairing purely on its own, without a human reading
-the code off the OpsMaxx window.
+the code off the PMF Ops window.
 
 ## Connecting Claude Code
 
@@ -922,7 +922,7 @@ in, and is also where the bridge is enabled/disabled and the approval timeout is
 Once you have a token (from **AI & MCP → AI Agents**, or via pairing):
 
 ```bash
-claude mcp add --transport http opsmaxx http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http pmf-ops http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
 ```
 
 Or skip the manual token entirely:
@@ -931,7 +931,7 @@ Or skip the manual token entirely:
 pmf-ops claude
 ```
 
-First run shows a one-time 6-digit code in OpsMaxx; type it into the terminal. Every later run
+First run shows a one-time 6-digit code in PMF Ops; type it into the terminal. Every later run
 reuses the cached session until it expires.
 
 ## Connecting Codex, Gemini CLI and other HTTP clients
@@ -941,7 +941,7 @@ Most clients that take a JSON MCP config accept a Streamable HTTP entry:
 ```json
 {
   "mcpServers": {
-    "opsmaxx": {
+    "pmf-ops": {
       "type": "http",
       "url": "http://127.0.0.1:<port>/mcp",
       "headers": { "Authorization": "Bearer <token>" }
@@ -964,7 +964,7 @@ Desktop reads `command`/`args`/`env` there and ignores `url` and `headers` entir
 remote-MCP support is a separate, account-level Connectors feature that expects a publicly
 reachable server with OAuth, and offers no field for a bearer token against `127.0.0.1`.
 
-Use the stdio bridge instead. `pmf-ops bridge --port <port>`, token in `OPSMAXX_MCP_TOKEN`,
+Use the stdio bridge instead. `pmf-ops bridge --port <port>`, token in `PMF_OPS_MCP_TOKEN`,
 (`src/cli/bridge.ts`) is a pure protocol relay: stdio in, Streamable HTTP out, `Authorization`
 header attached on the way. No tool, session or policy logic lives in it, so a stdio client is
 subject to exactly the same Access Group checks, approval prompts and audit entries as an HTTP
@@ -982,33 +982,33 @@ one.
 ```json
 {
   "mcpServers": {
-    "opsmaxx": {
-      "command": "/Applications/OpsMaxx.app/Contents/MacOS/OpsMaxx",
+    "pmf-ops": {
+      "command": "/Applications/PMF Ops.app/Contents/MacOS/PMF Ops",
       "args": [
-        "/Applications/OpsMaxx.app/Contents/Resources/app.asar.unpacked/out/cli/index.js",
+        "/Applications/PMF Ops.app/Contents/Resources/app.asar.unpacked/out/cli/index.js",
         "bridge", "--port", "<port>"
       ],
-      "env": { "ELECTRON_RUN_AS_NODE": "1", "OPSMAXX_MCP_TOKEN": "<token>" }
+      "env": { "ELECTRON_RUN_AS_NODE": "1", "PMF_OPS_MCP_TOKEN": "<token>" }
     }
   }
 }
 ```
 
-   On Windows the two paths are `%LOCALAPPDATA%\Programs\OpsMaxx\OpsMaxx.exe` and
-   `%LOCALAPPDATA%\Programs\OpsMaxx\resources\app.asar.unpacked\out\cli\index.js`.
+   On Windows the two paths are `%LOCALAPPDATA%\Programs\PMF Ops\PMF Ops.exe` and
+   `%LOCALAPPDATA%\Programs\PMF Ops\resources\app.asar.unpacked\out\cli\index.js`.
 
 4. Open Claude Desktop.
 
-`ELECTRON_RUN_AS_NODE=1` runs OpsMaxx's bundled Electron binary as plain Node, so the bridge
+`ELECTRON_RUN_AS_NODE=1` runs PMF Ops's bundled Electron binary as plain Node, so the bridge
 needs no separate Node install and does not depend on `PATH` — which Claude Desktop does not
 inherit from a login shell. `out/cli/**` and `bin/**` are kept outside the asar archive
 (`asarUnpack` in `electron-builder.yml`) precisely so they can be spawned as real files.
 
-Start order does not matter. If OpsMaxx is not listening yet, the bridge holds each message for up
+Start order does not matter. If PMF Ops is not listening yet, the bridge holds each message for up
 to 30 seconds and delivers it once the app is up. It retries only a refused connection, the one
-failure that proves nothing was sent. If OpsMaxx answers but refuses the token, the client sees
-that, with OpsMaxx's reason (revoked, expired, replaced), rather than "not reachable" — reconnect
-with the button below and restart the client. If OpsMaxx quits in the middle of a call, the call
+failure that proves nothing was sent. If PMF Ops answers but refuses the token, the client sees
+that, with PMF Ops's reason (revoked, expired, replaced), rather than "not reachable" — reconnect
+with the button below and restart the client. If PMF Ops quits in the middle of a call, the call
 is answered with an error that says it may already have run, rather than left waiting forever.
 
 The token goes in `env`, not `args`: any local user can read a running process's arguments with
@@ -1024,19 +1024,19 @@ If you lose the token before pasting it, there's nothing to recover — revoke t
 **Active Sessions** and create a new one.
 
 Codex specifically can also be wired up with `pmf-ops codex`, which splices a
-`[mcp_servers.opsmaxx]` block into `~/.codex/config.toml` (`registerCodexMcp`,
+`[mcp_servers.pmf-ops]` block into `~/.codex/config.toml` (`registerCodexMcp`,
 `src/cli/agents.ts`) inside a marked, safely-removable region, the same way `pmf-ops claude`
 calls `claude mcp add`.
 
 `pmf-ops run -- <command>` works for anything else that reads
-`OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` environment variables to find an MCP server to
+`PMF_OPS_MCP_COMMAND`/`PMF_OPS_MCP_ARGS` environment variables to find an MCP server to
 launch.
 
 ## Troubleshooting
 
-**"Could not reach OpsMaxx on 127.0.0.1:`<port>`."** — OpsMaxx Desktop isn't running, or
+**"Could not reach PMF Ops on 127.0.0.1:`<port>`."** — PMF Ops Desktop isn't running, or
 **AI & MCP → Security → Enable AI & MCP access** is off. If it's on a non-default port, set
-`OPSMAXX_PORT` before running `pmf-ops claude`/`codex`/`run`.
+`PMF_OPS_PORT` before running `pmf-ops claude`/`codex`/`run`.
 
 **"This token is not recognized" / "revoked" / "expired."** — The session behind that token was
 deleted, revoked (individually or via Stop all AI access), or its expiry passed. Create a new
@@ -1048,7 +1048,7 @@ gets when no default profile or default group is configured. Give it a group, or
 switch it to a predefined profile, under **AI & MCP → AI Agents**.
 
 **"This target is set to No AI Access."** — Someone assigned No AI Access to that server or its
-workspace under **AI & MCP → Access Groups → Server & workspace assignment**. No profile reaches past
+workspace under **AI & MCP → Access Groups → Limits**. No profile reaches past
 it; remove the assignment to lift it.
 
 **"Read-only mode: …" or every command asks.** — The session is on the Read only or Ask first
@@ -1059,9 +1059,9 @@ profile, or the target is Protected. Both treat every `execute_command` as a cha
 matches an unrestricted-shell pattern (`sudo -i`, `sudo su`, `sudo bash`, plain `su`, ...) — those
 are denied whatever the group's `sudo` capability says, on every profile but Bypass.
 
-**Connecting from inside WSL to a OpsMaxx instance running on Windows.** — The bridge only
+**Connecting from inside WSL to a PMF Ops instance running on Windows.** — The bridge only
 binds to `127.0.0.1`, so WSL2 needs to actually reach the Windows loopback address. If a request
-from WSL to `127.0.0.1:<port>` times out or is refused even though OpsMaxx is running on
+from WSL to `127.0.0.1:<port>` times out or is refused even though PMF Ops is running on
 Windows, check `wslinfo --networking-mode`: `mirrored` networking mode shares the network
 namespace directly and is the most reliable option; if `.wslconfig` requests `networkingMode=mirrored`
 but this still reports `nat`, run `wsl --shutdown` from **Windows** PowerShell (not from inside

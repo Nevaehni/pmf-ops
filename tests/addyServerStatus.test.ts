@@ -9,7 +9,7 @@ import { join } from 'node:path'
  * `Server.status` — online, connecting, idle, offline — is live state about a
  * socket THIS machine holds. It lives on the `Server` record because that is
  * where the list renders it from, and the record is saved into
- * `opsmaxx-data.json`, which is how it ended up inside a synced collection
+ * `pmf-ops-data.json`, which is how it ended up inside a synced collection
  * without anyone deciding it should be.
  *
  * Reported from a real pair of devices: the second machine imported the estate
@@ -25,10 +25,10 @@ import { join } from 'node:path'
  * exactly what it has, a moment after a sync.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-server-status-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-server-status-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
-  // store.ts seals opsmaxx-data.json with the OS secure store and this drives
+  // store.ts seals pmf-ops-data.json with the OS secure store and this drives
   // it through blobKey. Identity "encryption", like tests/mocks/electron.ts:
   // what is under test here is the status strip, not the sealing.
   safeStorage: {
@@ -40,7 +40,7 @@ vi.mock('electron', () => ({
 
 const { SOURCES } = await import('../src/main/services/addy/collections')
 
-const DATA = join(userData, 'opsmaxx-data.json')
+const DATA = join(userData, 'pmf-ops-data.json')
 
 const inbound = (servers: unknown[]): Buffer => Buffer.from(JSON.stringify(servers), 'utf8')
 

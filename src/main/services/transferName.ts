@@ -64,7 +64,7 @@ export async function reserveLocalFile(dir: string, name: string): Promise<strin
  * A temporary name beside `name`: a file still being written (`part`), or an
  * old one moved aside while a new one takes its place (`old`).
  *
- * Short on purpose. The first version was `.<name>.opsmaxx-partial-<uuid>`,
+ * Short on purpose. The first version was `.<name>.pmf-ops-partial-<uuid>`,
  * about 55 bytes longer than the name, so a name near the 255-byte limit that
  * saved fine directly failed with ENAMETOOLONG once it went through a temp
  * file. At most 40 characters of the name are kept — whole code points, so a

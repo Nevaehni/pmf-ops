@@ -1,6 +1,5 @@
 {
   "components/addy/AddySetup.tsx": 1,
-  "components/ai/AiAccessGroups.tsx": 4,
   "components/ai/AiAgents.tsx": 3,
   "components/ai/AiSecurity.tsx": 6,
   "components/ai/ConnectAgent.tsx": 1,

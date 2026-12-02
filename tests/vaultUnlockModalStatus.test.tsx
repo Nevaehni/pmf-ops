@@ -26,7 +26,7 @@ function stubVaultBridge(status: { exists: boolean; unlocked: boolean }): {
   statusCalls: () => number
 } {
   let calls = 0
-  ;(window as unknown as { opsmaxx: unknown }).opsmaxx = {
+  ;(window as unknown as { pmfOps: unknown }).pmfOps = {
     vault: {
       status: async () => {
         calls += 1
@@ -111,7 +111,7 @@ describe('a vault file that cannot be read', () => {
     // go and find a file in the application support directory, which is not
     // something to ask of the person this screen is shown to. `vaultDestroy`
     // was already wired from here and simply had no caller.
-    ;(window as unknown as { opsmaxx: unknown }).opsmaxx = {
+    ;(window as unknown as { pmfOps: unknown }).pmfOps = {
       vault: {
         status: async () => ({ exists: true, damaged: true, unlocked: false, stage: 'locked' }),
         list: async () => ({ ok: true, entries: [] }),
