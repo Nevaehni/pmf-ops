@@ -25,9 +25,9 @@ name: Fork release
 # never updated. Porting release.yml's signing steps, with the secrets they
 # name, is what it would take.
 #
-# VERSION: scripts/fork-version.mjs. package.json keeps upstream's number, so
-# syncing from upstream never conflicts on it. Each release is one patch above
-# the previous one, or upstream's number once an upstream bump moves past that.
+# VERSION: scripts/fork-version.mjs. PMF Ops numbers its own releases from
+# 0.1.0, each one patch above the previous one. package.json keeps upstream's
+# number, so syncing from upstream never conflicts on it.
 
 on:
   workflow_run:
@@ -264,10 +264,9 @@ jobs:
       - name: Write the release notes
         run: |
           set -euo pipefail
-          # Before this repository's first release, the newest tag behind this
-          # commit stands in for the previous release, so the first notes still
-          # list what changed.
-          from="${PREVIOUS:-$(git describe --tags --abbrev=0 --match 'v*' "$SHA^" 2>/dev/null || true)}"
+          # The first release has no previous one; it is compared with the
+          # upstream release PMF Ops started from (scripts/fork-version.mjs).
+          from="${PREVIOUS:-$(git describe --tags --abbrev=0 --match 'opsmaxx-v*' "$SHA" 2>/dev/null || true)}"
           node scripts/release-notes.mjs --version "$VERSION" --previous "$from" \
             --sha "$SHA" --repo "$GITHUB_REPOSITORY" --artifacts artifacts > notes.md
           cat notes.md

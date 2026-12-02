@@ -226,7 +226,11 @@ export function releaseNotes({ version, previous, sha, repo, commits, files, pla
     out.push(`No changes since ${previous} beyond the build itself.`)
   } else {
     const summary = counts.map(([s, n]) => `${n} ${n === 1 ? s.one : s.title.toLowerCase()}`)
-    if (summary.length) out.push(`Since ${previous}: ${summary.join(', ')}.`)
+    // The first release is compared with the upstream release PMF Ops started
+    // from, tagged opsmaxx-vX.Y.Z (scripts/fork-version.mjs).
+    const upstream = /^opsmaxx-v(.+)$/.exec(previous)
+    const since = upstream ? `What PMF Ops adds to OpsMaxx ${upstream[1]}` : `Since ${previous}`
+    if (summary.length) out.push(`${since}: ${summary.join(', ')}.`)
   }
 
   const breaking = entries.filter((e) => e.breaking)

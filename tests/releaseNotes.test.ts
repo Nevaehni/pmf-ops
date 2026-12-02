@@ -66,6 +66,10 @@ describe('release notes', () => {
     expect(notes([])).toContain('No changes since v1.0.0')
   })
 
+  it('says what PMF Ops adds when compared with the upstream release it started from', () => {
+    expect(notes([c('feat: one')], 'opsmaxx-v0.65.0')).toContain('What PMF Ops adds to OpsMaxx 0.65.0: 1 new feature.')
+  })
+
   it('spells common scopes the usual way', () => {
     expect(scopeLabel('mcp')).toBe('MCP')
     expect(scopeLabel('ssh,vault')).toBe('SSH, Vault')

@@ -3,22 +3,26 @@
 // will look for its updates in the repository it is being published to.
 //
 // Used by .github/workflows/fork-release.yml, which publishes a release for
-// every green push to main. package.json keeps upstream's version, so syncing
-// from upstream never conflicts on it, and the version is chosen here instead:
+// every green push to main. PMF Ops numbers its own releases, apart from
+// upstream's, and package.json keeps upstream's number so syncing from
+// upstream never conflicts on it. The version is chosen here instead:
 //
-//   - one patch above this fork's newest release, so every release is newer
-//     than the one before it and the updater offers it;
-//   - unless package.json is already past that, which is what happens after
-//     syncing an upstream version bump: then package.json's version is used;
-//   - skipping any version whose tag already exists here. A fork starts with
-//     upstream's tags (v0.65.0 and down), and those name upstream commits, so
-//     reusing one would attach this fork's build to someone else's commit.
+//   - 0.1.0 for the first release;
+//   - after that, one patch above the newest release, so every release is
+//     newer than the one before it and the updater offers it;
+//   - skipping any version whose tag already exists, so a release is never
+//     attached to a commit a tag already names.
+//
+// Upstream's tags (v0.1.0 to v0.65.0 and on) name upstream commits on the same
+// numbers, so they are not pushed to this repository. Where PMF Ops started
+// from upstream is the one tag kept, as `opsmaxx-v0.65.0`, which no version
+// here can collide with.
 //
 // Plain x.y.z only. A prerelease suffix would put the build on electron-
 // updater's beta channel and mark it as a beta in the status bar.
 //
 //   node scripts/fork-version.mjs --released released.txt --tags tags.txt
-//     prints {"version":"0.65.2","previous":"v0.65.1"}; `previous` is the tag
+//     prints {"version":"0.1.1","previous":"v0.1.0"}; `previous` is the tag
 //     of the newest release, or null before the first one.
 //
 //   node scripts/fork-version.mjs --check-publish OWNER/REPO
@@ -42,21 +46,21 @@ export function compare(a, b) {
   return 0
 }
 
+/** PMF Ops' first release. */
+export const FIRST_VERSION = '0.1.0'
+
 /**
- * @param {{ base: string, released: string[], tags: string[] }} input
- *   base: package.json's version; released: this fork's release tags;
- *   tags: every tag that exists in this fork, its releases' and upstream's.
+ * @param {{ released: string[], tags: string[] }} input
+ *   released: this repository's release tags; tags: every tag in it.
  * @returns {{ version: string, previous: string | null }}
  */
-export function nextForkVersion({ base, released, tags }) {
-  const b = parse(base)
-  if (!b) throw new Error(`package.json version "${base}" is not a plain x.y.z version`)
+export function nextForkVersion({ released, tags }) {
   const shipped = released
     .map((tag) => ({ tag: String(tag).trim(), v: parse(tag) }))
     .filter((r) => r.v)
     .sort((x, y) => compare(x.v, y.v))
   const newest = shipped.at(-1) ?? null
-  let next = newest && compare(bump(newest.v), b) > 0 ? bump(newest.v) : b
+  let next = newest ? bump(newest.v) : parse(FIRST_VERSION)
   const taken = new Set(tags.map(parse).filter(Boolean).map(fmt))
   while (taken.has(fmt(next))) next = bump(next)
   return { version: fmt(next), previous: newest ? newest.tag : null }
@@ -102,10 +106,9 @@ function main() {
     console.log(`publish target ${actual} matches this repository`)
     return
   }
-  const base = JSON.parse(readFileSync('package.json', 'utf8')).version
   const released = arg('--released') ? lines(arg('--released')) : []
   const tags = arg('--tags') ? lines(arg('--tags')) : []
-  console.log(JSON.stringify(nextForkVersion({ base, released, tags })))
+  console.log(JSON.stringify(nextForkVersion({ released, tags })))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()

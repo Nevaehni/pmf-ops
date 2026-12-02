@@ -17,42 +17,24 @@ import { RELEASES_PAGE, RELEASE_OWNER, RELEASE_REPO } from '../src/shared/releas
  */
 
 const SLUG = `${RELEASE_OWNER}/${RELEASE_REPO}`
-const UPSTREAM_TAGS = ['v0.63.2', 'v0.64.0', 'v0.65.0']
-
 describe('the version a fork release ships as', () => {
-  it('starts one past the upstream tag for the same version, which names an upstream commit', () => {
-    expect(nextForkVersion({ base: '0.65.0', released: [], tags: UPSTREAM_TAGS })).toEqual({
-      version: '0.65.1',
-      previous: null
-    })
+  it('starts PMF Ops at 0.1.0, apart from upstream’s numbers', () => {
+    expect(nextForkVersion({ released: [], tags: [] })).toEqual({ version: '0.1.0', previous: null })
+    // The marker for where PMF Ops started from upstream is not a version.
+    expect(nextForkVersion({ released: [], tags: ['opsmaxx-v0.65.0'] }).version).toBe('0.1.0')
   })
 
   it('goes one patch past the newest release, whatever order they are listed in', () => {
-    const released = ['v0.65.1', 'v0.65.3', 'v0.65.2']
-    expect(nextForkVersion({ base: '0.65.0', released, tags: [...UPSTREAM_TAGS, ...released] })).toEqual({
-      version: '0.65.4',
-      previous: 'v0.65.3'
-    })
-  })
-
-  it('takes upstream’s number once a sync moves package.json past the releases', () => {
-    const released = ['v0.65.4']
-    expect(nextForkVersion({ base: '0.66.0', released, tags: [...UPSTREAM_TAGS, ...released] })).toEqual({
-      version: '0.66.0',
-      previous: 'v0.65.4'
-    })
+    const released = ['v0.1.0', 'v0.1.2', 'v0.1.1']
+    expect(nextForkVersion({ released, tags: released })).toEqual({ version: '0.1.3', previous: 'v0.1.2' })
   })
 
   it('skips a tag that exists without a release', () => {
-    expect(nextForkVersion({ base: '0.66.0', released: [], tags: ['v0.66.0', 'v0.66.1'] }).version).toBe('0.66.2')
+    expect(nextForkVersion({ released: [], tags: ['v0.1.0', 'v0.1.1'] }).version).toBe('0.1.2')
   })
 
   it('ignores prerelease tags, which are not on the channel these builds use', () => {
-    expect(nextForkVersion({ base: '0.65.0', released: ['v0.70.0-beta.1'], tags: [] }).version).toBe('0.65.0')
-  })
-
-  it('refuses a package.json version it cannot order', () => {
-    expect(() => nextForkVersion({ base: '0.66.0-beta.1', released: [], tags: [] })).toThrow(/plain x\.y\.z/)
+    expect(nextForkVersion({ released: ['v0.7.0-beta.1'], tags: [] }).version).toBe('0.1.0')
   })
 })
 
