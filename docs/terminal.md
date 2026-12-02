@@ -20,6 +20,9 @@ The terminal, the shell on this machine, the command palette and every keyboard 
 | Close tab | <kbd>Ctrl</kbd>+<kbd>W</kbd> |
 | Command palette | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
 
+Double-click the empty space after the last tab to open another terminal on that tab's
+connection (this computer's default shell when no tab is open).
+
 **SSH agent forwarding.** Edit a connection and select **Forward SSH agent** to let programs
 in its terminal use your local SSH agent. You can keep **Password** as the login method.
 Load your key into your local agent, then run `ssh-add -l` remotely to check which identities

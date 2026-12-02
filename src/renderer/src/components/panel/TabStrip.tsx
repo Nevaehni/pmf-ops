@@ -82,6 +82,11 @@ interface TabStripProps {
    * first and be swallowed.
    */
   renameRequest?: { id: string; nonce: number }
+  /**
+   * Optional: double-click on the strip's empty space, past the tabs. A
+   * double-click on a tab is rename and never reaches this.
+   */
+  onEmptyDoubleClick?: () => void
   /** Named for a screen reader: "Session tabs", "Database tabs". */
   label: string
   /** Trailing controls — the new-tab button and anything beside it. */
@@ -104,6 +109,7 @@ export function TabStrip({
   onContextMenu,
   onRename,
   renameRequest,
+  onEmptyDoubleClick,
   label,
   children
 }: TabStripProps): React.JSX.Element {
@@ -269,7 +275,14 @@ export function TabStrip({
   }, [items, dragId, finishDrag])
 
   return (
-    <div className="tabbar">
+    <div
+      className="tabbar"
+      onDoubleClick={(e) => {
+        // Only the bare strip: a tab, the close mark, the rename editor and
+        // the trailing buttons all sit on top of it as their own targets.
+        if (onEmptyDoubleClick && (e.target === e.currentTarget || e.target === listRef.current)) onEmptyDoubleClick()
+      }}
+    >
       <div
         className="tabbar-list"
         ref={listRef}

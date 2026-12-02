@@ -476,6 +476,17 @@ export function WorkspacePanel(): React.JSX.Element {
     else setModal('add-server')
   }
 
+  /** Double-click past the last tab: a new terminal on the last tab's
+   *  connection, or this computer's default shell when there is none. */
+  const openAfterLast = (): void => {
+    const last = tabs[tabs.length - 1]
+    if (last?.kind === 'ssh') return newSession(last.serverId)
+    if (last?.kind === 'local') return openLocalById(last.shellId, last.cwd)
+    const st = useApp.getState()
+    const shell = st.localShells.find((sh) => sh.isDefault) ?? st.localShells[0]
+    if (shell) st.openLocal(shell)
+  }
+
   const tabMenuEntries = (tabId: string): MenuEntry[] => {
     const idx = tabs.findIndex((t) => t.id === tabId)
     return [
@@ -556,6 +567,7 @@ export function WorkspacePanel(): React.JSX.Element {
         onContextMenu={(tabId, x, y) => setTabMenu({ x, y, tabId })}
         onRename={renameTab}
         renameRequest={renaming ?? undefined}
+        onEmptyDoubleClick={openAfterLast}
       >
         {/* A split button: the plus repeats whatever the current tab is, the
             caret opens the list of shells on this machine. */}
