@@ -37,7 +37,12 @@ function loadConfig(): McpGlobalConfig {
   } catch {
     /* fall through to defaults on a corrupt file */
   }
-  config = defaultConfig()
+  // A config that was never written is in the profile schema already: nothing
+  // in it was saved under 0.53.0's meanings. Without the marker, a default
+  // profile of Auto chosen on a fresh install was written unmarked and read
+  // back at the next start as 0.53.0's "auto", which the migration above turns
+  // into Custom.
+  config = { ...defaultConfig(), modeSchema: 2 }
   return config
 }
 
@@ -54,6 +59,22 @@ export function setMcpConfig(patch: Partial<McpGlobalConfig>): McpGlobalConfig {
   const next = { ...loadConfig(), ...patch }
   writeConfig(next)
   return next
+}
+
+/**
+ * Remember the profile a Connect or New session picker was set to.
+ *
+ * Its own call rather than `setMcpConfig`, whose IPC handler also starts and
+ * stops the bridge: moving a picker must not do either.
+ */
+export function rememberPickedProfile(mode: unknown): McpGlobalConfig | null {
+  if (!isSessionMode(mode)) return null
+  return setMcpConfig({ pickedSessionMode: mode })
+}
+
+/** Tests only: forget the cached config, as a restart would, keeping the file. */
+export function reloadMcpConfigForTests(): void {
+  config = null
 }
 
 // Sessions only ever persist a token hash + preview, never the raw secret, so

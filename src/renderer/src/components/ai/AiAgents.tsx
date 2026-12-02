@@ -6,7 +6,7 @@ import { useApp } from '../../store/app'
 import { openAi, useNav } from '../../store/nav'
 import { SessionAccess } from './SessionAccess'
 import type { McpAgentSession, AccessGroup, McpGlobalConfig, SessionMode } from '../../../../shared/mcp'
-import { DEFAULT_SESSION_MODE, resolveDefaultSessionGroup, sessionModeLabel, sessionModeOf } from '../../../../shared/mcp'
+import { DEFAULT_SESSION_MODE, pickedSessionMode, resolveDefaultSessionGroup, sessionModeLabel, sessionModeOf } from '../../../../shared/mcp'
 import { ModePicker } from './ModePicker'
 import { maskToken } from '../../../../shared/tokenDisplay'
 import { Switch } from '../common/Switch'
@@ -132,7 +132,7 @@ function CreateSessionForm({
   }, [])
   useEffect(() => {
     if (cfg === undefined) return
-    setMode((prev) => prev ?? cfg?.defaultSessionMode ?? null)
+    setMode((prev) => prev ?? pickedSessionMode(cfg))
   }, [cfg])
   useEffect(() => {
     if (groupId !== null || groups.length === 0 || cfg === undefined) return
@@ -144,6 +144,14 @@ function CreateSessionForm({
   }
 
   const chosen = mode ?? DEFAULT_SESSION_MODE
+
+  // The choice is written as it is made, so the page opens on it next time
+  // and the next Connect is not quietly an Auto session. Swallowed: a picker
+  // that could not be remembered still works for this visit.
+  const pickMode = (next: SessionMode): void => {
+    setMode(next)
+    window.opsmaxx?.aiMcp.rememberProfile?.(next)?.catch(() => {})
+  }
   const custom = chosen === 'custom'
 
   const create = async (): Promise<void> => {
@@ -317,7 +325,7 @@ function CreateSessionForm({
           <div className="s-title">{t('ai.modePicker.sectionProfile')}</div>
           <div className="s-desc">{t('ai.agents.profileDesc')}</div>
         </div>
-        <ModePicker value={chosen} onChange={setMode} />
+        <ModePicker value={chosen} onChange={pickMode} />
       </div>
       {custom && (
       <div className="setting-row">

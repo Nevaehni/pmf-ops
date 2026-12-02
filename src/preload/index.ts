@@ -2254,6 +2254,11 @@ const api = {
   },
   aiMcp: {
     getConfig: (): Promise<McpGlobalConfig> => ipcRenderer.invoke('aiMcp:getConfig'),
+    /** Remember what the Connect / New session profile picker was set to, so
+     *  it opens there next time. Writes nothing else and never starts or stops
+     *  the bridge. */
+    rememberProfile: (mode: SessionMode): Promise<McpGlobalConfig | null> =>
+      ipcRenderer.invoke('aiMcp:rememberProfile', mode),
     setConfig: (
       patch: Partial<McpGlobalConfig>
     ): Promise<{ config: McpGlobalConfig; error?: string }> => ipcRenderer.invoke('aiMcp:setConfig', patch),

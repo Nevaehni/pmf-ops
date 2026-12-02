@@ -513,6 +513,7 @@ import type { AccessGroup, ApprovalRequest, McpGlobalConfig, PolicyAssignment, P
 import {
   getMcpConfig,
   setMcpConfig,
+  rememberPickedProfile,
   createSession,
   listSessions,
   revokeSession,
@@ -6176,6 +6177,7 @@ ipcMain.handle('aiMcp:setConfig', async (_e, patch: Partial<McpGlobalConfig>) =>
   return { config: next }
 })
 ipcMain.handle('aiMcp:status', () => mcpServerStatus())
+ipcMain.handle('aiMcp:rememberProfile', (_e, mode: unknown) => rememberPickedProfile(mode))
 
 // ---- AI & MCP: agent sessions ----
 ipcMain.handle('aiMcp:createSession', (_e, input: CreateSessionInput) => createSession(input))

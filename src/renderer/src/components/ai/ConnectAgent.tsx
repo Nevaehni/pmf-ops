@@ -6,7 +6,7 @@ import type { ToastAction } from '../../store/toast'
 import { useApp } from '../../store/app'
 import { openAi, openSettings } from '../../store/nav'
 import type { AccessGroup, SessionMode } from '../../../../shared/mcp'
-import { DEFAULT_SESSION_MODE, resolveDefaultSessionGroup, sessionModeLabel } from '../../../../shared/mcp'
+import { DEFAULT_SESSION_MODE, pickedSessionMode, resolveDefaultSessionGroup, sessionModeLabel } from '../../../../shared/mcp'
 import { ModePicker } from './ModePicker'
 import { containsBearerToken, maskBearerTokens } from '../../../../shared/tokenDisplay'
 import type { MessageKey } from '../../../../shared/i18n'
@@ -92,12 +92,20 @@ export function ConnectAgent({ onConnected }: { onConnected?: () => void }): Rea
         // does not reach Read & Write either: resolveDefaultSessionGroup()
         // consults the fallback only when nothing is configured at all.
         setGroupId((prev) => prev ?? resolveDefaultSessionGroup(cfg, list, 'grp-read-write').id ?? '')
-        setMode((prev) => prev ?? cfg?.defaultSessionMode ?? null)
+        setMode((prev) => prev ?? pickedSessionMode(cfg))
       }
     )
   }, [])
 
   const chosen = mode ?? DEFAULT_SESSION_MODE
+
+  // The choice is written as it is made, so the page opens on it next time
+  // and the next Connect is not quietly an Auto session. Swallowed: a picker
+  // that could not be remembered still works for this visit.
+  const pickMode = (next: SessionMode): void => {
+    setMode(next)
+    window.opsmaxx?.aiMcp.rememberProfile?.(next)?.catch(() => {})
+  }
 
   const connect = async (target: Target, agentName: string): Promise<void> => {
     const api = window.opsmaxx
@@ -230,7 +238,7 @@ export function ConnectAgent({ onConnected }: { onConnected?: () => void }): Rea
           <div className="s-title">{t('ai.modePicker.sectionProfile')}</div>
           <div className="s-desc">{t('ai.connect.profileDesc')}</div>
         </div>
-        <ModePicker value={chosen} onChange={setMode} />
+        <ModePicker value={chosen} onChange={pickMode} />
       </div>
 
       {chosen === 'custom' && (

@@ -81,6 +81,21 @@ export function isSessionMode(v: unknown): v is SessionMode {
 }
 
 /**
+ * The profile the Connect-an-agent buttons and the New session form open on.
+ *
+ * The one the user last picked there, else the configured default, else null
+ * (the picker then shows DEFAULT_SESSION_MODE). Reported as "the profile resets
+ * back to Auto after setting Bypass": both pickers kept the choice in component
+ * state only, so it was gone the next time the page opened and the next
+ * Connect minted an Auto session.
+ */
+export function pickedSessionMode(cfg: Pick<McpGlobalConfig, 'pickedSessionMode' | 'defaultSessionMode'> | null | undefined): SessionMode | null {
+  if (isSessionMode(cfg?.pickedSessionMode)) return cfg.pickedSessionMode
+  if (isSessionMode(cfg?.defaultSessionMode)) return cfg.defaultSessionMode
+  return null
+}
+
+/**
  * A session's profile. A session with none predates profiles, when its access
  * group was the whole answer -- which is exactly what Custom is.
  */
@@ -326,6 +341,16 @@ export interface McpGlobalConfig {
   defaultSessionGroupId?: string
   /** The profile a new agent session starts in. Absent: see initialMode() in mcpAuth.ts. */
   defaultSessionMode?: SessionMode
+  /**
+   * The profile last picked on the Connect-an-agent page or the New session
+   * form, so those two pickers open on it again. See pickedSessionMode().
+   *
+   * Deliberately NOT `defaultSessionMode`. That one also decides what a
+   * CLI-paired or OAuth session starts in, with nobody looking at a picker,
+   * which is why making Bypass the default has its own stronger confirmation.
+   * This only decides what a picker shows before someone presses Connect.
+   */
+  pickedSessionMode?: SessionMode
   /** 2 once `defaultSessionMode` has been read under the profile meanings. */
   modeSchema?: 2
 }
