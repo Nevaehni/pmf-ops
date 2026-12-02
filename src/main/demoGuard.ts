@@ -14,7 +14,7 @@ import { resolve } from 'node:path'
  *     `import.meta.env.DEV`, so a production build does not contain it at all.
  *
  * AND IT MUST NEVER BE THE REAL PROFILE. A dev run's userData is the same
- * folder an installed release uses -- productName is OpsMaxx either way -- and
+ * folder an installed release uses -- productName is PMF Ops either way -- and
  * seeding writes the data file, the policy, the vault and the audit chain. A
  * demo dir that resolves to the default userData would overwrite somebody's
  * servers and vault with fixtures, so that is refused rather than honoured.
@@ -25,12 +25,12 @@ export function demoProfileDir(
   defaultUserData: string
 ): string | null {
   if (packaged) return null
-  const dir = env.OPSMAXX_DEMO_PROFILE?.trim()
+  const dir = env.PMF_OPS_DEMO_PROFILE?.trim()
   if (!dir) return null
   const wanted = resolve(dir)
   if (wanted === resolve(defaultUserData)) {
     throw new Error(
-      `OPSMAXX_DEMO_PROFILE is the real profile (${wanted}). The demo seeds fixtures over it, so it has to be a separate directory.`
+      `PMF_OPS_DEMO_PROFILE is the real profile (${wanted}). The demo seeds fixtures over it, so it has to be a separate directory.`
     )
   }
   return wanted

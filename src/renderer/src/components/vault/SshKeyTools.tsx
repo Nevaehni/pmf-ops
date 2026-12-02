@@ -34,7 +34,7 @@ export function SshKeyTools({
   onKey: (k: { privateKey: string; publicKey: string; passphrase?: string }) => void
 }): React.JSX.Element {
   const t = useT()
-  const bridge = window.opsmaxx?.vault
+  const bridge = window.pmfOps?.vault
   const [generating, setGenerating] = useState(false)
   const [type, setType] = useState<KeyType>('ed25519')
   const [comment, setComment] = useState('')

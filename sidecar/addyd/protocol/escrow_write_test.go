@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Vendored from github.com/opsmaxx/addy internal/protocol/escrow_write_test.go
+// Vendored from github.com/nevaehni/addy internal/protocol/escrow_write_test.go
 //
 // Edit it THERE and copy it here. A fix made only in this copy is a
 // protocol divergence with no symptom until an AEAD tag fails on somebody

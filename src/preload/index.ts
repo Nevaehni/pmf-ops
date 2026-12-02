@@ -339,7 +339,7 @@ export interface AddyRevocation {
   cleared?: boolean
 }
 
-const FORMAT_LOCALE_ARG = '--opsmaxx-format-locale='
+const FORMAT_LOCALE_ARG = '--pmf-ops-format-locale='
 
 const api = {
   /** The locale dates, times and numbers are shown in: English, laid out the
@@ -360,7 +360,7 @@ const api = {
    * The SSH agent this app serves.
    *
    * Note the direction: this is the agent OTHER TOOLS talk to, not the one
-   * OpsMaxx talks to for a given host. The second is `ssh.*` and is unrelated.
+   * PMF Ops talks to for a given host. The second is `ssh.*` and is unrelated.
    */
   sshAgent: {
     status: (): Promise<AgentStatus> => ipcRenderer.invoke('sshAgent:status'),
@@ -2156,7 +2156,7 @@ const api = {
     ): Promise<{ ok: boolean; declined?: boolean; message?: string }> =>
       ipcRenderer.invoke('inspect:removeTrust', store),
     /** The environment a shell needs to be intercepted, for the "copy for my
-     *  own terminal" button. Sessions OpsMaxx starts get it applied. */
+     *  own terminal" button. Sessions PMF Ops starts get it applied. */
     env: (): Promise<Record<string, string>> => ipcRenderer.invoke('inspect:env'),
     onFlow: (cb: (f: InspectFlow) => void): (() => void) => {
       const h = (_e: IpcRendererEvent, f: InspectFlow): void => cb(f)
@@ -2497,6 +2497,6 @@ const api = {
   }
 }
 
-contextBridge.exposeInMainWorld('opsmaxx', api)
+contextBridge.exposeInMainWorld('pmfOps', api)
 
-export type OpsMaxxApi = typeof api
+export type PmfOpsApi = typeof api

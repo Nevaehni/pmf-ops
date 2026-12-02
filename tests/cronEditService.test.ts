@@ -174,7 +174,7 @@ describe('planning against a server', () => {
       deps(async () => ({
         ok: true,
         code: 0,
-        stdout: '===OPSMAXX-CRON-READ===\nno-tool\n===OPSMAXX-CRON-BODY===\n'
+        stdout: '===PMFOPS-CRON-READ===\nno-tool\n===PMFOPS-CRON-BODY===\n'
       })),
       TARGET,
       { op: 'add', schedule: '@daily', command: '/x' }
@@ -188,7 +188,7 @@ describe('planning against a server', () => {
       deps(async () => ({
         ok: true,
         code: 0,
-        stdout: '===OPSMAXX-CRON-READ===\nunknown must be run as root\n===OPSMAXX-CRON-BODY===\n'
+        stdout: '===PMFOPS-CRON-READ===\nunknown must be run as root\n===PMFOPS-CRON-BODY===\n'
       })),
       TARGET,
       { op: 'add', schedule: '@daily', command: '/x' }

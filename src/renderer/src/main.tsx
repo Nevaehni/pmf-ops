@@ -1,3 +1,5 @@
+// First: moves browser-storage keys an older build wrote before any store reads them.
+import './lib/legacyStorage'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
@@ -17,7 +19,7 @@ import '@xterm/xterm/css/xterm.css'
 installDebugForwarding()
 
 // Before anything formats a date: English, in this computer's layout.
-setDefaultFormatLocale(window.opsmaxx.formatLocale)
+setDefaultFormatLocale(window.pmfOps.formatLocale)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

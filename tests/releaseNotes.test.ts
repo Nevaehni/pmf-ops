@@ -75,7 +75,7 @@ describe('release notes', () => {
 
   it('says what PMF Ops adds when compared with the upstream release it started from', () => {
     expect(notes([c('feat: one')], STARTED_FROM.commit)).toContain(
-      'What PMF Ops adds to OpsMaxx 0.65.0: 1 new feature.'
+      'Everything in the first release: 1 new feature.'
     )
   })
 

@@ -48,7 +48,7 @@ import type { DebugStatus } from '../../shared/debug'
 // CONTRIBUTING's rule is to redact at the writer and an error string is exactly
 // the kind of text that rule exists for.
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-debug.jsonl')
+const FILE = join(app.getPath('userData'), 'pmf-ops-debug.jsonl')
 
 /** Exported so the bundle, the tests and SECURITY.md's table all name the same
  *  file. Two places spelling a filename is how one of them gets it wrong. */

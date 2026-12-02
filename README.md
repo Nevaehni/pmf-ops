@@ -8,7 +8,7 @@ PM Factory's infrastructure operations workstation: SSH, SFTP, tunnels, database
 
 <a href="https://github.com/Nevaehni/pmf-ops/releases/latest">Download the latest release</a> · Windows
 
-PMF Ops is based on **[OpsMaxx](https://github.com/OpsMaxx/OpsMaxx)** by its contributors, under the [MIT License](LICENSE). The rest of this page is OpsMaxx's documentation, which describes PMF Ops too.
+PMF Ops is based on **[PMF Ops](https://github.com/Nevaehni/pmf-ops)** by its contributors, under the [MIT License](LICENSE). The rest of this page is PMF Ops's documentation, which describes PMF Ops too.
 
 [Install](docs/install.md) · [Features](docs/features.md) · [AI agents](docs/ai-agents.md) · [Workspaces](docs/workspaces.md) · [Terminal](docs/terminal.md) · [Databases](docs/databases.md) · [Tunnels](docs/tunnels.md) · [Vault](docs/vault.md) · [Security](docs/security.md) · [FAQ](docs/faq.md)
 
@@ -17,26 +17,26 @@ PMF Ops is based on **[OpsMaxx](https://github.com/OpsMaxx/OpsMaxx)** by its con
 ---
 
 > [!IMPORTANT]
-> **Windows shows a security warning the first time you run OpsMaxx.** The build is
+> **Windows shows a security warning the first time you run PMF Ops.** The build is
 > unsigned — a certificate costs $200–$400 a year — so Windows cannot confirm **who
 > published** it. That says nothing about whether the file is safe.
 >
 > Every release is scanned before publishing and ships a **SHA-256** for every file.
 > → [Getting past the warning](docs/install.md#first-run-why-windows-shows-a-warning) · [Antivirus scan results](docs/install.md#antivirus-scan)
 
-OpsMaxx is a **free and open-source alternative to MobaXterm, PuTTY, Termius, SecureCRT and MobaXterm Personal Edition**, built for engineers who spend the day moving between bastions, production boxes and databases — and increasingly, for the AI coding agents helping them do it. It combines an **SSH terminal**, **SFTP file browser**, **server monitoring**, **SSH tunnels**, a **multi-engine database client**, an **encrypted password vault** and a **secure [MCP](docs/ai-agents.md) bridge for Claude Code, Claude Desktop, Codex and other AI agents** in a single window — with no account, no telemetry and no subscription.
+PMF Ops is a **free and open-source alternative to MobaXterm, PuTTY, Termius, SecureCRT and MobaXterm Personal Edition**, built for engineers who spend the day moving between bastions, production boxes and databases — and increasingly, for the AI coding agents helping them do it. It combines an **SSH terminal**, **SFTP file browser**, **server monitoring**, **SSH tunnels**, a **multi-engine database client**, an **encrypted password vault** and a **secure [MCP](docs/ai-agents.md) bridge for Claude Code, Claude Desktop, Codex and other AI agents** in a single window — with no account, no telemetry and no subscription.
 
 **What makes it different** isn't any one of those — MobaXterm, Termius and the rest each do some of this. It's that they're all in the same place, sharing the same credential store, and that credential store is now also what stands *between* an AI agent and your infrastructure, not something an agent ever has to be handed directly.
 
-![OpsMaxx main window](docs/images/main-window.png)
+![PMF Ops main window](docs/images/main-window.png)
 
-## Why OpsMaxx
+## Why PMF Ops
 
 
-Most terminal tools do one thing. A typical DevOps task needs four: open a shell through a jump host, tail a file, poke a database that is only reachable from inside the network, and look up a credential. OpsMaxx puts those in one place, keeps them organised per project, and seals your credentials and your server list with your operating system's keychain rather than leaving them in a plaintext config file.
+Most terminal tools do one thing. A typical DevOps task needs four: open a shell through a jump host, tail a file, poke a database that is only reachable from inside the network, and look up a credential. PMF Ops puts those in one place, keeps them organised per project, and seals your credentials and your server list with your operating system's keychain rather than leaving them in a plaintext config file.
 
 - **No lock-in** — connections import from your existing `~/.ssh/config`
-- **No account** — nothing about you or your estate is uploaded; the one connection OpsMaxx makes on its own is the update check, on by default and switchable off
+- **No account** — nothing about you or your estate is uploaded; the one connection PMF Ops makes on its own is the update check, on by default and switchable off
 - **No cost** — MIT licensed, free forever, contributions welcome
 - **No exposed credentials, even to AI** — Claude Code, Claude Desktop and Codex can run commands and read files through it, but never see a password, private key, IP or username — see [AI Agent Access](docs/ai-agents.md)
 
@@ -58,22 +58,14 @@ Most terminal tools do one thing. A typical DevOps task needs four: open a shell
 | **Containers** | Docker and Kubernetes on a server or on this machine — containers, images, logs and a shell inside one |
 | **CI/CD** | Jenkins, GitLab and GitHub Actions read beside the server a run changed — pipelines, run history, and the log of the step that failed. Reading only, and off until you turn it on: enabling it polls somebody else's API on a timer with a token you supply |
 | **Vault** | AES-256-GCM secrets store, with credentials in your OS keychain rather than a config file |
-| **Sync & devices** | Servers, workspaces, tunnels, VPN profiles and the vault carried between your own machines through [addy](https://github.com/OpsMaxx/addy), a relay you run — sealed on your machine before it leaves, so the relay stores what it cannot read |
+| **Sync & devices** | Servers, workspaces, tunnels, VPN profiles and the vault carried between your own machines through [addy](https://github.com/Nevaehni/addy), a relay you run — sealed on your machine before it leaves, so the relay stores what it cannot read |
 | **AI agent gateway** | Claude Code, Claude Desktop and Codex can work through it without ever seeing a password, key, IP or username |
 
 → **[The full feature list, what it replaces, and the work it was built for](docs/features.md)**
 
 ## Install
 
-```bash
-brew install --cask opsmaxx/tap/opsmaxx     # macOS
-```
-
-The tap is third-party, so Homebrew asks you to `brew tap opsmaxx/tap` and trust it first.
-
-**Windows** is a direct download.
-
-Download an installer from the **[latest release](https://github.com/OpsMaxx/OpsMaxx/releases/latest)** — `.exe` for Windows, `.dmg` for macOS, `.AppImage` or `.deb` for Linux.
+Download the Windows installer, or the portable `.exe`, from the **[latest release](https://github.com/Nevaehni/pmf-ops/releases/latest)**. On macOS and Linux, build from source.
 
 → **[Every install route, checksums, and the first-run warning](docs/install.md)**
 
@@ -125,15 +117,15 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md) — do not open a 
 
 Contributions are very welcome, whether that is code, documentation or a bug report. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the architecture overview and development workflow, and please follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Good first issues are labelled [`good first issue`](https://github.com/OpsMaxx/OpsMaxx/labels/good%20first%20issue).
+Good first issues are labelled [`good first issue`](https://github.com/Nevaehni/pmf-ops/labels/good%20first%20issue).
 
 
 ## Licence
 
 
-OpsMaxx is released under the **[MIT Licence](LICENSE)** — free to use, copy, modify and share, for personal and commercial work alike, with no fee and no subscription.
+PMF Ops is released under the **[MIT Licence](LICENSE)** — free to use, copy, modify and share, for personal and commercial work alike, with no fee and no subscription.
 
-**This tool is not sold.** It is given to the community. If someone is charging you for OpsMaxx itself, you are being overcharged — download it here for free. The MIT licence does permit others to redistribute or build commercial products on top of it; that is a deliberate part of being genuinely open source, and it is what lets companies adopt it without a legal review.
+**This tool is not sold.** It is given to the community. If someone is charging you for PMF Ops itself, you are being overcharged — download it here for free. The MIT licence does permit others to redistribute or build commercial products on top of it; that is a deliberate part of being genuinely open source, and it is what lets companies adopt it without a legal review.
 
 Please do keep the copyright notice, and do not imply the maintainers endorse a fork.
 
@@ -141,9 +133,9 @@ Please do keep the copyright notice, and do not imply the maintainers endorse a 
 
 <div align="center">
 
-**Built for the DevOps community.** If OpsMaxx saves you time, a ⭐ helps others find it.
+**Built for the DevOps community.** If PMF Ops saves you time, a ⭐ helps others find it.
 
-[⬇ Download OpsMaxx](https://github.com/OpsMaxx/OpsMaxx/releases/latest) · [🐞 Report a bug](https://github.com/OpsMaxx/OpsMaxx/issues/new?template=bug_report.yml) · [📧 Contact](mailto:support@opsmaxx.dev)
+[⬇ Download PMF Ops](https://github.com/Nevaehni/pmf-ops/releases/latest) · [🐞 Report a bug](https://github.com/Nevaehni/pmf-ops/issues/new?template=bug_report.yml) · [📧 Contact](mailto:support@pmfactory.nl)
 
 *Keywords: open source SSH client, free SSH client for Windows, free MobaXterm alternative, PuTTY alternative, Termius alternative, SecureCRT alternative, Xshell alternative, MobaXterm for Mac, SSH client for macOS, SSH client for Linux, SSH terminal manager, SSH connection manager, SFTP client, SCP file transfer, SSH tunnel manager, port forwarding tool, SOCKS5 proxy client, bastion host client, jump host SSH client, ProxyJump GUI, ssh config importer, server monitoring tool, database GUI client, PostgreSQL client, MySQL client, MongoDB client, Redis client, SQL Server client, database over SSH tunnel, password manager for developers, encrypted secrets vault, AES-256-GCM vault, DevOps tools, sysadmin tools, self-hosted, no telemetry, no subscription, Electron SSH client, cross-platform terminal, Windows macOS Linux, MCP server, Model Context Protocol, AI agent SSH access, Claude Code MCP integration, Claude Desktop MCP server, Codex MCP server, Gemini CLI MCP, AI DevOps tool, secure AI infrastructure access, AI agent access control, credential-free AI automation, human-in-the-loop AI approvals, AI audit log.*
 

@@ -11,7 +11,7 @@ const SEED_VERSION = 2
 
 // Which default theme the saved `theme` was written under. Not SEED_VERSION:
 // a mismatch there discards every saved server, and this only has to move one
-// field. Revision 1 is the OpsMaxx theme becoming the default.
+// field. Revision 1 is the PMF Ops theme becoming the default.
 const THEME_REVISION = 1
 
 /** A `'dark'` written before the revision existed: the old default, not a choice. */
@@ -38,7 +38,7 @@ interface Persisted {
    */
   theme?: unknown
   /**
-   * Absent in every save written before the OpsMaxx theme became the default.
+   * Absent in every save written before the PMF Ops theme became the default.
    * Every such save says `'dark'` whether or not anybody chose it, because
    * `save()` writes the theme unconditionally -- so an absent revision on a
    * `'dark'` save is the old default, and it moves once. A `'dark'` saved
@@ -129,7 +129,7 @@ export async function initPersistence(): Promise<void> {
 }
 
 async function hydrate(): Promise<void> {
-  const bridge = window.opsmaxx
+  const bridge = window.pmfOps
   if (!bridge?.data) return
 
   const saved = await bridge.data.load<Persisted>()
@@ -147,7 +147,7 @@ async function hydrate(): Promise<void> {
     // function with a partial object rather than the real call site.
     const savedModules = (saved as { settings?: { modules?: ModuleState } }).settings?.modules
     useApp.getState().replaceAll(saved as never)
-    if (isOldDefaultTheme(saved)) useApp.getState().setTheme('opsmaxx')
+    if (isOldDefaultTheme(saved)) useApp.getState().setTheme('pmf-ops')
     // An upgrade is not consent: the user has already decided what their app
     // looks like. A fresh install gets the defaults instead, from
     // defaultModuleState() in DEFAULT_SETTINGS.
@@ -173,7 +173,7 @@ async function hydrate(): Promise<void> {
 
   // The main-process lock file decides which workspaces are password
   // protected, so reconcile the freshly-loaded flags against it.
-  const lockedIds = await window.opsmaxx?.workspaceLock.ids()
+  const lockedIds = await window.pmfOps?.workspaceLock.ids()
   if (lockedIds) {
     useApp.getState().syncWorkspaceLocks(lockedIds)
     // activeWorkspaceId is not restored through setWorkspace, so a protected
@@ -198,27 +198,27 @@ async function hydrate(): Promise<void> {
    * differs came from another device, and this device's own credential wins
    * here without needing to overwrite it everywhere else.
    */
-  window.opsmaxx?.secrets?.onVaultLinked?.((id, vaultEntryId) =>
+  window.pmfOps?.secrets?.onVaultLinked?.((id, vaultEntryId) =>
     useApp.getState().linkVaultEntries({ [id]: vaultEntryId })
   )
   {
     const st = useApp.getState()
     const unlinked = [...st.servers, ...st.databases].filter((r) => !r.vaultEntryId).map((r) => r.id)
-    const links = unlinked.length ? await window.opsmaxx?.secrets?.vaultLinks?.(unlinked) : undefined
+    const links = unlinked.length ? await window.pmfOps?.secrets?.vaultLinks?.(unlinked) : undefined
     if (links && Object.keys(links).length) useApp.getState().linkVaultEntries(links)
   }
 
   // Main owns the vault's idle timer, same as the connection pool below.
-  void window.opsmaxx?.vault?.setAutoLock?.(useApp.getState().settings.vaultAutoLockMinutes)
+  void window.pmfOps?.vault?.setAutoLock?.(useApp.getState().settings.vaultAutoLockMinutes)
 
   // Main owns the connection pool, so mirror the retention policy into it.
-  void window.opsmaxx?.ssh.setPoolIdle(useApp.getState().settings.sshMasterIdleMinutes)
+  void window.pmfOps?.ssh.setPoolIdle(useApp.getState().settings.sshMasterIdleMinutes)
   // Main defaults this ON and only ever hears otherwise from here, so a fresh
   // install and an install whose data file predates the setting behave the
   // same. Pushed at startup as well as on change: main holds the value in
   // memory and would otherwise run a job detached on the strength of a default
   // the user turned off last week.
-  void window.opsmaxx?.jobs.setDetached(useApp.getState().settings.jobsDetached !== false)
+  void window.pmfOps?.jobs.setDetached(useApp.getState().settings.jobsDetached !== false)
   // Main holds no copy of this across restarts, so it has to be told at
   // startup as well as on change — otherwise somebody who turned the
   // shortcuts on last week has them silently off on every subsequent launch.
@@ -226,24 +226,24 @@ async function hydrate(): Promise<void> {
   // taken from every application on the machine.
   // The answer says what was actually held, and the panel asks for it
   // separately — this push only states the wish.
-  void window.opsmaxx?.addy?.setClipboardShortcuts?.(
+  void window.pmfOps?.addy?.setClipboardShortcuts?.(
     useApp.getState().settings.addyClipboardShortcuts === true
   )
 
   useApp.subscribe((state, prev) => {
     if (state.settings.jobsDetached !== prev.settings.jobsDetached) {
-      void window.opsmaxx?.jobs.setDetached(state.settings.jobsDetached !== false)
+      void window.pmfOps?.jobs.setDetached(state.settings.jobsDetached !== false)
     }
     if (state.settings.addyClipboardShortcuts !== prev.settings.addyClipboardShortcuts) {
-      void window.opsmaxx?.addy?.setClipboardShortcuts?.(
+      void window.pmfOps?.addy?.setClipboardShortcuts?.(
         state.settings.addyClipboardShortcuts === true
       )
     }
     if (state.settings.sshMasterIdleMinutes !== prev.settings.sshMasterIdleMinutes) {
-      void window.opsmaxx?.ssh.setPoolIdle(state.settings.sshMasterIdleMinutes)
+      void window.pmfOps?.ssh.setPoolIdle(state.settings.sshMasterIdleMinutes)
     }
     if (state.settings.vaultAutoLockMinutes !== prev.settings.vaultAutoLockMinutes) {
-      void window.opsmaxx?.vault?.setAutoLock?.(state.settings.vaultAutoLockMinutes)
+      void window.pmfOps?.vault?.setAutoLock?.(state.settings.vaultAutoLockMinutes)
     }
     const serversRefChanged = state.servers !== prev.servers
     const monitorGroupsRefChanged = state.monitorGroups !== prev.monitorGroups
@@ -345,7 +345,7 @@ async function hydrate(): Promise<void> {
    * Somebody else changed the file. Take the named collections back in.
    *
    * Addy's sync engine writes inbound copies straight into
-   * `opsmaxx-data.json`, which THIS store owns: it holds the blob in memory
+   * `pmf-ops-data.json`, which THIS store owns: it holds the blob in memory
    * and writes all of it 400ms after any change. So without this, a server
    * that arrived from another machine would be overwritten by the next
    * keystroke in this window and the sync would look like it had silently
@@ -356,7 +356,7 @@ async function hydrate(): Promise<void> {
    * too — all deliberately NOT synced — so another machine adding a server
    * would rearrange somebody's screen.
    */
-  window.opsmaxx?.data?.onExternalChange?.((collections) => {
+  window.pmfOps?.data?.onExternalChange?.((collections) => {
     void applyExternal(collections)
     // What arrived may be a record this device now holds until confirmed.
     refreshHeld()
@@ -386,7 +386,7 @@ async function applyExternal(collections: string[]): Promise<void> {
   const wanted = collections.filter((c) => STORE_KEYS.has(c))
   const api = API_KEYS.filter((k) => collections.includes(k))
   if (wanted.length === 0 && api.length === 0) return
-  const saved = await window.opsmaxx?.data.load<Record<string, unknown>>()
+  const saved = await window.pmfOps?.data.load<Record<string, unknown>>()
   if (!saved) return
   // Present-checked like the rest: a key the file does not carry is left alone.
   const apiPatch = Object.fromEntries(api.filter((k) => k in saved).map((k) => [k, saved[k]]))
@@ -403,7 +403,7 @@ async function applyExternal(collections: string[]): Promise<void> {
   // carries `hasPassword`, and another device sending `false` unlocked the
   // workspace here: the lock file in main decides, exactly as on launch.
   if ('workspaces' in patch) {
-    const lockedIds = await window.opsmaxx?.workspaceLock.ids()
+    const lockedIds = await window.pmfOps?.workspaceLock.ids()
     if (lockedIds) {
       useApp.getState().syncWorkspaceLocks(lockedIds)
       const st = useApp.getState()
@@ -423,7 +423,7 @@ function save(): Promise<void> {
   timer = sessionTimer = null
   const s = useApp.getState()
   return (
-    window.opsmaxx?.data.save({
+    window.pmfOps?.data.save({
       version: SEED_VERSION,
       theme: s.theme,
       themeRevision: THEME_REVISION,

@@ -131,7 +131,7 @@ function floorOf(state: SyncState, name: string): number {
  *  It records what this particular machine has seen, so syncing it would have
  *  every device adopt every other device's idea of what it had already done.
  *  Classified in `NOT_SYNCED` for exactly that reason. */
-export const SYNC_STATE_FILE = 'opsmaxx-addy-sync.json'
+export const SYNC_STATE_FILE = 'pmf-ops-addy-sync.json'
 
 const statePath = (): string => join(app.getPath('userData'), SYNC_STATE_FILE)
 
@@ -252,7 +252,7 @@ export interface SyncDeps {
 const SCHEMA = 1
 
 function versionString(): string {
-  return `opsmaxx/${app.getVersion?.() ?? '0'}`
+  return `pmf-ops/${app.getVersion?.() ?? '0'}`
 }
 
 /**

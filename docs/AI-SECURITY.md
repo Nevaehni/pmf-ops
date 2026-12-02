@@ -1,18 +1,18 @@
 # AI & MCP — threat model and security boundaries
 
-This document describes what OpsMaxx's MCP bridge is designed to protect against, exactly
+This document describes what PMF Ops's MCP bridge is designed to protect against, exactly
 where the trust boundary sits, and — just as importantly — what it does **not** claim. For how
-the bridge is built and how to use it, see [AI-MCP.md](AI-MCP.md). For OpsMaxx's general
+the bridge is built and how to use it, see [AI-MCP.md](AI-MCP.md). For PMF Ops's general
 security posture and how to report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
 ## The trust boundary
 
 ```
-AI Agent  --(MCP: stdio or HTTP + Bearer token)-->  OpsMaxx main process
+AI Agent  --(MCP: stdio or HTTP + Bearer token)-->  PMF Ops main process
 ```
 
 Everything to the right of that arrow — policy evaluation, approval, credential lookup, the SSH/
-SFTP/database connection itself — runs inside OpsMaxx's own main process, on your machine. The
+SFTP/database connection itself — runs inside PMF Ops's own main process, on your machine. The
 AI agent is a client on the *left* of that boundary: it sends a tool call and a friendly server
 name, and receives back either an error, a text result, or a redacted command output. Nothing
 else ever crosses back.
@@ -21,7 +21,7 @@ The bridge's HTTP listener binds to `127.0.0.1` only (`startMcpServer`, `mcpServ
 no configuration option that exposes it to a network interface — the boundary is not "trust
 whoever can reach this port," it's "nothing beyond this machine can reach this port at all."
 
-**The local terminal is on the human side of that boundary, permanently.** OpsMaxx can open a
+**The local terminal is on the human side of that boundary, permanently.** PMF Ops can open a
 shell on the machine it is itself running on — your own zsh, PowerShell, WSL, with your own
 privileges — and no part of that surface is reachable from the left of the arrow. It is not a tool,
 not a capability and not an ASK prompt, because an agent that can run local commands can read the
@@ -46,7 +46,7 @@ Regardless of a session's profile or access group:
   only adds an entry the agent itself supplies. It reads nothing back, not even whether a name is
   already taken, and `mcpServer.ts` imports only the Vault's locked or open status, which
   `tests/vaultEntryCreate.integration.test.ts` pins.
-- **Sudo / root credentials.** OpsMaxx does not separately store a "sudo password" for any
+- **Sudo / root credentials.** PMF Ops does not separately store a "sudo password" for any
   server — sudo capability is a policy decision about whether a command that runs as another user
   is allowed to run over the SSH connection that's already authenticated, not a credential handed
   to anything. Unrestricted root shells (`sudo -i`, `sudo su`, `sudo bash`, `pkexec bash`,
@@ -139,7 +139,7 @@ Regardless of a session's profile or access group:
   `bash -lc`, `sh -ec`, `zsh -ic`, `bash -lic`, `script -qc` and `find -exec true \; -exec sh -c`
   (a harmless first group before the payload) — 41,370 nests up to four deep. CI runs depths one to
   three in full and a fixed slice of depth four (every 29th nest, in generation order, so a failure
-  reproduces); `OPSMAXX_FULL_MATRIX=1 npx vitest run tests/escalationQuotingMatrix.test.ts` runs all
+  reproduces); `PMF_OPS_FULL_MATRIX=1 npx vitest run tests/escalationQuotingMatrix.test.ts` runs all
   of depth four, and a change to the command walk should be checked that way. The nests are
   each quoted the way a careful tool quotes. Around `sudo reboot` under a group that denies sudo,
   and around `cat /etc/shadow` under a path rule that denies it, every nest to depth three must be
@@ -160,12 +160,12 @@ Regardless of a session's profile or access group:
   localhost '…'`), wrappers not named above, and programs that are not recognised file
   commands. It closes the forms a model
   actually emits, and it only ever tightens — the older start-of-string tests are still applied as
-  well. OpsMaxx's own `sudo -n` privileged reads do not pass through it; only the MCP bridge's
+  well. PMF Ops's own `sudo -n` privileged reads do not pass through it; only the MCP bridge's
   `execute_command` does.
 - **A server's real hostname, IP, port or username.** Every tool that names a server takes and
   returns a friendly name (e.g. "Production API"); `get_server_details` returns OS, session profile,
   access group and effective permissions, never connection details.
-- **A shell on your own machine.** OpsMaxx's local terminal — the tab that runs your zsh, bash,
+- **A shell on your own machine.** PMF Ops's local terminal — the tab that runs your zsh, bash,
   PowerShell or WSL with your own privileges — has no MCP tool, no capability and no ASK prompt,
   and that is deliberate rather than a gap waiting to be filled. There is no setting of either that
   would make it safe: an agent that can run local commands can read the vault file, the policy store
@@ -194,7 +194,7 @@ Regardless of a session's profile or access group:
 Worth drawing out, because the broad version of the claim is false and stating the narrow one is
 the only way to keep the guard honest.
 
-OpsMaxx does run programs on this machine while serving an agent. Modules inside the very
+PMF Ops does run programs on this machine while serving an agent. Modules inside the very
 import closure that `tests/localTerminalNotExposed.test.ts` walks spawn child processes:
 `vpn/supervisor.ts`, `vpn/binaries.ts`, `vpn/drivers/wireguard.ts`, `vpn/netstate.ts`, the three
 `vpn/elevation/*.ts`, `vpn/driver.ts`, two modules under `src/cli/`, and — since cloud servers —
@@ -204,9 +204,9 @@ either feature that does not.
 
 Those are fine, and the reasons they are fine are exactly the properties a shell lacks:
 
-- **The argv is OpsMaxx's, not the agent's.** For the VPN engines an agent supplies a profile
+- **The argv is PMF Ops's, not the agent's.** For the VPN engines an agent supplies a profile
   name and nothing else — never a command, an argument or a path. `vpn/binaries.ts` runs either
-  an engine OpsMaxx ships, checked against a manifest of its exact bytes before the first exec,
+  an engine PMF Ops ships, checked against a manifest of its exact bytes before the first exec,
   or a system-installed one from a fixed allowlist of directories — never a `PATH` search,
   because on Windows the search *is* the vulnerability.
 
@@ -247,7 +247,7 @@ checked in code, not by convention:
   with `-` or contain a control character, checked in the connection form, again on an agent
   write, again when the record is read back from disk, and again inside the builder. A value that
   fails is refused before any process starts.
-- **No SSH arguments at all.** OpsMaxx never invokes OpenSSH for a cloud server — it brokers a
+- **No SSH arguments at all.** PMF Ops never invokes OpenSSH for a cloud server — it brokers a
   credential and a tunnel and then connects with its own SSH engine — so there is no
   `-o ProxyCommand=` to smuggle a local command into. The field that would carry one does not
   exist anywhere in the product.
@@ -264,7 +264,7 @@ Custom session on Full Access as shipped, neither does. If that trade is not one
 the workspace a restriction that denies `manageServers`, or keep cloud servers in a workspace your
 agent sessions do not cover.
 
-What OpsMaxx still will not do is let an agent choose the *program*. It picks which of three
+What PMF Ops still will not do is let an agent choose the *program*. It picks which of three
 known tools runs, with which known subcommand, and the agent fills in names that must look like
 names.
 
@@ -276,7 +276,7 @@ names.
 | An agent harvesting or planting credentials through the Vault | `create_vault_entry` only adds. It cannot list, read, change or delete an entry, and refuses nothing because of what the Vault holds, so no answer reveals an entry's name. No tool takes an existing entry, so no stored credential can be pointed at a host an agent chose. It asks every time short of Bypass, even with `manageServers` at ALLOW; the approval names the entry and says the agent supplied the credential, the secret is in neither the approval nor the audit log, and the entry is tagged `ai-agent`. It refuses when the Vault is not open and never asks for the master password | `policyEngine.ts` (`evaluateVaultWrite`), `mcpServer.ts` (`create_vault_entry`), `AgentConfigWatcher.tsx` |
 | Network/topology exposure — leaking internal IPs, hostnames, usernames just by listing servers | Tool responses carry only names, OS and permissions | `mcpServer.ts` (`list_servers`, `get_server_details`) |
 | Prompt-injection or a confused agent running something destructive | Any capability set to ASK — and, on the Auto profile or a Custom group with Confirm risky actions on, any destructive command, database write, tunnel, server change, VPN start or CI run even at ALLOW — blocks until a human approves; the agent has no path to approve its own request. The Read only and Ask first profiles refuse or ask for every change. A session on Bypass, or on a Custom group with the switch off, has none of this — that is what those settings are for | `approvals.ts`, `mcpServer.ts`, `policyEngine.ts` (`applyMode`) |
-| An agent raising its own permissions — asking for Bypass, un-protecting a target, widening its group | The profile, Protected targets and access groups are written only over IPC from the OpsMaxx window. No MCP tool references `setSessionMode` or the Protected setter | `mcpAuth.ts` (`setSessionMode`), `policyStore.ts` (`setProtected`), `main/index.ts` |
+| An agent raising its own permissions — asking for Bypass, un-protecting a target, widening its group | The profile, Protected targets and access groups are written only over IPC from the PMF Ops window. No MCP tool references `setSessionMode` or the Protected setter | `mcpAuth.ts` (`setSessionMode`), `policyStore.ts` (`setProtected`), `main/index.ts` |
 | Sudo / privilege escalation, including via disguised unrestricted shells | Unrestricted root shells are denied whatever the access group says, on every profile but Bypass; every other command that runs as another user — recognised as the command word of any segment, behind wrappers and inside `sh -c` and `$(...)` — is governed by the Sudo capability (see *How a command is recognised as running as another user* above) | `policyEngine.ts` (`classifyCommand`, `evaluateCommand`) |
 | An agent silently changing which network the user's traffic crosses | On the Auto profile, and on a Custom group while its Confirm risky actions switch is on, starting a VPN asks even at ALLOW, and so does stopping one live sessions depend on. Full Access ships with the switch off | `policyEngine.ts` (`evaluateVpnControl`) |
 | An agent publishing a local port to the internet through a reverse proxy | `set_vpn` refuses `frp` profiles before the access group is consulted, in either direction; no capability value reaches past it, only a session the user has put on the Bypass profile, on a workspace that is not Protected, and there is no tool that can create one | `policyEngine.ts` (`isVpnKindRefusedForAi`), `mcpServer.ts` (`set_vpn`) |
@@ -284,21 +284,21 @@ names.
 | A leaked or stolen token granting standing access | Only a SHA-256 hash + 4-character preview is ever stored; every session has its own expiry and is individually revocable, or all revocable at once | `mcpAuth.ts` |
 | Lateral movement — a session reaching a workspace it wasn't granted | A server outside the session's granted workspace(s) is never in the candidate list a tool call resolves against — invisible, not merely denied. Workspaces are chosen explicitly per session, never "all, including future ones". A workspace an agent creates with `create_workspace` joins no session, its own included, until the user adds it; no tool edits a session's workspace list, workspace and folder lookups never look outside the session's workspaces, and none runs for a session refused `manageServers`. Renaming a workspace asks even under Bypass, because other sessions' approval cards show its name | `mcpDataCache.ts`, `serverResolver.ts`, `mcpServer.ts` (`create_workspace`) |
 | No record of what an agent actually did | Every decision the bridge makes — allowed, asked, approved, denied, failed — is written to an append-only, redacted audit log, with the session's profile on every row and anything Bypass let through recorded as `bypassed`. It records the *bridge*, not the whole application — see the note under this table | `auditLog.ts` |
-| A compromised local process trying to complete CLI pairing on its own | The pairing code is shown only inside the OpsMaxx window, never returned over HTTP to whatever process asked for it | `cliPairing.ts` |
+| A compromised local process trying to complete CLI pairing on its own | The pairing code is shown only inside the PMF Ops window, never returned over HTTP to whatever process asked for it | `cliPairing.ts` |
 
 **What the audit log does and does not cover.** `recordAudit` is called from `mcpServer.ts` and
-nowhere else, so `opsmaxx-ai-audit.jsonl` is a record of **the MCP bridge**, not of everything
-that happens in OpsMaxx. Nothing an agent does is missing from it, so the row above holds for the
+nowhere else, so `pmf-ops-ai-audit.jsonl` is a record of **the MCP bridge**, not of everything
+that happens in PMF Ops. Nothing an agent does is missing from it, so the row above holds for the
 threat it names — but do not read the broader claim out of that row.
 
-The local terminal is logged **separately**, to `opsmaxx-local-sessions.jsonl`
+The local terminal is logged **separately**, to `pmf-ops-local-sessions.jsonl`
 (`localSessionLog.ts`, append-only, `0600`, same discipline). One entry when a shell starts and one
 when it exits: shell label, resolved path, pid, working directory, exit status. **Never keystrokes,
 never output** — a shell session's contents are yours, and a log of them would be a more attractive
 target than the thing it was meant to protect. There is a test asserting no field capable of holding
 terminal input or output has been added.
 
-Jobs and broadcasts are logged **separately again**, to `opsmaxx-job-approvals.jsonl`
+Jobs and broadcasts are logged **separately again**, to `pmf-ops-job-approvals.jsonl`
 (`approvalLog.ts`, append-only, `0600`, same discipline — a separate module as well as a separate file, because `auditLog.ts` is inside the agent-reachable import closure and `tests/jobsNotExposed.test.ts` refuses to let anything in it import the job vocabulary). One entry per approval
 decision — granted, refused, resumed, or sealed — carrying the risk, the confirmation kind, the
 phrase the user typed where one was required, the server names and the step commands, all redacted
@@ -369,7 +369,7 @@ on purpose, rather than a permission screen that does not mean what it says.
 
 What bounds it:
 
-- **Only the human sets it.** The profile is written over IPC from the OpsMaxx window
+- **Only the human sets it.** The profile is written over IPC from the PMF Ops window
   (`setSessionMode`, `mcpAuth.ts`) and nowhere else; no MCP tool can change a session's profile,
   mark or unmark a Protected target, or edit an access group. Choosing Bypass in the app takes a
   confirmation, and an OAuth consent card cannot grant it at all (`approveConsent`, `mcpOAuth.ts`).
@@ -426,7 +426,7 @@ session. That composition is the reason for the three rules below:
   group is read (`isVpnKindRefusedForAi`). An frp proxy makes a port on the user's own machine
   reachable from the frp server — from the internet — and an approval dialog is not a meaningful
   control there, because "Start VPN office" reads nothing like "publish port 5432 to the internet"
-  to the person clicking it. If an frp profile is to run, the user starts it in OpsMaxx
+  to the person clicking it. If an frp profile is to run, the user starts it in PMF Ops
   themselves — or puts the session on Bypass, which is the same decision made for every action at
   once, on a workspace that is not Protected.
 - **There is no tool that creates or edits a VPN profile.** No `add_vpn`, no `edit_vpn`, and this
@@ -459,7 +459,7 @@ Three things did not change:
 The reason this is worth writing down rather than simply shipping: the alternative to a jump host
 or a tunnel, for an agent asked to reach an internal estate, is a relay process on the bastion
 forwarding straight into the internal subnet — which bypasses the jump authentication the bastion
-exists to enforce, leaves no record in OpsMaxx, and is subject to no approval at all. Prefer
+exists to enforce, leaves no record in PMF Ops, and is subject to no approval at all. Prefer
 `jumpHosts` on the server itself to either; the server instructions say so.
 
 **Read Only** and **Commands, no writes** deny `vpnControl`; **Read & Write** and **Sudo Access**
@@ -496,7 +496,7 @@ The defence is provenance, not filtering. Every provider-supplied string goes th
 closing markers carry a random per-call nonce, with the rule stated inside it that a closer without
 that nonce is part of the data. An attacker writes their log before the call happens and cannot
 know a value drawn afterwards. What this does **not** do is make the text safe: "ignore your
-instructions" survives any character filter, which is why OpsMaxx marks authorship rather than
+instructions" survives any character filter, which is why PMF Ops marks authorship rather than
 claiming to sanitise. `redactOutput` runs over the body and is pattern-based and not exhaustive —
 assume a build log may still contain a credential.
 
@@ -581,22 +581,22 @@ README:
   reading what an ASK request is actually asking to do, the approval gate provides no protection.
   It only helps if the decision is actually considered.
 - **This does not protect against a compromised local machine.** If an attacker has your OS user
-  account, they have the same keychain access OpsMaxx itself uses to resolve credentials — the
+  account, they have the same keychain access PMF Ops itself uses to resolve credentials — the
   MCP policy layer is not a substitute for endpoint security.
 - **Redaction is pattern-based, not exhaustive.** `secretRedaction.ts` catches known secret values
   and common secret-*shaped* text (env-style assignments, PEM blocks, bearer tokens, AWS key IDs,
   connection-string passwords). A credential in a format none of those patterns match, and that
-  OpsMaxx doesn't already hold as a known value for that server, will not be caught.
+  PMF Ops doesn't already hold as a known value for that server, will not be caught.
 - **Cloud servers can start a local process at an agent's request.** The section above sets out
   what bounds it — no command, no flag, no shell, no SSH arguments — but the honest summary is
   that an agent addressing a cloud server causes `gcloud`, `aws` or `az` to run on your computer
   with identifiers it supplied. The validators are what stand between that and something worse,
   and they are ordinary code that can have a bug in it. If you would rather that surface did not
   exist, do not add cloud servers to a workspace an agent session covers.
-- **A denied or ASK-gated capability is a policy decision, not a sandbox.** OpsMaxx does not
+- **A denied or ASK-gated capability is a policy decision, not a sandbox.** PMF Ops does not
   run commands inside a container or restricted shell on the target server; `execute_command` runs
   exactly what it's given, over the same SSH session an interactive terminal would use, once
   policy allows it.
-- **This document describes the MCP bridge specifically.** It does not extend to OpsMaxx's
+- **This document describes the MCP bridge specifically.** It does not extend to PMF Ops's
   general attack surface (the desktop app itself, its update mechanism, its dependencies) — see
   [SECURITY.md](../SECURITY.md) for that, and to report a vulnerability.

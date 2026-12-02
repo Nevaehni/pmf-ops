@@ -3,7 +3,7 @@ import { code, newHttpFiles, read, rel } from './httpSurface'
 
 /**
  * Every request the HTTP client makes leaves from the main process (§0.2 rule
- * 4, §3.12 row 1): through `window.opsmaxx.http*`, where the route, the vault
+ * 4, §3.12 row 1): through `window.pmfOps.http*`, where the route, the vault
  * and target vetting apply. A renderer `fetch` would skip all three, and the
  * prod CSP's `connect-src` is the only other thing that would stop it.
  */

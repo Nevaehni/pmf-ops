@@ -236,7 +236,7 @@ export async function receiveClipboard(
       // A payload this device cannot open is one to acknowledge and forget
       // rather than retry for ever: sealed to another device, signed by one
       // that is not on the roster, already delivered once, or from an
-      // OpsMaxx too old to sign it.
+      // PMF Ops too old to sign it.
       legacy ||= isLegacyMail(m.sealed)
     }
   }
@@ -314,7 +314,7 @@ async function openClipboard(
 
 /** DEVICE-LOCAL: which clipboards this device already applied, until each
  *  one's window closes. In NOT_SYNCED.clipboardSeen and the wipe list. */
-export const CLIPBOARD_SEEN_FILE = 'opsmaxx-addy-clipboard-seen.json'
+export const CLIPBOARD_SEEN_FILE = 'pmf-ops-addy-clipboard-seen.json'
 
 function seenBefore(key: string, until: number): boolean {
   const path = join(app.getPath('userData'), CLIPBOARD_SEEN_FILE)

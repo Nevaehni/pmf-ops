@@ -1,15 +1,15 @@
 // Handing a monitoring alert to a local AI agent (Claude Code or Codex).
 //
 // What keeps the agent from changing anything is NOT the prompt. It is the
-// OpsMaxx MCP session the agent is given: a new session in Read only or Ask
+// PMF Ops MCP session the agent is given: a new session in Read only or Ask
 // first, scoped to the one workspace the alert is in. Read only refuses every
 // change; Ask first queues every change for the person's approval. Nothing here
 // can create a session in any other profile, and the agent is pointed at this
 // session ONLY:
 //
 //   Claude Code  --strict-mcp-config: the user's own MCP entries (which may
-//                carry a broader OpsMaxx session) are not loaded at all.
-//   Codex        the `opsmaxx` MCP entry is overridden for this run with -c,
+//                carry a broader PMF Ops session) are not loaded at all.
+//   Codex        the `pmf-ops` MCP entry is overridden for this run with -c,
 //                its env replaced, and the bridge reads this session's token
 //                from a file that wins over any token in the environment.
 //                Codex also runs in its read-only sandbox.
@@ -62,7 +62,7 @@ export interface LaunchInput {
   prompt: string
   token: string
   port: number
-  /** The stdio bridge: OpsMaxx's own binary and the CLI script. */
+  /** The stdio bridge: PMF Ops's own binary and the CLI script. */
   bridgeCommand: string
   bridgeArgs: string[]
   platform?: NodeJS.Platform
@@ -188,7 +188,7 @@ export function prepareHandoffLaunch(input: LaunchInput): Launch {
 }
 
 /** Temp folders hold a session's token; named by the session they serve. */
-export const HANDOFF_DIR_PREFIX = 'opsmaxx-handoff-'
+export const HANDOFF_DIR_PREFIX = 'pmf-ops-handoff-'
 
 /**
  * Remove handoff folders whose session is no longer live (revoked, deleted or
@@ -205,7 +205,7 @@ export function cleanHandoffDirs(isLive: (sessionId: string) => boolean, onlySes
   }
   for (const name of names) {
     if (!name.startsWith(HANDOFF_DIR_PREFIX)) continue
-    const sid = /^opsmaxx-handoff-(sess-[0-9a-f]+)-/.exec(name)?.[1]
+    const sid = /^pmf-ops-handoff-(sess-[0-9a-f]+)-/.exec(name)?.[1]
     if (!sid) continue
     if (onlySession ? sid !== onlySession : isLive(sid)) continue
     try {

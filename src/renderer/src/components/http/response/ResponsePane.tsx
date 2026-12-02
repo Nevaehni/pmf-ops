@@ -190,11 +190,11 @@ function DoneView({ tabId, response, sent }: { tabId: Id; response: HttpResponse
   }, [])
 
   const copy = (text: string, done: MessageKey): void => {
-    window.opsmaxx.clipboard.write(text)
+    window.pmfOps.clipboard.write(text)
     push(t(done), 'ok')
   }
   const save = async (): Promise<void> => {
-    const path = await window.opsmaxx.http.saveResponse(suggestedFileName(sent.url, contentType), response.body)
+    const path = await window.pmfOps.http.saveResponse(suggestedFileName(sent.url, contentType), response.body)
     if (path) push(t('http.urlBar.savedTo', { path }), 'ok')
   }
   const withView = (fn: (v: EditorView) => unknown) => (): void => {

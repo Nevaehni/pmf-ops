@@ -58,7 +58,7 @@ The Connections toolbar has three actions — from left to right:
 
 There is also a small **New folder** button on the `CONNECTIONS` section header itself.
 
-Click **This Machine** or **Recent** to collapse or expand that section. OpsMaxx remembers each section's state.
+Click **This Machine** or **Recent** to collapse or expand that section. PMF Ops remembers each section's state.
 
 ### Create a subfolder
 
@@ -74,7 +74,7 @@ Databases have their own folder tree, so a "Staging" folder for servers does not
 
 ### Import from `~/.ssh/config`
 
-Click the import icon to read your existing SSH config. OpsMaxx parses `Host`, `HostName`, `User`, `Port`, `IdentityFile` and `ProxyJump`, applies `Host *` wildcard defaults the way OpenSSH does, and shows a preview so you choose what to import. `ProxyJump` entries become jump hosts automatically, carrying the referenced server's key.
+Click the import icon to read your existing SSH config. PMF Ops parses `Host`, `HostName`, `User`, `Port`, `IdentityFile` and `ProxyJump`, applies `Host *` wildcard defaults the way OpenSSH does, and shows a preview so you choose what to import. `ProxyJump` entries become jump hosts automatically, carrying the referenced server's key.
 
 ### Export and import connections
 

@@ -495,7 +495,7 @@ export async function httpRequest(
   // requests, where the point is to send exactly what the user typed.
   // `CROSS_ORIGIN_SAFE_HEADERS` already carries `user-agent` across a redirect.
   if (!Object.keys(headers).some((name) => name.toLowerCase() === 'user-agent')) {
-    headers['User-Agent'] = `OpsMaxx/${app.getVersion()}`
+    headers['User-Agent'] = `PMF Ops/${app.getVersion()}`
   }
 
   // Set when a cross-origin hop lost the route or the TLS relaxations, so a
@@ -802,7 +802,7 @@ export async function chooseCaFile(
  * descriptions, GraphQL docs — always as React text nodes. The day something
  * renders one as HTML instead, an injected `<form action=https://evil>` would
  * navigate the main window to a remote origin that still has the preload
- * bridge (`sandbox: false`, `window.opsmaxx.*`); the prod CSP has no
+ * bridge (`sandbox: false`, `window.pmfOps.*`); the prod CSP has no
  * `form-action`, and that directive does not fall back to `default-src`.
  * Refusing every navigation away from the app's own URL closes it whatever
  * renders what (review SEC-M9). A reload of the app itself is still allowed.

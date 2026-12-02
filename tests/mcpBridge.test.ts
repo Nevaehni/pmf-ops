@@ -211,7 +211,7 @@ describe('when the client starts before the desktop app', () => {
   afterEach(() => vi.useRealTimers())
 
   // Claude Desktop marks a server failed for good when `initialize` comes back
-  // as an error, so answering it at once meant starting Desktop before OpsMaxx
+  // as an error, so answering it at once meant starting Desktop before PMF Ops
   // left it with a dead server until Desktop was restarted.
   it('holds the first message until the app is listening, then delivers it', async () => {
     vi.useFakeTimers()
@@ -237,7 +237,7 @@ describe('when the client starts before the desktop app', () => {
   })
 
   // The user gives up while the app is still down. The call never reached
-  // OpsMaxx, so it must not reach it later either, once the app is back.
+  // PMF Ops, so it must not reach it later either, once the app is back.
   it('never delivers a call the client cancelled while it was waiting', async () => {
     vi.useFakeTimers()
     await runBridge('tok', 7777)
@@ -277,14 +277,14 @@ describe('when the app refuses the token', () => {
   it("says so, with the app's own reason, instead of blaming the app being down", async () => {
     await runBridge('tok', 7777)
     h.FakeHttp.sendErrors.push(
-      unauthorized('{"error":"unauthorized","error_description":"This session was revoked in OpsMaxx."}')
+      unauthorized('{"error":"unauthorized","error_description":"This session was revoked in PMF Ops."}')
     )
     stdio().onmessage?.(REQUEST)
     await vi.waitFor(() => expect(stdio().sent).toHaveLength(1))
 
     const reply = stdio().sent[0] as { error: { message: string } }
     expect(reply.error.message).toContain("refused this client's token")
-    expect(reply.error.message).toContain('This session was revoked in OpsMaxx.')
+    expect(reply.error.message).toContain('This session was revoked in PMF Ops.')
     expect(reply.error.message).not.toContain('not reachable')
   })
 

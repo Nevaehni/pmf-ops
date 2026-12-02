@@ -10,31 +10,31 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 const execs: string[] = []
 
 const UNITS_OUTPUT = [
-  '===OPSMAXX-LINGER===',
+  '===PMFOPS-LINGER===',
   'Linger=no',
-  '===OPSMAXX-USERUNITS===',
+  '===PMFOPS-USERUNITS===',
   'worker.service loaded active running Queue worker',
   'sync.service   loaded failed failed  Nightly sync'
 ].join('\n')
 
 const CRON_OUTPUT = [
-  '===OPSMAXX-USER===',
+  '===PMFOPS-USER===',
   '0 2 * * * /home/me/backup.sh',
-  '===OPSMAXX-SYSTEM===',
+  '===PMFOPS-SYSTEM===',
   '17 * * * * root cd / && run-parts --report /etc/cron.hourly',
-  '===OPSMAXX-CROND===',
+  '===PMFOPS-CROND===',
   '#FILE:/etc/cron.d/certbot',
   '0 */12 * * * root certbot -q renew',
   '#FILE:/etc/cron.d/secretjob',
   '5 * * * * root /opt/secretjob.sh',
-  '===OPSMAXX-TIMERS==='
+  '===PMFOPS-TIMERS==='
 ].join('\n')
 
 vi.mock('../src/main/services/ssh', () => ({
   sshExec: (_cfg: unknown, command: string) => {
     execs.push(command)
-    if (command.includes('OPSMAXX-USERUNITS')) return Promise.resolve({ ok: true, code: 0, stdout: UNITS_OUTPUT, stderr: '' })
-    if (command.includes('OPSMAXX-CROND')) return Promise.resolve({ ok: true, code: 0, stdout: CRON_OUTPUT, stderr: '' })
+    if (command.includes('PMFOPS-USERUNITS')) return Promise.resolve({ ok: true, code: 0, stdout: UNITS_OUTPUT, stderr: '' })
+    if (command.includes('PMFOPS-CROND')) return Promise.resolve({ ok: true, code: 0, stdout: CRON_OUTPUT, stderr: '' })
     if (command.includes('is-active')) return Promise.resolve({ ok: true, code: 0, stdout: 'active\n', stderr: '' })
     return Promise.resolve({ ok: true, code: 0, stdout: '', stderr: '' })
   },

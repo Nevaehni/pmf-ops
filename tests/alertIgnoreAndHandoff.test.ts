@@ -23,7 +23,7 @@ import {
 /**
  * Alerts a person can act on: ignore a failed unit (apache2 and logrotate were
  * the reported case), or hand the alert to Claude Code or Codex. The agent is
- * held by its OpsMaxx session profile, Read only or Ask first, and by nothing
+ * held by its PMF Ops session profile, Read only or Ask first, and by nothing
  * the prompt says.
  */
 
@@ -76,7 +76,7 @@ describe('unit alerts', () => {
 
   beforeAll(async () => {
     ;(globalThis as { window?: unknown }).window = {
-      opsmaxx: {
+      pmfOps: {
         getVersion: () => Promise.resolve('9.9.9'),
         notify: { show: (title: string) => void shown.push(title) },
         webhook: { notify: () => undefined },
@@ -143,8 +143,8 @@ describe('launching the agent', () => {
     prompt: 'diagnose it',
     token: 'secret-token-1234',
     port: 5177,
-    bridgeCommand: '/opt/OpsMaxx/opsmaxx',
-    bridgeArgs: ['/opt/OpsMaxx/out/cli/index.js', 'bridge', '--port', '5177'],
+    bridgeCommand: '/opt/PMF Ops/pmf-ops',
+    bridgeArgs: ['/opt/PMF Ops/out/cli/index.js', 'bridge', '--port', '5177'],
     platform: 'linux' as const
   }
 
@@ -157,27 +157,27 @@ describe('launching the agent', () => {
     expect(script).toContain(`'--strict-mcp-config' '--mcp-config' '${join(dir, 'mcp.json')}'`)
     expect(script).not.toContain(base.token)
     const config = JSON.parse(readFileSync(join(dir, 'mcp.json'), 'utf8'))
-    expect(config.mcpServers.opsmaxx.headers.Authorization).toBe(`Bearer ${base.token}`)
+    expect(config.mcpServers['pmf-ops'].headers.Authorization).toBe(`Bearer ${base.token}`)
     if (process.platform !== 'win32') {
       expect(statSync(join(dir, 'mcp.json')).mode & 0o777).toBe(0o600)
     }
   })
 
-  it('overrides Codex’s own OpsMaxx entry, replacing its env and reading the token from a file', () => {
+  it('overrides Codex’s own PMF Ops entry, replacing its env and reading the token from a file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'handoff-test-'))
     prepareHandoffLaunch({ ...base, agent: 'codex', shellKind: 'posix', dir })
     const script = readFileSync(join(dir, 'launch.sh'), 'utf8')
     expect(script).toContain(`'--sandbox' 'read-only'`)
-    expect(script).toContain(`mcp_servers.opsmaxx.env={ ELECTRON_RUN_AS_NODE = "1" }`)
+    expect(script).toContain(`mcp_servers.pmf-ops.env={ ELECTRON_RUN_AS_NODE = "1" }`)
     expect(script).toContain(`"--token-file", "${join(dir, 'token')}"`)
     expect(script).not.toContain(base.token)
     expect(readFileSync(join(dir, 'token'), 'utf8')).toBe(base.token)
   })
 
   it('writes Windows paths with forward slashes into Codex’s TOML', () => {
-    const args = codexArgs('p', 'C:\\Program Files\\OpsMaxx\\OpsMaxx.exe', ['C:\\x\\index.js'], 'C:\\t\\token', true)
-    expect(args).toContain('mcp_servers.opsmaxx.command="C:/Program Files/OpsMaxx/OpsMaxx.exe"')
-    expect(args).toContain('mcp_servers.opsmaxx.args=["C:/x/index.js", "--token-file", "C:/t/token"]')
+    const args = codexArgs('p', 'C:\\Program Files\\PMF Ops\\PMF Ops.exe', ['C:\\x\\index.js'], 'C:\\t\\token', true)
+    expect(args).toContain('mcp_servers.pmf-ops.command="C:/Program Files/PMF Ops/PMF Ops.exe"')
+    expect(args).toContain('mcp_servers.pmf-ops.args=["C:/x/index.js", "--token-file", "C:/t/token"]')
   })
 
   it('types a line the shell runs as one command', () => {

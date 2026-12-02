@@ -14,7 +14,7 @@ import type {
 // macOS elevation is `osascript -e 'do shell script "…" with administrator
 // privileges'` and nothing else.
 //
-// The Apple dialog collects the password; OpsMaxx never sees it, never
+// The Apple dialog collects the password; PMF Ops never sees it, never
 // stores it and never transports it. That is the whole reason to go through
 // AppleScript rather than pipe a password into `sudo -S` ourselves.
 //
@@ -123,7 +123,7 @@ export function buildShellCommand(req: ElevationRequest): string {
  *  `req.reason` is not in the script: `do shell script` takes no prompt
  *  parameter, so macOS always says "osascript wants to make changes". The
  *  reason still belongs on the interface — Windows and polkit can show it —
- *  and OpsMaxx shows it in its own UI before this is ever called. */
+ *  and PMF Ops shows it in its own UI before this is ever called. */
 export function buildOsascriptArgs(req: ElevationRequest): string[] {
   const script = `do shell script ${appleScriptQuote(buildShellCommand(req))} with administrator privileges`
   return ['-e', script]

@@ -38,7 +38,7 @@ describe('the audit view, when the log has stopped accepting appends', () => {
       aiMcp: {
         listAudit: async (): Promise<AuditEntry[]> => [entry()],
         auditFailure: async (): Promise<string | null> =>
-          'refusing to append: /Users/x/opsmaxx-ai-audit.jsonl is a symlink'
+          'refusing to append: /Users/x/pmf-ops-ai-audit.jsonl is a symlink'
       }
     })
     render(<AiAuditLog />)

@@ -50,7 +50,7 @@ const parseList = (s: string): string[] =>
  *  field. */
 function copyValue(receipt: string, value: string): void {
   if (!value) return
-  window.opsmaxx?.clipboard.write(value)
+  window.pmfOps?.clipboard.write(value)
   toast(receipt, 'ok')
 }
 
@@ -88,10 +88,10 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
   // validate() is pure and cheap in main — no process, no network — so it can
   // run while the user types. Debounced only enough to collapse a burst.
   useEffect(() => {
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'validate')) return
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'validate')) return
     let live = true
     const timer = setTimeout(() => {
-      void window.opsmaxx?.vpn.validate(draft.spec).then((v) => {
+      void window.pmfOps?.vpn.validate(draft.spec).then((v) => {
         if (live && v) setIssues(v.issues)
       })
     }, 200)
@@ -158,11 +158,11 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
 
   useEffect(() => {
     if (draft.spec.kind !== 'tailscale') return
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'deviceHostname')) {
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'deviceHostname')) {
       return
     }
     let live = true
-    void window.opsmaxx?.vpn.deviceHostname(profile.id).then((name) => {
+    void window.pmfOps?.vpn.deviceHostname(profile.id).then((name) => {
       if (!live) return
       storedDeviceName.current = name ?? ''
       if (!deviceNameTouched.current) setDeviceName(name ?? '')
@@ -202,7 +202,7 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
         const replaces = wg.privateKeyRef?.vaultEntryId
         const stored = await withVaultUnlock(t('vpn.profileForm.keyUnlockReason', { name }), () =>
           Promise.resolve(
-            window.opsmaxx?.vpn.wireguardKeygen({
+            window.pmfOps?.vpn.wireguardKeygen({
               profileName: name,
               workspaceId: draft.workspaceId,
               privateKey: pendingKey.privateKey,
@@ -229,7 +229,7 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
     // refusal here has to leave the form open with the field still holding
     // what the user typed; closing first would discard it silently.
     if (spec.kind === 'tailscale' && deviceName.trim() !== storedDeviceName.current) {
-      const res = await window.opsmaxx?.vpn.setDeviceHostname(
+      const res = await window.pmfOps?.vpn.setDeviceHostname(
         draft.id,
         deviceName.trim() || undefined
       )
@@ -413,14 +413,14 @@ function UnrenderedIssues({
 
 /** The host platform, or null until the round trip lands.
  *
- *  Several fields read differently depending on what OpsMaxx ships here, and
+ *  Several fields read differently depending on what PMF Ops ships here, and
  *  a wrong answer during the first frame is worse than a vague one, so callers
  *  are expected to treat null as "not yet known" rather than as a platform. */
 function usePlatform(): NodeJS.Platform | null {
   const [platform, setPlatform] = useState<NodeJS.Platform | null>(null)
   useEffect(() => {
     let live = true
-    void window.opsmaxx?.platform().then((p) => {
+    void window.pmfOps?.platform().then((p) => {
       if (live) setPlatform(p)
     })
     return () => {
@@ -797,7 +797,7 @@ function InterfaceKeyField({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const bridge = window.opsmaxx?.vpn as Record<string, unknown> | undefined
+  const bridge = window.pmfOps?.vpn as Record<string, unknown> | undefined
   const canMint = bridgeHas(bridge, 'wireguardMint')
   const canDerive = bridgeHas(bridge, 'wireguardPublicKey')
   const shaped = isWireGuardKey(privateKey)
@@ -816,7 +816,7 @@ function InterfaceKeyField({
     }
     let live = true
     const timer = setTimeout(() => {
-      void window.opsmaxx?.vpn.wireguardPublicKey(privateKey).then((r) => {
+      void window.pmfOps?.vpn.wireguardPublicKey(privateKey).then((r) => {
         if (!live) return
         setPublicKey(r?.ok && r.publicKey ? r.publicKey : '')
       })
@@ -833,7 +833,7 @@ function InterfaceKeyField({
     setBusy(true)
     setError(null)
     try {
-      const res = await window.opsmaxx?.vpn.wireguardMint()
+      const res = await window.pmfOps?.vpn.wireguardMint()
       if (!res?.ok || !res.privateKey || !res.publicKey) {
         setError(res?.error ?? t('vpn.profileForm.keyNotGenerated'))
         return
@@ -1163,7 +1163,7 @@ function TailscaleFields({
         <span className="field-label">{t('vpn.profileForm.deviceNameShared')}</span>
         <input
           className="input"
-          placeholder="opsmaxx"
+          placeholder="pmf-ops"
           value={spec.hostname ?? ''}
           onChange={(e) => set({ hostname: e.target.value || undefined })}
         />
@@ -1177,7 +1177,7 @@ function TailscaleFields({
         <span className="field-label">{t('vpn.profileForm.deviceNameLocal')}</span>
         <input
           className="input"
-          placeholder={spec.hostname ?? 'opsmaxx'}
+          placeholder={spec.hostname ?? 'pmf-ops'}
           value={deviceName}
           onChange={(e) => onDeviceName(e.target.value)}
         />
@@ -1527,7 +1527,7 @@ function FrpFields({ spec, issue, onChange, shown, focus }: FrpProps): React.JSX
         </div>
       )}
 
-      {/* OpsMaxx ships no frpc anywhere (shared/vpnEngines.ts). On Windows
+      {/* PMF Ops ships no frpc anywhere (shared/vpnEngines.ts). On Windows
           nothing is detected at all — every place frp gets unzipped to is
           user-writable — so there the field is the only way in, and the
           placeholder must not promise detection. */}

@@ -27,19 +27,19 @@ const BIN_ROOT = join(ROOT, 'resources', 'bin')
 // The lists differ by platform, and the two differences are both deliberate:
 //
 //   * `openvpn` is bundled on macOS and Linux only. On Windows OpenVPN needs
-//     an adapter driver OpsMaxx cannot install, so the Windows build still
+//     an adapter driver PMF Ops cannot install, so the Windows build still
 //     drives a system install — see docs/VPN.md.
 //   * `wintun.dll` is Windows-only by nature. It is not an executable, so it
 //     is listed with its extension and gets no `.exe`.
-//   * `opsmaxx-addyd` was missing from these lists until it had already shipped
+//   * `pmf-ops-addyd` was missing from these lists until it had already shipped
 //     broken once. It is bundled on every platform and the app spawns it the
 //     moment somebody creates an addy account, so leaving it out meant this
 //     check would have passed an installer with no addyd in it at all — which
 //     is the exact sentence two paragraphs up, arrived at the hard way.
 const REQUIRED = {
-  darwin: ['opsmaxx-netd', 'opsmaxx-addyd', 'openvpn'],
-  linux: ['opsmaxx-netd', 'opsmaxx-addyd', 'openvpn'],
-  win32: ['opsmaxx-netd', 'opsmaxx-addyd', 'wintun.dll']
+  darwin: ['pmf-ops-netd', 'pmf-ops-addyd', 'openvpn'],
+  linux: ['pmf-ops-netd', 'pmf-ops-addyd', 'openvpn'],
+  win32: ['pmf-ops-netd', 'pmf-ops-addyd', 'wintun.dll']
 }
 
 function fileNameFor(name, dir) {
@@ -95,7 +95,7 @@ async function main() {
 
   const required = REQUIRED[process.platform]
   if (!required) {
-    console.error(`::error::no engine list for ${process.platform}; OpsMaxx is not built there.`)
+    console.error(`::error::no engine list for ${process.platform}; PMF Ops is not built there.`)
     process.exit(1)
   }
 
@@ -127,7 +127,7 @@ async function main() {
       }
       // `version` is what binaries.ts reports to the UI. Without it the
       // resolver falls back to running the binary with --version, and
-      // opsmaxx-netd answers that in JSON — so a missing field here shows
+      // pmf-ops-netd answers that in JSON — so a missing field here shows
       // up as a JSON document where a version number should be.
       if (!entry.version) problems.push(`${key}: no version recorded in the manifest`)
       console.log(`ok  ${key}  ${entry.sha256.slice(0, 12)}  ${st.size} bytes  v${entry.version}`)

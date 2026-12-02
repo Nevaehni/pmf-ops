@@ -43,7 +43,7 @@ import { t as tr, useT } from '../../lib/i18n'
  * that is what is remembered, and a profile this machine did not have yet
  * brings the offer back on its own.
  */
-const DISMISSED_KEY = 'opsmaxx.vpn.foundProfiles.dismissed'
+const DISMISSED_KEY = 'pmf-ops.vpn.foundProfiles.dismissed'
 
 function dismissedPaths(): Set<string> {
   try {
@@ -97,14 +97,14 @@ export function FoundProfilesBanner({
   useEffect(() => {
     // Older preload, newer renderer: degrade to showing nothing rather than
     // taking the screen down.
-    if (!bridgeHas(window.opsmaxx?.vpn as Record<string, unknown> | undefined, 'discoverProfiles')) {
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'discoverProfiles')) {
       return
     }
     let live = true
     const already = profiles
       .map((p) => (p.spec as { sourcePath?: string } | undefined)?.sourcePath)
       .filter((path): path is string => !!path)
-    void window.opsmaxx.vpn
+    void window.pmfOps.vpn
       // BOTH KINDS. WireGuard discovery exists in main — /etc/wireguard,
       // ~/.config/wireguard, the official Windows client's tunnel store — and
       // defaults off, so asking for OpenVPN alone left all of it unreachable.
@@ -153,7 +153,7 @@ export function FoundProfilesBanner({
         // for a batch the user pressed one button for is how a person learns
         // to click through master-password dialogs.
         const res = await withVaultUnlock(t('vpn.found.unlockReason'), () =>
-          window.opsmaxx.vpn.commitImportFile(
+          window.pmfOps.vpn.commitImportFile(
             profile.name,
             workspaceId,
             profile.kind,

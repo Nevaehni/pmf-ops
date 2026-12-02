@@ -424,7 +424,7 @@ export interface HostFactsCollectOptions {
 
 /** The only structural token in the output. Values can never contain it,
  *  because a value is always one line beginning `V `. */
-export const FACTS_STATUS_MARKER = '===OPSMAXX-FACTS==='
+export const FACTS_STATUS_MARKER = '===PMFOPS-FACTS==='
 
 /**
  * One round trip, no mutation, no sourcing, and no interpolation of host output

@@ -307,7 +307,7 @@ class AddySession {
    * locking is exactly when it should stop. What was missing was everything
    * after it: no banner, and nothing that ever attached again, so closing the
    * lid (suspend locks the vault) turned sync, received files, the clipboard
-   * hotkeys and revocation detection off until OpsMaxx was restarted, while
+   * hotkeys and revocation detection off until PMF Ops was restarted, while
    * the panel's Resume answered "not signed in yet".
    */
   async detachForVaultLock(): Promise<void> {
@@ -334,7 +334,7 @@ class AddySession {
    * `startSync` had ONE caller — the end of `loginAndRecord` — and the only
    * thing that calls that at launch is `resume`. So every way of failing to
    * attach put the device in a state whose single remedy was restarting
-   * OpsMaxx, and nothing on the screen said so. A relay that was down for a
+   * PMF Ops, and nothing on the screen said so. A relay that was down for a
    * minute cost a restart; a laptop that woke on a different network cost a
    * restart.
    *
@@ -2055,7 +2055,7 @@ class AddySession {
   /**
    * This device has been removed from the account. Take it apart.
    *
-   * Everything OpsMaxx stores here goes: the vault, the credentials, the
+   * Everything PMF Ops stores here goes: the vault, the credentials, the
    * known hosts, the server list. The tombstone is written FIRST and survives
    * the wipe, which is what makes the blocking screen appear on the next
    * launch even if the machine is pulled mid-delete.
@@ -2365,7 +2365,7 @@ class AddySession {
         collection: name,
         epoch: prepared.epoch,
         schema: 1,
-        writerVersion: `opsmaxx/${app.getVersion?.() ?? '0'}`,
+        writerVersion: `pmf-ops/${app.getVersion?.() ?? '0'}`,
         // ONE ABOVE what was read. Rollback floors survive a re-key now, so a
         // device that wrote counter+1 at the old epoch just before the switch
         // would refuse a re-seal at the same number until somebody wrote the

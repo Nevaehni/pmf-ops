@@ -9,7 +9,7 @@ import { useT } from '../../lib/i18n'
  * The prompt that appears when something asks the agent to sign.
  *
  * MOUNTED AT APP LEVEL, like the AI approval watcher and the SSH prompt, and
- * for a stronger reason than either: the thing asking is almost never OpsMaxx.
+ * for a stronger reason than either: the thing asking is almost never PMF Ops.
  * It is `git push` in a terminal, or ansible, or a script. The user is looking
  * at something else entirely, so a prompt that only appeared on a settings page
  * would be a prompt nobody answers and a command that hangs for two minutes.
@@ -25,7 +25,7 @@ export function AgentApprovalWatcher(): React.JSX.Element | null {
   const [queue, setQueue] = useState<AgentApprovalRequest[]>([])
 
   useEffect(() => {
-    const bridge = window.opsmaxx?.sshAgent
+    const bridge = window.pmfOps?.sshAgent
     if (!bridge) return
     // Read once on mount as well as subscribing: a prompt raised while no
     // window was open would otherwise never be seen, and the caller would wait
@@ -47,7 +47,7 @@ export function AgentApprovalWatcher(): React.JSX.Element | null {
   if (!request) return null
 
   const answer = (allow: boolean, scope: ApprovalScope = 'once'): void => {
-    void window.opsmaxx?.sshAgent.resolve(request.id, allow ? { allow: true, scope } : { allow: false })
+    void window.pmfOps?.sshAgent.resolve(request.id, allow ? { allow: true, scope } : { allow: false })
     setQueue((held) => held.filter((r) => r.id !== request.id))
   }
   /** Props for a yes: inert until armed. Refuse is never held back. */

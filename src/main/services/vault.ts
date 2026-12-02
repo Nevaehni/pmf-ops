@@ -28,7 +28,7 @@ import { VAULT_LOCKED, VAULT_MIN_PASSWORD } from '../../shared/vault'
 // script injection reaches vault plaintext, and the threat model has to say so
 // rather than claim main-process confinement it does not have.
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-vault.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-vault.json')
 
 // 128 * N * r = 32 MiB of work per derivation; maxmem must exceed that.
 //
@@ -101,7 +101,7 @@ function kdfOf(file: VaultFile): KdfParams {
  * about fifty minutes per unlock attempt, each holding a libuv thread, so a
  * few attempts stall every file and crypto call in main on every device.
  * Nothing legitimate ever writes other values, so anything else is refused as
- * a file OpsMaxx did not make.
+ * a file PMF Ops did not make.
  */
 function kdfAllowed(params: KdfParams): boolean {
   return (
@@ -413,7 +413,7 @@ export function vaultLock(): VaultResult {
 /**
  * The file was replaced underneath this process.
  *
- * ONLY SYNC DOES THIS. `opsmaxx-vault.json` is carried as an opaque collection
+ * ONLY SYNC DOES THIS. `pmf-ops-vault.json` is carried as an opaque collection
  * — see services/addy/collections.ts — so another device's copy can land on
  * disk while this module is holding a key, a salt and a decrypted `cache` for
  * the copy that was there a moment ago. Every other writer of this file is in

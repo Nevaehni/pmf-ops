@@ -170,7 +170,7 @@ beforeAll(async () => {
     addedAt: new Date().toISOString()
   })
   writeFileSync(
-    join(app.getPath('userData'), 'opsmaxx-known-hosts.json'),
+    join(app.getPath('userData'), 'pmf-ops-known-hosts.json'),
     JSON.stringify({
       [`${HOST}:${bastion.port}`]: entry(bastion.port),
       [`${HOST}:${target.port}`]: entry(target.port)
@@ -489,7 +489,7 @@ describe('a retried exec whose second connection fails', () => {
     })
     await new Promise<void>((r) => flaky.listen(0, HOST, r))
     const flakyPort = (flaky.address() as { port: number }).port
-    const hostsPath = join(app.getPath('userData'), 'opsmaxx-known-hosts.json')
+    const hostsPath = join(app.getPath('userData'), 'pmf-ops-known-hosts.json')
     const hosts = JSON.parse(readFileSync(hostsPath, 'utf8'))
     const trusted = hosts[`${HOST}:${bastion.port}`]
     hosts[`${HOST}:${flakyPort}`] = { ...trusted, id: `${HOST}:${flakyPort}` }

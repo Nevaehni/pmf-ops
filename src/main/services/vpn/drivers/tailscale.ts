@@ -21,7 +21,7 @@ import { createStateDir, runIdSegment, vpnStateRoot } from '../runDir'
  * Tailscale, running inside the bundled sidecar.
  *
  * There is no `tailscale` binary to find, no version to negotiate and nothing
- * for the user to install: `opsmaxx-netd` embeds a full Tailscale node via
+ * for the user to install: `pmf-ops-netd` embeds a full Tailscale node via
  * tsnet, and this driver drives it over the same NDJSON protocol WireGuard
  * uses. tailscale.com is BSD-3-Clause, so it ships the way OpenVPN does.
  *
@@ -110,7 +110,7 @@ const hostnameFile = (profileId: string, root: string): string =>
  * synced blob — so unlike a stripped field it does not reach the relay even as
  * ciphertext.
  *
- * NOT in `opsmaxx-data.json`. `save()` in the renderer's persist.ts writes a
+ * NOT in `pmf-ops-data.json`. `save()` in the renderer's persist.ts writes a
  * fixed object literal, so any key main added to that blob would be destroyed
  * on the renderer's next save — silent data loss, and no error anywhere.
  *
@@ -281,7 +281,7 @@ export const tailscaleDriver: VpnDriver<TailscaleSpec> = {
   async probe(): Promise<VpnEngineInfo> {
     if (engine) return engine
     try {
-      const info = await resolveBundled('opsmaxx-netd')
+      const info = await resolveBundled('pmf-ops-netd')
       // The sidecar resolves as the WireGuard engine because that is the name
       // it is registered under; for this driver it IS the Tailscale engine.
       engine = { ...info, kind: 'tailscale' }
@@ -331,7 +331,7 @@ export const tailscaleDriver: VpnDriver<TailscaleSpec> = {
        * startup by `sweepRunDirs([])`, with an empty keep list, on every
        * launch. So the key that makes this node the same device next time was
        * deleted on every launch: the node registered afresh, the admin console
-       * filled with `opsmaxx`, `opsmaxx-1`, and the authorisation had to be
+       * filled with `pmf-ops`, `pmf-ops-1`, and the authorisation had to be
        * done again each restart. The comment above this line said it must not
        * be inside the run directory and it was not — it was one level up, in
        * the directory that gets emptied.

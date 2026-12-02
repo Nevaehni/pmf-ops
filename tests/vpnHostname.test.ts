@@ -24,7 +24,7 @@ import { join } from 'node:path'
  * field that does not name the node they are looking at.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-vpn-hostname-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-vpn-hostname-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
   // Identity "encryption", like tests/vpnSyncStrip.test.ts: what is under test
@@ -42,13 +42,13 @@ const { readDeviceHostname, writeDeviceHostname } = await import(
 )
 const { SOURCES } = await import('../src/main/services/addy/collections')
 
-const DATA = join(userData, 'opsmaxx-data.json')
+const DATA = join(userData, 'pmf-ops-data.json')
 
 /** Two devices, as two `vpn-state` roots. The override is a file under one of
  *  them, so a second root is the whole of what a second machine is here. */
 const roots: string[] = []
 const deviceRoot = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-vpn-state-'))
+  const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-vpn-state-'))
   roots.push(dir)
   return dir
 }
@@ -57,7 +57,7 @@ const profile = (over: Record<string, unknown> = {}): Record<string, unknown> =>
   id: 'ts1',
   workspaceId: 'w1',
   name: 'tailnet',
-  spec: { kind: 'tailscale', hostname: 'opsmaxx', ...over }
+  spec: { kind: 'tailscale', hostname: 'pmf-ops', ...over }
 })
 
 const inbound = (vpns: unknown[]): Buffer => Buffer.from(JSON.stringify(vpns), 'utf8')
@@ -82,13 +82,13 @@ describe('which name the node takes', () => {
   it('prefers this machine over the profile', () => {
     // The whole point. The profile's name is the default; the machine that set
     // an override meant it about itself.
-    expect(tailscaleHostname({ kind: 'tailscale', hostname: 'opsmaxx' }, 'work-laptop')).toBe(
+    expect(tailscaleHostname({ kind: 'tailscale', hostname: 'pmf-ops' }, 'work-laptop')).toBe(
       'work-laptop'
     )
   })
 
   it('falls back to the profile, which is a name the user chose', () => {
-    expect(tailscaleHostname({ kind: 'tailscale', hostname: 'opsmaxx' }, undefined)).toBe('opsmaxx')
+    expect(tailscaleHostname({ kind: 'tailscale', hostname: 'pmf-ops' }, undefined)).toBe('pmf-ops')
   })
 
   it('answers undefined when neither is set, so the sidecar picks', () => {
@@ -101,13 +101,13 @@ describe('which name the node takes', () => {
   it('ignores an override that is only whitespace', () => {
     // A cleared field arrives as spaces often enough that treating it as a
     // name would put one on the tailnet.
-    expect(tailscaleHostname({ kind: 'tailscale', hostname: 'opsmaxx' }, '   ')).toBe('opsmaxx')
+    expect(tailscaleHostname({ kind: 'tailscale', hostname: 'pmf-ops' }, '   ')).toBe('pmf-ops')
   })
 })
 
 describe('the name rule', () => {
   it('accepts what a tailnet accepts', () => {
-    expect(isTailscaleHostname('opsmaxx')).toBe(true)
+    expect(isTailscaleHostname('pmf-ops')).toBe(true)
     expect(isTailscaleHostname('work-laptop-2')).toBe(true)
   })
 
@@ -174,7 +174,7 @@ describe('the override does not cross devices', () => {
     expect(pushed).not.toContain('a-laptop')
     // And the name the user chose for the profile is still travelling, which
     // is the half that must not break.
-    expect(pushed).toContain('opsmaxx')
+    expect(pushed).toContain('pmf-ops')
   })
 
   it('survives landing another machine\'s copy of the same profile', async () => {
@@ -198,7 +198,7 @@ describe('the override does not cross devices', () => {
     await writeDeviceHostname('ts1', 'a-laptop', a)
     await writeDeviceHostname('ts1', 'b-desktop', b)
 
-    const spec = { kind: 'tailscale' as const, hostname: 'opsmaxx' }
+    const spec = { kind: 'tailscale' as const, hostname: 'pmf-ops' }
     expect(tailscaleHostname(spec, await readDeviceHostname('ts1', a))).toBe('a-laptop')
     expect(tailscaleHostname(spec, await readDeviceHostname('ts1', b))).toBe('b-desktop')
   })

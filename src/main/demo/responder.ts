@@ -193,14 +193,14 @@ function k8sReadText(): string {
   }
   return [
     '{"clientVersion":{"gitVersion":"v1.31.2+k3s1"}}',
-    '===OPSMAXX-CTX===',
+    '===PMFOPS-CTX===',
     '*         acme-prod     acme-prod     acme-admin   acme',
     '          acme-staging  acme-staging  acme-admin   acme',
-    '===OPSMAXX-NS===',
+    '===PMFOPS-NS===',
     ...['acme', 'ingress', 'kube-system', 'monitoring'],
-    '===OPSMAXX-PODS-ALL===',
+    '===PMFOPS-PODS-ALL===',
     ...pods.map(row),
-    '===OPSMAXX-PODS-NS===',
+    '===PMFOPS-PODS-NS===',
     ...pods.filter((x) => x[0] === 'acme').map(row)
   ].join('\n')
 }
@@ -208,26 +208,26 @@ function k8sReadText(): string {
 function k8sOverviewText(): string {
   const at = '2026-09-27T09:14:02Z'
   return [
-    '===OPSMAXX-DEPLOY===',
+    '===PMFOPS-DEPLOY===',
     `acme   api        3   3   3   3   RollingUpdate   ${at}`,
     `acme   worker     2   2   2   2   RollingUpdate   ${at}`,
     `acme   reports    1   <none>   1   <none>   RollingUpdate   ${at}`,
     `ingress   ingress-nginx-controller   1   1   1   1   RollingUpdate   ${at}`,
     `monitoring   grafana   1   1   1   1   RollingUpdate   ${at}`,
-    '===OPSMAXX-STS===',
+    '===PMFOPS-STS===',
     `acme   scheduler   1   1   1   1   RollingUpdate   ${at}`,
     `acme   redis       1   1   1   1   RollingUpdate   ${at}`,
     `monitoring   prometheus   1   1   1   1   RollingUpdate   ${at}`,
-    '===OPSMAXX-DS===',
+    '===PMFOPS-DS===',
     `kube-system   svclb-ingress   3   3   3   3   RollingUpdate   ${at}`,
-    '===OPSMAXX-NODES===',
+    '===PMFOPS-NODES===',
     'k8s-node-1   Ready   control-plane,master   41d   v1.31.2+k3s1',
     'k8s-node-2   Ready   <none>   41d   v1.31.2+k3s1',
     'k8s-node-3   Ready   <none>   39d   v1.31.2+k3s1',
-    '===OPSMAXX-SRVVER===',
+    '===PMFOPS-SRVVER===',
     '{"serverVersion":{"gitVersion":"v1.31.2+k3s1"}}',
-    '===OPSMAXX-PDBS===',
-    '===OPSMAXX-EVENTS===',
+    '===PMFOPS-PDBS===',
+    '===PMFOPS-EVENTS===',
     '2026-09-30T13:52:10Z   <none>   Warning   BackOff   Pod   reports-6b4d9c7f8d-zt5kq   acme   41   Back-off restarting failed container reports in pod reports-6b4d9c7f8d-zt5kq',
     '2026-09-30T13:40:02Z   <none>   Normal   ScalingReplicaSet   Deployment   api   acme   1   Scaled up replica set api-7c9f6d8b54 to 3'
   ].join('\n')
@@ -281,8 +281,8 @@ export const responder: Responder = {
     if (command.includes('echo __CPU__')) return { stdout: metricsText(srv), code: 0 }
     if (command.includes(FACTS_STATUS_MARKER)) return { stdout: factsText(srv), code: 0 }
     if (command.includes(DOCKER_MARKERS.ps)) return { stdout: dockerText(), code: 0 }
-    if (command.includes('===OPSMAXX-CTX===')) return { stdout: k8sReadText(), code: 0 }
-    if (command.includes('===OPSMAXX-DEPLOY===')) return { stdout: k8sOverviewText(), code: 0 }
+    if (command.includes('===PMFOPS-CTX===')) return { stdout: k8sReadText(), code: 0 }
+    if (command.includes('===PMFOPS-DEPLOY===')) return { stdout: k8sOverviewText(), code: 0 }
     if (command.includes(POSTURE_STATUS_MARKER)) return { stdout: postureText(srv), code: 0 }
     const head = command.replace(/\s+/g, ' ').slice(0, 160)
     if (!logged.has(head)) {

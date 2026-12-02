@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Vendored from github.com/opsmaxx/addy internal/pair/session.go @ fe66709
+// Vendored from github.com/nevaehni/addy internal/pair/session.go @ fe66709
 //
 // Edit it THERE and copy it here. A fix made only in this copy is a
 // protocol divergence with no symptom until an AEAD tag fails on somebody
@@ -15,7 +15,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/pair/spake2"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/pair/spake2"
 )
 
 // The pairing exchange: three frames on the signalling channel, two of which

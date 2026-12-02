@@ -48,7 +48,7 @@ export const useBackupRuns = create<BackupRunState>(() => ({ paused: [] }))
  * drift from what the panel shows.
  */
 async function refresh(): Promise<void> {
-  const file = await window.opsmaxx?.backup?.destinations?.()
+  const file = await window.pmfOps?.backup?.destinations?.()
   if (!file) return
   const skipped = file.skipped ?? {}
   const paused: BackupPause[] = []
@@ -73,7 +73,7 @@ export function startBackupRunWatch(): () => void {
   if (watching) return () => {}
   watching = true
 
-  const offRan = bridgeOn('backup.onRan', window.opsmaxx?.backup?.onRan, (info) => {
+  const offRan = bridgeOn('backup.onRan', window.pmfOps?.backup?.onRan, (info) => {
     useApp.getState().setSettings({
       backupDirty: false,
       lastBackupAt: info.at,
@@ -85,7 +85,7 @@ export function startBackupRunWatch(): () => void {
     void refresh()
   })
 
-  const offSkipped = bridgeOn('backup.onSkipped', window.opsmaxx?.backup?.onSkipped, () => {
+  const offSkipped = bridgeOn('backup.onSkipped', window.pmfOps?.backup?.onSkipped, () => {
     void refresh()
   })
 

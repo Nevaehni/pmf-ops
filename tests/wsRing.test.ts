@@ -90,7 +90,7 @@ describe('the flush', () => {
     frameCallbacks = []
     vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frameCallbacks.push(cb))
     vi.stubGlobal('window', {
-      opsmaxx: {
+      pmfOps: {
         httpSocket: {
           open: async () => ({ ok: true, id: 'sock-1', protocol: '' }),
           send: async () => ({ ok: true }),

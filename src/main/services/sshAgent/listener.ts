@@ -56,7 +56,7 @@ export interface RunningListener {
  *    never mistaken for a live one.
  */
 export function defaultSocketPath(): string {
-  const dir = join(tmpdir(), `opsmaxx-agent-${process.getuid?.() ?? 0}-${randomBytes(6).toString('hex')}`)
+  const dir = join(tmpdir(), `pmf-ops-agent-${process.getuid?.() ?? 0}-${randomBytes(6).toString('hex')}`)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   chmodSync(dir, 0o700)
   return join(dir, 'agent.sock')
@@ -69,7 +69,7 @@ export function defaultSocketPath(): string {
  *  fail or, worse, silently take over for every tool on the machine including
  *  ones the user did not mean to point here. */
 export function defaultPipePath(): string {
-  return `\\\\.\\pipe\\opsmaxx-ssh-agent-${randomBytes(6).toString('hex')}`
+  return `\\\\.\\pipe\\pmf-ops-ssh-agent-${randomBytes(6).toString('hex')}`
 }
 
 /**

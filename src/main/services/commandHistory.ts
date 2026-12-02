@@ -29,7 +29,7 @@ import {
  * sees them.
  */
 
-const FILE_NAME = 'opsmaxx-command-history.jsonl'
+const FILE_NAME = 'pmf-ops-command-history.jsonl'
 const historyFile = (): string => join(app.getPath('userData'), FILE_NAME)
 const PRUNE_EVERY = 100
 

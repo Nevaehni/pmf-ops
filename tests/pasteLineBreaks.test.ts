@@ -145,8 +145,8 @@ describe('a DOM paste event cannot go around the confirmation', () => {
 
   it('leaves the shortcut and right-click paths working, reading the clipboard through main', async () => {
     const t = mount('a\rb')
-    const read = (window as unknown as { opsmaxx: { clipboard: { read: ReturnType<typeof vi.fn> } } })
-      .opsmaxx.clipboard.read
+    const read = (window as unknown as { pmfOps: { clipboard: { read: ReturnType<typeof vi.fn> } } })
+      .pmfOps.clipboard.read
     const handled = t.key(
       new KeyboardEvent('keydown', { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true })
     )

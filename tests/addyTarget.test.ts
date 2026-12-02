@@ -121,7 +121,7 @@ const BUNDLE = Buffer.from('a passphrase-encrypted backup bundle')
 describe('what reaches the relay', () => {
   it('is never the bundle as the backup layer produced it', async () => {
     const { t, relay } = target()
-    await t.put('opsmaxx-backup-2026-09-18.spbackup', BUNDLE)
+    await t.put('pmf-ops-backup-2026-09-18.spbackup', BUNDLE)
 
     // Every byte the relay holds, checked. A test that only looked at the
     // generation object would miss an index that carried plaintext.

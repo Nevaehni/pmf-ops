@@ -44,14 +44,14 @@ beforeEach(() => {
   root = mkdtempSync(join(SANDBOX, 'sp-bundled-'))
   binRoot = join(root, 'bin')
   mkdirSync(join(binRoot, PLATFORM_DIR), { recursive: true })
-  previousBinDir = process.env.OPSMAXX_VPN_BIN_DIR
-  process.env.OPSMAXX_VPN_BIN_DIR = binRoot
+  previousBinDir = process.env.PMF_OPS_VPN_BIN_DIR
+  process.env.PMF_OPS_VPN_BIN_DIR = binRoot
   forgetManifest()
 })
 
 afterEach(() => {
-  if (previousBinDir === undefined) delete process.env.OPSMAXX_VPN_BIN_DIR
-  else process.env.OPSMAXX_VPN_BIN_DIR = previousBinDir
+  if (previousBinDir === undefined) delete process.env.PMF_OPS_VPN_BIN_DIR
+  else process.env.PMF_OPS_VPN_BIN_DIR = previousBinDir
   forgetManifest()
   rmSync(root, { recursive: true, force: true })
 })

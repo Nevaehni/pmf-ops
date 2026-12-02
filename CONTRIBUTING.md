@@ -1,4 +1,4 @@
-# Contributing to OpsMaxx
+# Contributing to PMF Ops
 
 Thanks for considering a contribution. Bug reports, documentation and code are all
 welcome, and you do not need to be an Electron expert to help.
@@ -6,8 +6,8 @@ welcome, and you do not need to be an Electron expert to help.
 ## Getting set up
 
 ```bash
-git clone https://github.com/OpsMaxx/OpsMaxx.git
-cd OpsMaxx
+git clone https://github.com/Nevaehni/pmf-ops.git
+cd PMF Ops
 npm install
 npm run dev
 ```
@@ -36,7 +36,7 @@ be built on Windows.
 
 ## Architecture
 
-OpsMaxx is Electron + React + TypeScript, built with electron-vite. Three
+PMF Ops is Electron + React + TypeScript, built with electron-vite. Three
 processes, three source trees:
 
 ```
@@ -52,8 +52,8 @@ src/
       hooks/        Shortcuts, metrics polling, click-outside
       lib/          Small shared helpers
   shared/       Types and pure functions used by more than one process
-  cli/          The `opsmaxx` CLI launcher (pairing, bridge, per-client registration),
-                compiled separately to out/cli/ and wrapped by bin/opsmaxx.{cmd,sh}
+  cli/          The `pmf-ops` CLI launcher (pairing, bridge, per-client registration),
+                compiled separately to out/cli/ and wrapped by bin/pmf-ops.{cmd,sh}
 tests/          vitest suite — ~386 files across the whole app, not just the AI/MCP
                 bridge. Assume your change needs one
 ```
@@ -134,7 +134,7 @@ docs(readme): document folder drag and drop
 
 A good report includes:
 
-- OpsMaxx version and how you installed it
+- PMF Ops version and how you installed it
 - OS and version
 - What you did, what you expected, what happened
 - The exact error text, if there is one
@@ -160,7 +160,7 @@ For anything that **fails, misbehaves or hangs**, do this first:
 
 1. Press the bug icon and choose **Start recording**. It closes and gets out
    of the way; the bug icon keeps a red dot while it runs.
-2. Make the bug happen again. Restarting OpsMaxx is fine — the recording
+2. Make the bug happen again. Restarting PMF Ops is fine — the recording
    survives it.
 3. Press the bug icon again, describe what happened and **Send**. Sending stops
    the recording and builds the report.
@@ -201,7 +201,7 @@ to print.
 ## Suggesting features
 
 Open a discussion or an issue describing the problem you hit, not only the
-solution you have in mind. The [issue tracker](https://github.com/OpsMaxx/OpsMaxx/issues)
+solution you have in mind. The [issue tracker](https://github.com/Nevaehni/pmf-ops/issues)
 lists what is already planned, and the roadmap is kept there.
 
 ## Where help is most needed

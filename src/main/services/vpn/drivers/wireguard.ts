@@ -41,7 +41,7 @@ import type { SupervisedSpec, SupervisorExit, SupervisorHandle } from '../superv
 // WireGuard, in userspace by default, with no administrator rights anywhere in
 // the default story.
 //
-// `opsmaxx-netd` runs wireguard-go over gVisor netstack, so the tunnel is
+// `pmf-ops-netd` runs wireguard-go over gVisor netstack, so the tunnel is
 // not an operating-system interface at all: it is a TCP/IP stack living inside
 // a child process, exposed to the rest of the app as ordinary loopback
 // listeners. Nothing on that path creates a device, changes a route or touches
@@ -75,7 +75,7 @@ import type { SupervisedSpec, SupervisorExit, SupervisorHandle } from '../superv
 //     lunchtime does not get told the last handshake was four thousand seconds
 //     in the future (E63).
 
-const NETD = 'opsmaxx-netd'
+const NETD = 'pmf-ops-netd'
 
 /** Timings and injectable clocks, gathered so a test can shorten a
  *  thirty-second wait and pin the wall clock. Production never writes to this;
@@ -133,11 +133,11 @@ function platformNow(): NodeJS.Platform {
 // Per platform, because the answer turns on things that have nothing to do
 // with the Go code:
 //
-//  - **linux** — open. `opsmaxx-netd --privileged` opens `/dev/net/tun`,
+//  - **linux** — open. `pmf-ops-netd --privileged` opens `/dev/net/tun`,
 //    `pkexec`/`sudo` elevate it for one launch, and `ip` gives the interface
 //    its address. Nothing is installed and nothing survives the process.
 //  - **win32** — open, and no longer conditional on anything the user
-//    installed. `wintun.dll` ships beside `opsmaxx-netd.exe`
+//    installed. `wintun.dll` ships beside `pmf-ops-netd.exe`
 //    (`scripts/fetch-wintun.sh`), which is where the sidecar looks for it:
 //    golang.zx2c4.com/wintun loads it with LOAD_LIBRARY_SEARCH_APPLICATION_DIR,
 //    the directory of the running executable, so adjacency is the whole
@@ -1031,7 +1031,7 @@ async function startSystem(run: Run): Promise<void> {
   const engine = await resolveNetd()
   if (!engine.path) {
     // The userspace path tolerates a bare name and lets the OS resolve it.
-    // This one must not: `pkexec opsmaxx-netd` resolved through an
+    // This one must not: `pkexec pmf-ops-netd` resolved through an
     // inherited PATH is a root process chosen by whoever got a directory onto
     // that PATH first.
     throw new VpnError(
@@ -1283,7 +1283,7 @@ const NETD_EXIT = {
 } as const
 
 /**
- * Start `opsmaxx-netd --privileged` behind one elevation prompt and
+ * Start `pmf-ops-netd --privileged` behind one elevation prompt and
  * authenticate to it.
  *
  * The nonce is 32 random bytes written as hex into a 0600 file inside a 0700
@@ -1310,7 +1310,7 @@ async function launchPrivilegedSidecar(
   // the run directory sits under `userData`, which on a real machine is
   // already most of that budget. `mkdtemp` creates the directory atomically
   // with 0700, so there is no window where it is world-writable.
-  const controlDir = await mkdtemp(join(tmpdir(), 'opsmaxx-netd-'))
+  const controlDir = await mkdtemp(join(tmpdir(), 'pmf-ops-netd-'))
   await chmod(controlDir, 0o700).catch(() => {})
   const socketPath = join(controlDir, 'c.sock')
   if (socketPath.length > 100) {
@@ -1544,7 +1544,7 @@ function guardSystemMode(platform: NodeJS.Platform): void {
 // the tunnel — otherwise the encrypted packets carrying the tunnel match the
 // route they created and loop. Real clients solve it with a firewall mark and
 // a policy-routing rule (`wg-quick`) or a host route to the server via the old
-// gateway. OpsMaxx does neither yet, and bringing a full tunnel up without
+// gateway. PMF Ops does neither yet, and bringing a full tunnel up without
 // it would take the machine off the network until the profile is stopped.
 //
 // So it is refused, by name, rather than attempted. Split-tunnel system mode —
@@ -1572,7 +1572,7 @@ export function systemRoutes(spec: WireGuardSpec, interfaceName: string): RouteS
  *  Windows shows them to the user in `ncpa.cpl`. */
 export function systemInterfaceName(profileId: string, platform: NodeJS.Platform): string {
   const short = profileId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8) || 'wg'
-  if (platform === 'win32') return `OpsMaxx ${short}`
+  if (platform === 'win32') return `PMF Ops ${short}`
   return `wg-${short}`.slice(0, 15)
 }
 
@@ -1879,7 +1879,7 @@ export async function askNetdOnce<T>(method: string, params?: unknown): Promise<
 /**
  * A WireGuard keypair, or the public half of one the caller already has.
  *
- * OpsMaxx bundles everything WireGuard needs to run and, until this
+ * PMF Ops bundles everything WireGuard needs to run and, until this
  * existed, no way at all to make a key: importing a provider's `.conf` worked
  * because the key is in the file, and setting up your own peer meant running
  * `wg genkey`, which meant installing wireguard-tools in an app whose headline

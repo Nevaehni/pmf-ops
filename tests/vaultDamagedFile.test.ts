@@ -21,7 +21,7 @@ import { join } from 'node:path'
  * present, so a damaged vault cannot be overwritten by a new one.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-vault-damaged-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-vault-damaged-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData },
   safeStorage: { isEncryptionAvailable: () => false }
@@ -30,7 +30,7 @@ vi.mock('../src/main/services/secrets', () => ({ getSecret: () => null }))
 
 const { vaultStatus, vaultUnlock, vaultCreate } = await import('../src/main/services/vault')
 
-const FILE = join(userData, 'opsmaxx-vault.json')
+const FILE = join(userData, 'pmf-ops-vault.json')
 
 /** Whatever a half-written file, a truncated sync or a disk error leaves. */
 const damage = (body: string): void => writeFileSync(FILE, body)

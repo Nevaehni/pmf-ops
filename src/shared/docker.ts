@@ -290,7 +290,7 @@ export const DOCKER_LIST_COMMAND = [
   // its error text into the version block is what made a working host look
   // broken. The real diagnosis comes from `docker ps` below.
   'docker version --format "{{.Server.Version}}" 2>/dev/null || docker --version 2>&1',
-  `echo "===OPSMAXX-PS==="`,
+  `echo "===PMFOPS-PS==="`,
   `docker ps --all --no-trunc --format "{{.ID}}${DOCKER_SEP}{{.Names}}${DOCKER_SEP}{{.Image}}${DOCKER_SEP}{{.State}}${DOCKER_SEP}{{.Status}}${DOCKER_SEP}{{.Ports}}${DOCKER_SEP}{{.CreatedAt}}" 2>&1`
 ].join('; ')
 
@@ -364,7 +364,7 @@ function stateFrom(state: string, status: string): string {
  * whether `docker ps` works.
  */
 export function parseDockerOutput(output: string, exitCode: number | null): DockerProbe {
-  const MARKER = '===OPSMAXX-PS==='
+  const MARKER = '===PMFOPS-PS==='
   const at = output.indexOf(MARKER)
   const head = at === -1 ? output : output.slice(0, at)
   const psPart = at === -1 ? undefined : output.slice(at + MARKER.length)
@@ -713,7 +713,7 @@ export function buildDockerShellCommand(ref: string, opts: { sudo?: boolean } = 
 //    them means a target that stopped being safe fails on its own terms, in
 //    docker's own words, per item.
 
-const ANY_MARKER = /===OPSMAXX-[A-Z]+===/
+const ANY_MARKER = /===PMFOPS-[A-Z]+===/
 
 /**
  * Section markers.
@@ -723,19 +723,19 @@ const ANY_MARKER = /===OPSMAXX-[A-Z]+===/
  * with it — the rule the version block already follows.
  */
 export const DOCKER_MARKERS = {
-  ps: '===OPSMAXX-PS===',
-  compose: '===OPSMAXX-COMPOSE===',
-  df: '===OPSMAXX-DF===',
-  dfDetail: '===OPSMAXX-DFV===',
-  engine: '===OPSMAXX-ENGINE===',
-  inspect: '===OPSMAXX-INSPECT===',
-  health: '===OPSMAXX-HEALTH===',
-  stats: '===OPSMAXX-STATS===',
-  images: '===OPSMAXX-IMAGES===',
-  act: '===OPSMAXX-ACT===',
-  networks: '===OPSMAXX-NETWORKS===',
-  netAttach: '===OPSMAXX-NETATTACH===',
-  healthLog: '===OPSMAXX-HEALTHLOG===',
+  ps: '===PMFOPS-PS===',
+  compose: '===PMFOPS-COMPOSE===',
+  df: '===PMFOPS-DF===',
+  dfDetail: '===PMFOPS-DFV===',
+  engine: '===PMFOPS-ENGINE===',
+  inspect: '===PMFOPS-INSPECT===',
+  health: '===PMFOPS-HEALTH===',
+  stats: '===PMFOPS-STATS===',
+  images: '===PMFOPS-IMAGES===',
+  act: '===PMFOPS-ACT===',
+  networks: '===PMFOPS-NETWORKS===',
+  netAttach: '===PMFOPS-NETATTACH===',
+  healthLog: '===PMFOPS-HEALTHLOG===',
   /**
    * One marker per removal kind, because the four commands are four different
    * programs and their output must never be pooled.
@@ -746,10 +746,10 @@ export const DOCKER_MARKERS = {
    * Attributing per block keeps that line inside the volume block, where the
    * only references it can be matched against are volume names.
    */
-  rmContainer: '===OPSMAXX-RMCONTAINER===',
-  rmImage: '===OPSMAXX-RMIMAGE===',
-  rmVolume: '===OPSMAXX-RMVOLUME===',
-  rmNetwork: '===OPSMAXX-RMNETWORK===',
+  rmContainer: '===PMFOPS-RMCONTAINER===',
+  rmImage: '===PMFOPS-RMIMAGE===',
+  rmVolume: '===PMFOPS-RMVOLUME===',
+  rmNetwork: '===PMFOPS-RMNETWORK===',
   /**
    * A CLOSING marker, which the others do not need.
    *
@@ -761,7 +761,7 @@ export const DOCKER_MARKERS = {
    * landed inside the final table's column offsets and was counted as a row
    * that could not be read.
    */
-  end: '===OPSMAXX-END==='
+  end: '===PMFOPS-END==='
 } as const
 
 /**

@@ -236,8 +236,8 @@ describe('Skip setup', () => {
     expect(useOnboarding.getState().setupOpen).toBe(false)
     expect(useOnboarding.getState().open).toBe(false)
     expectReadOnlyDefaults()
-    expect(localStorage.getItem('opsmaxx.onboarding.setup')).toBe('1')
-    expect(localStorage.getItem('opsmaxx.onboarding.seen')).toBe('1')
+    expect(localStorage.getItem('pmf-ops.onboarding.setup')).toBe('1')
+    expect(localStorage.getItem('pmf-ops.onboarding.seen')).toBe('1')
   })
 
   it('says what each question adds and what to keep in mind', () => {

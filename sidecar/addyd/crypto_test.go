@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/protocol"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/protocol"
 )
 
 // The --crypto role's surface.

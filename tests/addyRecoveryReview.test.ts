@@ -14,7 +14,7 @@ import { join } from 'node:path'
  * still holds, before the person saw anything. The fakes here are that relay.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-recovery-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-recovery-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
   safeStorage: {

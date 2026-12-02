@@ -20,7 +20,7 @@ import { openNetdSession, type NetdSession } from '../netdSession'
  * ngrok, running inside the bundled sidecar.
  *
  * No agent binary anywhere. `golang.ngrok.com/ngrok/v2` is MIT and opens
- * endpoints from inside `opsmaxx-netd`, so a machine that has never heard of
+ * endpoints from inside `pmf-ops-netd`, so a machine that has never heard of
  * ngrok can publish a port. The agent IS closed-source and genuinely could not
  * be shipped — which is true, and which is a different question from whether
  * ngrok can be embedded. Answering only the first is how this driver previously
@@ -174,7 +174,7 @@ export const ngrokDriver: VpnDriver<NgrokSpec> = {
   async probe(): Promise<VpnEngineInfo> {
     if (engine) return engine
     try {
-      const info = await resolveBundled('opsmaxx-netd')
+      const info = await resolveBundled('pmf-ops-netd')
       engine = { ...info, kind: 'ngrok' }
     } catch (e) {
       engine = {

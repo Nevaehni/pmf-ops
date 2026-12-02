@@ -97,7 +97,7 @@ export function FrpManager(): React.JSX.Element {
       : []
 
   const copy = (url: string): void => {
-    window.opsmaxx?.clipboard.write(url)
+    window.pmfOps?.clipboard.write(url)
     toast(t('vpn.frp.manager.addressCopied'), 'ok')
   }
 

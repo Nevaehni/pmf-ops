@@ -225,7 +225,7 @@ function SecretInput({
 }): React.JSX.Element {
   const [vaultMode, setVaultMode] = useState(value.startsWith('vault:'))
   const t = useT()
-  const paste = async (): Promise<void> => onChange(await window.opsmaxx.clipboard.read())
+  const paste = async (): Promise<void> => onChange(await window.pmfOps.clipboard.read())
 
   return (
     <div className="hc-field">

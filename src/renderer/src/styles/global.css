@@ -2292,7 +2292,7 @@ details[open] > .disclosure-head .chev {
   justify-content: space-between;
   /* Both halves are identity strings and there was no gap between them, so a
      server name longer than the card ran straight into its address and pushed
-     the address off the edge — "TestServerOpsMaxx169.58.227.8", with the
+     the address off the edge — "TestServerPmfOps169.58.227.8", with the
      last octet gone. A clipped IP is not a shortened IP, it is a different one,
      and nothing on screen said it had been cut. */
   gap: var(--sp-3);
@@ -4681,22 +4681,22 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   --state-unknown: #5c6579;
   --state-unknown-soft: rgba(92, 101, 121, 0.12);
 }
-:root[data-theme='opsmaxx'] {
+:root[data-theme='pmf-ops'] {
   /* Warm grey rather than slate, so it sits on the olive-black ground as an
      absence and not as a stray blue. Still the only achromatic state. */
   --state-unknown: #9a9c8f;
   --state-unknown-soft: rgba(154, 156, 143, 0.16);
 }
 
-/* The OpsMaxx theme's display type is set tight, as its heavier weight wants.
+/* The PMF Ops theme's display type is set tight, as its heavier weight wants.
    Empty views have no background pattern: the square grid they carried read
    as a texture over every blank pane and was removed. */
-:root[data-theme='opsmaxx-light'] {
+:root[data-theme='pmf-ops-light'] {
   --state-unknown: #626456;
   --state-unknown-soft: rgba(98, 100, 86, 0.12);
 }
-:root[data-theme='opsmaxx'] .ui-page-title,
-:root[data-theme='opsmaxx-light'] .ui-page-title {
+:root[data-theme='pmf-ops'] .ui-page-title,
+:root[data-theme='pmf-ops-light'] .ui-page-title {
   letter-spacing: -0.03em;
 }
 /* ---- Status markers -------------------------------------------------------
@@ -5661,7 +5661,7 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   text-transform: uppercase;
 }
 
-/* What OpsMaxx offered, under an authentication failure. Muted against the
+/* What PMF Ops offered, under an authentication failure. Muted against the
    hint above it: the hint is what to do, this is what happened. */
 .td-credential {
   color: var(--text-faint);

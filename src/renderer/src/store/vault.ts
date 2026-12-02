@@ -132,7 +132,7 @@ export const useVault = create<VaultState>((set, get) => ({
   bioScope: null,
 
   refreshBiometrics: async () => {
-    const v = window.opsmaxx?.vault
+    const v = window.pmfOps?.vault
     if (typeof v?.bioSupport !== 'function') return
     const [support, enabled, scope] = await Promise.all([
       v.bioSupport(),
@@ -149,7 +149,7 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   unlockWithBiometrics: async () => {
-    const v = window.opsmaxx?.vault
+    const v = window.pmfOps?.vault
     if (typeof v?.bioUnlock !== 'function') return false
     set({ busy: true, error: null })
     const r = await v.bioUnlock()
@@ -167,7 +167,7 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   setBiometrics: async (on, scope = 'session', masterPassword) => {
-    const v = window.opsmaxx?.vault
+    const v = window.pmfOps?.vault
     if (typeof v?.bioEnable !== 'function') return false
     const r = on ? await v.bioEnable(scope, masterPassword) : await v.bioDisable()
     await get().refreshBiometrics()
@@ -176,7 +176,7 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   refresh: async () => {
-    const st = await window.opsmaxx?.vault.status()
+    const st = await window.pmfOps?.vault.status()
     if (!st) return
     // `stage === 'open'`, not `st.unlocked`. Listing while secured is refused in
     // main anyway, so asking would only produce a failure to ignore -- and an
@@ -192,7 +192,7 @@ export const useVault = create<VaultState>((set, get) => ({
       pin: st.pin ?? null
     })
     if (open) {
-      const r = await window.opsmaxx?.vault.list()
+      const r = await window.pmfOps?.vault.list()
       if (r?.ok && r.entries) set({ entries: r.entries })
     } else {
       set({ entries: [], selectedId: null })
@@ -201,7 +201,7 @@ export const useVault = create<VaultState>((set, get) => ({
 
   create: async (password) => {
     set({ busy: true, error: null })
-    const r = await window.opsmaxx?.vault.create(password)
+    const r = await window.pmfOps?.vault.create(password)
     set({ busy: false })
     if (!r?.ok) {
       set({ error: r?.error ?? t('store.vault.error.createFailed') })
@@ -213,7 +213,7 @@ export const useVault = create<VaultState>((set, get) => ({
 
   unlock: async (password) => {
     set({ busy: true, error: null })
-    const r = await window.opsmaxx?.vault.unlock(password)
+    const r = await window.pmfOps?.vault.unlock(password)
     set({ busy: false })
     if (!r?.ok) {
       set({ error: r?.error ?? t('store.vault.error.unlockFailed') })
@@ -225,20 +225,20 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   lock: async () => {
-    const result = await window.opsmaxx?.vault.lock()
+    const result = await window.pmfOps?.vault.lock()
     set({ unlocked: false, stage: 'locked', entries: [], selectedId: null, draftNew: null, query: '', error: null })
     if (result?.error) toast(result.error, 'error')
   },
 
   setWindowsSession: async (enabled, masterPassword) => {
-    const result = await window.opsmaxx?.vault?.setWindowsSession?.(enabled, masterPassword)
+    const result = await window.pmfOps?.vault?.setWindowsSession?.(enabled, masterPassword)
     if (result?.error) toast(result.error, 'error')
     await get().refresh()
     return !!result?.ok
   },
 
   continueWindowsSession: async () => {
-    const result = await window.opsmaxx?.vault?.continueWindowsSession?.()
+    const result = await window.pmfOps?.vault?.continueWindowsSession?.()
     if (result?.error) toast(result.error, 'error')
     await get().refresh()
     return result?.ok === true
@@ -246,7 +246,7 @@ export const useVault = create<VaultState>((set, get) => ({
 
   changePassword: async (current, next) => {
     set({ busy: true, error: null })
-    const r = await window.opsmaxx?.vault.changePassword(current, next)
+    const r = await window.pmfOps?.vault.changePassword(current, next)
     set({ busy: false })
     if (!r?.ok) {
       set({ error: r?.error ?? t('store.vault.error.changePasswordFailed') })
@@ -256,7 +256,7 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   destroy: async () => {
-    const r = await window.opsmaxx?.vault.destroy()
+    const r = await window.pmfOps?.vault.destroy()
     if (!r?.ok) {
       set({ error: r?.error ?? t('store.vault.error.deleteFailed') })
       return false
@@ -333,7 +333,7 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   unlockWithPin: async (pin) => {
-    const v = window.opsmaxx?.vault
+    const v = window.pmfOps?.vault
     if (typeof v?.pinUnlock !== 'function') return false
     set({ busy: true, error: null })
     const r = await v.pinUnlock(pin)
@@ -350,7 +350,7 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   setPin: async (masterPassword, pin) => {
-    const v = window.opsmaxx?.vault
+    const v = window.pmfOps?.vault
     if (typeof v?.pinSet !== 'function') return false
     set({ busy: true, error: null })
     const r = await v.pinSet(masterPassword, pin)
@@ -364,7 +364,7 @@ export const useVault = create<VaultState>((set, get) => ({
   },
 
   disablePin: async () => {
-    const r = await window.opsmaxx?.vault?.pinDisable?.()
+    const r = await window.pmfOps?.vault?.pinDisable?.()
     await get().refresh()
     if (!r?.ok) {
       set({ error: r?.error ?? t('store.vault.error.pinFailed') })
@@ -392,7 +392,7 @@ async function persist(
   entries: VaultEntry[],
   set: (partial: Partial<VaultState>) => void
 ): Promise<void> {
-  const r = await window.opsmaxx?.vault.save(entries)
+  const r = await window.pmfOps?.vault.save(entries)
   if (!r?.ok) set({ error: r?.error ?? t('store.vault.error.saveFailed') })
 }
 
@@ -425,18 +425,18 @@ export function startVaultLockWatch(): () => void {
     if (useVault.getState().windowsSession?.enabled) void useVault.getState().refresh()
   }
 
-  const offSecured = bridgeOn('vault.onSecured', window.opsmaxx?.vault?.onSecured, () => {
+  const offSecured = bridgeOn('vault.onSecured', window.pmfOps?.vault?.onSecured, () => {
     clear('secured')
     toast(t('store.vault.toast.secured'), 'info')
   })
-  const offLocked = bridgeOn('vault.onAutoLocked', window.opsmaxx?.vault?.onAutoLocked, () => {
+  const offLocked = bridgeOn('vault.onAutoLocked', window.pmfOps?.vault?.onAutoLocked, () => {
     clear('locked')
     toast(t('store.vault.toast.locked'), 'info')
   })
   // Same thing to the data, a different thing to say about it: nothing timed
   // out and nothing is wrong with this machine. Sync brought another of the
   // user's devices' vaults, and the password that opens it is that device's.
-  const offReplaced = bridgeOn('vault.onReplaced', window.opsmaxx?.vault?.onReplaced, () => {
+  const offReplaced = bridgeOn('vault.onReplaced', window.pmfOps?.vault?.onReplaced, () => {
     clear('locked')
     toast(
       t('store.vault.toast.replaced'),

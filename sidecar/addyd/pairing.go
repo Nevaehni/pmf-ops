@@ -7,8 +7,8 @@ import (
 	"encoding/hex"
 	"sync"
 
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/pair"
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/protocol"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/pair"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/protocol"
 )
 
 // Pairing, in the process that holds the keys.

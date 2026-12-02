@@ -23,7 +23,7 @@ import { secretsAvailable } from './secretsBackend'
 // is locked, because seeing your servers is how you decide to unlock. A
 // password-derived key here would invert that and make the app unusable until
 // you had already committed to using it.
-const FILE = join(app.getPath('userData'), 'opsmaxx-data.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-data.json')
 /** Exported so the screenshot demo can prove this resolved inside its own
  *  profile before it writes anything. See src/main/demo/index.ts. */
 export const DATA_FILE_PATH = FILE
@@ -127,7 +127,7 @@ let migrated = false
  * Seal a file that was written before this module sealed anything.
  *
  * On read rather than waiting for the next save, because the next save may
- * never come: a user who opens OpsMaxx to look at a server and closes it again
+ * never come: a user who opens PMF Ops to look at a server and closes it again
  * has changed nothing, and "your estate is encrypted now, as soon as you edit
  * something" is not a property anyone can rely on.
  *

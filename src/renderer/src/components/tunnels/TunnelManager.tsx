@@ -156,9 +156,9 @@ export function TunnelManager(): React.JSX.Element {
   const tunnelIds = tunnels.map((t) => t.id).join(',')
   useEffect(() => {
     const ids = tunnelIds ? tunnelIds.split(',') : []
-    if (!bridgeHas(window.opsmaxx?.tunnel as Record<string, unknown> | undefined, 'onStatus')) return
+    if (!bridgeHas(window.pmfOps?.tunnel as Record<string, unknown> | undefined, 'onStatus')) return
     const offs = ids.map((id) =>
-      window.opsmaxx?.tunnel.onStatus(id, (s) => {
+      window.pmfOps?.tunnel.onStatus(id, (s) => {
         setLive((m) => ({ ...m, [id]: s }))
         setTunnelStatus(id, s.state === 'active' ? 'active' : 'inactive')
         if (s.state === 'error' && s.error) {
@@ -197,7 +197,7 @@ export function TunnelManager(): React.JSX.Element {
 
   // Reconcile with what is actually running (e.g. after a view remount).
   useEffect(() => {
-    void window.opsmaxx?.tunnel.list().then((list) => {
+    void window.pmfOps?.tunnel.list().then((list) => {
       if (!list) return
       setLive(Object.fromEntries(list.map((s) => [s.id, s])))
       list.forEach((s) => setTunnelStatus(s.id, s.state === 'active' ? 'active' : 'inactive'))
@@ -209,7 +209,7 @@ export function TunnelManager(): React.JSX.Element {
       const running = live[t.id]?.state === 'active'
       setBusy((b) => ({ ...b, [t.id]: true }))
       if (running) {
-        await window.opsmaxx?.tunnel.stop(t.id)
+        await window.pmfOps?.tunnel.stop(t.id)
         toast(tr('tunnels.toast.stopped', { name: t.name }))
       } else {
         const server = servers.find((s) => s.id === t.serverId)
@@ -230,7 +230,7 @@ export function TunnelManager(): React.JSX.Element {
         let listenPort: number | undefined
         try {
           const r = await withVaultUnlock(tr('tunnels.starting', { name: t.name }), async () =>
-            window.opsmaxx?.tunnel.start(
+            window.pmfOps?.tunnel.start(
               {
                 id: t.id,
                 kind: t.kind,
@@ -355,7 +355,7 @@ export function TunnelManager(): React.JSX.Element {
               className="icon-btn sm"
               title={tr('tunnels.row.delete')}
               onClick={() => {
-                void window.opsmaxx?.tunnel.stop(t.id)
+                void window.pmfOps?.tunnel.stop(t.id)
                 deleteTunnel(t.id)
                 toast(tr('tunnels.toast.deleted', { name: t.name }))
               }}
@@ -408,7 +408,7 @@ function TunnelForm({ tunnel, onClose }: { tunnel?: Tunnel | null; onClose: () =
     if (tunnel) {
       // Stop first: the running tunnel still holds the old port, and leaving it
       // there is how "I changed the port and it is still in use" happens.
-      void window.opsmaxx?.tunnel.stop(tunnel.id)
+      void window.pmfOps?.tunnel.stop(tunnel.id)
       saveTunnelEdit(tunnel.id, fields)
       toast(tr('tunnels.toast.saved', { name: fields.name }), 'ok')
     } else {

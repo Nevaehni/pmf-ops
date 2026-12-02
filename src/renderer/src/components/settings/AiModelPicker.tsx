@@ -27,7 +27,7 @@ export function AiModelPicker(): React.JSX.Element {
 
   const load = useCallback(
     async (fresh = false) => {
-      const api = window.opsmaxx?.aiCommand
+      const api = window.pmfOps?.aiCommand
       if (!api?.models) return
       setBusy(true)
       setError(null)

@@ -141,7 +141,7 @@ describe('what a rule may watch', () => {
     // "a whitelist that quietly says no to its own product".
     for (const kind of RULE_ALERT_KINDS) {
       const payload = sanitisePayload({
-        source: 'opsmaxx',
+        source: 'pmf-ops',
         version: '1.0.0',
         event: 'raised',
         kind: ruleWireKind(kind),
@@ -383,7 +383,7 @@ describe('what the endpoint is told', () => {
 
   it('survives the outbound whitelist unchanged', () => {
     const notice = ruleNotice(rule({ action: jobAction() }), row(), 'job-started')
-    const sent = sanitisePayload({ source: 'opsmaxx', version: '1.2.3', ...notice })
+    const sent = sanitisePayload({ source: 'pmf-ops', version: '1.2.3', ...notice })
     expect(sent).not.toBeNull()
     expect(sent?.summary).toBe(notice.summary)
     expect(sent?.kind).toBe('disk')

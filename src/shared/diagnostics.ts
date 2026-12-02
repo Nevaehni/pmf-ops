@@ -129,7 +129,7 @@ const STACK_LINES = 24
 /**
  * Absolute paths down to their last segment.
  *
- * A renderer stack frame reads `at render (/Users/someone/OpsMaxx/out/...)`,
+ * A renderer stack frame reads `at render (/Users/someone/PMF Ops/out/...)`,
  * and under a dev build the leading part of that is the user's home directory
  * and therefore their name. The last segment is the part that identifies the
  * code; everything before it identifies the machine.

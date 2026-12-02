@@ -78,7 +78,7 @@ const KDF = { N: 32768, r: 8, p: 3, keylen: 32, maxmem: 96 * 1024 * 1024 }
 // assumed: a bundle carries its own parameters now, and one with none is one
 // from before this existed.
 const LEGACY_KDF = { N: 32768, r: 8, p: 1 }
-const MAGIC = 'opsmaxx-backup'
+const MAGIC = 'pmf-ops-backup'
 
 interface KdfParams {
   N: number
@@ -189,9 +189,9 @@ export async function buildBundle(
     app: app.getVersion(),
     data: loadData(),
     secrets: exportSecrets(),
-    vault: readJson('opsmaxx-vault.json'),
-    workspaceLocks: readJson('opsmaxx-wslocks.json'),
-    knownHosts: readJson('opsmaxx-known-hosts.json')
+    vault: readJson('pmf-ops-vault.json'),
+    workspaceLocks: readJson('pmf-ops-wslocks.json'),
+    knownHosts: readJson('pmf-ops-known-hosts.json')
   }
 
   const salt = randomBytes(16)
@@ -222,7 +222,7 @@ export async function backupExport(password: string): Promise<BackupResult> {
   const stamp = new Date().toISOString().slice(0, 10)
   const chosen = await dialog.showSaveDialog(win, {
     title: mt('main.backup.saveDialogTitle'),
-    defaultPath: join(app.getPath('downloads'), `opsmaxx-backup-${stamp}.spbackup`),
+    defaultPath: join(app.getPath('downloads'), `pmf-ops-backup-${stamp}.spbackup`),
     filters: [{ name: mt('main.backup.fileFilter'), extensions: ['spbackup'] }]
   })
   if (chosen.canceled || !chosen.filePath) return { ok: false, cancelled: true }
@@ -242,7 +242,7 @@ async function decryptBundle(bytes: Buffer, password: string): Promise<BackupPay
     envelope = JSON.parse(bytes.toString('utf8')) as Envelope
   } catch {
     // A truncated upload, a text-mode transfer that mangled the file, or an
-    // object that was never ours. All three are "not a OpsMaxx backup", and
+    // object that was never ours. All three are "not a PMF Ops backup", and
     // saying so beats a JSON parser's offset.
     throw new LocalizedError('main.backup.notABackup')
   }
@@ -381,9 +381,9 @@ export async function backupImport(
     // whichever machine is being restored onto. writeJson would land the
     // estate on disk in the clear and nothing afterwards would notice.
     if (payload.data !== null) saveData(payload.data)
-    if (payload.vault !== null) writeJson('opsmaxx-vault.json', payload.vault)
-    if (payload.workspaceLocks !== null) writeJson('opsmaxx-wslocks.json', payload.workspaceLocks)
-    if (payload.knownHosts !== null) writeJson('opsmaxx-known-hosts.json', payload.knownHosts)
+    if (payload.vault !== null) writeJson('pmf-ops-vault.json', payload.vault)
+    if (payload.workspaceLocks !== null) writeJson('pmf-ops-wslocks.json', payload.workspaceLocks)
+    if (payload.knownHosts !== null) writeJson('pmf-ops-known-hosts.json', payload.knownHosts)
     // THE MARKS STAY. They hold synced values nobody here confirmed, compared
     // by value: a restored record with this device's own old values is not
     // held by them, and one carrying a synced attacker's values (a scheduled
@@ -429,17 +429,17 @@ export function relaunchApp(): void {
   app.exit(0)
 }
 
-// Deliberately its own file rather than a corner of opsmaxx-data.json.
+// Deliberately its own file rather than a corner of pmf-ops-data.json.
 //
-// opsmaxx-data.json is `payload.data` — it is INSIDE every bundle. A
+// pmf-ops-data.json is `payload.data` — it is INSIDE every bundle. A
 // destination's configuration describing the bucket that receives those
 // bundles would therefore ride along in each one, and the vault entry ids it
 // names would point at the credentials for the very store the file is sitting
 // in. Keeping it out of the payload also means a restore does not silently
 // re-point this machine at somebody else's bucket.
-export const TARGETS_FILE = 'opsmaxx-backup-targets.json'
+export const TARGETS_FILE = 'pmf-ops-backup-targets.json'
 
-// Every file OpsMaxx writes to userData that says anything about this user or
+// Every file PMF Ops writes to userData that says anything about this user or
 // their estate — connections, credentials, vault, workspace locks, trusted SSH
 // and RDP host keys, the AI/MCP bridge's own config, sessions, access-group
 // policy, the four append-only logs of what was run and who said yes, the
@@ -466,7 +466,7 @@ export const TARGETS_FILE = 'opsmaxx-backup-targets.json'
 //   * `update-prefs.json` — updater channel, interval, auto-install. Naming no
 //     host and no credential, and a wipe that silently moved a beta user back
 //     to stable would be a functional change made by a privacy action.
-//   * `opsmaxx-startup.json` — one boolean, `openAsHidden`. Same argument.
+//   * `pmf-ops-startup.json` — one boolean, `openAsHidden`. Same argument.
 //   * `instance-id` — a random per-install id, no estate information in it, and
 //     detached jobs ALREADY RUNNING on remote hosts are matched to this install
 //     by it (see `foreign` in shared/jobs.ts). Minting a new one would orphan
@@ -482,62 +482,62 @@ export const TARGETS_FILE = 'opsmaxx-backup-targets.json'
 // there. They are a separate list only because a directory has to be removed
 // recursively; the wipe walks both.
 export const ALL_DATA_FILES = [
-  'opsmaxx-data.json',
+  'pmf-ops-data.json',
   // `saveData` copies the live file here before every write, so this is a
   // complete second copy of the estate — every hostname, port, username and
   // folder. It was missing from this list, and the guard test below could not
   // see it: that test scans for the literal `getPath('userData'), '<name>'`
   // pattern, and store.ts builds this name as `${FILE}.bak`. So "delete all
   // data" removed the server list and left the server list behind.
-  'opsmaxx-data.json.bak',
+  'pmf-ops-data.json.bak',
   // Which addy relay this machine joined: the address, the account id, the
   // epoch and the TLS pin. No key material — that is in the keychain under the
   // machine-only prefix. It is still a record of what this person belongs to,
   // so "delete everything" removes it.
-  'opsmaxx-addy.json',
+  'pmf-ops-addy.json',
   // Per collection, what this device has already agreed to with the relay: an
   // ETag, a counter and a hash of its own copy. No content and no key, but it
   // is this machine's sync history, and a "delete everything" that leaves it
   // behind leaves the next install convinced it is already up to date.
-  'opsmaxx-addy-sync.json',
-  'opsmaxx-secrets.json',
+  'pmf-ops-addy-sync.json',
+  'pmf-ops-secrets.json',
   // When each machine-only grant was first made. Not a secret — which is why
-  // it is beside opsmaxx-secrets.json rather than inside it, where every value
+  // it is beside pmf-ops-secrets.json rather than inside it, where every value
   // is keychain-sealed and `exportSecrets` walks the shape — but it is a
   // record of what this person authorised, so "delete everything" removes it.
-  'opsmaxx-secret-grants.json',
-  'opsmaxx-vault.json',
-  'opsmaxx-wslocks.json',
+  'pmf-ops-secret-grants.json',
+  'pmf-ops-vault.json',
+  'pmf-ops-wslocks.json',
   // Nothing writes these two any more; older versions left them behind. The
   // list holds local paths, a record of what this person works on.
-  'opsmaxx-spec-files.json',
-  'opsmaxx-spec-files.seeded',
-  'opsmaxx-known-hosts.json',
+  'pmf-ops-spec-files.json',
+  'pmf-ops-spec-files.seeded',
+  'pmf-ops-known-hosts.json',
   // What this device's user confirmed about records that arrived by sync, and
   // the host keys it accepted itself (services/syncTrust.ts). Hashes and ids,
   // never a credential — but a record of what this person trusted, and a
   // revocation wipe that left it would leave the next account on this machine
   // inheriting the last one's confirmations.
-  'opsmaxx-sync-trust.json',
+  'pmf-ops-sync-trust.json',
   // Which clipboards this device already applied, by signer and time, until
   // each one's window closes (addy/clipboard.ts). No content.
-  'opsmaxx-addy-clipboard-seen.json',
+  'pmf-ops-addy-clipboard-seen.json',
   // Folder shares: which folders on THIS machine are mounted on which server.
   // Per-machine by design and never in a backup bundle or a sync (a share
   // restored elsewhere would mount that machine's folder), but it is a record
   // of local paths and what they were given to, so "delete everything" removes it.
-  'opsmaxx-folder-shares.json',
-  'opsmaxx-mcp-config.json',
-  'opsmaxx-mcp-sessions.json',
-  'opsmaxx-ai-policy.json',
-  'opsmaxx-ai-audit.jsonl',
+  'pmf-ops-folder-shares.json',
+  'pmf-ops-mcp-config.json',
+  'pmf-ops-mcp-sessions.json',
+  'pmf-ops-ai-policy.json',
+  'pmf-ops-ai-audit.jsonl',
   // The HTTP client's request history (services/httpHistory.ts): URLs, header
   // names and route ids, keyring-sealed and redacted, and still a record of
   // what this person called.
-  'opsmaxx-http-history.jsonl',
+  'pmf-ops-http-history.jsonl',
   // Terminal command history (services/commandHistory.ts): sealed, redacted,
   // device-local, and a record of what this person typed.
-  'opsmaxx-command-history.jsonl',
+  'pmf-ops-command-history.jsonl',
   // FOUND BY DERIVING THE LIST RATHER THAN READING IT. Both of these were
   // written to userData and in neither list, so "delete everything" left them
   // on disk — the same failure the eleven named below were found in, and found
@@ -550,47 +550,47 @@ export const ALL_DATA_FILES = [
   // The debug trace is off by default and only exists after an explicit
   // switch, but what it holds is a record of what the app did on this person's
   // machine, redaction pass or not.
-  'opsmaxx-mcp-oauth.json',
-  'opsmaxx-debug.jsonl',
+  'pmf-ops-mcp-oauth.json',
+  'pmf-ops-debug.jsonl',
   // The other three append-only logs, all three of which this list predated.
   // What they hold is the argument: local shells with their paths and cwds,
   // every approval with the hostnames and commands it authorised, and every
   // credential the proxy forwarded and to whom. A "delete everything" that
   // leaves a year of "who did what, and who approved it" behind has deleted the
   // connections and kept the record of using them.
-  'opsmaxx-local-sessions.jsonl',
-  'opsmaxx-job-approvals.jsonl',
+  'pmf-ops-local-sessions.jsonl',
+  'pmf-ops-job-approvals.jsonl',
   CRED_PROXY_AUDIT_FILE,
   // The proxy's rules: the third-party endpoints this machine forwards to and
   // the vault entry ids that unlock them, plus the token records. No secret
   // value is in it — those are in the keychain — and it is still a map of which
   // API credential this user holds for which service.
-  'opsmaxx-credproxy.json',
+  'pmf-ops-credproxy.json',
   // Which environment variables were registered as secret-bearing, and what
   // they point at.
-  'opsmaxx-env-secrets.json',
+  'pmf-ops-env-secrets.json',
   // The vault's derived key, wrapped by safeStorage, for biometric unlock. The
-  // single worst omission on this list: deleting opsmaxx-vault.json and leaving
+  // single worst omission on this list: deleting pmf-ops-vault.json and leaving
   // this behind leaves an on-disk key for a vault the user was told was gone.
-  'opsmaxx-vault-bio.json',
+  'pmf-ops-vault-bio.json',
   // The same key again, sealed under the PIN.
-  'opsmaxx-vault-pin.json',
-  'opsmaxx-vault-windows-session.json',
+  'pmf-ops-vault-pin.json',
+  'pmf-ops-vault-windows-session.json',
   // Trusted RDP host certificates — hostnames and fingerprints, the same kind
-  // of thing as opsmaxx-known-hosts.json two lines up.
-  'opsmaxx-rdp-certs.json',
+  // of thing as pmf-ops-known-hosts.json two lines up.
+  'pmf-ops-rdp-certs.json',
   // Automation rules and runbook notes: commands, pinned server ids, and
   // whatever the user wrote down about their own estate.
   RULES_FILE,
-  'opsmaxx-runbooks.json',
+  'pmf-ops-runbooks.json',
   // Saved job templates: step lists the user wrote. Never targets, but still
   // commands about their own estate.
-  'opsmaxx-job-templates.json',
+  'pmf-ops-job-templates.json',
   // Where an unreadable templates file is moved by "Set aside and start fresh".
-  'opsmaxx-job-templates-aside.json',
+  'pmf-ops-job-templates-aside.json',
   // Managed long-running processes: command lines, hosts and the vault entries
   // they resolve at start time.
-  'opsmaxx-processes.json',
+  'pmf-ops-processes.json',
   // Where backups go, how often, and which vault entries unlock the
   // destinations. No credential is in it — see backupTargets.ts — but the
   // endpoints, buckets and remote paths of every place this estate's secrets
@@ -599,7 +599,7 @@ export const ALL_DATA_FILES = [
   TARGETS_FILE
 ]
 
-// Every DIRECTORY OpsMaxx creates under userData that holds anything about this
+// Every DIRECTORY PMF Ops creates under userData that holds anything about this
 // user or their estate. Same standard as the file list, same check — the joins
 // against `app.getPath('userData')` across src/main/ — and tests/backup.test.ts
 // pins it the same way.
@@ -610,7 +610,7 @@ export const ALL_DATA_FILES = [
 // behind — the very certificate the user was walked through installing into
 // their OS trust store, left on disk by a wipe, with the record of the system
 // proxy settings it replaced beside it. (Not its private key: that is sealed
-// into `opsmaxx-secrets.json` by setSecret, which is on the file list above, or
+// into `pmf-ops-secrets.json` by setSecret, which is on the file list above, or
 // held in main-process memory when the OS keychain refused to seal it. See
 // inspect.ts.) Nor did `external-edit/` go, and that is whole remote file
 // contents in plain text.
@@ -1253,7 +1253,7 @@ export const spawnDump: DumpSpawner = (cmd) =>
     let configDir: string | null = null
     const args = [...cmd.args]
     if (cmd.configFile) {
-      configDir = mkdtempSync(join(tmpdir(), 'opsmaxx-dump-'))
+      configDir = mkdtempSync(join(tmpdir(), 'pmf-ops-dump-'))
       const file = join(configDir, 'config.yaml')
       writeFileSync(file, cmd.configFile.contents, { mode: 0o600 })
       args.push('--config', file)

@@ -38,9 +38,9 @@ function forwardedChannel(connection: unknown): Promise<ServerChannel> {
 }
 
 it('logs in by password, serves the forwarded agent, and closes the dedicated connection', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-agent-forward-'))
+  const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-agent-forward-'))
   const socketPath =
-    process.platform === 'win32' ? `\\\\.\\pipe\\opsmaxx-forward-${process.pid}` : join(dir, 'agent.sock')
+    process.platform === 'win32' ? `\\\\.\\pipe\\pmf-ops-forward-${process.pid}` : join(dir, 'agent.sock')
   const pair = utils.generateKeyPairSync('ed25519')
   const key = utils.parseKey(pair.private)
   if (key instanceof Error) throw key

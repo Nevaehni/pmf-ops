@@ -138,7 +138,7 @@ export function CodeSnippetDrawer({ request, sent, resolveSecrets, onClose }: Co
             </button>
           ))}
         </div>
-        <button className="btn secondary size-28" onClick={() => void window.opsmaxx?.clipboard?.write(snippet.text)}>
+        <button className="btn secondary size-28" onClick={() => void window.pmfOps?.clipboard?.write(snippet.text)}>
           {t('common.copy')}
         </button>
         {resolveSecrets && !live && !confirming && (

@@ -1,5 +1,5 @@
 /**
- * The shared contract between OpsMaxx and addy.
+ * The shared contract between PMF Ops and addy.
  *
  * Collection NAMES are the load-bearing part. A name appears in every sealed
  * object's AAD, so a client writing `servers` and a client reading `Servers`
@@ -42,7 +42,7 @@ export const SYNCED_COLLECTIONS = [
   'servers',
   'tunnels',
   /**
-   * The vault travels as OPAQUE BYTES -- `opsmaxx-vault.json` verbatim, already
+   * The vault travels as OPAQUE BYTES -- `pmf-ops-vault.json` verbatim, already
    * ciphertext under the user's master password.
    *
    * Nothing in the sync path ever opens it, so `locked`, `secured` and `open`
@@ -89,7 +89,7 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
   theme: 'carried in the T2 public profile so a new device looks right before pairing',
   version: 'a local on-disk seed marker, not user data',
   themeRevision: 'a local marker of which default the saved theme was written under, not user data',
-  // The previous contents of opsmaxx-data.json. `saveData` copies the live
+  // The previous contents of pmf-ops-data.json. `saveData` copies the live
   // file here before each write so one bad write cannot take the estate with
   // it, which makes this a full second copy of everything the eleven blob
   // collections already carry — at a version this device happens to have had a
@@ -286,7 +286,7 @@ export interface ConflictCopy {
   createdAt: string
   /**
    * True when `device` and `createdAt` are only the relay's word: a copy kept
-   * by OpsMaxx 0.59.0, or one that could not be opened. False when both came
+   * by PMF Ops 0.59.0, or one that could not be opened. False when both came
    * from inside the sealed copy, where neither the relay nor a removed device
    * can have written them. The chooser says which, because for the vault they
    * are the whole basis of the choice.

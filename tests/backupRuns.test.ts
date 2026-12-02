@@ -46,7 +46,7 @@ import type { VaultEntry } from '../src/shared/vault'
 
 const PASSPHRASE = 'correct-horse-battery'
 const FIXED = new Date('2024-05-06T07:08:09.000Z')
-const FIXED_NAME = 'opsmaxx-20240506T070809Z.spbackup'
+const FIXED_NAME = 'pmf-ops-20240506T070809Z.spbackup'
 
 const dirs: string[] = []
 function temp(): string {
@@ -295,7 +295,7 @@ describe('runBackupToDestination', () => {
     const report = await runBackupToDestination(localDest(dir), PASSPHRASE, {
       now: () => FIXED,
       bundle: async () => ({
-        bytes: Buffer.from('{"magic":"opsmaxx-backup","version":1,"kdf":"scrypt","salt":"","iv":"","tag":"","data":""}'),
+        bytes: Buffer.from('{"magic":"pmf-ops-backup","version":1,"kdf":"scrypt","salt":"","iv":"","tag":"","data":""}'),
         summary: {
           createdAt: FIXED.toISOString(),
           app: '0.6.2',
@@ -342,9 +342,9 @@ describe('runBackupToDestination', () => {
 
 describe('retention during a run', () => {
   const older = [
-    'opsmaxx-20240101T000000Z.spbackup',
-    'opsmaxx-20240102T000000Z.spbackup',
-    'opsmaxx-20240103T000000Z.spbackup'
+    'pmf-ops-20240101T000000Z.spbackup',
+    'pmf-ops-20240102T000000Z.spbackup',
+    'pmf-ops-20240103T000000Z.spbackup'
   ]
 
   it('deletes the oldest generations and keeps the newest, including the one just written', async () => {
@@ -357,11 +357,11 @@ describe('retention during a run', () => {
 
     expect(report.ok).toBe(true)
     expect(report.removed).toEqual([
-      'opsmaxx-20240102T000000Z.spbackup',
-      'opsmaxx-20240101T000000Z.spbackup'
+      'pmf-ops-20240102T000000Z.spbackup',
+      'pmf-ops-20240101T000000Z.spbackup'
     ])
     expect(readdirSync(dir).sort()).toEqual([
-      'opsmaxx-20240103T000000Z.spbackup',
+      'pmf-ops-20240103T000000Z.spbackup',
       FIXED_NAME
     ].sort())
   })
@@ -411,8 +411,8 @@ describe('retention during a run', () => {
     // bucket accepted the PUT. Trusting either would delete the wrong file on
     // a server whose clock is wrong.
     const generations = [
-      { name: 'opsmaxx-20240103T000000Z.spbackup', size: 1, modified: 5 },
-      { name: 'opsmaxx-20240101T000000Z.spbackup', size: 1, modified: 9999 }
+      { name: 'pmf-ops-20240103T000000Z.spbackup', size: 1, modified: 5 },
+      { name: 'pmf-ops-20240101T000000Z.spbackup', size: 1, modified: 9999 }
     ]
     expect(withNameTimes(generations).map((g) => g.modified)).toEqual([
       Date.parse('2024-01-03T00:00:00Z'),
@@ -428,17 +428,17 @@ describe('retention during a run', () => {
 describe('restore from a destination', () => {
   it('lists only PMF Ops backups, newest first', async () => {
     const dir = temp()
-    writeFileSync(join(dir, 'opsmaxx-20240101T000000Z.spbackup'), 'a')
-    writeFileSync(join(dir, 'opsmaxx-20240301T000000Z.spbackup'), 'b')
-    writeFileSync(join(dir, 'opsmaxx-20240201T000000Z.spbackup'), 'c')
+    writeFileSync(join(dir, 'pmf-ops-20240101T000000Z.spbackup'), 'a')
+    writeFileSync(join(dir, 'pmf-ops-20240301T000000Z.spbackup'), 'b')
+    writeFileSync(join(dir, 'pmf-ops-20240201T000000Z.spbackup'), 'c')
     writeFileSync(join(dir, 'holiday.jpg'), 'not a backup')
 
     const result = await listRemoteBackups(localDest(dir))
     expect(result.ok).toBe(true)
     expect(result.generations?.map((g) => g.name)).toEqual([
-      'opsmaxx-20240301T000000Z.spbackup',
-      'opsmaxx-20240201T000000Z.spbackup',
-      'opsmaxx-20240101T000000Z.spbackup'
+      'pmf-ops-20240301T000000Z.spbackup',
+      'pmf-ops-20240201T000000Z.spbackup',
+      'pmf-ops-20240101T000000Z.spbackup'
     ])
   })
 
@@ -463,7 +463,7 @@ describe('restore from a destination', () => {
 
   it('refuses a corrupt archive at the destination instead of staging it for import', async () => {
     const dir = temp()
-    writeFileSync(join(dir, FIXED_NAME), '{"magic":"opsmaxx-backup","salt":"","iv":"","tag":"","data":""}')
+    writeFileSync(join(dir, FIXED_NAME), '{"magic":"pmf-ops-backup","salt":"","iv":"","tag":"","data":""}')
 
     const inspected = await inspectRemoteBackup(localDest(dir), FIXED_NAME, PASSPHRASE)
 
@@ -513,12 +513,12 @@ describe('destination storage', () => {
   })
 
   it('is stored outside the file that travels inside every bundle', async () => {
-    // opsmaxx-data.json IS payload.data. A destination configuration kept
+    // pmf-ops-data.json IS payload.data. A destination configuration kept
     // there would ride inside every bundle uploaded to the bucket it names.
     saveDestinations([localDest('/tmp/x')])
     const { bytes } = await buildBundle(PASSPHRASE)
     expect(bytes.toString('utf8')).not.toContain('/tmp/x')
-    expect(existsSync(join(USER_DATA, 'opsmaxx-backup-targets.json'))).toBe(true)
+    expect(existsSync(join(USER_DATA, 'pmf-ops-backup-targets.json'))).toBe(true)
   })
 })
 
@@ -705,7 +705,7 @@ describe('dumpCommand', () => {
   })
 
   it('names the dump so retention never mistakes it for an encrypted bundle', () => {
-    expect(dumpObjectName(target, FIXED)).toBe('opsmaxx-dump-orders-20240506T070809Z.sql')
+    expect(dumpObjectName(target, FIXED)).toBe('pmf-ops-dump-orders-20240506T070809Z.sql')
   })
 })
 
@@ -732,7 +732,7 @@ describe('dumpToDestination', () => {
 
     expect(report.ok).toBe(true)
     expect(report.verified).toBe(true)
-    expect(report.name).toBe('opsmaxx-dump-orders-20240506T070809Z.sql')
+    expect(report.name).toBe('pmf-ops-dump-orders-20240506T070809Z.sql')
     expect(readFileSync(join(dir, report.name as string), 'utf8')).toBe(
       '-- PostgreSQL database dump\nCREATE TABLE orders();\n'
     )
@@ -823,7 +823,7 @@ describe('describeRun', () => {
         name: FIXED_NAME,
         verified: true,
         restoreTested: true,
-        removed: ['opsmaxx-20240101T000000Z.spbackup']
+        removed: ['pmf-ops-20240101T000000Z.spbackup']
       })
     ).toBe(
       `Off-site bucket: wrote ${FIXED_NAME}, read back and test-restored, removed 1 older`
@@ -890,23 +890,23 @@ describe('staged downloads', () => {
    * file the user could write. Checked under both platforms' rules.
    */
   it('refuses a path that climbs out of the staged name', () => {
-    const ud = 'C:\\Users\\u\\AppData\\Roaming\\OpsMaxx'
+    const ud = 'C:\\Users\\u\\AppData\\Roaming\\PMF Ops'
     expect(isStagedPath(`${ud}\\staged-abc`, ud, win32)).toBe(true)
-    expect(isStagedPath(`${ud}\\staged-\\..\\opsmaxx-spec-files.seeded`, ud, win32)).toBe(false)
+    expect(isStagedPath(`${ud}\\staged-\\..\\pmf-ops-spec-files.seeded`, ud, win32)).toBe(false)
     expect(isStagedPath(`${ud}\\staged-/../x`, ud, win32)).toBe(false)
     expect(isStagedPath(`${ud}\\staged-\\..\\..\\..\\Documents\\x`, ud, win32)).toBe(false)
 
-    const pd = '/home/u/.config/OpsMaxx'
+    const pd = '/home/u/.config/PMF Ops'
     expect(isStagedPath(`${pd}/staged-abc`, pd, posix)).toBe(true)
-    expect(isStagedPath(`${pd}/staged-/../opsmaxx-spec-files.seeded`, pd, posix)).toBe(false)
+    expect(isStagedPath(`${pd}/staged-/../pmf-ops-spec-files.seeded`, pd, posix)).toBe(false)
     expect(isStagedPath(`${pd}/sub/staged-abc`, pd, posix)).toBe(false)
   })
 
   it('leaves a real file alone when reached through a staged- prefix', () => {
-    const victim = join(USER_DATA, 'opsmaxx-spec-files.seeded')
+    const victim = join(USER_DATA, 'pmf-ops-spec-files.seeded')
     writeFileSync(victim, '')
     mkdirSync(join(USER_DATA, 'staged-'), { recursive: true })
-    discardStagedBackup(`${join(USER_DATA, 'staged-')}/../opsmaxx-spec-files.seeded`)
+    discardStagedBackup(`${join(USER_DATA, 'staged-')}/../pmf-ops-spec-files.seeded`)
     expect(existsSync(victim)).toBe(true)
     rmSync(join(USER_DATA, 'staged-'), { recursive: true, force: true })
     unlinkSync(victim)
@@ -919,7 +919,7 @@ describe('staged downloads', () => {
 
 describe('databaseDumpTarget', () => {
   function saveDatabases(databases: Record<string, unknown>[]): void {
-    writeFileSync(join(USER_DATA, 'opsmaxx-data.json'), JSON.stringify({ databases }))
+    writeFileSync(join(USER_DATA, 'pmf-ops-data.json'), JSON.stringify({ databases }))
   }
 
   const direct = {
@@ -1090,7 +1090,7 @@ describe('a destination that starts failing', () => {
 // ---------------------------------------------------------------------------
 
 describe('a destinations file that cannot be read', () => {
-  const path = join(USER_DATA, 'opsmaxx-backup-targets.json')
+  const path = join(USER_DATA, 'pmf-ops-backup-targets.json')
 
   it('is not the same thing as having no destinations', () => {
     // A corrupt file reading as "no destinations" would stop every scheduled
@@ -1099,14 +1099,14 @@ describe('a destinations file that cannot be read', () => {
     writeFileSync(path, '{"version":1,"destinations":[{"id":"a"')
     const read = readTargets()
     expect(read.destinations).toEqual([])
-    expect(read.corrupt).toContain('opsmaxx-backup-targets.json could not be read')
+    expect(read.corrupt).toContain('pmf-ops-backup-targets.json could not be read')
     expect(read.corrupt).toContain('nothing is being backed up on a schedule')
   })
 
   it('reports a file holding something that is not a destination list', () => {
     writeFileSync(path, '{"version":1,"destinations":"all of them"}')
     expect(readTargets().corrupt).toBe(
-      'opsmaxx-backup-targets.json does not hold a list of destinations, so nothing is being backed up on a schedule.'
+      'pmf-ops-backup-targets.json does not hold a list of destinations, so nothing is being backed up on a schedule.'
     )
   })
 
@@ -1122,7 +1122,7 @@ describe('a destinations file that cannot be read', () => {
     saveDestinations([localDest('/tmp/new')])
 
     const kept = readdirSync(USER_DATA).filter((f) =>
-      f.startsWith('opsmaxx-backup-targets.json.corrupt-')
+      f.startsWith('pmf-ops-backup-targets.json.corrupt-')
     )
     expect(kept).toHaveLength(1)
     expect(readFileSync(join(USER_DATA, kept[0]), 'utf8')).toBe(
@@ -1141,7 +1141,7 @@ const S3_RUN_SKIP = minioSkipReason()
 describe.skipIf(S3_RUN_SKIP !== null)(
   `a backup run against a real MinIO in Docker${S3_RUN_SKIP ? ` [SKIPPED: ${S3_RUN_SKIP}]` : ''}`,
   () => {
-    const CONTAINER = 'opsmaxx-s3-run-test'
+    const CONTAINER = 'pmf-ops-s3-run-test'
     const PORT = 19732
     const BUCKET = 'estate-backups'
     let endpoint: string
@@ -1218,11 +1218,11 @@ describe.skipIf(S3_RUN_SKIP !== null)(
       // Nothing on the first run, because the last backup is never deleted;
       // then one per run, oldest first, once there is a second one to keep.
       expect(reports[0].removed).toEqual([])
-      expect(reports[1].removed).toEqual(['opsmaxx-20240501T010000Z.spbackup'])
-      expect(reports[2].removed).toEqual(['opsmaxx-20240502T010000Z.spbackup'])
+      expect(reports[1].removed).toEqual(['pmf-ops-20240501T010000Z.spbackup'])
+      expect(reports[2].removed).toEqual(['pmf-ops-20240502T010000Z.spbackup'])
 
       const left = await listRemoteBackups(dest, creds)
-      expect(left.generations?.map((g) => g.name)).toEqual(['opsmaxx-20240503T010000Z.spbackup'])
+      expect(left.generations?.map((g) => g.name)).toEqual(['pmf-ops-20240503T010000Z.spbackup'])
     }, 120_000)
 
     it('still applies retention when the prefix contains an ampersand', async () => {
@@ -1243,11 +1243,11 @@ describe.skipIf(S3_RUN_SKIP !== null)(
       }
       expect(removed).toEqual([
         [],
-        ['opsmaxx-20240501T010000Z.spbackup'],
-        ['opsmaxx-20240502T010000Z.spbackup']
+        ['pmf-ops-20240501T010000Z.spbackup'],
+        ['pmf-ops-20240502T010000Z.spbackup']
       ])
       const left = await listRemoteBackups(dest, creds)
-      expect(left.generations?.map((g) => g.name)).toEqual(['opsmaxx-20240503T010000Z.spbackup'])
+      expect(left.generations?.map((g) => g.name)).toEqual(['pmf-ops-20240503T010000Z.spbackup'])
     }, 120_000)
 
     it('fails the run, and removes what it wrote, when the bundle will not open', async () => {

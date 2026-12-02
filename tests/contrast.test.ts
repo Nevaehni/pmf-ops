@@ -43,35 +43,35 @@ function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-type Theme = 'dark' | 'light' | 'opsmaxx' | 'opsmaxx-light'
+type Theme = 'dark' | 'light' | 'pmf-ops' | 'pmf-ops-light'
 
 /**
  * Read a token out of one theme's block.
  *
  * Each block is sliced between its own selector and the next one, so a token
  * missing from the light block is not silently read out of the block after
- * it -- which is the exact bug class this file exists to catch. The OpsMaxx
- * blocks restate only what differs from their base -- dark for OpsMaxx, light
- * for OpsMaxx Light -- so a token one does not define is read from its base:
+ * it -- which is the exact bug class this file exists to catch. The PMF Ops
+ * blocks restate only what differs from their base -- dark for PMF Ops, light
+ * for PMF Ops Light -- so a token one does not define is read from its base:
  * that is what the cascade does with it too.
  *
- * OpsMaxx Light is located by its LAST occurrence: its name also appears in
+ * PMF Ops Light is located by its LAST occurrence: its name also appears in
  * the classic light block's selector list, which is how it inherits.
  */
 function token(theme: Theme, name: string): string {
   const light = CSS.indexOf(":root[data-theme='light']")
-  const opsmaxx = CSS.indexOf(":root[data-theme='opsmaxx']")
-  const opsmaxxLight = CSS.lastIndexOf(":root[data-theme='opsmaxx-light']")
+  const pmfOps = CSS.indexOf(":root[data-theme='pmf-ops']")
+  const pmfOpsLight = CSS.lastIndexOf(":root[data-theme='pmf-ops-light']")
   expect(light, 'light theme block must exist').toBeGreaterThan(-1)
-  expect(opsmaxx, 'opsmaxx theme block must exist').toBeGreaterThan(light)
-  expect(opsmaxxLight, 'opsmaxx-light theme block must exist').toBeGreaterThan(opsmaxx)
+  expect(pmfOps, 'pmf-ops theme block must exist').toBeGreaterThan(light)
+  expect(pmfOpsLight, 'pmf-ops-light theme block must exist').toBeGreaterThan(pmfOps)
   const blocks: Record<Theme, string> = {
     dark: CSS.slice(0, light),
-    light: CSS.slice(light, opsmaxx),
-    opsmaxx: CSS.slice(opsmaxx, opsmaxxLight),
-    'opsmaxx-light': CSS.slice(opsmaxxLight)
+    light: CSS.slice(light, pmfOps),
+    'pmf-ops': CSS.slice(pmfOps, pmfOpsLight),
+    'pmf-ops-light': CSS.slice(pmfOpsLight)
   }
-  const base: Partial<Record<Theme, Theme>> = { opsmaxx: 'dark', 'opsmaxx-light': 'light' }
+  const base: Partial<Record<Theme, Theme>> = { 'pmf-ops': 'dark', 'pmf-ops-light': 'light' }
   const find = (block: string): string | undefined =>
     new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block)?.[1]
   const from = base[theme]
@@ -84,8 +84,8 @@ function token(theme: Theme, name: string): string {
 const SURFACES: Record<Theme, string[]> = {
   dark: ['bg-app', 'bg-sidebar', 'bg-panel', 'bg-card', 'bg-elevated', 'bg-input'],
   light: ['bg-app', 'bg-sidebar', 'bg-panel', 'bg-card', 'bg-elevated', 'bg-input'],
-  opsmaxx: ['bg-app', 'bg-sidebar', 'bg-panel', 'bg-card', 'bg-elevated', 'bg-input'],
-  'opsmaxx-light': ['bg-app', 'bg-sidebar', 'bg-panel', 'bg-card', 'bg-elevated', 'bg-input']
+  'pmf-ops': ['bg-app', 'bg-sidebar', 'bg-panel', 'bg-card', 'bg-elevated', 'bg-input'],
+  'pmf-ops-light': ['bg-app', 'bg-sidebar', 'bg-panel', 'bg-card', 'bg-elevated', 'bg-input']
 }
 
 const AA = 4.5
@@ -99,7 +99,7 @@ function worstOnSurfaces(theme: Theme, fg: string): { ratio: number; on: string 
   return worst
 }
 
-describe.each(['dark', 'light', 'opsmaxx', 'opsmaxx-light'] as const)('%s theme', (theme) => {
+describe.each(['dark', 'light', 'pmf-ops', 'pmf-ops-light'] as const)('%s theme', (theme) => {
   // The tokens that carry running text. --text-faint is in here deliberately:
   // "faint" is a hierarchy position, not a licence to fall below the floor.
   it.each(['text', 'text-muted', 'text-faint'])('--%s clears AA on every surface', (name) => {
@@ -160,18 +160,18 @@ describe('hover and press darken on a light ground', () => {
   // top of it, so the hover state was less legible than the resting state —
   // 3.86:1 against 3.38:1. The direction is a consequence of the theme, not a
   // stylistic preference.
-  // The terminal's sixteen, on the terminal's own ground. Only OpsMaxx Light
+  // The terminal's sixteen, on the terminal's own ground. Only PMF Ops Light
   // restates them; the others use themeFromCss's dark defaults on a dark ground.
   it.each([
     'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
     'bright-black', 'bright-red', 'bright-green', 'bright-yellow',
     'bright-blue', 'bright-magenta', 'bright-cyan', 'bright-white'
-  ])('OpsMaxx Light --ansi-%s clears AA on --bg-terminal', (slot) => {
-    const ratio = contrast(token('opsmaxx-light', `ansi-${slot}`), token('opsmaxx-light', 'bg-terminal'))
+  ])('PMF Ops Light --ansi-%s clears AA on --bg-terminal', (slot) => {
+    const ratio = contrast(token('pmf-ops-light', `ansi-${slot}`), token('pmf-ops-light', 'bg-terminal'))
     expect(ratio, `--ansi-${slot} is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA)
   })
 
-  it.each(['light', 'opsmaxx-light'] as const)(
+  it.each(['light', 'pmf-ops-light'] as const)(
     '%s hover and press are darker than the resting accent',
     (theme) => {
       const base = luminance(token(theme, 'accent'))
@@ -180,7 +180,7 @@ describe('hover and press darken on a light ground', () => {
     }
   )
 
-  it.each(['dark', 'opsmaxx'] as const)(
+  it.each(['dark', 'pmf-ops'] as const)(
     '%s hover is lighter than the resting accent, for the same reason inverted',
     (theme) => {
       expect(luminance(token(theme, 'accent-hover'))).toBeGreaterThan(

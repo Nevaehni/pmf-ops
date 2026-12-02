@@ -69,7 +69,7 @@ export function CommandPalette(): React.JSX.Element {
   useEffect(() => {
     if (!jobsOn) return
     let live = true
-    void window.opsmaxx?.jobTemplates
+    void window.pmfOps?.jobTemplates
       ?.list()
       .then((r) => live && setTemplates(r?.templates ?? []))
       .catch(() => undefined)

@@ -44,7 +44,7 @@ describe('when the walkthrough appears', () => {
     useOnboarding.getState().finishSetup()
     useOnboarding.getState().finish()
 
-    store.delete('opsmaxx.onboarding.setup')
+    store.delete('pmf-ops.onboarding.setup')
     useOnboarding.getState().openIfFirstRun()
     expect(useOnboarding.getState().setupOpen).toBe(true)
 

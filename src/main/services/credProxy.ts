@@ -431,14 +431,14 @@ export class CredProxy {
     const body = JSON.stringify({
       error: reason,
       message: REFUSAL_REASONS[reason],
-      proxy: 'opsmaxx-credential-proxy'
+      proxy: 'pmf-ops-credential-proxy'
     })
     res.writeHead(REFUSAL_STATUS[reason], {
       'content-type': 'application/json',
       'content-length': Buffer.byteLength(body),
       // So a caller that gets an unexpected 403 knows which hop produced it,
       // rather than reading it as the far end's answer.
-      'x-opsmaxx-proxy': 'refused'
+      'x-pmf-ops-proxy': 'refused'
     })
     res.end(body)
     this.record({
@@ -612,7 +612,7 @@ export class CredProxy {
     })
     const cookies = upstream.headers.getSetCookie?.() ?? []
     if (cookies.length > 0) outHeaders['set-cookie'] = cookies
-    outHeaders['x-opsmaxx-proxy'] = 'forwarded'
+    outHeaders['x-pmf-ops-proxy'] = 'forwarded'
 
     let detail: string | undefined
     if (upstream.status >= 300 && upstream.status < 400) {
@@ -621,7 +621,7 @@ export class CredProxy {
       if (to !== null && to !== origin) {
         // The caller may follow this itself. It will not be carrying our
         // credential when it does, because it never had one.
-        outHeaders['x-opsmaxx-proxy'] = 'redirect-not-followed'
+        outHeaders['x-pmf-ops-proxy'] = 'redirect-not-followed'
         detail = redactThenCap(`Upstream redirected to ${to}; not followed, credential not resent.`, [
           secret
         ])
@@ -729,7 +729,7 @@ export function writeCredProxyFile(path: string, file: CredProxyFile): void {
  * THIS file and a "delete everything" removes THIS file, rather than a second
  * copy of the name that one of the three places will eventually get wrong.
  */
-export const CRED_PROXY_AUDIT_FILE = 'opsmaxx-credproxy-audit.jsonl'
+export const CRED_PROXY_AUDIT_FILE = 'pmf-ops-credproxy-audit.jsonl'
 
 /** Append-only JSON lines, the same shape auditLog.ts uses and for the same
  *  reason: a crash mid-write can corrupt at most the last line. Rows are

@@ -47,7 +47,7 @@ const opened: HistoryStore[] = []
 beforeEach(() => {
   resetHistoryModuleForTests()
   delete process.env[DISABLE_ENV]
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-runbook-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-runbook-'))
   opened.length = 0
 })
 
@@ -143,15 +143,15 @@ describe('a note', () => {
 
   it('is written 0600, temp-then-rename, like every other file main owns', () => {
     saveRunbookNote(deps(), 'disk', null, 'anything')
-    const mode = statSync(join(dir, 'opsmaxx-runbooks.json')).mode & 0o777
+    const mode = statSync(join(dir, 'pmf-ops-runbooks.json')).mode & 0o777
     expect(mode).toBe(0o600)
   })
 
-  // `opsmaxx-runbooks.json.tmp` is a predictable path, and the `mode` on a write
+  // `pmf-ops-runbooks.json.tmp` is a predictable path, and the `mode` on a write
   // is applied only when the file is CREATED — the same gap jsonlPrune.ts was
   // fixed for. So the temp path has to be created here, never adopted.
   it('does not adopt a wide temp file a previous run left behind', () => {
-    const tmp = join(dir, 'opsmaxx-runbooks.json.tmp')
+    const tmp = join(dir, 'pmf-ops-runbooks.json.tmp')
     writeFileSync(tmp, 'half a notes file')
     // chmodSync, not `{ mode: 0o666 }` on the write: a creation mode is masked
     // by the umask, so the precondition would not actually be wide.
@@ -159,7 +159,7 @@ describe('a note', () => {
 
     expect(saveRunbookNote(deps(), 'disk', 'web-1', 'check /var/log').ok).toBe(true)
 
-    expect(statSync(join(dir, 'opsmaxx-runbooks.json')).mode & 0o777).toBe(0o600)
+    expect(statSync(join(dir, 'pmf-ops-runbooks.json')).mode & 0o777).toBe(0o600)
     expect(readRunbook(deps(), 'disk', 'web-1').hostNote?.text).toBe('check /var/log')
     expect(existsSync(tmp)).toBe(false)
   })
@@ -168,26 +168,26 @@ describe('a note', () => {
     // `rmSync(dir, { force: true })` without `recursive` throws EISDIR, and this
     // writer SWALLOWS — `console.error`, `return false`. So a directory here
     // stopped every note saving for the life of the install, silently.
-    const tmp = join(dir, 'opsmaxx-runbooks.json.tmp')
+    const tmp = join(dir, 'pmf-ops-runbooks.json.tmp')
     mkdirSync(join(tmp, 'deep'), { recursive: true })
 
     expect(saveRunbookNote(deps(), 'disk', 'web-1', 'check /var/log').ok).toBe(true)
 
     expect(readRunbook(deps(), 'disk', 'web-1').hostNote?.text).toBe('check /var/log')
-    expect(statSync(join(dir, 'opsmaxx-runbooks.json')).mode & 0o777).toBe(0o600)
+    expect(statSync(join(dir, 'pmf-ops-runbooks.json')).mode & 0o777).toBe(0o600)
     expect(existsSync(tmp)).toBe(false)
   })
 
   it('writes nothing through a symlink left at the temp path', () => {
     const victim = join(dir, 'victim.txt')
     writeFileSync(victim, 'do not touch')
-    symlinkSync(victim, join(dir, 'opsmaxx-runbooks.json.tmp'))
+    symlinkSync(victim, join(dir, 'pmf-ops-runbooks.json.tmp'))
 
     expect(saveRunbookNote(deps(), 'disk', 'web-1', 'check /var/log').ok).toBe(true)
 
     expect(readFileSync(victim, 'utf8')).toBe('do not touch')
-    expect(existsSync(join(dir, 'opsmaxx-runbooks.json.tmp'))).toBe(false)
-    expect(lstatSync(join(dir, 'opsmaxx-runbooks.json')).isSymbolicLink()).toBe(false)
+    expect(existsSync(join(dir, 'pmf-ops-runbooks.json.tmp'))).toBe(false)
+    expect(lstatSync(join(dir, 'pmf-ops-runbooks.json')).isSymbolicLink()).toBe(false)
     expect(readRunbook(deps(), 'disk', 'web-1').hostNote?.text).toBe('check /var/log')
   })
 
@@ -222,18 +222,18 @@ describe('a note', () => {
   })
 
   it('says the notes file could not be read rather than reporting no notes', () => {
-    writeFileSync(join(dir, 'opsmaxx-runbooks.json'), '{ this is not json', { mode: 0o600 })
+    writeFileSync(join(dir, 'pmf-ops-runbooks.json'), '{ this is not json', { mode: 0o600 })
     const view = readRunbook(deps(), 'disk', 'web-1')
     expect(view.notesUnreadable).toBe(true)
     expect(view.hostNote).toBeNull()
     // And the same call on a machine with no file at all says the opposite.
-    rmSync(join(dir, 'opsmaxx-runbooks.json'))
+    rmSync(join(dir, 'pmf-ops-runbooks.json'))
     expect(readRunbook(deps(), 'disk', 'web-1').notesUnreadable).toBe(false)
   })
 
   it('drops a row a hand-edited file invented, rather than trusting it because it parsed', () => {
     writeFileSync(
-      join(dir, 'opsmaxx-runbooks.json'),
+      join(dir, 'pmf-ops-runbooks.json'),
       JSON.stringify({
         v: 1,
         notes: [
@@ -246,7 +246,7 @@ describe('a note', () => {
     const view = readRunbook(deps(), 'disk', 'web-1')
     expect(view.notesUnreadable).toBe(false)
     expect(view.hostNote?.text).toBe('kept')
-    expect(readFileSync(join(dir, 'opsmaxx-runbooks.json'), 'utf8')).toContain('not-an-alert-kind')
+    expect(readFileSync(join(dir, 'pmf-ops-runbooks.json'), 'utf8')).toContain('not-an-alert-kind')
   })
 })
 
@@ -386,7 +386,7 @@ describe('what was run the last three times it fired', () => {
     unreachable: 'failed',
     unhealthy: 'failed',
     // Not failures. Each is a case where nobody watched the command end:
-    // `abandoned` is OpsMaxx stopping, `cancelled` never started, and
+    // `abandoned` is PMF Ops stopping, `cancelled` never started, and
     // `orphaned` lost the wrapper's pid before an `rc` was written — which
     // `src/shared/jobs.ts` says may be a command that finished a microsecond
     // before it could record so, or one that died mid-upgrade.

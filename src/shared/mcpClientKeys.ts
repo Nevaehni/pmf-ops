@@ -1,18 +1,26 @@
-// What OpsMaxx is called inside an MCP client's own config file, shared by the
+// What PMF Ops is called inside an MCP client's own config file, shared by the
 // two writers that register it: the app (main/services/clientConfig.ts) and the
-// `opsmaxx` CLI (cli/agents.ts). One copy, because two copies had already drifted
+// `pmf-ops` CLI (cli/agents.ts). One copy, because two copies had already drifted
 // -- the Codex markers differed, so each writer failed to recognise the other's
-// block and a second `[mcp_servers.opsmaxx]` was stacked under the first.
+// block and a second `[mcp_servers.pmf-ops]` was stacked under the first.
 //
-// No imports, on purpose: the CLI is type-checked under NodeNext and bundled
-// without electron, so this file has to be loadable from both sides as-is.
+// The only import is shared/legacyIdentity, which imports nothing. Written with
+// `.js` because the CLI is compiled under NodeNext; the main build resolves it
+// to the .ts file.
 
-/** The key OpsMaxx registers under. A client derives its tool prefix from this
- *  key (`mcp__opsmaxx__…`), not from the name the server declares about itself. */
-export const MCP_SERVER_KEY = 'opsmaxx'
+import {
+  LEGACY_BRIDGE_TOKEN_ENV,
+  LEGACY_CODEX_BLOCK_END,
+  LEGACY_CODEX_BLOCK_PREFIX,
+  LEGACY_MCP_SERVER_KEY
+} from './legacyIdentity.js'
+
+/** The key PMF Ops registers under. A client derives its tool prefix from this
+ *  key (`mcp__pmf-ops__…`), not from the name the server declares about itself. */
+export const MCP_SERVER_KEY = 'pmf-ops'
 
 /**
- * Keys an older build registered under, removed whenever OpsMaxx registers again.
+ * Keys older builds registered under, removed whenever PMF Ops registers again.
  *
  * Why this has to exist: the client keeps the old entry working -- it points at
  * the same port -- so nothing ever signals that it is stale, and every agent goes
@@ -20,24 +28,30 @@ export const MCP_SERVER_KEY = 'opsmaxx'
  * the current key, so it added a second entry beside the old one instead of
  * replacing it.
  *
- * Built from parts for the same reason tests/branding.test.ts builds its needle:
- * the retired name must not appear anywhere in the tracked tree, this file
- * included.
+ * The first is built from parts for the same reason tests/branding.test.ts
+ * builds its needle: that name must not appear anywhere in the tracked tree.
  */
-export const LEGACY_MCP_SERVER_KEYS: readonly string[] = [['shell', 'pilot'].join('')]
+export const LEGACY_MCP_SERVER_KEYS: readonly string[] = [['shell', 'pilot'].join(''), LEGACY_MCP_SERVER_KEY]
+
+/** The bridge token variable in entries an older build wrote. The bridge still
+ *  reads it, so those entries keep working until they are rewritten. */
+export const LEGACY_BRIDGE_TOKEN_ENVS: readonly string[] = [LEGACY_BRIDGE_TOKEN_ENV]
 
 /** Where the stdio bridge reads its bearer token. An environment variable rather
  *  than `--token`, because a process's argv is visible to every local user
  *  through `ps` and its environment is not. */
-export const BRIDGE_TOKEN_ENV = 'OPSMAXX_MCP_TOKEN'
+export const BRIDGE_TOKEN_ENV = 'PMF_OPS_MCP_TOKEN'
 
-export const CODEX_BLOCK_START = '# >>> opsmaxx managed block. Written by PMF Ops, safe to remove >>>'
-export const CODEX_BLOCK_END = '# <<< opsmaxx managed block <<<'
+export const CODEX_BLOCK_START = '# >>> pmf-ops managed block. Written by PMF Ops, safe to remove >>>'
+export const CODEX_BLOCK_END = '# <<< pmf-ops managed block <<<'
 
 // Matched on this prefix rather than the whole line: the CLI used to write a
 // different sentence after it, and a block it wrote must still be recognised
 // as ours and replaced, not stacked under.
-export const CODEX_BLOCK_PREFIX = '# >>> opsmaxx managed block'
+export const CODEX_BLOCK_PREFIX = '# >>> pmf-ops managed block'
+
+/** The markers of the block an older build wrote. */
+export const LEGACY_CODEX_BLOCKS: readonly (readonly [string, string])[] = [[LEGACY_CODEX_BLOCK_PREFIX, LEGACY_CODEX_BLOCK_END]]
 
 /**
  * Puts `block` into a Codex config.toml, leaving everything the user wrote
@@ -51,6 +65,14 @@ export const CODEX_BLOCK_PREFIX = '# >>> opsmaxx managed block'
  */
 export function spliceCodexBlock(existing: string, block: string): string {
   let out = existing
+  // A whole block an older build wrote, markers and all. First: the table
+  // removal below stops at the next header, which would take the end marker
+  // with it and leave the start marker behind.
+  for (const [start, end] of LEGACY_CODEX_BLOCKS) {
+    const ls = out.indexOf(start)
+    const le = out.indexOf(end)
+    if (ls !== -1 && le > ls) out = out.slice(0, ls) + out.slice(le + end.length).replace(/^\n/, '')
+  }
   for (const key of LEGACY_MCP_SERVER_KEYS) {
     const header = new RegExp(`^\\[mcp_servers\\.${key}(\\.[^\\]]*)?\\]\\s*$`, 'm')
     let m: RegExpExecArray | null

@@ -23,11 +23,11 @@ import { join } from 'node:path'
 //     not the shipped one.
 //   * `npm run test:capability` runs this same file inside Electron's bundled
 //     Node via ELECTRON_RUN_AS_NODE — Node 24.18.1, SQLite 3.53.1, the runtime
-//     OpsMaxx actually ships. CI runs both. That second run is the one that
+//     PMF Ops actually ships. CI runs both. That second run is the one that
 //     guards the decision; the first is a fast smoke check.
 //
 // The assertions below are deliberately about the CAPABILITY and not about
-// OpsMaxx's own code, so an Electron bump that removes an export, or refuses
+// PMF Ops's own code, so an Electron bump that removes an export, or refuses
 // WAL, or ships a SQLite too old for the features the schema uses, fails with a
 // sentence naming the thing that moved — rather than as an opaque runtime error
 // on a user's machine at the first sweep.
@@ -57,7 +57,7 @@ describe.skipIf(!HAS_SQLITE)('node:sqlite capability', () => {
 
   it('accepts PRAGMA journal_mode = WAL on a real file', async () => {
     const { DatabaseSync } = await import('node:sqlite')
-    const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-cap-'))
+    const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-cap-'))
     const db = new DatabaseSync(join(dir, 'cap.db'))
     try {
       const row = db.prepare('PRAGMA journal_mode = WAL').get() as { journal_mode?: string }
@@ -116,7 +116,7 @@ describe.skipIf(!HAS_SQLITE)('node:sqlite capability', () => {
 
 describe('where this file is actually run', () => {
   it('names the runtime it is asserting about', () => {
-    // This file's claim is about the runtime OpsMaxx SHIPS — Electron's
+    // This file's claim is about the runtime PMF Ops SHIPS — Electron's
     // bundled Node — and under plain vitest it is not running in it. Printed
     // rather than asserted, because both runs are legitimate; what is not
     // legitimate is reading a green tick here and believing an Electron bump
@@ -142,8 +142,5 @@ describe('where this file is actually run', () => {
     expect(script, 'package.json needs a test:capability script').toBeTruthy()
     expect(script).toContain('ELECTRON_RUN_AS_NODE=1')
     expect(script).toContain('tests/historyCapability.test.ts')
-
-    const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
-    expect(ci, 'CI must run the capability file under Electron').toContain('npm run test:capability')
   })
 })

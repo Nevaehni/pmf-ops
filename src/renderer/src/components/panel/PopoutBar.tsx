@@ -25,7 +25,7 @@ export function PopoutBar({ win }: { win: Window }): React.JSX.Element | null {
         aria-label={t(onTop ? 'panel.popout.notOnTop' : 'panel.popout.onTop')}
         aria-pressed={onTop}
         onClick={() => {
-          window.opsmaxx?.popout?.setOnTop(frameName, !onTop)
+          window.pmfOps?.popout?.setOnTop(frameName, !onTop)
           setOnTop(!onTop)
         }}
       >

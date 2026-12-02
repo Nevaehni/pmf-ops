@@ -18,7 +18,7 @@ import { join } from 'node:path'
  * passes just as well over all three.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-status-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-status-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData },
   safeStorage: {

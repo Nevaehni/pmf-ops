@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 
 /**
- * Locating and integrity-checking a binary OpsMaxx ships.
+ * Locating and integrity-checking a binary PMF Ops ships.
  *
  * LIFTED OUT OF `vpn/binaries.ts` WITHOUT CHANGING WHAT IT DOES. That module
  * owns the most security-sensitive decision the VPN layer makes -- which file
@@ -73,7 +73,7 @@ export function bundledRoot(): string {
   // files and nothing that ships, and one root is what makes the manifest
   // check mean anything — a second variable would let a caller point half the
   // binaries somewhere else.
-  const override = process.env.OPSMAXX_VPN_BIN_DIR
+  const override = process.env.PMF_OPS_VPN_BIN_DIR
   if (override) return override
   if (app?.isPackaged && process.resourcesPath) return join(process.resourcesPath, 'bin')
   const appPath = typeof app?.getAppPath === 'function' ? app.getAppPath() : process.cwd()

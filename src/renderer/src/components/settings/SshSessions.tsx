@@ -36,7 +36,7 @@ export function SshSessions(): React.JSX.Element {
   )
 
   const load = (): void => {
-    void window.opsmaxx?.ssh.poolList().then((p) => setPool(p ?? []))
+    void window.pmfOps?.ssh.poolList().then((p) => setPool(p ?? []))
   }
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export function SshSessions(): React.JSX.Element {
             onClick={async () => {
               const close = async (): Promise<void> => {
                 try {
-                  await window.opsmaxx?.ssh.poolClose(p.key)
+                  await window.pmfOps?.ssh.poolClose(p.key)
                   toast(
                     t('settings.sshSessions.disconnected', { target: `${p.username}@${p.host}` }),
                     'ok'

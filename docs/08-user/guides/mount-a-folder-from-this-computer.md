@@ -20,7 +20,7 @@ You have a folder here, such as a project, a set of config files or a build outp
 
 Under the hood it is **sshfs** over your SSH connection; Docker is not involved. Programs on the server see an ordinary folder, and every read and write travels back over your SSH connection to the folder on this computer.
 
-**What the server needs.** sshfs installed, and a usable `/dev/fuse`. Most containers have neither, so this usually works on a VM or a physical machine and not inside a container. OpsMaxx checks both before mounting. When something is missing it tells you what, and what to run.
+**What the server needs.** sshfs installed, and a usable `/dev/fuse`. Most containers have neither, so this usually works on a VM or a physical machine and not inside a container. PMF Ops checks both before mounting. When something is missing it tells you what, and what to run.
 
 **What sharing means.** While a share is mounted, anyone who can act as your account on that server, or as root there, can read every file in it. With read-write, they can also change and delete those files. That includes an AI agent you have allowed to run commands on that server: it can read a mounted folder the same way it reads anything else there. Share the folder you mean to share, not your home folder.
 
@@ -33,7 +33,7 @@ Under the hood it is **sshfs** over your SSH connection; Docker is not involved.
 1. Open the server's connection settings: right-click it, then **Edit server**.
 2. Under **Folder shares**, click **Add folder share** and pick a folder.
 3. Check the row:
-   - **Mount point.** The path on the server, after the arrow. It defaults to `~/opsmaxx/<folder name>` in your home folder there. A path without a leading `/` is in your home folder too, so `site`, `~/site` and `$HOME/site` are the same place and only one folder can be shared there. It is created if it does not exist, and it must be empty: mounting over files would hide them, so OpsMaxx refuses.
+   - **Mount point.** The path on the server, after the arrow. It defaults to `~/pmf-ops/<folder name>` in your home folder there. A path without a leading `/` is in your home folder too, so `site`, `~/site` and `$HOME/site` are the same place and only one folder can be shared there. It is created if it does not exist, and it must be empty: mounting over files would hide them, so PMF Ops refuses.
    - **Access.** Defaults to **Read-only**. Choose **Read-write** only if the server should be able to change these files.
    - **Mount on connect.** On by default. Turn it off to keep the share defined but mount it only when you ask.
 4. Click **Save Changes**. If something in the shares is wrong, such as two folders at one mount point, the reason is shown beside the button and that row's mount point is outlined in red.
@@ -49,7 +49,7 @@ Open a terminal to the server as usual. When it is ready, each share set to moun
 ### 3. Use it on the server
 
 ```bash
-ls ~/opsmaxx/site
+ls ~/pmf-ops/site
 ```
 
 The files are those on this computer. On a read-only share, any attempt to write fails with *Read-only file system*.
@@ -65,7 +65,7 @@ The tab's view bar, next to the server's address, has a **Folder shares** button
 ### When shares come and go
 
 - They mount when a terminal to the server connects. Several terminals to one server share one mount.
-- They unmount when **the last terminal to that server closes**, and when OpsMaxx quits.
+- They unmount when **the last terminal to that server closes**, and when PMF Ops quits.
 - If the connection drops, sshfs on the server stops. A mount point left behind is cleared the next time the share mounts, and a reconnect mounts the share again.
 - A failure from the server's setup, such as no sshfs, no `/dev/fuse` or a mount point that is not empty, is **not** retried on every reconnect. Fix the cause, then press **Retry**.
 - Removing a share in the server settings, or changing its folder, mount point or access, unmounts the old mount when you save.
@@ -73,8 +73,8 @@ The tab's view bar, next to the server's address, has a **Folder shares** button
 
 ## Verification
 
-- **The Folder shares button shows it mounted.** On the server, `findmnt -t fuse.sshfs` lists the mount point with source `opsmaxx`.
-- **Read-only holds.** On the server, `touch ~/opsmaxx/site/x` fails with *Read-only file system*, and nothing appears in the folder on this computer.
+- **The Folder shares button shows it mounted.** On the server, `findmnt -t fuse.sshfs` lists the mount point with source `pmf-ops`.
+- **Read-only holds.** On the server, `touch ~/pmf-ops/site/x` fails with *Read-only file system*, and nothing appears in the folder on this computer.
 - **A failed mount says why.** The row shows **Failed** with the reason, plus the fix when there is one:
 
   | What you see | What to do |
@@ -87,9 +87,9 @@ The tab's view bar, next to the server's address, has a **Folder shares** button
 
   A share that fails to mount on connect shows this under the Folder shares button. It does not pop up a notice on every reconnect.
 
-## What OpsMaxx enforces
+## What PMF Ops enforces
 
-These limits are enforced by OpsMaxx on this computer, not by the server. They hold even if someone with root on the server ignores sshfs and talks to the connection directly:
+These limits are enforced by PMF Ops on this computer, not by the server. They hold even if someone with root on the server ignores sshfs and talks to the connection directly:
 
 - **Read-only** refuses every write, create, rename, delete, permission change and new folder that the server asks for. The mount is also made with `-o ro`, but only so that the server shows a clear error. That flag is not what keeps your files safe.
 - **The share's edges.** Paths that climb out of the folder with `..`, and symbolic links that lead outside it, are refused, with the same answer whether or not the place they point to exists. A link that points outside the folder cannot be read or followed. A link that points inside it is shown as a relative link. Error messages the server sees are fixed words, never a path on this computer.
@@ -100,7 +100,7 @@ These limits are enforced by OpsMaxx on this computer, not by the server. They h
 Two things are not done:
 
 - Free space reported for the mount (`df`) is a placeholder, not the free space on this computer.
-- Speed depends on the connection: every file operation is a round trip to this computer, and OpsMaxx answers one file operation at a time across all shares. That is part of how the share's edges are kept. It also means a file on a network drive that stops responding, inside any share, holds up every share until it answers.
+- Speed depends on the connection: every file operation is a round trip to this computer, and PMF Ops answers one file operation at a time across all shares. That is part of how the share's edges are kept. It also means a file on a network drive that stops responding, inside any share, holds up every share until it answers.
 
 ## Related
 

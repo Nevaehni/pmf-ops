@@ -126,7 +126,7 @@ let tmp: string
 const share = (dir: string, over: Partial<LocalShare> = {}): LocalShare => ({
   id: `sh-${path.basename(dir)}`,
   localDir: dir,
-  mountpoint: `~/opsmaxx/${path.basename(dir)}`,
+  mountpoint: `~/pmf-ops/${path.basename(dir)}`,
   readOnly: true,
   autoMount: true,
   ...over
@@ -320,11 +320,11 @@ describe('the mount manager', () => {
   it('stores one spelling per mount point, so two spellings cannot stack', async () => {
     const a = fs.mkdtempSync(path.join(tmp, 'one-'))
     const b = fs.mkdtempSync(path.join(tmp, 'two-'))
-    const twice = [share(a, { mountpoint: '~/opsmaxx/x' }), share(b, { mountpoint: '$HOME/opsmaxx/x/' })]
+    const twice = [share(a, { mountpoint: '~/pmf-ops/x' }), share(b, { mountpoint: '$HOME/pmf-ops/x/' })]
     expect(sharesProblem(twice)?.message).toMatch(/Two folders/)
     expect((await setShares('srv-a', twice, identity())).ok).toBe(false)
-    await setShares('srv-a', [share(a, { mountpoint: 'opsmaxx//x/.' })], identity())
-    expect(sharesFor('srv-a')[0].mountpoint).toBe('~/opsmaxx/x')
+    await setShares('srv-a', [share(a, { mountpoint: 'pmf-ops//x/.' })], identity())
+    expect(sharesFor('srv-a')[0].mountpoint).toBe('~/pmf-ops/x')
     for (const p of ['~/x', 'x', '$HOME/x', '${HOME}/x', '~//x/./', './x']) expect(normalizeMountpoint(p), p).toBe('~/x')
     expect(mountpointProblem('~/../x')).toMatch(/\.\./)
   })
@@ -347,8 +347,8 @@ describe('the mount manager', () => {
     // And the file shares live in is in neither a backup bundle nor a sync.
     const src = (p: string): string => fs.readFileSync(path.join(__dirname, '..', p), 'utf8')
     const backup = src('src/main/services/backup.ts')
-    expect(backup.split('opsmaxx-folder-shares.json').length - 1).toBe(1)
-    expect(backup.slice(backup.indexOf('export const ALL_DATA_FILES'))).toContain("'opsmaxx-folder-shares.json'")
+    expect(backup.split('pmf-ops-folder-shares.json').length - 1).toBe(1)
+    expect(backup.slice(backup.indexOf('export const ALL_DATA_FILES'))).toContain("'pmf-ops-folder-shares.json'")
     for (const f of fs.readdirSync(path.join(__dirname, '../src/main/services/addy')))
       expect(src(`src/main/services/addy/${f}`)).not.toMatch(/folder-shares|reverseMount|shares/)
   })
@@ -356,8 +356,8 @@ describe('the mount manager', () => {
 
 describe('the mount script', () => {
   it('expands ~/ without letting the folder name reach the shell', () => {
-    const s = mountScript("~/opsmaxx/it's $(rm -rf ~)", true)
-    expect(s).toContain(`mp="$HOME"/'opsmaxx/it'\\''s $(rm -rf ~)'`)
+    const s = mountScript("~/pmf-ops/it's $(rm -rf ~)", true)
+    expect(s).toContain(`mp="$HOME"/'pmf-ops/it'\\''s $(rm -rf ~)'`)
     expect(s).toContain('-o ro')
     expect(mountScript('/srv/x', false)).not.toContain('-o ro')
   })
@@ -376,14 +376,14 @@ describe('the mount script', () => {
 })
 
 describe('shared helpers', () => {
-  it('suggests ~/opsmaxx/<folder name>', () => {
-    expect(defaultMountpoint('/Users/me/Projects/site')).toBe('~/opsmaxx/site')
-    expect(defaultMountpoint('C:\\Users\\me\\My Docs\\')).toBe('~/opsmaxx/My-Docs')
-    expect(defaultMountpoint('/')).toBe('~/opsmaxx/folder')
+  it('suggests ~/pmf-ops/<folder name>', () => {
+    expect(defaultMountpoint('/Users/me/Projects/site')).toBe('~/pmf-ops/site')
+    expect(defaultMountpoint('C:\\Users\\me\\My Docs\\')).toBe('~/pmf-ops/My-Docs')
+    expect(defaultMountpoint('/')).toBe('~/pmf-ops/folder')
   })
 
   it('refuses mount points that would cover something', () => {
-    expect(mountpointProblem('~/opsmaxx/site')).toBeNull()
+    expect(mountpointProblem('~/pmf-ops/site')).toBeNull()
     expect(mountpointProblem('~')).not.toBeNull()
     expect(mountpointProblem('/')).not.toBeNull()
     expect(mountpointProblem('~/')).not.toBeNull()

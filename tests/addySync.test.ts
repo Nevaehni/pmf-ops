@@ -32,10 +32,10 @@ import { join } from 'node:path'
  * test is the DECISION, and a real AEAD would only prove that Go works.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-sync-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-sync-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0.0.0-test' },
-  // store.ts seals opsmaxx-data.json with the OS secure store, and these tests
+  // store.ts seals pmf-ops-data.json with the OS secure store, and these tests
   // drive it through blobKey. Identity "encryption", like tests/mocks/electron.ts:
   // what is under test here is the sync engine, not the sealing.
   safeStorage: {
@@ -150,7 +150,7 @@ function deps(relay: ReturnType<typeof fakeRelay>): Parameters<typeof syncOnce>[
 
 // ---------------------------------------------------------------------------
 
-const DATA = join(userData, 'opsmaxx-data.json')
+const DATA = join(userData, 'pmf-ops-data.json')
 // Through the same envelope store.ts writes. A helper that read the file raw
 // would report the sealed wrapper rather than the estate, and one that wrote
 // raw would hand the engine a legacy-shaped file in every test — so the path
@@ -1058,7 +1058,7 @@ describe('a re-key does not revert an edit that was not pushed yet', () => {
     // forget ALL state, so the laptop's next pass took the first-contact
     // branch: its edit became a conflict copy and the account's older copy
     // went back on its screen — for every collection it had touched.
-    const hosts = join(userData, 'opsmaxx-known-hosts.json')
+    const hosts = join(userData, 'pmf-ops-known-hosts.json')
     writeBlob({ servers: [{ id: 's1' }] })
     writeFileSync(hosts, '{"h1":"fp1"}')
     const relay = fakeRelay()

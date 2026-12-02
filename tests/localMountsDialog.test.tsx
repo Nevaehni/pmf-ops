@@ -23,7 +23,7 @@ import { serverIdentity, type LocalShare, type MountsView } from '../src/shared/
 const share: LocalShare = {
   id: 'sh1',
   localDir: '/Users/someone/site',
-  mountpoint: '~/opsmaxx/site',
+  mountpoint: '~/pmf-ops/site',
   readOnly: true,
   autoMount: true
 }
@@ -92,13 +92,13 @@ describe('the folder shares indicator', () => {
     stub({
       shares: [
         { ...share, stale: false },
-        { ...share, id: 'sh2', mountpoint: '~/opsmaxx/b', stale: false },
-        { ...share, id: 'sh3', mountpoint: '~/opsmaxx/c', stale: false }
+        { ...share, id: 'sh2', mountpoint: '~/pmf-ops/b', stale: false },
+        { ...share, id: 'sh3', mountpoint: '~/pmf-ops/c', stale: false }
       ],
       mounts: [
         { ...mounted, state: 'failed', error: 'x' },
-        { ...at('sh2', '~/opsmaxx/b'), state: 'failed', error: 'y' },
-        { ...at('sh3', '~/opsmaxx/c'), state: 'mounted' }
+        { ...at('sh2', '~/pmf-ops/b'), state: 'failed', error: 'y' },
+        { ...at('sh3', '~/pmf-ops/c'), state: 'mounted' }
       ]
     })
     render(<FolderSharesIndicator server={server} />)
@@ -146,11 +146,11 @@ describe('the folder shares indicator', () => {
   it('shows a share that is no longer saved with its real state and reason', async () => {
     stub({
       shares: [],
-      mounts: [{ ...mounted, shareId: 'gone', state: 'failed', error: 'Could not unmount ~/opsmaxx/site on the server.' }]
+      mounts: [{ ...mounted, shareId: 'gone', state: 'failed', error: 'Could not unmount ~/pmf-ops/site on the server.' }]
     })
     await openIndicator()
     expect(await screen.findByText(/Failed\s*\(no longer saved\)/)).toBeTruthy()
-    expect(screen.getByText('Could not unmount ~/opsmaxx/site on the server.')).toBeTruthy()
+    expect(screen.getByText('Could not unmount ~/pmf-ops/site on the server.')).toBeTruthy()
   })
 
   it('opens the server editor on its Folder shares section', async () => {
@@ -177,14 +177,14 @@ describe('the Folder shares section of the server editor', () => {
     )
   }
 
-  it('adds a share read-only, mounted on connect, at ~/opsmaxx/<folder>', async () => {
+  it('adds a share read-only, mounted on connect, at ~/pmf-ops/<folder>', async () => {
     stub()
     let latest: LocalShare[] = []
     render(<Harness onShares={(s) => (latest = s)} />)
     await act(async () => fireEvent.click(screen.getByText('Add folder share')))
     expect(latest[0]).toMatchObject({
       localDir: '/Users/someone/My Docs',
-      mountpoint: '~/opsmaxx/My-Docs',
+      mountpoint: '~/pmf-ops/My-Docs',
       readOnly: true,
       autoMount: true
     })
@@ -205,7 +205,7 @@ describe('the Folder shares section of the server editor', () => {
       expect(screen.getByLabelText(`Mount ${name} when a terminal connects`)).toBeTruthy()
       expect(screen.getByRole('button', { name: `Remove the share of ${name}` })).toBeTruthy()
     }
-    // Both at ~/opsmaxx/site: the second is the one in the way.
+    // Both at ~/pmf-ops/site: the second is the one in the way.
     const bad = screen.getByLabelText('Mount point on the server for blog')
     expect(bad.getAttribute('aria-invalid')).toBe('true')
     expect(document.getElementById(bad.getAttribute('aria-describedby')!)!.textContent).toMatch(/Two folders/)
@@ -250,7 +250,7 @@ describe('the server editor', () => {
     expect((saved as unknown as Record<string, unknown>).shares).toBeUndefined()
     expect(api.setShares).toHaveBeenCalledWith(
       saved.id,
-      [expect.objectContaining({ localDir: '/Users/someone/My Docs', mountpoint: '~/opsmaxx/My-Docs', readOnly: true })],
+      [expect.objectContaining({ localDir: '/Users/someone/My Docs', mountpoint: '~/pmf-ops/My-Docs', readOnly: true })],
       serverIdentity({ host: '10.0.0.5', port: 22, username: 'root' })
     )
   })
@@ -269,7 +269,7 @@ describe('the server editor', () => {
     stub({ shares: [{ ...share, stale: false }, { ...share, id: 'sh2', localDir: '/Users/someone/blog', stale: false }] })
     editing(null)
     render(<AddServerModal />)
-    expect(await screen.findByText(/Folder shares: Two folders are shared at ~\/opsmaxx\/site/)).toBeTruthy()
+    expect(await screen.findByText(/Folder shares: Two folders are shared at ~\/pmf-ops\/site/)).toBeTruthy()
     expect(confirm().disabled).toBe(true)
   })
 })

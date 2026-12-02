@@ -13,7 +13,7 @@ import { wsLockSet, wsLockVerify, wsLockRemove } from '../src/main/services/wslo
 //
 // It matters less than the vault's and it matters. The file gates the UI and
 // encrypts nothing, so an attacker holding it can read the workspace's servers
-// out of opsmaxx-data.json without cracking anything. What a cheap verifier
+// out of pmf-ops-data.json without cracking anything. What a cheap verifier
 // leaks is the PASSWORD, and people reuse those — the one on a workspace may
 // be the one on the vault next door.
 //
@@ -22,7 +22,7 @@ import { wsLockSet, wsLockVerify, wsLockRemove } from '../src/main/services/wslo
 // stopped matching, indistinguishably from a wrong password. So the lock now
 // carries the parameters it was written with, the way the vault file does.
 
-const FILE = (): string => join(app.getPath('userData'), 'opsmaxx-wslocks.json')
+const FILE = (): string => join(app.getPath('userData'), 'pmf-ops-wslocks.json')
 const readLocks = (): Record<string, { salt: string; hash: string; kdf?: { N: number; r: number; p: number } }> =>
   JSON.parse(readFileSync(FILE(), 'utf8'))
 

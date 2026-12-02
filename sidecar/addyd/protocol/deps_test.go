@@ -89,7 +89,7 @@ func TestEveryVendoredFileSaysWhereItCameFrom(t *testing.T) {
 		if !strings.HasPrefix(head, "// SPDX-License-Identifier: MIT\n") {
 			t.Errorf("%s has no SPDX line", e.Name())
 		}
-		if !strings.Contains(head[:min(400, len(head))], "Vendored from github.com/opsmaxx/addy") {
+		if !strings.Contains(head[:min(400, len(head))], "Vendored from github.com/nevaehni/addy") {
 			t.Errorf("%s does not say where it came from", e.Name())
 		}
 	}

@@ -199,7 +199,7 @@ export function VpnStatusCard({ profile, status }: VpnStatusCardProps): React.JS
       {/**
        * The authorisation link, as controls.
        *
-       * A tsnet node is OpsMaxx's OWN device on the tailnet — not a view of a
+       * A tsnet node is PMF Ops's OWN device on the tailnet — not a view of a
        * Tailscale client the user may also be running — so it has to be
        * authorised once, in a browser, the first time it starts. That link
        * reached the user only as engine log output: wrapped across two lines
@@ -437,7 +437,7 @@ function AuthoriseNode({ url }: { url: string }): React.JSX.Element {
   const [copied, setCopied] = useState(false)
 
   const copy = (): void => {
-    window.opsmaxx?.clipboard?.write(url)
+    window.pmfOps?.clipboard?.write(url)
     setCopied(true)
     // Long enough to read, short enough that the button is not stuck saying
     // "Copied" over a link somebody has since changed their mind about.

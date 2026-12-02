@@ -30,7 +30,7 @@ interface WorkspaceOpt {
  */
 async function buildsClause(): Promise<string> {
   try {
-    const runs = (await window.opsmaxx?.cicd?.agentRuns?.()) ?? []
+    const runs = (await window.pmfOps?.cicd?.agentRuns?.()) ?? []
     if (runs.length === 0) return ''
     const lines = runs
       .slice(0, 5)
@@ -126,7 +126,7 @@ function CreateSessionForm({
   // settle on when it cannot be read — it fails closed, and the picker next to
   // it says so.
   useEffect(() => {
-    const read = window.opsmaxx?.aiMcp.getConfig?.()
+    const read = window.pmfOps?.aiMcp.getConfig?.()
     if (!read) return setCfg(null)
     read.then((c) => setCfg(c ?? null)).catch(() => setCfg(null))
   }, [])
@@ -150,7 +150,7 @@ function CreateSessionForm({
   // that could not be remembered still works for this visit.
   const pickMode = (next: SessionMode): void => {
     setMode(next)
-    window.opsmaxx?.aiMcp.rememberProfile?.(next)?.catch(() => {})
+    window.pmfOps?.aiMcp.rememberProfile?.(next)?.catch(() => {})
   }
   const custom = chosen === 'custom'
 
@@ -171,7 +171,7 @@ function CreateSessionForm({
       return
     }
     try {
-      const result = await window.opsmaxx?.aiMcp.createSession({
+      const result = await window.pmfOps?.aiMcp.createSession({
         agentName: agentName.trim() || 'Unnamed agent',
         workspaces: selected.map((w) => ({ id: w.id, name: w.name })),
         // A predefined profile uses no group; only Custom is given one.
@@ -181,7 +181,7 @@ function CreateSessionForm({
         mode: chosen
       })
       if (!result) throw new Error(t('ai.agents.noSessionReturned'))
-      const status = await window.opsmaxx?.aiMcp.status()
+      const status = await window.pmfOps?.aiMcp.status()
       setRevealed(false)
       setIssued({ token: result.token, port: status?.running ? status.port : null })
       onCreated()
@@ -197,8 +197,8 @@ function CreateSessionForm({
   // Does what it says: turns the bridge on, then says whether it is listening.
   // It used to open the Security page and leave the switch to be found there.
   const turnOn = async (): Promise<void> => {
-    const result = await window.opsmaxx?.aiMcp.setConfig({ enabled: true })
-    const status = await window.opsmaxx?.aiMcp.status()
+    const result = await window.pmfOps?.aiMcp.setConfig({ enabled: true })
+    const status = await window.pmfOps?.aiMcp.status()
     if (status?.running && status.port) {
       const port = status.port
       setIssued((i) => (i ? { ...i, port } : i))
@@ -215,7 +215,7 @@ function CreateSessionForm({
   if (issued) {
     const url = `http://127.0.0.1:${issued.port}/mcp`
     const jsonConfig = JSON.stringify(
-      { mcpServers: { opsmaxx: { url, headers: { Authorization: `Bearer ${issued.token}` } } } },
+      { mcpServers: { 'pmf-ops': { url, headers: { Authorization: `Bearer ${issued.token}` } } } },
       null,
       2
     )
@@ -398,9 +398,9 @@ export function AiAgents({ sessionsOnly = false }: { sessionsOnly?: boolean }): 
   }, [focusSessionId, sessions])
 
   const load = (): void => {
-    void window.opsmaxx?.aiMcp.listSessions().then((s) => setSessions(s ?? []))
-    void window.opsmaxx?.aiPolicy.listWorkspaces().then((w) => setWorkspaces(w ?? []))
-    void window.opsmaxx?.aiPolicy.listGroups().then((g) => setGroups(g ?? []))
+    void window.pmfOps?.aiMcp.listSessions().then((s) => setSessions(s ?? []))
+    void window.pmfOps?.aiPolicy.listWorkspaces().then((w) => setWorkspaces(w ?? []))
+    void window.pmfOps?.aiPolicy.listGroups().then((g) => setGroups(g ?? []))
   }
 
   useEffect(() => {
@@ -423,7 +423,7 @@ export function AiAgents({ sessionsOnly = false }: { sessionsOnly?: boolean }): 
     // Read BEFORE the revocation, so the ledger is reported as it stood when
     // the operator pressed the button rather than after anything raced it.
     const builds = await buildsClause()
-    const result = await window.opsmaxx?.aiMcp.killAllSessions()
+    const result = await window.pmfOps?.aiMcp.killAllSessions()
     load()
     if (!result) {
       // "Failed" on a safety control is the least useful word available: the
@@ -492,7 +492,7 @@ export function AiAgents({ sessionsOnly = false }: { sessionsOnly?: boolean }): 
               <button
                 className="btn sm danger outline"
                 onClick={async () => {
-                  await window.opsmaxx?.aiMcp.revokeSession(s.id)
+                  await window.pmfOps?.aiMcp.revokeSession(s.id)
                   toast(t('ai.agents.revokedToast', { agent: s.agentName }), 'ok')
                   load()
                 }}
@@ -512,7 +512,7 @@ export function AiAgents({ sessionsOnly = false }: { sessionsOnly?: boolean }): 
               title={t('ai.agents.deleteTitle')}
               onClick={async () => {
                 if (!confirm(t('ai.agents.deleteConfirm', { agent: s.agentName }))) return
-                await window.opsmaxx?.aiMcp.deleteSession(s.id)
+                await window.pmfOps?.aiMcp.deleteSession(s.id)
                 toast(t('ai.agents.deleted', { agent: s.agentName }), 'ok')
                 load()
               }}

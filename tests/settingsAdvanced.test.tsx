@@ -15,7 +15,7 @@ import { useNav } from '../src/renderer/src/store/nav'
 // showed its modules AND a stray "Reset modules" row. A page that renders content
 // must not also render the placeholder, which is what these two assertions pin.
 
-const DIAGNOSTICS = 'OpsMaxx diagnostics\nversion: 0.6.2\nservers: 3\n'
+const DIAGNOSTICS = 'PMF Ops diagnostics\nversion: 0.6.2\nservers: 3\n'
 
 beforeEach(() => {
   stubBridge({
@@ -48,8 +48,8 @@ describe('Settings → Advanced', () => {
       return btn
     })
     await userEvent.click(copy)
-    const write = (window as unknown as { opsmaxx: { clipboard: { write: ReturnType<typeof vi.fn> } } })
-      .opsmaxx.clipboard.write
+    const write = (window as unknown as { pmfOps: { clipboard: { write: ReturnType<typeof vi.fn> } } })
+      .pmfOps.clipboard.write
     expect(write).toHaveBeenCalledWith(DIAGNOSTICS)
   })
 
@@ -61,7 +61,7 @@ describe('Settings → Advanced', () => {
     // exercises that.)
     //
     // `diagnostics: {}` rather than no `diagnostics` key: with the key missing,
-    // `window.opsmaxx?.diagnostics` is undefined and the optional chain prevents
+    // `window.pmfOps?.diagnostics` is undefined and the optional chain prevents
     // the throw on its own, so this passed without `bridgeHas` ever being the
     // thing that held. The empty namespace is what puts the guard under test.
     stubBridge({

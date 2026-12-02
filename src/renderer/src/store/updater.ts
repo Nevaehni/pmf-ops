@@ -22,7 +22,7 @@ import {
 
 // Survives restarts on purpose: a user who has decided to skip a version has
 // decided it for good, not just until the next launch.
-const DISMISSED_KEY = 'opsmaxx.updater.dismissedVersion'
+const DISMISSED_KEY = 'pmf-ops.updater.dismissedVersion'
 
 function readDismissed(): string | null {
   try {
@@ -101,7 +101,7 @@ export const useUpdater = create<UpdaterState>((set, get) => {
    * checks ends by emitting a status, and there is exactly one of those.
    */
   const refreshPrefs = (): void => {
-    const u = window.opsmaxx?.updater
+    const u = window.pmfOps?.updater
     if (bridgeHas(u, 'getPrefs')) void u?.getPrefs().then((prefs) => set({ prefs })).catch(noop)
   }
 
@@ -130,7 +130,7 @@ export const useUpdater = create<UpdaterState>((set, get) => {
   // front of someone at the exact moment they need the right ones.
   const degradedCapabilities = async (): Promise<void> => {
     try {
-      const version = await window.opsmaxx?.getVersion()
+      const version = await window.pmfOps?.getVersion()
       if (!version) return
       set({
         capabilities: {
@@ -157,7 +157,7 @@ export const useUpdater = create<UpdaterState>((set, get) => {
       if (started) return
       started = true
 
-      const u = window.opsmaxx?.updater
+      const u = window.pmfOps?.updater
       if (bridgeHas(u, 'status')) void u?.status().then(applyStatus).catch(noop)
       if (bridgeHas(u, 'getPrefs')) void u?.getPrefs().then((prefs) => set({ prefs })).catch(noop)
 
@@ -183,15 +183,15 @@ export const useUpdater = create<UpdaterState>((set, get) => {
     },
 
     check: () => {
-      if (bridgeHas(window.opsmaxx?.updater, 'check')) void window.opsmaxx?.updater.check()
+      if (bridgeHas(window.pmfOps?.updater, 'check')) void window.pmfOps?.updater.check()
     },
 
     download: () => {
-      if (bridgeHas(window.opsmaxx?.updater, 'download')) void window.opsmaxx?.updater.download()
+      if (bridgeHas(window.pmfOps?.updater, 'download')) void window.pmfOps?.updater.download()
     },
 
     install: () => {
-      if (bridgeHas(window.opsmaxx?.updater, 'install')) void window.opsmaxx?.updater.install()
+      if (bridgeHas(window.pmfOps?.updater, 'install')) void window.pmfOps?.updater.install()
     },
 
     setPrefs: (patch) => {
@@ -199,8 +199,8 @@ export const useUpdater = create<UpdaterState>((set, get) => {
       // by what main actually stored — main is the authority, and it may refuse
       // a preference this platform cannot honour.
       set({ prefs: { ...get().prefs, ...patch } })
-      if (bridgeHas(window.opsmaxx?.updater, 'setPrefs')) {
-        void window.opsmaxx?.updater.setPrefs(patch).then((prefs) => set({ prefs }))
+      if (bridgeHas(window.pmfOps?.updater, 'setPrefs')) {
+        void window.pmfOps?.updater.setPrefs(patch).then((prefs) => set({ prefs }))
       }
     },
 

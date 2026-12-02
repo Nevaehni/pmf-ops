@@ -21,7 +21,7 @@ import (
 // Tailscale, embedded.
 //
 // This runs a Tailscale node INSIDE this process via tsnet rather than driving
-// a `tailscale` binary the user installed. That is the whole point: OpsMaxx
+// a `tailscale` binary the user installed. That is the whole point: PMF Ops
 // ships one signed, checksummed sidecar and needs nothing else on the machine.
 // Shelling out to a host client meant a PATH search, a version we did not
 // choose, an install step the user had to perform first — and, on macOS, an
@@ -150,7 +150,7 @@ func (s *Server) tsUp(req *Request) (interface{}, error) {
 
 	stateDir := p.StateDir
 	if stateDir == "" {
-		d, err := os.MkdirTemp("", "opsmaxx-tsnet-")
+		d, err := os.MkdirTemp("", "pmf-ops-tsnet-")
 		if err != nil {
 			return nil, wrapCoded(ErrInternal, err, "could not create a state directory")
 		}
@@ -163,7 +163,7 @@ func (s *Server) tsUp(req *Request) (interface{}, error) {
 
 	hostname := p.Hostname
 	if hostname == "" {
-		hostname = "opsmaxx"
+		hostname = "pmf-ops"
 	}
 
 	srv := &tsnet.Server{

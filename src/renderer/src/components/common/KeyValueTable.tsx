@@ -66,7 +66,7 @@ export function bulkToRows(text: string, previous: Row[] = []): Row[] {
 }
 
 function copy(text: string): void {
-  window.opsmaxx?.clipboard?.write(text)
+  window.pmfOps?.clipboard?.write(text)
 }
 
 type Menu = { x: number; y: number; entries: MenuEntry[] }

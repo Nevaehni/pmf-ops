@@ -35,8 +35,8 @@ import { resolveBinary } from './docker'
 import { englishT, st } from './i18n'
 
 export const USER_UNIT_MARKERS = {
-  linger: '===OPSMAXX-LINGER===',
-  units: '===OPSMAXX-USERUNITS==='
+  linger: '===PMFOPS-LINGER===',
+  units: '===PMFOPS-USERUNITS==='
 } as const
 
 /**
@@ -236,7 +236,7 @@ export function summariseUserUnits(r: UserUnitsReading): {
  * manager is running — which is a failure of the ENVIRONMENT we handed it, not
  * a fact about the server, and reporting it as one would be our bug shown as
  * theirs. `id -u` rather than a literal, because the account is whoever
- * OpsMaxx connected as.
+ * PMF Ops connected as.
  *
  * `|| true` after each read: a missing loginctl must not take the units with
  * it, and the marker layout is what tells the two halves apart afterwards.
@@ -377,11 +377,11 @@ export function buildUnitWriteCommand(d: UnitDraft, token: string): string {
     'SP_DIR="$HOME/.config/systemd/user"',
     'mkdir -p "$SP_DIR" || { echo "could not create $SP_DIR" >&2; exit 3; }',
     `SP_UNIT="$SP_DIR/${d.name}"`,
-    `SP_BAK="$SP_UNIT.opsmaxx-${token}.bak"`,
+    `SP_BAK="$SP_UNIT.pmf-ops-${token}.bak"`,
     // Only when one is already there: a backup of nothing is a confusing file
     // to find later.
     '[ -f "$SP_UNIT" ] && { cp -p "$SP_UNIT" "$SP_BAK" || { echo "the existing unit could not be backed up, so nothing was written" >&2; exit 4; }; }',
-    `SP_TMP="$SP_UNIT.opsmaxx-${token}.tmp"`,
+    `SP_TMP="$SP_UNIT.pmf-ops-${token}.tmp"`,
     // BASE64, NOT A HEREDOC, and the difference was found by running it.
     //
     // Every fragment here is joined with '; ', which puts the next command on

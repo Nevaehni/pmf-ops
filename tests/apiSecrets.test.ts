@@ -144,7 +144,7 @@ describe('what reaches disk', () => {
    * stripped it on the way out. That needs the filter to be right every time,
    * forever, against a structure the API client owns and reshapes between
    * versions — and one missed path leaves a bearer token in
-   * `opsmaxx-data.json` and in every backup taken since.
+   * `pmf-ops-data.json` and in every backup taken since.
    */
   it('keeps the secret out of anything that could be persisted', () => {
     const stored = { name: 'token', value: vaultReference(ENTRY) }

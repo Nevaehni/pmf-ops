@@ -66,7 +66,7 @@ export async function seedDemoProfile(): Promise<void> {
 
   saveData({
     version: 2,
-    theme: 'opsmaxx',
+    theme: 'pmf-ops',
     themeRevision: 1,
     workspaces: WORKSPACES,
     activeWorkspaceId: WS_ACME,
@@ -97,7 +97,7 @@ export async function seedDemoProfile(): Promise<void> {
       // about it in every shot; this one says it was, a minute ago.
       backupDirty: false,
       lastBackupAt: new Date(Date.now() - 60_000).toISOString(),
-      lastBackupTo: '~/Backups/opsmaxx-acme.opsmaxx-backup',
+      lastBackupTo: '~/Backups/pmf-ops-acme.pmf-ops-backup',
       modules: {
         docker: true,
         kubernetes: true,
@@ -187,7 +187,7 @@ async function seedVault(): Promise<void> {
 const AGENTS = ['Claude Code (CLI)', 'Codex (CLI)', 'Gemini CLI']
 
 /** One real paired session per agent, so the audit log and the approval dialog
- *  name sessions OpsMaxx has a record of. */
+ *  name sessions PMF Ops has a record of. */
 function seedSessions(): void {
   for (const agentName of AGENTS) {
     createSession({

@@ -18,7 +18,7 @@ import { atomicWriteFileSync } from './atomicWrite'
 // the vault's shared constant was introduced to end. The reasoning for the
 // value, including why it is not the vault's 12, is in that file.
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-wslocks.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-wslocks.json')
 
 // The same parameters as the vault, and for the same reason: OWASP lists
 // N=2^15 as adequate only at p=3, so the p=1 this used to run at was about a
@@ -26,7 +26,7 @@ const FILE = join(app.getPath('userData'), 'opsmaxx-wslocks.json')
 //
 // WHY A VERIFIER THAT GUARDS NOTHING IS WORTH HARDENING. This gates the UI and
 // says so above; an attacker holding this file can already read the workspace's
-// servers out of opsmaxx-data.json without touching it, so cracking it wins
+// servers out of pmf-ops-data.json without touching it, so cracking it wins
 // them nothing they did not have. The exposure is the PASSWORD, not the
 // workspace: people reuse them, and the one protecting a workspace here may be
 // the one protecting the vault next door, or an account on one of the hosts

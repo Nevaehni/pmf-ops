@@ -40,7 +40,7 @@ export function vpnRunRoot(): string {
  * A sibling of `vpnRunRoot()` and deliberately NOT inside it. A tsnet node's
  * directory holds its private key, and that key is the whole of what makes it
  * the SAME device on the tailnet next time — without it the node registers
- * afresh, the admin console fills with `opsmaxx`, `opsmaxx-1`, `opsmaxx-2`,
+ * afresh, the admin console fills with `pmf-ops`, `pmf-ops-1`, `pmf-ops-2`,
  * and every restart needs authorising again.
  *
  * It lived under the run root, which the startup sweep empties wholesale. The

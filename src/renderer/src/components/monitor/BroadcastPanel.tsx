@@ -155,7 +155,7 @@ export function BroadcastPanel({ servers }: { servers: Server[] }): React.JSX.El
   const plan = useMemo(() => planBroadcast(command, targets), [command, targets])
 
   useEffect(() => {
-    return bridgeOn('broadcast.onProgress', window.opsmaxx?.broadcast?.onProgress, (p: BroadcastProgress) => {
+    return bridgeOn('broadcast.onProgress', window.pmfOps?.broadcast?.onProgress, (p: BroadcastProgress) => {
       if (p.runId !== runId.current) return
       if (p.done) {
         liveRun = null
@@ -214,7 +214,7 @@ export function BroadcastPanel({ servers }: { servers: Server[] }): React.JSX.El
     runId.current = id
     liveRun = { runId: id, results: seeded }
     try {
-      await window.opsmaxx?.broadcast?.run({
+      await window.pmfOps?.broadcast?.run({
         runId: id,
         command,
         approval,
@@ -372,7 +372,7 @@ export function BroadcastPanel({ servers }: { servers: Server[] }): React.JSX.El
         {running ? (
           <button
             className="btn danger"
-            onClick={() => void window.opsmaxx?.broadcast?.cancel(runId.current)}
+            onClick={() => void window.pmfOps?.broadcast?.cancel(runId.current)}
             title={t('monitor.broadcast.stopTitle')}
           >
             <Square size={13} /> {t('monitor.common.stop')}

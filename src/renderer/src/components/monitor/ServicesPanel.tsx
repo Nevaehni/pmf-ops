@@ -42,7 +42,7 @@ export function ServicesPanel({ servers }: { servers: Server[] }): React.JSX.Ele
   const [error, setError] = useState<string | null>(null)
 
   const bridge = (): { collect?: (t: unknown[]) => Promise<Row[]> } | undefined =>
-    (window.opsmaxx as { services?: { collect?: (t: unknown[]) => Promise<Row[]> } } | undefined)
+    (window.pmfOps as { services?: { collect?: (t: unknown[]) => Promise<Row[]> } } | undefined)
       ?.services
 
   const read = useCallback(async (): Promise<void> => {

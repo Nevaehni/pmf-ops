@@ -81,7 +81,7 @@ export function FrpPublishDialog({
 
       const url = publicUrl(target.host, clean)
       const running = status ? isVpnRunning(status.state) : false
-      const vpn = window.opsmaxx?.vpn as Record<string, unknown> | undefined
+      const vpn = window.pmfOps?.vpn as Record<string, unknown> | undefined
       const method = running ? 'reload' : 'start'
       if (!bridgeHas(vpn, method)) {
         // Saved, not started. Saying so beats a success toast for something
@@ -93,8 +93,8 @@ export function FrpPublishDialog({
 
       const result = await withVaultUnlock(t('vpn.frp.publish.unlockReason', { local: exposure.local }), () =>
         running
-          ? window.opsmaxx!.vpn.reload(target.profile.id)
-          : window.opsmaxx!.vpn.start(target.profile.id)
+          ? window.pmfOps!.vpn.reload(target.profile.id)
+          : window.pmfOps!.vpn.start(target.profile.id)
       )
       if (result && result.ok === false) {
         // The proxy stays on the profile. It is valid and confirmed; what
@@ -104,7 +104,7 @@ export function FrpPublishDialog({
         // the row has, so the first publish is not a dead end.
         const platform =
           result.errorCode === 'binary-missing'
-            ? ((await window.opsmaxx?.platform().catch(() => null)) ?? null)
+            ? ((await window.pmfOps?.platform().catch(() => null)) ?? null)
             : null
         toast(
           headline(result.error ?? t('vpn.frp.publish.startFailed'), result.errorCode),

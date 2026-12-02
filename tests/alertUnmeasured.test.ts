@@ -27,7 +27,7 @@ let app: AppStore
 
 beforeAll(async () => {
   ;(globalThis as { window?: unknown }).window = {
-    opsmaxx: {
+    pmfOps: {
       getVersion: () => Promise.resolve('9.9.9'),
       notify: {
         show: (title: string, body: string) => {

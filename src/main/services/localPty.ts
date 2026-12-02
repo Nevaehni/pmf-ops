@@ -20,7 +20,7 @@ import { inspectEnv, inspectInjectsSessions, onInspectStarted, onInspectStopped 
 // A machine where the native binding will not load (an unsupported libc, a
 // hardened-runtime failure we did not predict) must still get an app that
 // starts and does everything else — the local terminal is the feature that
-// fails, not OpsMaxx.
+// fails, not PMF Ops.
 //
 // The laziness is also what keeps this module unit-testable: everything above
 // localConnect is pure and importable with the native package absent entirely.
@@ -95,8 +95,8 @@ async function loadPty(): Promise<NodePty> {
 // Q1 is closed: handleFlowControl / flowControlPause / flowControlResume were
 // verified present in the shipped tarball (lib/terminal.js:33-35, 76-84), so
 // there is no capability fallback here and none is needed. Do not re-open it.
-const FLOW_PAUSE = '\u001b]777;opsmaxx-pause\u0007'
-const FLOW_RESUME = '\u001b]777;opsmaxx-resume\u0007'
+const FLOW_PAUSE = '\u001b]777;pmf-ops-pause\u0007'
+const FLOW_RESUME = '\u001b]777;pmf-ops-resume\u0007'
 
 // UTF-16 code units in flight to the renderer before we stop reading, and the
 // level we wait to fall back to before reading again. 512 KB is roughly a
@@ -259,7 +259,7 @@ export function childEnv(...layers: Record<string, string>[]): Record<string, st
  *    not installed PowerShell 7) ships `curl` and `wget` as built-in ALIASES
  *    for `Invoke-WebRequest`. That cmdlet is .NET Framework: it resolves its
  *    proxy from the machine's WinINET settings and ignores `HTTP_PROXY`
- *    entirely. So somebody typing `curl https://…` into the terminal OpsMaxx
+ *    entirely. So somebody typing `curl https://…` into the terminal PMF Ops
  *    opened is not running curl, and no environment variable can make that
  *    request visible. `curl.exe` is the real curl — shipped in Windows since
  *    10 1803 — and it does honour these variables. The aliases were removed in
@@ -480,7 +480,7 @@ export async function localConnect(wc: WebContents, cfg: LocalConnectConfig): Pr
     if (Object.keys(inspectVars).length > 0) {
       send(wc, `local:data:${sessionId}`, inspectNotice(shell.kind))
     }
-    // One line per session start, to opsmaxx-local-sessions.jsonl — never the
+    // One line per session start, to pmf-ops-local-sessions.jsonl — never the
     // AI audit log, which answers a different question. Nothing typed into the
     // shell is recorded here; the History view's command record is separate,
     // optional and sealed (services/commandHistory.ts).

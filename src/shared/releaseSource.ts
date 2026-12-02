@@ -5,7 +5,7 @@
  *
  * This is a fork, and it publishes its own releases from
  * .github/workflows/fork-release.yml, so its builds update from here rather
- * than from upstream's OpsMaxx/OpsMaxx. An upstream build would never offer a
+ * than from upstream's Nevaehni/pmf-ops. An upstream build would never offer a
  * fork's changes, and a fork build updating from upstream would quietly
  * replace itself with a build that does not have them.
  *

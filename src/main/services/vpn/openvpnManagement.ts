@@ -357,7 +357,7 @@ export class OpenVpnManagement {
     // OpenVPN could not start on macOS at all.
     //
     // sun_path is 104 bytes and the run directory alone is longer than that:
-    // `~/Library/Application Support/OpsMaxx/vpn-run/vpn-<uuid>-<8 hex>` is
+    // `~/Library/Application Support/PMF Ops/vpn-run/vpn-<uuid>-<8 hex>` is
     // 111 bytes for a seven-character username, so the socket came to 123 and
     // the length guard below rejected it before openvpn was ever launched. No
     // shorter username saves it — the floor is 117.

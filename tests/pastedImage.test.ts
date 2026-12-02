@@ -72,7 +72,7 @@ describe('where it lands', () => {
   it('writes one 0600 file, exclusively, in a fresh 0700 directory in /tmp', async () => {
     const s = fakeServer()
     const path = await uploadPastedImage(s.client, PNG)
-    expect(path).toMatch(/^\/tmp\/opsmaxx-paste-[0-9a-f]{16}\/clipboard\.png$/)
+    expect(path).toMatch(/^\/tmp\/pmf-ops-paste-[0-9a-f]{16}\/clipboard\.png$/)
     const dir = path.slice(0, path.lastIndexOf('/'))
     expect(s.calls).toEqual([
       ['mkdir', dir, { mode: 0o700 }],
@@ -111,12 +111,12 @@ describe('where it lands', () => {
 describe('cleaning up', () => {
   it('removes each file and its directory', async () => {
     const s = fakeServer()
-    await removePastedImages(s.client, ['/tmp/opsmaxx-paste-aa/clipboard.png', '/tmp/opsmaxx-paste-bb/clipboard.png'])
+    await removePastedImages(s.client, ['/tmp/pmf-ops-paste-aa/clipboard.png', '/tmp/pmf-ops-paste-bb/clipboard.png'])
     expect(s.calls).toEqual([
-      ['unlink', '/tmp/opsmaxx-paste-aa/clipboard.png'],
-      ['rmdir', '/tmp/opsmaxx-paste-aa'],
-      ['unlink', '/tmp/opsmaxx-paste-bb/clipboard.png'],
-      ['rmdir', '/tmp/opsmaxx-paste-bb']
+      ['unlink', '/tmp/pmf-ops-paste-aa/clipboard.png'],
+      ['rmdir', '/tmp/pmf-ops-paste-aa'],
+      ['unlink', '/tmp/pmf-ops-paste-bb/clipboard.png'],
+      ['rmdir', '/tmp/pmf-ops-paste-bb']
     ])
     expect(s.ended()).toBe(1)
   })

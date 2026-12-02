@@ -35,9 +35,9 @@ function Overview(): React.JSX.Element {
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiMcp.listSessions().then((s) => setSessions(s ?? []))
-    void window.opsmaxx?.aiMcp.listApprovals().then((a) => setApprovals(a ?? []))
-    void window.opsmaxx?.aiMcp.status().then((s) => s && setStatus(s))
+    void window.pmfOps?.aiMcp.listSessions().then((s) => setSessions(s ?? []))
+    void window.pmfOps?.aiMcp.listApprovals().then((a) => setApprovals(a ?? []))
+    void window.pmfOps?.aiMcp.status().then((s) => s && setStatus(s))
   }
 
   useEffect(() => {

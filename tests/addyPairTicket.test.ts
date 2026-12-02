@@ -30,12 +30,12 @@ describe('a pairing ticket', () => {
   })
 
   it('round-trips through the link the showing device offers', () => {
-    const link = addyPairLink('https://addy.opsmaxx.dev', 'abcd1234', 'wxyz9876')
+    const link = addyPairLink('https://relay.example.com', 'abcd1234', 'wxyz9876')
     const parsed = parseAddyLink(link)
     expect('link' in parsed, link).toBe(true)
     if (!('link' in parsed)) return
     expect(parsed.link.action).toBe('pair')
-    expect(parsed.link.relay).toBe('https://addy.opsmaxx.dev')
+    expect(parsed.link.relay).toBe('https://relay.example.com')
     expect(parsed.link.code).toBe('abcd1234')
     expect(parsed.link.pairingId).toBe('wxyz9876')
   })

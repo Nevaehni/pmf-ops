@@ -34,7 +34,7 @@ describe('restoring the theme', () => {
   })
 
   it('restores every value the picker can produce', () => {
-    for (const t of ['opsmaxx', 'opsmaxx-light', 'dark', 'light', 'system'] as const) {
+    for (const t of ['pmf-ops', 'pmf-ops-light', 'dark', 'light', 'system'] as const) {
       useApp.getState().replaceAll({ theme: t })
       expect(useApp.getState().theme, t).toBe(t)
     }
@@ -81,7 +81,7 @@ describe('saving the theme', () => {
 })
 
 /**
- * The OpsMaxx theme became the default, and existing installs move to it ONCE.
+ * The PMF Ops theme became the default, and existing installs move to it ONCE.
  *
  * Every save before this says `'dark'`, chosen or not, because `save()` writes
  * the theme unconditionally. So `'dark'` without a revision is the old default
@@ -89,7 +89,7 @@ describe('saving the theme', () => {
  * Through `initPersistence` rather than a helper, because the real call site is
  * what the module-backfill bug in the same function taught us to test.
  */
-describe('moving the old default to the OpsMaxx theme', () => {
+describe('moving the old default to the PMF Ops theme', () => {
   it("moves a 'dark' saved before the revision existed", () => {
     expect(isOldDefaultTheme({ theme: 'dark' })).toBe(true)
   })
@@ -99,7 +99,7 @@ describe('moving the old default to the OpsMaxx theme', () => {
   })
 
   it('leaves every other theme alone', () => {
-    for (const t of ['opsmaxx', 'opsmaxx-light', 'light', 'system', undefined]) {
+    for (const t of ['pmf-ops', 'pmf-ops-light', 'light', 'system', undefined]) {
       expect(isOldDefaultTheme({ theme: t }), String(t)).toBe(false)
     }
   })
@@ -109,7 +109,7 @@ describe('moving the old default to the OpsMaxx theme', () => {
   it('is applied after the saved blob is restored', () => {
     const hydrate = PERSIST.slice(PERSIST.indexOf('async function hydrate('))
     const restored = hydrate.indexOf('replaceAll(saved')
-    const moved = hydrate.indexOf("isOldDefaultTheme(saved)) useApp.getState().setTheme('opsmaxx')")
+    const moved = hydrate.indexOf("isOldDefaultTheme(saved)) useApp.getState().setTheme('pmf-ops')")
     expect(restored).toBeGreaterThan(-1)
     expect(moved).toBeGreaterThan(restored)
   })

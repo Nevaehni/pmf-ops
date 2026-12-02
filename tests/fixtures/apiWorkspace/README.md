@@ -1,6 +1,6 @@
 # API client workspace fixtures (v1 snapshot)
 
-What OpsMaxx **0.51.3** actually persisted for the HTTP client, for migration tests.
+What PMF Ops **0.51.3** actually persisted for the HTTP client, for migration tests.
 Every `v1-*` file in the table below was captured from the running app, not written by
 hand. The hand-written edge cases are listed separately at the end.
 
@@ -14,7 +14,7 @@ hand. The hand-written edge cases are listed separately at the end.
 - Driven through the real UI over the Chrome DevTools Protocol: Add API, the Scalar
   request pane (clicks and typed input), the environment bar, the vault picker,
   Manage workspaces. No store or IPC call was used to create state.
-- Dumped with `await window.opsmaxx.data.load()` in the renderer (the file on disk is
+- Dumped with `await window.pmfOps.data.load()` in the renderer (the file on disk is
   encrypted), after waiting past both debounces (the client's 2 s snapshot debounce
   and the store's 400 ms save), and re-loaded to confirm it had settled. Each file is
   `{ apiCollections, apiWorkspace, workspaces: [{id, name}], activeWorkspaceId }`.

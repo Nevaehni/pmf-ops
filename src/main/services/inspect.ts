@@ -60,7 +60,7 @@ import type { TrustChangeResult, TrustContext } from './inspectTrust'
 //
 //  3. **Stopping puts the machine back.** The system proxy is restored on
 //     stop, on quit, and on the next launch after a crash. A user left with no
-//     internet because OpsMaxx died at the wrong moment is the worst thing
+//     internet because PMF Ops died at the wrong moment is the worst thing
 //     this feature can do, and it is entirely preventable.
 
 const CA_KEY_SECRET_ID = 'inspect.ca.key'
@@ -246,7 +246,7 @@ async function mintCa(): Promise<InspectCaInfo> {
     fingerprint?: unknown
     notAfter?: unknown
     notBefore?: unknown
-  }>('inspect.ca.generate', { commonName: 'OpsMaxx Traffic Inspector', validDays: 365 })
+  }>('inspect.ca.generate', { commonName: 'PMF Ops Traffic Inspector', validDays: 365 })
 
   if (typeof res?.certPem !== 'string' || typeof res?.keyPem !== 'string') {
     throw new LocalizedError('main.inspect.noCa')
@@ -295,7 +295,7 @@ async function describeCa(certPem: string, keyPersisted: boolean): Promise<Inspe
     // otherwise pass that check and then start failing every request with a
     // certificate error nothing on screen explained.
     expiresInSec: Math.floor((new Date(cert.validTo).getTime() - Date.now()) / 1000),
-    commonName: cert.subject.split('\n').find((l) => l.startsWith('CN='))?.slice(3) ?? 'OpsMaxx Traffic Inspector',
+    commonName: cert.subject.split('\n').find((l) => l.startsWith('CN='))?.slice(3) ?? 'PMF Ops Traffic Inspector',
     certPath,
     keyPersisted
   }
@@ -475,7 +475,7 @@ async function doStart(opts: InspectStartOptions): Promise<InspectStatus> {
     throw new LocalizedError('main.inspect.caKeyUnavailable')
   }
 
-  const engine = await resolveBundled('opsmaxx-netd')
+  const engine = await resolveBundled('pmf-ops-netd')
   if (engine.available === false) {
     throw engine.reason ? new Error(engine.reason) : new LocalizedError('main.inspect.sidecarMissing')
   }
@@ -495,7 +495,7 @@ async function doStart(opts: InspectStartOptions): Promise<InspectStatus> {
   const needsCredentials = !isLoopbackBind(bindHost)
   const credentials = needsCredentials
     ? {
-        username: opts.username?.trim() || 'opsmaxx',
+        username: opts.username?.trim() || 'pmf-ops',
         password: opts.password?.trim() || randomBytes(18).toString('base64url')
       }
     : null
@@ -506,7 +506,7 @@ async function doStart(opts: InspectStartOptions): Promise<InspectStatus> {
   const handle = await sup().spawn({
     id: RUN_ID,
     noun: 'traffic inspector',
-    command: engine.path ?? 'opsmaxx-netd',
+    command: engine.path ?? 'pmf-ops-netd',
     args: [],
     cwd: app.getPath('userData'),
     exeSha256: engine.sha256,
@@ -909,7 +909,7 @@ export function inspectEnv(): InspectEnv {
     https_proxy: url,
     // Without this, every request to the machine's own services would be
     // bounced through the proxy — which usually works and occasionally
-    // deadlocks, when the service being called is OpsMaxx itself.
+    // deadlocks, when the service being called is PMF Ops itself.
     NO_PROXY: 'localhost,127.0.0.1,::1',
     no_proxy: 'localhost,127.0.0.1,::1',
     NODE_EXTRA_CA_CERTS: certPath,

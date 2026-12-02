@@ -22,7 +22,7 @@ OpenAPI path, `<method>` a lowercase HTTP method, `<name>` an example name
 | Key path | Fixtures | Meaning |
 |---|---|---|
 | `apiWorkspace.meta.x-scalar-active-document` | all with a snapshot | slug the client is writing into (set on every collection switch) |
-| `apiWorkspace.meta.x-scalar-active-proxy` | all with a snapshot | always `null`: OpsMaxx disables Scalar's third-party proxy |
+| `apiWorkspace.meta.x-scalar-active-proxy` | all with a snapshot | always `null`: PMF Ops disables Scalar's third-party proxy |
 | `apiWorkspace.meta.x-scalar-environments` | environments | workspace-level environments and their variables |
 | `apiWorkspace.meta.x-scalar-active-environment` | environments | which environment requests interpolate from |
 | `apiWorkspace.documents.<slug>.x-original-oas-version` | all with a document | OpenAPI version before Scalar upgraded it (hand-built collections say `3.1.1`) |

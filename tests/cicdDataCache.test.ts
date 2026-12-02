@@ -29,7 +29,7 @@ const saved = {
       name: 'Platform Jenkins',
       provider: 'jenkins',
       baseUrl: 'https://ci.internal/jenkins',
-      username: 'svc-opsmaxx',
+      username: 'svc-pmf-ops',
       vaultEntryId: 'vault-abc',
       route: { kind: 'server', serverId: 's1' },
       enabled: true

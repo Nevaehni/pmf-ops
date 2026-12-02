@@ -313,7 +313,7 @@ export const useWsSessions = create<WsSessionsState>((set, get) => ({
     if (live.has(tabId)) return
     // Under `electron-vite dev` the renderer reloads while the process keeps
     // the preload bundle it booted with, so the bridge can be older than us.
-    const bridge = window.opsmaxx?.httpSocket as Record<string, unknown> | undefined
+    const bridge = window.pmfOps?.httpSocket as Record<string, unknown> | undefined
     if (!bridgeHas(bridge, 'open') || !bridgeHas(bridge, 'onEvent')) {
       return failWith(tabId, {
         class: 'bridge-stale',
@@ -334,10 +334,10 @@ export const useWsSessions = create<WsSessionsState>((set, get) => ({
     patch(tabId, { state: 'connecting', failure: undefined, close: undefined, sent, protocol: undefined })
     // Deliberately no URL: a resolved URL can carry a vault value in its query.
     system(tabId, t('store.wsSessions.connecting'))
-    const result = await window.opsmaxx.httpSocket.open(spec)
+    const result = await window.pmfOps.httpSocket.open(spec)
     // The tab closed while the handshake was in flight (forgetTab released it).
     if (live.get(tabId) !== entry) {
-      if (result.ok) void window.opsmaxx.httpSocket.close(result.id)
+      if (result.ok) void window.pmfOps.httpSocket.close(result.id)
       return
     }
     if (!result.ok) {
@@ -345,7 +345,7 @@ export const useWsSessions = create<WsSessionsState>((set, get) => ({
       return failWith(tabId, { ...classify(result.error, result.code), code: result.code })
     }
     entry.socketId = result.id
-    stopEvents = window.opsmaxx.httpSocket.onEvent(result.id, (event) => onEvent(tabId, event))
+    stopEvents = window.pmfOps.httpSocket.onEvent(result.id, (event) => onEvent(tabId, event))
     patch(tabId, { state: 'open', socketId: result.id, openedAt: Date.now(), protocol: result.protocol })
     system(
       tabId,
@@ -362,7 +362,7 @@ export const useWsSessions = create<WsSessionsState>((set, get) => ({
     }
     // Main echoes the frame back as an outgoing event, so the log shows it in
     // the order main put it on the wire rather than the order we asked.
-    const result = await window.opsmaxx.httpSocket.send(socketId, message)
+    const result = await window.pmfOps.httpSocket.send(socketId, message)
     if (!result.ok) system(tabId, result.error, true)
   },
 
@@ -370,7 +370,7 @@ export const useWsSessions = create<WsSessionsState>((set, get) => ({
     const socketId = live.get(tabId)?.socketId
     if (!socketId) return
     patch(tabId, { state: 'closing' })
-    void window.opsmaxx.httpSocket.close(socketId)
+    void window.pmfOps.httpSocket.close(socketId)
   },
 
   fail: (tabId, { errorClass, message, unresolved }) => {
@@ -418,7 +418,7 @@ export function shownProtocol(protocol: string): string {
  */
 function forgetTab(tabId: Id): void {
   const entry = live.get(tabId)
-  if (entry?.socketId) void window.opsmaxx?.httpSocket?.close?.(entry.socketId)
+  if (entry?.socketId) void window.pmfOps?.httpSocket?.close?.(entry.socketId)
   entry?.release()
   rings.delete(tabId)
   pending.delete(tabId)

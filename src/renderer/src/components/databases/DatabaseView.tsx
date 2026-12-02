@@ -244,7 +244,7 @@ export function DatabaseView({
   const loadInfo = useCallback(
     async (dbn: string): Promise<DbInfo | undefined> => {
       try {
-        const i = await unlocked(async () => window.opsmaxx?.db.info(cfgWith(dbn)))
+        const i = await unlocked(async () => window.pmfOps?.db.info(cfgWith(dbn)))
         if (i) setInfo(i)
         // dbInfo already returns the selected database's collections, so the
         // tree starts with the one the operator is pointed at already filled
@@ -268,7 +268,7 @@ export function DatabaseView({
       setConn({ phase: 'connecting' })
       let r: DbTestResult | undefined
       try {
-        r = await unlocked(async () => window.opsmaxx?.db.test(cfgWith(dbn)))
+        r = await unlocked(async () => window.pmfOps?.db.test(cfgWith(dbn)))
       } catch (err) {
         const detail = errorText(err)
         setConn({ phase: 'error', message: connSummary(db, jumpServer, detail), detail })
@@ -328,7 +328,7 @@ export function DatabaseView({
       if (!opening || collections[dbn] !== undefined) return
       setCollections((c) => ({ ...c, [dbn]: 'loading' }))
       try {
-        const i = await unlocked(async () => window.opsmaxx?.db.info(cfgWith(dbn)))
+        const i = await unlocked(async () => window.pmfOps?.db.info(cfgWith(dbn)))
         // `denied` and not an empty array. A read-only user is routinely
         // refused listCollections on admin and config, and "no collections" is
         // a different and wrong answer.
@@ -401,7 +401,7 @@ export function DatabaseView({
     setRunning(true)
     let r: DbQueryResult | undefined
     try {
-      r = await unlocked(async () => window.opsmaxx?.db.query(cfgWith(dbName), query))
+      r = await unlocked(async () => window.pmfOps?.db.query(cfgWith(dbName), query))
     } catch (err) {
       r = { ok: false, error: errorText(err) }
     }
@@ -595,7 +595,7 @@ export function DatabaseView({
           className="btn sm danger"
           onClick={() => {
             deleteDatabase(db.id)
-            void window.opsmaxx?.secrets.delete(db.id)
+            void window.pmfOps?.secrets.delete(db.id)
             toast(t('databases.deleted', { name: db.name }))
           }}
         >

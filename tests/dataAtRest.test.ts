@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 // The estate was the one thing left in the clear on disk.
 //
-// opsmaxx-data.json holds every hostname, port, username, label and folder.
+// pmf-ops-data.json holds every hostname, port, username, label and folder.
 // The same bytes are sealed under the epoch key when addy carries them to a
 // relay, and under AES-256-GCM inside a backup bundle. Only on the local
 // disk — where they spend all of their time — were they readable by anything
@@ -16,8 +16,8 @@ import { join } from 'node:path'
 // server list has to render while the vault is locked, because seeing your
 // servers is how you decide to unlock.
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-atrest-'))
-const DATA = join(userData, 'opsmaxx-data.json')
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-atrest-'))
+const DATA = join(userData, 'pmf-ops-data.json')
 const BAK = `${DATA}.bak`
 
 // Flipped per test. `available: false` is a Linux box with no keyring;
@@ -119,7 +119,7 @@ describe('a file written before any of this existed', () => {
   })
 
   it('is sealed on the first read, not on the next edit', () => {
-    // A user who opens OpsMaxx to look at a server and closes it again has
+    // A user who opens PMF Ops to look at a server and closes it again has
     // changed nothing, and "your estate is encrypted, as soon as you edit
     // something" is not a property anyone can rely on.
     writeFileSync(DATA, JSON.stringify(ESTATE))

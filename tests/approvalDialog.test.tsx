@@ -215,7 +215,7 @@ describe('provenance the request itself does not carry', () => {
   })
 
   // The bridge now DOES ask -- every gated tool takes an optional `intent` --
-  // so the absence moved from being OpsMaxx's gap to being the agent's
+  // so the absence moved from being PMF Ops's gap to being the agent's
   // silence, and the sentence had to move with it. See "what the agent itself
   // claims it is doing" below for both halves.
 })

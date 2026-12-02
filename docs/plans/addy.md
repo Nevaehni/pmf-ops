@@ -1,15 +1,15 @@
-# addy — an E2EE satellite relay for OpsMaxx
+# addy — an E2EE satellite relay for PMF Ops
 
 ## Context
 
-OpsMaxx today is a single-machine desktop app. Everything it knows about you —
+PMF Ops today is a single-machine desktop app. Everything it knows about you —
 servers, workspaces, vault entries, VPN profiles, tunnels, terminal preferences —
-lives in `<userData>/opsmaxx-*.json` on exactly one computer. The only path off
+lives in `<userData>/pmf-ops-*.json` on exactly one computer. The only path off
 that machine is `src/main/services/backup.ts`: a passphrase-encrypted `.spbackup`
 bundle you write to a local dir, SFTP or S3 by hand. There is no `deviceId`, no
 sync, no relay, no remote reconciliation anywhere in `src/` (confirmed by search).
 
-That makes OpsMaxx a victim of the exact problem its users complain about: the
+That makes PMF Ops a victim of the exact problem its users complain about: the
 operator's identity, environment and working state belong to a physical machine
 instead of to the operator. A new laptop means rebuilding 47 undocumented
 configuration decisions by hand. A second laptop means the SSH key, the
@@ -21,7 +21,7 @@ credential sprawl.
 
 **addy** is a small self-hosted server that fixes this without ever being trusted
 with the secrets. It is a relay, a signalling server, a quota-metered blob store
-and a service-deployment helper. OpsMaxx is its client. The load-bearing
+and a service-deployment helper. PMF Ops is its client. The load-bearing
 constraint, which decides nearly every design choice below, is:
 
 > Someone who owns your addy box completely — root, database, object storage, the
@@ -37,8 +37,8 @@ constraint, which decides nearly every design choice below, is:
 > recovery problem rather than a disclosure one, but a device restoring from
 > scratch cannot tell an old copy from a current one except by comparing the
 > roster hash against a device you still have. They can serve you a modified web
-> portal: **never type your recovery phrase anywhere but the OpsMaxx desktop app,
-> and compare a roster hash between two OpsMaxx windows, never in a browser.**
+> portal: **never type your recovery phrase anywhere but the PMF Ops desktop app,
+> and compare a roster hash between two PMF Ops windows, never in a browser.**
 > They can read every credential for any service addy deployed for you — the
 > Vaultwarden admin token, the headscale keys, the WireGuard server key, the frp
 > token — because that is what deploying a service means. And they can crack any
@@ -143,7 +143,7 @@ thirteen are the cosmetic subset of `AppSettings`**
 "lives on AppState rather than in `settings`"
 (`src/renderer/src/store/persist.ts:14-27`); and `modules` is a `ModuleState`
 (`src/shared/modules.ts:639`), not an `AppSettings` key at all. The T2 profile is
-plaintext so a brand-new device can pull a usable-looking OpsMaxx before any
+plaintext so a brand-new device can pull a usable-looking PMF Ops before any
 pairing has happened.
 
 **Who may read T2 must be specified, not assumed.** An earlier draft said a user
@@ -231,7 +231,7 @@ decrypted before revocation. Rotation protects the future, never the past, and
 the threat model says so rather than implying otherwise.
 
 Device private keys are sealed with Electron `safeStorage` into
-`opsmaxx-secrets.json`, the same store that already holds the traffic inspector's
+`pmf-ops-secrets.json`, the same store that already holds the traffic inspector's
 CA key (`SECURITY.md:54`).
 
 Note what is *not* in this hierarchy: the vault master key. addy sync does **not**
@@ -340,7 +340,7 @@ So, two rules, both absolute:
 - **The recovery phrase is entered in the desktop app and nowhere else.** No
   browser, ever, on any page, for any reason. The portal has no field for it and
   the docs say a page asking for it is by definition an attack.
-- **The roster head hash is compared between two OpsMaxx windows**, never read
+- **The roster head hash is compared between two PMF Ops windows**, never read
   from the portal and never from `addy status` — both are software the attacker
   controls. An integrity check reported by the thing being checked is not a
   check.
@@ -523,7 +523,7 @@ the wrong one and leads people to store it accordingly.
 
 The vault is the highest-value collection and the only one that already has its
 own independent key, so it gets its own rule: **addy syncs
-`opsmaxx-vault.json` verbatim, as opaque bytes, inside the `K_profile`
+`pmf-ops-vault.json` verbatim, as opaque bytes, inside the `K_profile`
 envelope.** Double-wrapped — the vault's own AES-256-GCM under the master
 password, then sealed again for transport.
 
@@ -588,12 +588,12 @@ ciphertext so the server can neither read nor forge it.
 **Every document carries `{schema, writerVersion}` *inside* the ciphertext.**
 Local files may treat an absent key as a default because they only ever move
 forward; a shared document does not have that luxury, and two paired machines
-will sit on different OpsMaxx versions more or less permanently. Without a
+will sit on different PMF Ops versions more or less permanently. Without a
 version, this happens and nothing reports it: v0.50 writes `servers` with a new
 per-record field, v0.43 reads the document, drops the unknown field on its typed
 round-trip, edits one unrelated server, and writes the whole document back — the
 field is now gone on both machines. A client below a document's `schema` goes
-**read-only for that collection** and shows "update OpsMaxx to sync this",
+**read-only for that collection** and shows "update PMF Ops to sync this",
 instead of degrading it silently.
 
 ```
@@ -640,7 +640,7 @@ the laptop you just handed back — and "revoke" is read by every user as "wipe"
 So: a revoked device that comes online reads the roster, sees itself revoked, and
 **wipes its local state**. The path already exists — `ALL_DATA_FILES` and
 `ALL_DATA_DIRS` (`src/main/services/backup.ts:358`, `:422`) are the authoritative
-enumeration of everything OpsMaxx writes. It shows a blocking, unmissable screen
+enumeration of everything PMF Ops writes. It shows a blocking, unmissable screen
 explaining what happened; it does not silently delete itself out from under a
 live SSH session.
 
@@ -970,7 +970,7 @@ trips. `tests` covers the refusal path, not just the happy one.
 
 ---
 
-## Client integration in OpsMaxx
+## Client integration in PMF Ops
 
 The client work follows the house patterns exactly — traced end-to-end from the
 CI/CD panel, which is the most recent feature of this shape (commit `81c160e0`).
@@ -1013,7 +1013,7 @@ vault entry**, because the device key signs the request.
 
 The threat model is the part that is not free, and it is severe enough to gate
 the milestone. `buildBundle` (`src/main/services/backup.ts:124-154`) puts into
-one object: `opsmaxx-data.json`, the verbatim vault, workspace locks, known
+one object: `pmf-ops-data.json`, the verbatim vault, workspace locks, known
 hosts — and `exportSecrets()` (`src/main/services/secrets.ts:60`), which is
 **every safeStorage credential unsealed**: SSH passwords, key passphrases,
 credential-proxy token values, and the traffic inspector's CA private key. That
@@ -1022,7 +1022,7 @@ payload is sealed with AES-256-GCM under `scrypt(N=32768, r=8, p=1)` — the
 (`vault.ts:44` vs `:39`) — with `MIN_PASSPHRASE = 8` (`backup.ts:113`).
 
 Shipped naively, `addyTarget` would hand a compromised addy an offline-crackable
-archive of every credential OpsMaxx has ever held, at the strength of an
+archive of every credential PMF Ops has ever held, at the strength of an
 eight-character passphrase. That single feature falsifies "they do not learn one
 credential" more completely than everything else in this plan combined — and in
 the original milestone table it landed in M3, two milestones before anyone
@@ -1040,7 +1040,7 @@ So, three conditions, all of which gate `addyTarget` shipping at all:
    manual push takes whatever the user typed — eight characters is a real floor,
    not a theoretical one.
 4. **Account key material is excluded from `exportSecrets()`.** `RK` and `AK_n`
-   are about to live in `opsmaxx-secrets.json` alongside everything else
+   are about to live in `pmf-ops-secrets.json` alongside everything else
    `exportSecrets()` unseals wholesale (`src/main/services/secrets.ts:60`) — so
    without an explicit exclusion the account key ships inside every bundle,
    including the ones uploaded to the server the key exists to defend against.
@@ -1116,16 +1116,16 @@ union with codes that have nothing to do with VPNs.
 
 ### Bitwarden: deploy it, never link it
 
-The idea of adopting the Bitwarden client inside OpsMaxx — instead of, or beside,
+The idea of adopting the Bitwarden client inside PMF Ops — instead of, or beside,
 our own vault — was evaluated properly and **rejected**, for three independent
 reasons, any one of which would be sufficient. Recorded here with the citations
 so it does not get relitigated in six months.
 
 **1. Licensing is fatal, and this repo has already litigated the identical
-question.** OpsMaxx is **MIT** (`LICENSE:1`, `package.json`). The package the
+question.** PMF Ops is **MIT** (`LICENSE:1`, `package.json`). The package the
 Bitwarden clients actually depend on, `@bitwarden/sdk-internal`, is published on
 npm under a single **GPL-3.0** declaration. Linking it into an Electron app that
-is publicly distributed means relicensing OpsMaxx; the alternative Bitwarden SDK
+is publicly distributed means relicensing PMF Ops; the alternative Bitwarden SDK
 License branch is worse, since it forbids Compatible Applications being "offered,
 licensed, or sold to a third party" at all. There is no branch under which a
 publicly distributed MIT desktop app can link it.
@@ -1133,7 +1133,7 @@ publicly distributed MIT desktop app can link it.
 That is not a new argument here. `docs/plans/vpn-tunnel-clients.md:147-149`
 already ran this analysis for GPL-2.0 `openvpn` and concluded it may only be
 driven as a **separate process** over its management socket — mere aggregation,
-"so OpsMaxx stays MIT" — explicitly rejecting the bundled-and-linked option.
+"so PMF Ops stays MIT" — explicitly rejecting the bundled-and-linked option.
 `THIRD-PARTY-NOTICES.md:239` states that no GPL, AGPL, LGPL, SSPL or proprietary
 dependency exists anywhere in the tree, and `tests/bundledEngineLicensing.test.ts`
 exists to keep it that way. Adding the SDK would turn `main` red on the first
@@ -1173,7 +1173,7 @@ need.
   it is why the service wizard stays in the plan unchanged.
 - **The ecosystem argument nets to zero anyway.** Browser extensions talk to the
   *server*. A user running the Vaultwarden that addy already deploys gets the
-  extension ecosystem regardless of what OpsMaxx's vault does internally, so
+  extension ecosystem regardless of what PMF Ops's vault does internally, so
   adopting the client buys nothing there.
 - **The migration argument mostly evaporates**, and the harvest quantified it.
   Chrome/Edge/Chromium export `name,url,username,password,note`. Apple Passwords
@@ -1227,7 +1227,7 @@ read as a second factor and that a compromised addy simply ignores. So ours runs
 the password through **Argon2id client-side and mixes it into the HKDF IKM** — the
 ciphertext is undecryptable without it no matter what the server permits.
 Max-access-count and expiry stay, labelled in the UI as availability hygiene and
-never as security, because they are server-enforced. The OpsMaxx desktop client
+never as security, because they are server-enforced. The PMF Ops desktop client
 is the first-class reader; the web page remains a convenience that is assumed
 hostile.
 
@@ -1378,7 +1378,7 @@ Two things are worth taking from CrossPaste:
 
 **An SSH agent backed by the vault — the biggest single win in the whole
 harvest, and it is not really an addy feature at all.** "SSH key hell" is at the
-top of the pain list, OpsMaxx already owns SSH end to end, and the vault already
+top of the pain list, PMF Ops already owns SSH end to end, and the vault already
 stores private keys as PEM (`VaultEntry.privateKey`, `src/shared/vault.ts:60-68`).
 An agent that serves those keys — with per-use approval, and with the key material
 synced across devices as part of the `vault` collection — turns "Laptop B doesn't
@@ -1438,7 +1438,7 @@ it:
    *what* to do about it are orthogonal, so they should be two settings rather
    than a hardcoded secure-on-idle. An agent forces all three questions, which is
    another reason to sequence it after they are answered.
-2. **The loopback HTTP servers should reject browsers outright.** OpsMaxx runs
+2. **The loopback HTTP servers should reject browsers outright.** PMF Ops runs
    several: the MCP server on 127.0.0.1:5177 (`mcpServer.ts:5719`), the
    credential proxy on 5178, and the RDP relay. `bw serve` guards its local
    endpoint with two things we should copy — a **Host header allow-list**, which
@@ -1484,14 +1484,14 @@ otherwise would just add ceremony.
 path is the feature, not an afterthought. Both directions exist and they are not
 symmetric:
 
-- **Push (making the backup):** OpsMaxx exports vault entries as
+- **Push (making the backup):** PMF Ops exports vault entries as
   Bitwarden-compatible JSON and writes them to the user's own Vaultwarden over
   its API.
-- **Pull (the actual requirement):** OpsMaxx reads a Vaultwarden vault and
+- **Pull (the actual requirement):** PMF Ops reads a Vaultwarden vault and
   imports entries into its own, with a preview-and-choose step rather than a
   blind merge.
 
-Authentication uses credentials held in the OpsMaxx vault itself, so **addy never
+Authentication uses credentials held in the PMF Ops vault itself, so **addy never
 sees any of it** — it deployed the container and knows nothing further.
 
 **Scoped honestly after review: this is not "export JSON and POST it".** Talking
@@ -1522,7 +1522,7 @@ not a VPN implementation.
 
 ### Hot device
 
-The manifest is a T0 synced document. v1 restores **OpsMaxx's own** state —
+The manifest is a T0 synced document. v1 restores **PMF Ops's own** state —
 servers, workspaces, vault, VPN profiles, tunnels, preferences, known hosts —
 which already covers the CONNECTIVITY and PERSONALIZATION blocks of the brief and
 is the part addy can guarantee. Broader environment provisioning (package
@@ -1645,7 +1645,7 @@ paste or a QR. Without this the first step of the entire product is "type your
 domain correctly and hope you are talking to your own server".
 
 **`addy serve --dev`.** A localhost mode with a self-signed cert and no domain,
-in which two OpsMaxx profiles pair in under a minute. Nobody will buy a VPS and
+in which two PMF Ops profiles pair in under a minute. Nobody will buy a VPS and
 point a DNS record at it to find out whether they like the feature, and the
 current design offers no other way to try it. This also gives the test suite its
 harness for free.
@@ -1678,11 +1678,11 @@ Each ends with something that works on its own.
 
 | # | What | Ends when |
 |---|---|---|
-| **M-0** | **Commit this document.** Verbatim, in full, to `docs/plans/addy.md` in the OpsMaxx repo — and, once `OpsMaxx/addy` exists, to `docs/DESIGN.md` there. It is the design of record and most of its value is in the corrections, which are exactly what is lost when a plan lives only in a chat log. | The file is in git and reviewable in a PR |
+| **M-0** | **Commit this document.** Verbatim, in full, to `docs/plans/addy.md` in the PMF Ops repo — and, once `PMF Ops/addy` exists, to `docs/DESIGN.md` there. It is the design of record and most of its value is in the corrections, which are exactly what is lost when a plan lives only in a chat log. | The file is in git and reviewable in a PR |
 | **M0** | Repo, CI (incl. `govulncheck`), cross-compile, compose installer with its own preflight, Garage `layout assign`/`apply` bootstrap, SNI front door, `--dev` mode, `--ui` skeleton | `curl \| sh` on a fresh VPS gives a TLS portal that says hello; `--dev` pairs two local profiles |
 | **M1** | **The crypto spine** — genesis/account creation, identity, roster, SPAKE2 pairing, emoji SAS, HPKE distribution, BIP39 recovery, invite tokens. Written protocol spec with test vectors. | A device mints an account from nothing, a second pairs and verifies emoji, and a third is refused |
 | **M2** | Object sync, schema versioning, **the conflict chooser**, T2 profile, quotas, object store, admin/invites | A document round-trips E2EE; a deliberate conflict produces two named copies and a working choice; admin sees byte counts and no content |
-| **M3** | Client integration — `addyd --crypto` / `--rtc`, the `resolveBundled` lift, addy panel, `addyTarget()` **behind its four preconditions**, restore, **revocation wipe**, the failure surfaces above | A second OpsMaxx install restores from addy; a revoked device wipes on next launch; no bundle leaves a machine singly-sealed |
+| **M3** | Client integration — `addyd --crypto` / `--rtc`, the `resolveBundled` lift, addy panel, `addyTarget()` **behind its four preconditions**, restore, **revocation wipe**, the failure surfaces above | A second PMF Ops install restores from addy; a revoked device wipes on next launch; no bundle leaves a machine singly-sealed |
 | **M4** | WebRTC continuity — clipboard, file send, embedded TURN, **store-and-forward for offline peers** | Copy on Mac, paste on Linux, p2p; and copy on Mac with Linux asleep, paste on Linux when it wakes |
 | **M5a** | Service wizards ×5 | Five services deploy, each refusing on a failed preflight |
 | **M5b** | Compromise mode | `addy panic` rotates every addy-held secret |
@@ -1711,7 +1711,7 @@ specified and adversarially tested first.
   M3. Its own end condition ("two headless clients pair") requires it, and so do
   `selftest` and the compose integration test. Budget it in M1.
 - **M6 is a roadmap, not a milestone.** "Hot-device provisioning" in one row is
-  Ansible plus nix-darwin plus chezmoi. v1 restores OpsMaxx's own state plus a
+  Ansible plus nix-darwin plus chezmoi. v1 restores PMF Ops's own state plus a
   user-written post-restore hook; the manifest format still lands in M3 so the
   hedge costs nothing.
 
@@ -1987,7 +1987,7 @@ so the reasoning is auditable and so nobody re-opens a settled question:
   explicit-send decision via macOS `NSPasteboard.accessBehavior`.
 
 Two licence facts do most of the work and should be stated wherever someone might
-forget them: **OpsMaxx is MIT with a CI test forbidding GPL/AGPL/LGPL/SSPL
+forget them: **PMF Ops is MIT with a CI test forbidding GPL/AGPL/LGPL/SSPL
 anywhere in the tree**, and **reimplementing a documented protocol is not a
 derivative work**. Every "borrow" above is a design borrowed from published prose
 or a permissively-licensed port, never a copied implementation.
@@ -1996,7 +1996,7 @@ or a permissively-licensed port, never a copied implementation.
 
 ## Repo
 
-`https://github.com/OpsMaxx/addy`, new and separate. Not a directory in this
+`https://github.com/Nevaehni/addy`, new and separate. Not a directory in this
 repo: it has a different language, release cadence and audience. Note
 `tests/branding.test.ts` here bans the retired product name in any tracked file —
 addy inherits the same rule from day one so the check never needs an exemption.

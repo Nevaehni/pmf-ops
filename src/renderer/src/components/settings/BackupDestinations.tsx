@@ -126,13 +126,13 @@ export function BackupDestinations(): React.JSX.Element {
   const [dumpResult, setDumpResult] = useState<Record<string, string>>({})
 
   const load = useCallback(async (): Promise<void> => {
-    const f = await window.opsmaxx?.backup.destinations?.()
+    const f = await window.pmfOps?.backup.destinations?.()
     if (f) setFile(f)
   }, [])
 
   useEffect(() => {
     void load()
-    void window.opsmaxx?.backup.dumpableDatabases?.().then((d) => setDatabases(d ?? []))
+    void window.pmfOps?.backup.dumpableDatabases?.().then((d) => setDatabases(d ?? []))
   }, [load])
 
   const destinations = file?.destinations ?? []
@@ -141,7 +141,7 @@ export function BackupDestinations(): React.JSX.Element {
   // exists (main decides); this holds the change while it is asked for.
   const [needsMaster, setNeedsMaster] = useState<{ next: BackupDestination[]; error?: string } | null>(null)
   const persist = async (next: BackupDestination[], masterPassword?: string): Promise<void> => {
-    const saved = await window.opsmaxx?.backup.saveDestinations?.(next, masterPassword)
+    const saved = await window.pmfOps?.backup.saveDestinations?.(next, masterPassword)
     if (!saved) return
     if ('needsMasterPassword' in saved) {
       setNeedsMaster({ next, error: saved.error })
@@ -155,7 +155,7 @@ export function BackupDestinations(): React.JSX.Element {
     const password = runPw[dest.id] ?? ''
     if (password.length < MIN_PASSPHRASE) return
     setBusy(dest.id)
-    const report = await window.opsmaxx?.backup.runDestination?.(dest.id, password)
+    const report = await window.pmfOps?.backup.runDestination?.(dest.id, password)
     setBusy(null)
     await load()
     if (!report) return
@@ -180,7 +180,7 @@ export function BackupDestinations(): React.JSX.Element {
     setBusy(dest.id)
     setBrowseError(null)
     setStaged(null)
-    const r = await window.opsmaxx?.backup.listRemote?.(dest.id)
+    const r = await window.pmfOps?.backup.listRemote?.(dest.id)
     setBusy(null)
     if (!r?.ok) {
       setBrowsing(dest.id)
@@ -196,7 +196,7 @@ export function BackupDestinations(): React.JSX.Element {
     const password = runPw[dest.id] ?? ''
     if (!password) return
     setBusy(dest.id)
-    const r = await window.opsmaxx?.backup.inspectRemote?.(dest.id, name, password)
+    const r = await window.pmfOps?.backup.inspectRemote?.(dest.id, name, password)
     setBusy(null)
     if (!r?.ok || !r.path || !r.summary) {
       setBrowseError(r?.error ?? t('settings.backupDest.browse.didNotOpen'))
@@ -210,7 +210,7 @@ export function BackupDestinations(): React.JSX.Element {
   const restore = async (): Promise<void> => {
     if (!staged) return
     setBusy('restore')
-    const r = await window.opsmaxx?.backup.import(
+    const r = await window.pmfOps?.backup.import(
       runPw[browsing ?? ''] ?? '',
       staged.path
     )
@@ -222,14 +222,14 @@ export function BackupDestinations(): React.JSX.Element {
       return
     }
     toast(t('settings.backupPanel.toast.restored'), 'ok')
-    setTimeout(() => void window.opsmaxx?.backup.relaunch(), 700)
+    setTimeout(() => void window.pmfOps?.backup.relaunch(), 700)
   }
 
   const dump = async (dest: BackupDestination): Promise<void> => {
     const databaseId = dumpChoice[dest.id]
     if (!databaseId) return
     setBusy(dest.id)
-    const r = await window.opsmaxx?.backup.dumpDatabase?.(dest.id, databaseId)
+    const r = await window.pmfOps?.backup.dumpDatabase?.(dest.id, databaseId)
     setBusy(null)
     setDumpResult((p) => ({
       ...p,
@@ -242,7 +242,7 @@ export function BackupDestinations(): React.JSX.Element {
   }
 
   const cancelStaged = (): void => {
-    if (staged) void window.opsmaxx?.backup.discardStaged?.(staged.path)
+    if (staged) void window.pmfOps?.backup.discardStaged?.(staged.path)
     setStaged(null)
   }
 
@@ -421,7 +421,7 @@ export function BackupDestinations(): React.JSX.Element {
                     </button>
                   </div>
                   {/* Said at the button, not in documentation: a dump is not a
-                      OpsMaxx bundle and nothing encrypts it. Somebody who
+                      PMF Ops bundle and nothing encrypts it. Somebody who
                       assumed otherwise has just put a database in a bucket in
                       the clear. */}
                   <div className="s-desc">{t('settings.backupDest.dump.note')}</div>
@@ -550,7 +550,7 @@ function DestinationEditor(props: EditorProps): React.JSX.Element {
   const [machinePw, setMachinePw] = useState('')
   useEffect(() => {
     let live = true
-    void window.opsmaxx?.backup
+    void window.pmfOps?.backup
       ?.hasMachinePassphrase?.(props.value.id)
       .then((yes) => {
         if (live) setMachineSet(yes === true)
@@ -562,7 +562,7 @@ function DestinationEditor(props: EditorProps): React.JSX.Element {
   }, [props.value.id])
 
   const saveMachinePw = async (): Promise<void> => {
-    const r = await window.opsmaxx?.backup?.setMachinePassphrase?.(dest.id, machinePw)
+    const r = await window.pmfOps?.backup?.setMachinePassphrase?.(dest.id, machinePw)
     if (r?.ok) {
       setMachineSet(true)
       setMachinePw('')
@@ -608,7 +608,7 @@ function DestinationEditor(props: EditorProps): React.JSX.Element {
             <button
               className="btn secondary size-28"
               onClick={() => {
-                void window.opsmaxx?.backup.chooseDirectory?.().then((dir) => {
+                void window.pmfOps?.backup.chooseDirectory?.().then((dir) => {
                   if (dir) patch({ directory: dir })
                 })
               }}

@@ -28,9 +28,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 /**
- * The upstream release PMF Ops started from. The first release has no previous
- * one, so it lists what PMF Ops adds to this. A commit rather than a tag:
- * upstream's tags are not kept in this repository (scripts/fork-version.mjs).
+ * The commit the first release is compared with, since it has no previous
+ * release. A commit rather than a tag: no tag names it in this repository.
  */
 export const STARTED_FROM = { version: '0.65.0', commit: '173ac53c05a5868956134f11dde27af7201ffd99' }
 
@@ -234,7 +233,7 @@ export function releaseNotes({ version, previous, sha, repo, commits, files, pla
   } else {
     const summary = counts.map(([s, n]) => `${n} ${n === 1 ? s.one : s.title.toLowerCase()}`)
     const since =
-      previous === STARTED_FROM.commit ? `What PMF Ops adds to OpsMaxx ${STARTED_FROM.version}` : `Since ${previous}`
+      previous === STARTED_FROM.commit ? 'Everything in the first release' : `Since ${previous}`
     if (summary.length) out.push(`${since}: ${summary.join(', ')}.`)
   }
 

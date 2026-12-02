@@ -67,7 +67,7 @@ export function UnitInstallPanel({ servers }: { servers: Server[] }): React.JSX.
   const install = async (): Promise<void> => {
     if (!target) return
     const w = (
-      window.opsmaxx as
+      window.pmfOps as
         | {
             services?: {
               write?: (target: unknown, d: UnitDraft) => Promise<{ ok: boolean; output?: string; error?: string }>

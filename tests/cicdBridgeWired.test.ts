@@ -157,7 +157,7 @@ describe('the panel does not gate itself off', () => {
   })
 
   it('keeps the token out of the record it saves', () => {
-    // `opsmaxx-data.json` is documented as carrying no credentials, and the
+    // `pmf-ops-data.json` is documented as carrying no credentials, and the
     // record the panel upserts is the record that reaches it.
     expect(PANEL).toMatch(/createSecret/)
     expect(MODAL).toMatch(/NEVER STORES THE TOKEN/)

@@ -43,8 +43,8 @@ import {
  * sees them (tests/ipcDebugTap.test.ts).
  */
 
-const FILE_NAME = 'opsmaxx-http-history.jsonl'
-const historyFile = (): string => join(app.getPath('userData'), 'opsmaxx-http-history.jsonl')
+const FILE_NAME = 'pmf-ops-http-history.jsonl'
+const historyFile = (): string => join(app.getPath('userData'), 'pmf-ops-http-history.jsonl')
 
 /** Prune on every 50th append, as well as at load and on the retention sweep. */
 const PRUNE_EVERY = 50

@@ -86,9 +86,9 @@ const ZSH = `
 # ZDOTDIR points here, which means zsh reads THIS file instead of the user's
 # ~/.zshrc, so the first thing it must do is read theirs, and restore ZDOTDIR
 # so anything in it that references ZDOTDIR still resolves to their directory.
-if [ -n "$OPSMAXX_USER_ZDOTDIR" ]; then
-  ZDOTDIR="$OPSMAXX_USER_ZDOTDIR"
-  [ -f "$OPSMAXX_USER_ZDOTDIR/.zshrc" ] && . "$OPSMAXX_USER_ZDOTDIR/.zshrc"
+if [ -n "$PMF_OPS_USER_ZDOTDIR" ]; then
+  ZDOTDIR="$PMF_OPS_USER_ZDOTDIR"
+  [ -f "$PMF_OPS_USER_ZDOTDIR/.zshrc" ] && . "$PMF_OPS_USER_ZDOTDIR/.zshrc"
 fi
 __om_status=0
 __om_precmd() {
@@ -192,7 +192,7 @@ export type IntegrationShell = 'zsh' | 'bash' | 'fish'
  * looked fine, with the breakage showing up later as "command not found" for
  * something their terminal finds.
  *
- * `$HOME` rather than `$OPSMAXX_USER_ZDOTDIR` here because `.zshenv` runs
+ * `$HOME` rather than `$PMF_OPS_USER_ZDOTDIR` here because `.zshenv` runs
  * BEFORE our `.zshrc` and cannot rely on a variable our `.zshrc` restores;
  * `$HOME` is what zsh itself would have used.
  */
@@ -200,7 +200,7 @@ export function zshPassthrough(file: '.zshenv' | '.zprofile' | '.zlogin'): strin
   return `# PMF Ops shell integration: hand back to this user's own ${file}.
 # ZDOTDIR points at PMF Ops's directory, which redirects zsh's ENTIRE startup
 # chain, so without this file, ${file} would simply never be read.
-[ -f "\${OPSMAXX_USER_ZDOTDIR:-$HOME}/${file}" ] && . "\${OPSMAXX_USER_ZDOTDIR:-$HOME}/${file}"
+[ -f "\${PMF_OPS_USER_ZDOTDIR:-$HOME}/${file}" ] && . "\${PMF_OPS_USER_ZDOTDIR:-$HOME}/${file}"
 `
 }
 

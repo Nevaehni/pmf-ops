@@ -1,7 +1,8 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { LEGACY_PRODUCT_NAME, PRODUCT_NAME, PRODUCT_SLUG, profileName } from '../shared/productIdentity.js'
+import { PRODUCT_NAME, PRODUCT_SLUG, profileName } from '../shared/productIdentity.js'
+import { LEGACY_NAME, LEGACY_SLUG } from '../shared/legacyIdentity.js'
 
 // Deliberately separate from PMF Ops Desktop/Core's own userData directory:
 // this is a small cache the CLI keeps for itself, keyed by agent, so it does
@@ -9,8 +10,10 @@ import { LEGACY_PRODUCT_NAME, PRODUCT_NAME, PRODUCT_SLUG, profileName } from '..
 // bearer token, the same kind of secret a user would otherwise paste into a
 // client's mcp.json by hand, nothing more sensitive than that.
 //
-// Under the OpsMaxx-era folder when that exists, so a renamed install does not
-// make every agent pair again; see shared/productIdentity.ts.
+// Under the folder an older build used while that is still the profile, so a
+// renamed install does not make every agent pair again. On Windows the app
+// moves that folder on its first launch (main/legacyMigration.ts), and this
+// follows it there.
 function configDir(): string {
   const base =
     process.platform === 'win32'
@@ -19,8 +22,9 @@ function configDir(): string {
         ? join(homedir(), 'Library', 'Application Support')
         : process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
   // Linux used the lowercase package name.
-  const legacy = process.platform === 'win32' || process.platform === 'darwin' ? LEGACY_PRODUCT_NAME : 'opsmaxx'
-  const current = process.platform === 'win32' || process.platform === 'darwin' ? PRODUCT_NAME : PRODUCT_SLUG
+  const named = process.platform === 'win32' || process.platform === 'darwin'
+  const legacy = named ? LEGACY_NAME : LEGACY_SLUG
+  const current = named ? PRODUCT_NAME : PRODUCT_SLUG
   return join(base, profileName(base, existsSync, [legacy], join) === legacy ? legacy : current, 'cli')
 }
 

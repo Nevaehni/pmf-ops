@@ -13,7 +13,7 @@ import type { VaultEntry } from '../src/shared/vault'
  * adopted and then sealed into every later save, locking every device out.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-vault-trust-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-vault-trust-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData },
   safeStorage: { isEncryptionAvailable: () => false }
@@ -23,7 +23,7 @@ vi.mock('../src/main/services/secrets', () => ({ getSecret: () => null }))
 const { vaultCreate, vaultUnlock, vaultLock, vaultSave, vaultDestroy, vaultExternalChange, vaultMergeFrom } =
   await import('../src/main/services/vault')
 
-const FILE = join(userData, 'opsmaxx-vault.json')
+const FILE = join(userData, 'pmf-ops-vault.json')
 const PASSWORD = 'correct-horse-battery'
 const entry = (id: string): VaultEntry => ({
   id,

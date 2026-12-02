@@ -99,14 +99,14 @@ export function startApprovalQueue(): () => void {
   if (useApprovalQueue.getState().started) return () => {}
   useApprovalQueue.setState({ started: true })
 
-  void window.opsmaxx?.aiMcp
+  void window.pmfOps?.aiMcp
     ?.listApprovals?.()
     .then((a) => useApprovalQueue.setState({ pending: a ?? [] }))
     .catch(() => {})
 
   // Read the real configured timeout. It stays null on failure, which is what
   // switches the countdown off rather than making one up.
-  void window.opsmaxx?.aiMcp
+  void window.pmfOps?.aiMcp
     ?.getConfig?.()
     .then((c) => {
       const s = c?.approvalTimeoutSeconds
@@ -114,7 +114,7 @@ export function startApprovalQueue(): () => void {
     })
     .catch(() => useApprovalQueue.setState({ timeoutSeconds: null }))
 
-  const off = bridgeOn('aiMcp.onApprovalEvent', window.opsmaxx?.aiMcp?.onApprovalEvent, (e) => {
+  const off = bridgeOn('aiMcp.onApprovalEvent', window.pmfOps?.aiMcp?.onApprovalEvent, (e) => {
     if (e.type === 'created') {
       useApprovalQueue.setState((s) => ({ pending: [...s.pending, e.request] }))
       return
@@ -180,7 +180,7 @@ export async function respondToApproval(
   decision: 'approved' | 'denied',
   scope?: ApprovalScope
 ): Promise<void> {
-  const respond = window.opsmaxx?.aiMcp?.respondApproval
+  const respond = window.pmfOps?.aiMcp?.respondApproval
   await (scope ? respond?.(id, decision, scope) : respond?.(id, decision))
 }
 
@@ -199,7 +199,7 @@ export const KILL_SWITCH_FAILED_KEY = 'store.approvals.killSwitchFailed'
  * second thing to keep in step with it.
  */
 export async function denyAndStopAllAi(): Promise<boolean> {
-  const result = await window.opsmaxx?.aiMcp?.killAllSessions?.()
+  const result = await window.pmfOps?.aiMcp?.killAllSessions?.()
   if (!result) {
     toast(t('store.approvals.killSwitchFailedToast', { failure: t(KILL_SWITCH_FAILED_KEY) }), 'error', {
       label: t('ai.agents.openSecurity'),
@@ -229,7 +229,7 @@ export async function denyAndStopAllAi(): Promise<boolean> {
  * not. See useApprovalFuse.
  */
 export function canExtendFuse(): boolean {
-  return bridgeHas(window.opsmaxx?.aiMcp as Record<string, unknown> | undefined, 'extendApproval')
+  return bridgeHas(window.pmfOps?.aiMcp as Record<string, unknown> | undefined, 'extendApproval')
 }
 
 /**
@@ -248,7 +248,7 @@ export function canExtendFuse(): boolean {
  * never agreed to.
  */
 export async function extendApprovalFuse(id: string, seconds: number): Promise<void> {
-  const fn = (window.opsmaxx?.aiMcp as unknown as Record<string, unknown> | undefined)?.extendApproval
+  const fn = (window.pmfOps?.aiMcp as unknown as Record<string, unknown> | undefined)?.extendApproval
   if (typeof fn !== 'function') return
   await (fn as (id: string, seconds: number) => Promise<unknown>)(id, seconds)
 }

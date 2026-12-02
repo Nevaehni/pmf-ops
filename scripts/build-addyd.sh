@@ -30,8 +30,8 @@ OUT_ROOT="$ROOT/resources/bin"
 
 # The sidecar version tracks the app version, so a bug report naming one names
 # the other.
-VERSION="${OPSMAXX_ADDYD_VERSION:-$(node -p "require('$ROOT/package.json').version" 2>/dev/null || echo '0.0.0-dev')}"
-BUILD_SHA="${OPSMAXX_ADDYD_SHA:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+VERSION="${PMF_OPS_ADDYD_VERSION:-$(node -p "require('$ROOT/package.json').version" 2>/dev/null || echo '0.0.0-dev')}"
+BUILD_SHA="${PMF_OPS_ADDYD_SHA:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 
 # The same six pairs build-sidecar.sh uses. The right-hand names are what
 # process.platform/process.arch produce AND what electron-builder's
@@ -90,7 +90,7 @@ for entry in "${TARGETS[@]}"; do
     CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
     go build -trimpath \
       -ldflags "-s -w -buildid= -X main.Version=$VERSION -X main.BuildSha=$BUILD_SHA" \
-      -o "$dest/opsmaxx-addyd$exe" . )
+      -o "$dest/pmf-ops-addyd$exe" . )
   built=$((built + 1))
 done
 
@@ -108,17 +108,17 @@ if [ "${#wanted[@]}" -eq 0 ] && [ "$built" -ne "${#TARGETS[@]}" ]; then
 fi
 
 # Enumerate what actually linked rather than what somebody remembered.
-mkdir -p "$ROOT/resources/licenses/opsmaxx-addyd"
+mkdir -p "$ROOT/resources/licenses/pmf-ops-addyd"
 {
-  echo "opsmaxx-addyd $VERSION ($BUILD_SHA)"
+  echo "pmf-ops-addyd $VERSION ($BUILD_SHA)"
   echo
   echo "Go modules linked into this binary:"
   ( cd "$SRC" && go list -m all 2>/dev/null | sed 's/^/  /' )
-} > "$ROOT/resources/licenses/opsmaxx-addyd/VERSION"
+} > "$ROOT/resources/licenses/pmf-ops-addyd/VERSION"
 
 # Prove the binary for THIS machine runs. A cross-compiled artifact that cannot
 # execute is caught here rather than by the first person to launch the app.
-host="$OUT_ROOT/$(node -p 'process.platform + "-" + process.arch')/opsmaxx-addyd"
+host="$OUT_ROOT/$(node -p 'process.platform + "-" + process.arch')/pmf-ops-addyd"
 [ "$(node -p 'process.platform')" = "win32" ] && host="$host.exe"
 if [ -x "$host" ]; then
   echo -n "  smoke: "
@@ -132,4 +132,4 @@ if [ -x "$host" ]; then
     })'
 fi
 
-OPSMAXX_ADDYD_VERSION="$VERSION" node "$ROOT/scripts/update-bin-manifest.mjs" opsmaxx-addyd
+PMF_OPS_ADDYD_VERSION="$VERSION" node "$ROOT/scripts/update-bin-manifest.mjs" pmf-ops-addyd

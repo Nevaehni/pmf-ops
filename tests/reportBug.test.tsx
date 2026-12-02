@@ -25,7 +25,7 @@ import { useToasts } from '../src/renderer/src/store/toast'
 // file is what actually happened to it.
 
 const BUNDLE = {
-  text: 'OpsMaxx bug report\nversion: 0.36.12\n\n[trace]\n  {"event":"ipc"}\n',
+  text: 'PMF Ops bug report\nversion: 0.36.12\n\n[trace]\n  {"event":"ipc"}\n',
   version: '0.36.12',
   os: 'macOS' as const,
   events: 1,
@@ -44,7 +44,7 @@ type DraftResult = ({ ok: true; draft: string } | { ok: false; error: string }) 
  *  `build: null` stands for a report that cannot be collected: an old preload
  *  with no `build` method, or a collector in main that threw. */
 function stub(
-  save: SaveResult = { ok: true, path: '/Users/x/Downloads/opsmaxx-bug-report-2026-01-01.txt' },
+  save: SaveResult = { ok: true, path: '/Users/x/Downloads/pmf-ops-bug-report-2026-01-01.txt' },
   build: typeof BUNDLE | null = BUNDLE,
   draft: DraftResult = { ok: true, draft: 'Summary\nThe tunnel list is empty after unlock.', bundle: BUNDLE }
 ): {
@@ -185,7 +185,7 @@ describe('describe it, and your own AI gathers the rest', () => {
     expect(written).toContain('Tunnels vanish after unlocking the vault')
     expect(written).toContain(BUNDLE.text)
     expect(open).toHaveBeenCalledWith(issueUrl(BUNDLE.version, BUNDLE.os), '_blank', 'noopener,noreferrer')
-    await waitFor(() => expect(document.body.textContent).toContain('opsmaxx-bug-report-2026-01-01.txt'))
+    await waitFor(() => expect(document.body.textContent).toContain('pmf-ops-bug-report-2026-01-01.txt'))
   })
 
   it('says CANCELLED when the user cancels the save dialog, and opens no browser', async () => {
@@ -309,9 +309,9 @@ describe('the issue URL carries the two short fields and nothing else', () => {
     // The chooser asked every reporter to first classify their own bug, which
     // is the question the button they pressed has already answered -- and it
     // takes no parameters, so prefilling anything requires this path.
-    expect(url().pathname).toBe('/OpsMaxx/OpsMaxx/issues/new')
+    expect(url().pathname).toBe('/Nevaehni/pmf-ops/issues/new')
     expect(url().searchParams.get('template')).toBe(ISSUE_TEMPLATE)
-    expect(ISSUES_BASE).toBe('https://github.com/OpsMaxx/OpsMaxx/issues/new')
+    expect(ISSUES_BASE).toBe('https://github.com/Nevaehni/pmf-ops/issues/new')
   })
 
   it('prefills field ids the template actually has', () => {

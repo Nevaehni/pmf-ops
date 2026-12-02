@@ -54,7 +54,7 @@ export function MessageDetail({
           className="btn ghost sm"
           aria-label={t('http.ws.copyMessage')}
           title={t('http.ws.copyMessage')}
-          onClick={() => window.opsmaxx?.clipboard?.write(text)}
+          onClick={() => window.pmfOps?.clipboard?.write(text)}
         >
           <Copy size={13} />
         </button>

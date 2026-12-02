@@ -12,7 +12,7 @@ import { bridgeHas } from './bridge'
  * with, so a method added since then is undefined for the rest of the session.
  */
 export function forwardDebugError(kind: string, message: string, stack?: string): void {
-  const api = window.opsmaxx?.debug
+  const api = window.pmfOps?.debug
   if (!bridgeHas(api as Record<string, unknown> | undefined, 'event')) return
   try {
     api?.event(kind, message, stack)

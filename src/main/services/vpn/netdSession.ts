@@ -6,7 +6,7 @@ import { resolveBundled } from './binaries'
 /**
  * One request/response session with the bundled sidecar.
  *
- * Tailscale and ngrok both run INSIDE `opsmaxx-netd` now, so both need the same
+ * Tailscale and ngrok both run INSIDE `pmf-ops-netd` now, so both need the same
  * thing: spawn it, speak NDJSON over its stdio, match responses to requests by
  * id, and route its log lines into the profile's log ring.
  *
@@ -19,7 +19,7 @@ import { resolveBundled } from './binaries'
  * to break, to save a hundred lines in the two that are neither.
  */
 
-const NETD = 'opsmaxx-netd'
+const NETD = 'pmf-ops-netd'
 
 /**
  * Take the secrets back out of a message before anybody sees it.

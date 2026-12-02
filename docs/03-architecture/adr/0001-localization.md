@@ -15,7 +15,7 @@ docgov:
 
 ## Status
 
-Proposed; withdrawn in part on 2026-12-02. OpsMaxx is English only. The Simplified Chinese,
+Proposed; withdrawn in part on 2026-12-02. PMF Ops is English only. The Simplified Chinese,
 French, Spanish and German packs are removed, along with the language setting, OS-language
 detection (`i18n:boot`), the pseudo-locale `en-XA`, the IPC tap that re-said a
 `LocalizedError` in the user's language, the translated macOS permission prompts and Linux
@@ -34,7 +34,7 @@ was proposed.
 
 ## Context
 
-OpsMaxx is being localized into Simplified Chinese, French, Spanish and German, with English
+PMF Ops is being localized into Simplified Chinese, French, Spanish and German, with English
 as the source and default. Before this change there was no i18n at all: about 6,800
 user-visible strings in the renderer and about 2,900 in main and shared code, all English
 literals, with errors crossing IPC as finished English sentences.

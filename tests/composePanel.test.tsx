@@ -140,7 +140,7 @@ function panelBridge(over: Record<string, unknown> = {}) {
           before: '    image: redis:7.2-alpine',
           after: '    image: redis:7.4-alpine'
         },
-        backup: '/srv/edge/compose.yaml.opsmaxx-bak'
+        backup: '/srv/edge/compose.yaml.pmf-ops-bak'
       })),
       ...over
     },

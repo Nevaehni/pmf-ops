@@ -26,7 +26,7 @@ const PEM = `-----BEGIN OPENSSH PRIVATE KEY-----\n${'b3BlbnNzaC1rZXk'.repeat(4)}
 let mod: typeof import('../src/main/services/sshKeys')
 
 beforeEach(async () => {
-  home = mkdtempSync(join(tmpdir(), 'opsmaxx-keys-'))
+  home = mkdtempSync(join(tmpdir(), 'pmf-ops-keys-'))
   mkdirSync(join(home, '.ssh'))
   writeFileSync(join(home, '.ssh', 'id_ed25519'), PEM)
   writeFileSync(join(home, '.ssh', 'id_ed25519.pub'), 'ssh-ed25519 AAAA user@host\n')

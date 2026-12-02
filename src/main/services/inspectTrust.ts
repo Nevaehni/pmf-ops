@@ -35,8 +35,8 @@ const run = promisify(execFile)
 //     their certificate is installed while their Node script still fails is
 //     worse than telling them nothing.
 
-const CERT_BASENAME = 'opsmaxx-inspector-ca.crt'
-const NSS_NICKNAME = 'OpsMaxx Traffic Inspector'
+const CERT_BASENAME = 'pmf-ops-inspector-ca.crt'
+const NSS_NICKNAME = 'PMF Ops Traffic Inspector'
 const LINUX_ANCHOR_DEBIAN = '/usr/local/share/ca-certificates'
 const LINUX_ANCHOR_RHEL = '/etc/pki/ca-trust/source/anchors'
 const DARWIN_SYSTEM_KEYCHAIN = '/Library/Keychains/System.keychain'
@@ -372,7 +372,7 @@ async function nssTrustState(ctx: TrustContext): Promise<InspectTrustStore> {
   }
 }
 
-/** Stores OpsMaxx deliberately does not touch. Reporting them is the whole
+/** Stores PMF Ops deliberately does not touch. Reporting them is the whole
  *  contribution: each one is a real reason an intercepted request fails, and
  *  each has a one-line fix the user can apply themselves. */
 function reportOnlyStores(ctx: TrustContext): InspectTrustStore[] {
@@ -396,7 +396,7 @@ function reportOnlyStores(ctx: TrustContext): InspectTrustStore[] {
       label: 'Java',
       state: 'unknown',
       installable: false,
-      hint: `The JVM uses its own keystore: keytool -importcert -cacerts -alias opsmaxx -file ${ctx.certPath}`
+      hint: `The JVM uses its own keystore: keytool -importcert -cacerts -alias pmf-ops -file ${ctx.certPath}`
     }
   ]
 }
@@ -462,7 +462,7 @@ export interface TrustChangeResult {
 //   • Other CAs on the same machine *did* have admin trust settings, so MDM
 //     was not blocking trust settings outright.
 //
-// The decisive experiment: the user ran the byte-for-byte command OpsMaxx
+// The decisive experiment: the user ran the byte-for-byte command PMF Ops
 // runs, in Terminal, under `sudo`:
 //
 //   sudo security add-trusted-cert -d -r trustRoot -p ssl \

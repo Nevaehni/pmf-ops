@@ -14,7 +14,7 @@ export type ConnectionFault =
    * It is in this union because the dead-session card asks this classifier
    * what happened, and every unrecognised string fell through to `unknown` —
    * whose whole job is to admit it cannot explain a FAILURE. So typing `exit`
-   * produced "OpsMaxx could not tell what went wrong from what the server
+   * produced "PMF Ops could not tell what went wrong from what the server
    * said." over a session that had done exactly what it was told, which reads
    * as a bug in the app rather than a shell closing.
    */
@@ -24,7 +24,7 @@ export type ConnectionFault =
    *
    * `exit` with no argument returns the status of the last command, so a typo
    * at the prompt followed by `exit` ends the session with 127. That was
-   * classified as `unknown` — "OpsMaxx could not tell what went wrong from what
+   * classified as `unknown` — "PMF Ops could not tell what went wrong from what
    * the server said", beside a button offering to edit the connection — for a
    * session in which nothing whatsoever had gone wrong.
    *
@@ -59,7 +59,7 @@ const PATTERNS: [ConnectionFault, RegExp][] = [
   // failure" — aimed at a container exec failing with 127 because the image has
   // no shell — but it also caught every interactive session where somebody
   // mistyped a command and then typed `exit`, which is not a failure and is far
-  // more common. Both are non-zero exits; neither is something OpsMaxx failed
+  // more common. Both are non-zero exits; neither is something PMF Ops failed
   // to understand.
   ['exited-nonzero', /\bshell exited with\b/i],
   ['exited', /\bshell exited\b(?! with)/i],

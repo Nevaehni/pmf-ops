@@ -7,7 +7,7 @@ import type { VaultEntry } from '../src/shared/vault'
 /**
  * The vault file replaced underneath a running process.
  *
- * Sync carries `opsmaxx-vault.json` as an opaque collection, and when another
+ * Sync carries `pmf-ops-vault.json` as an opaque collection, and when another
  * device's copy wins it is written straight to disk — which is correct, and is
  * the only half that existed. This module read that file ONCE, at unlock, and
  * served `cache` for the rest of the session; `vaultStatus` says so in as many
@@ -28,7 +28,7 @@ import type { VaultEntry } from '../src/shared/vault'
  * from one save.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-vault-external-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-vault-external-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData },
   safeStorage: { isEncryptionAvailable: () => false }
@@ -45,7 +45,7 @@ const {
   vaultExternalChange
 } = await import('../src/main/services/vault')
 
-const FILE = join(userData, 'opsmaxx-vault.json')
+const FILE = join(userData, 'pmf-ops-vault.json')
 
 const PASSWORD_A = 'device-a-master-1234'
 const PASSWORD_B = 'device-b-master-5678'

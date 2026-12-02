@@ -39,7 +39,7 @@ function pkce(): { verifier: string; challenge: string } {
   return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') }
 }
 
-function newClient(name = 'Claude Code (opsmaxx)'): string {
+function newClient(name = 'Claude Code (pmf-ops)'): string {
   const result = registerClient({ client_name: name, redirect_uris: [REDIRECT] })
   if (!result.ok) throw new Error(result.error)
   return result.client.clientId

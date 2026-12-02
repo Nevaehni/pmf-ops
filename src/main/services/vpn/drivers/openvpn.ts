@@ -705,7 +705,7 @@ function describe(e: unknown): string {
 
 /** Why OpenVPN is not here, and what to do about it.
  *
- *  OpsMaxx ships `openvpn` on macOS and Linux, built from a pinned tag by
+ *  PMF Ops ships `openvpn` on macOS and Linux, built from a pinned tag by
  *  `scripts/build-openvpn.sh`, so on those two "not found" means the install
  *  is damaged rather than incomplete. Windows is the exception and the hint
  *  below is the only one that still asks the user to install anything. */
@@ -719,7 +719,7 @@ function absentReason(e: unknown, platform: NodeJS.Platform): string {
 
 function installHint(platform: NodeJS.Platform): string {
   if (platform === 'win32') {
-    // Windows is the one platform where OpsMaxx still cannot supply
+    // Windows is the one platform where PMF Ops still cannot supply
     // OpenVPN. OpenVPN needs a tun adapter driver — tap-windows6, or Wintun —
     // and neither can be installed by copying a file: openvpn.exe opens an
     // adapter that already exists rather than creating one. The official
@@ -727,7 +727,7 @@ function installHint(platform: NodeJS.Platform): string {
     // service is what removes the permission prompt on every connect (E05).
     return 'Install OpenVPN from openvpn.net/community-downloads. Its installer also adds the OpenVPN Interactive Service, so tunnels connect without a Windows permission prompt each time.'
   }
-  // Not "install openvpn": OpsMaxx shipped one, so the copy that should be
+  // Not "install openvpn": PMF Ops shipped one, so the copy that should be
   // here has gone. Quarantine is the usual reason and reinstalling is the fix;
   // sending the reader to Homebrew or apt would have them solve a different
   // problem and still not know why the bundled engine vanished.

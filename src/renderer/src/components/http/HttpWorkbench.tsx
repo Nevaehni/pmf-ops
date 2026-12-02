@@ -346,7 +346,7 @@ export function runFix(tabId: Id, action: string): boolean {
       return true
     case 'restart':
       // Pending edits first: the relaunch would otherwise take the last 400 ms of them with it.
-      void flushSave().finally(() => window.opsmaxx?.backup?.relaunch?.())
+      void flushSave().finally(() => window.pmfOps?.backup?.relaunch?.())
       return true
     case 'choose-vault':
       // The environment picker's "Variables in this request…" is where a

@@ -64,7 +64,7 @@ let dir: string
 
 beforeEach(() => {
   resetHistoryModuleForTests()
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-schema-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-schema-'))
 })
 afterEach(() => {
   // `maxRetries`, because the teardown of a SQLITE test races the database's

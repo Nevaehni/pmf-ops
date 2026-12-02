@@ -35,7 +35,7 @@ safeStorage.decryptString = (b: Buffer) => {
 }
 
 const dir = app.getPath('userData')
-const FILE = join(dir, 'opsmaxx-http-history.jsonl')
+const FILE = join(dir, 'pmf-ops-http-history.jsonl')
 const DAY = 24 * 60 * 60 * 1000
 
 const row = (key: string, value: string): Row => ({ id: `row_${key.replace(/\W/g, '')}`, enabled: true, key, value })
@@ -314,7 +314,7 @@ describe('entry hygiene', () => {
     removeHistory('hst_nothing')
     appendHistory(entryFor(httpReq({ name: 'c' })))
     removeHistory(listHistory({ limit: 10 })[0].id)
-    expect(readdirSync(dir).filter((n) => n.startsWith('opsmaxx-http-history'))).toEqual([])
+    expect(readdirSync(dir).filter((n) => n.startsWith('pmf-ops-http-history'))).toEqual([])
     expect(listHistory({ limit: 10 })).toEqual([])
   })
 })
@@ -339,11 +339,11 @@ describe('retention', () => {
     expect(readFileSync(FILE, 'utf8').trim().split('\n')).toHaveLength(1)
   })
 
-  it('clear leaves no opsmaxx-http-history* file behind', () => {
+  it('clear leaves no pmf-ops-http-history* file behind', () => {
     appendHistory(entryFor(httpReq()))
     writeFileSync(`${FILE}.tmp`, 'leftover')
     clearHistory()
-    expect(readdirSync(dir).filter((n) => n.startsWith('opsmaxx-http-history'))).toEqual([])
+    expect(readdirSync(dir).filter((n) => n.startsWith('pmf-ops-http-history'))).toEqual([])
     expect(listHistory({ limit: 10 })).toEqual([])
   })
 

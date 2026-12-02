@@ -28,7 +28,7 @@ const verdict = (v: PermissionValue): string => tr(VERDICT_KEYS[v])
 /** Protected targets inside this session's workspaces: each protected
  *  workspace once, plus each protected server whose workspace is not. */
 async function protectedCountFor(session: McpAgentSession): Promise<number> {
-  const api = window.opsmaxx?.aiPolicy
+  const api = window.pmfOps?.aiPolicy
   const [scopes, servers] = await Promise.all([api?.listProtected?.(), api?.listServers?.()])
   const mine = new Set(session.workspaces.map((w) => w.id))
   const workspaceOf = new Map((servers ?? []).map((s) => [s.id, s.workspaceId]))
@@ -63,7 +63,7 @@ const whereOf = (r: Restriction): string =>
  * and removable. Older versions of Connect an agent wrote these on their own.
  */
 async function restrictionsFor(session: McpAgentSession, groups: AccessGroup[]): Promise<Restriction[]> {
-  const api = window.opsmaxx?.aiPolicy
+  const api = window.pmfOps?.aiPolicy
   const [assignments, servers] = await Promise.all([api?.listAssignments?.(), api?.listServers?.()])
   // The name as it is now: the session stored the one it had when granted.
   const live = new Map(useApp.getState().workspaces.map((w) => [w.id, w.name]))
@@ -192,7 +192,7 @@ export function SessionAccess({
   const reach = granted.join()
 
   const refetch = (): void => {
-    void window.opsmaxx?.aiMcp
+    void window.pmfOps?.aiMcp
       .explainAccess?.(session.id, null)
       .then((r) => setRows(r ?? []))
       .catch(() => setRows([]))
@@ -217,7 +217,7 @@ export function SessionAccess({
   const changeGroup = async (groupId: string, quiet = false): Promise<void> => {
     const group = groups.find((g) => g.id === groupId) ?? null
     const name = group?.name ?? 'No AI Access'
-    const api = window.opsmaxx?.aiMcp
+    const api = window.pmfOps?.aiMcp
     if (typeof api?.setSessionGroup !== 'function') {
       toast(t('ai.sessionAccess.cannotChange'), 'error', {
         label: t('ai.connect.checkUpdates'),
@@ -250,7 +250,7 @@ export function SessionAccess({
       const first = groups.find((g) => g.id === 'grp-full') ?? groups[0]
       if (first) await changeGroup(first.id, true)
     }
-    const updated = await window.opsmaxx?.aiMcp.setSessionMode?.(session.id, next).catch(() => null)
+    const updated = await window.pmfOps?.aiMcp.setSessionMode?.(session.id, next).catch(() => null)
     if (!updated) {
       // The table keeps showing what is still in force.
       toast(t('ai.sessionAccess.modeNotChanged', { agent: session.agentName, profile: sessionModeLabel(mode) }), 'error', {
@@ -278,7 +278,7 @@ export function SessionAccess({
     }
     const ids = on ? [...granted, workspaceId] : granted.filter((id) => id !== workspaceId)
     setMoving(true)
-    const updated = await window.opsmaxx?.aiMcp.setSessionWorkspaces?.(session.id, ids).catch(() => null)
+    const updated = await window.pmfOps?.aiMcp.setSessionWorkspaces?.(session.id, ids).catch(() => null)
     setMoving(false)
     if (!updated || updated.workspaces.some((w) => w.id === workspaceId) !== on) {
       toast(t('ai.sessionAccess.workspaceNotChanged', { agent: session.agentName, name }), 'error')
@@ -297,7 +297,7 @@ export function SessionAccess({
 
   const removeRestriction = async (r: Restriction): Promise<void> => {
     try {
-      await window.opsmaxx?.aiPolicy.removeAssignment?.(r.id)
+      await window.pmfOps?.aiPolicy.removeAssignment?.(r.id)
     } catch {
       toast(t('ai.sessionAccess.removeFailed', { target: whereOf(r) }), 'error')
       return

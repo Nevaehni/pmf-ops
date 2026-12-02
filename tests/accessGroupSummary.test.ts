@@ -44,7 +44,7 @@ function allowAll(overrides: Partial<AiCapabilityPolicy> = {}): AiCapabilityPoli
     sudoersRead: 'deny',
     // The CI/CD module. Seeded denied on every group: build output is written
     // by whoever opened the merge request, and a trigger starts work on
-    // infrastructure OpsMaxx does not administer.
+    // infrastructure PMF Ops does not administer.
     ciRead: 'deny',
     ciTrigger: 'deny',
     manageServers: 'deny',

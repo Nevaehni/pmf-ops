@@ -7,8 +7,8 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/pair"
-	"github.com/opsmaxx/opsmaxx/sidecar/addyd/protocol"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/pair"
+	"github.com/nevaehni/pmf-ops/sidecar/addyd/protocol"
 	"strings"
 	"testing"
 )

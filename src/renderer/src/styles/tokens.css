@@ -1,7 +1,7 @@
 /* PMF Ops design tokens
    The PMF Ops theme is the default: a colour, type and radius override on
-   [data-theme="opsmaxx"], at the end of this file, with a light variant on
-   [data-theme="opsmaxx-light"] after it. Dark and light are the
+   [data-theme="pmf-ops"], at the end of this file, with a light variant on
+   [data-theme="pmf-ops-light"] after it. Dark and light are the
    classic themes and stay selectable. Dark is the :root baseline every theme
    inherits from; light is a full colour override on [data-theme="light"]. */
 
@@ -71,7 +71,7 @@
   --text-faint: #8f97a6;
   --text-inverse: #0d1017;
 
-  /* Brand — OpsMaxx cyan/teal.
+  /* Brand — PMF Ops cyan/teal.
      Two roles, two tokens, and they are not interchangeable:
        --accent      a FILL, and whatever sits on it is --accent-text
        --accent-ink  the accent used AS TEXT, on one of the --bg-* surfaces
@@ -304,11 +304,11 @@
   --z-revoked: 10200;
 }
 
-/* Also the base of the OpsMaxx Light theme, which restates only what differs
+/* Also the base of the PMF Ops Light theme, which restates only what differs
    from it -- so the database, host, method and status hues below, each
    darkened to clear 4.5:1 on a light ground, are shared rather than copied. */
 :root[data-theme='light'],
-:root[data-theme='opsmaxx-light'] {
+:root[data-theme='pmf-ops-light'] {
   color-scheme: light;
 
   --bg-app: #f4f6fa;
@@ -399,11 +399,11 @@
 
 /* PMF Ops, the default theme (docs/design/pmf-ops-design.md, sections 4-7).
    Core Navy canvas, Infrastructure Slate surfaces, Signal Cyan for actions.
-   The data-theme id stays 'opsmaxx' so a saved choice keeps working; only
+   The data-theme id stays 'pmf-ops' so a saved choice keeps working; only
    what differs from the :root baseline is restated. The database, host and
    HTTP-method hues are inherited from dark and clear 4.5:1 on these surfaces
    too (tests/contrast.test.ts reads them through the same inheritance). */
-:root[data-theme='opsmaxx'] {
+:root[data-theme='pmf-ops'] {
   color-scheme: dark;
 
   --bg-app: #0d1720;
@@ -481,7 +481,7 @@
 /* PMF Ops Light. Built on the classic light block (see its selector). Deep
    Teal is both the fill and the text accent: 5.34:1 on white either way. The
    terminal keeps a light ground and the ANSI set tuned for it. */
-:root[data-theme='opsmaxx-light'] {
+:root[data-theme='pmf-ops-light'] {
   --bg-app: #f3f7f9;
   --bg-sidebar: #ffffff;
   --bg-panel: #ffffff;

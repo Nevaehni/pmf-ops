@@ -81,7 +81,7 @@ async function prepareAzure(target: AzureTarget): Promise<PreparedCloudConnectio
   // Everything Azure writes lands here, and all of it is credential material:
   // a private key and a certificate. 0700 by mkdtemp, and removed on release
   // whether the connection succeeded or not.
-  const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-azure-'))
+  const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-azure-'))
   let released = false
   const release = async (): Promise<void> => {
     if (released) return

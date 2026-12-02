@@ -47,7 +47,7 @@ beforeEach(() => {
   resetHistoryModuleForTests()
   delete process.env[DISABLE_ENV]
   opened.length = 0
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-history-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-history-'))
 })
 
 afterEach(async () => {
@@ -71,15 +71,15 @@ async function open(at = dir): Promise<HistoryStore> {
 }
 
 describe('open', () => {
-  it('creates its own file, never inside opsmaxx-data.json', async () => {
+  it('creates its own file, never inside pmf-ops-data.json', async () => {
     const s = await open()
     expect(s.path).toBe(join(dir, HISTORY_FILE))
     expect(existsSync(s.path)).toBe(true)
-    // opsmaxx-data.json is the backup payload backup.ts reads into the
+    // pmf-ops-data.json is the backup payload backup.ts reads into the
     // encrypted export, and it is renderer-owned and rewritten wholesale on a
     // debounce. Observed host data landing there would silently change what a
     // user's exported backup contains.
-    expect(existsSync(join(dir, 'opsmaxx-data.json'))).toBe(false)
+    expect(existsSync(join(dir, 'pmf-ops-data.json'))).toBe(false)
   })
 
   it('runs in WAL with a busy timeout and NORMAL sync', async () => {

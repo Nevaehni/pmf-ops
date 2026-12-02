@@ -99,11 +99,11 @@ import { useT, t as currentT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import { englishT, type MessageKey } from '../../../../shared/i18n'
 
-// The OpsMaxx pair first, the classic pair after. Labelled rather than
-// capitalised, because "OpsMaxx" is not what capitalising "opsmaxx" gives.
+// The PMF Ops pair first, the classic pair after. Labelled rather than
+// capitalised, because "PMF Ops" is not what capitalising "pmf-ops" gives.
 const THEME_OPTIONS: [ThemeMode, MessageKey][] = [
-  ['opsmaxx', 'settingsPage.appearance.theme.opsmaxx'],
-  ['opsmaxx-light', 'settingsPage.appearance.theme.opsmaxxLight'],
+  ['pmf-ops', 'settingsPage.appearance.theme.pmfOps'],
+  ['pmf-ops-light', 'settingsPage.appearance.theme.pmfOpsLight'],
   ['dark', 'settingsPage.appearance.theme.classicDark'],
   ['light', 'settingsPage.appearance.theme.classicLight'],
   ['system', 'settingsPage.appearance.theme.system']
@@ -225,7 +225,7 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'general', titleKey: 'settings.updatePanel.auto.installLabel', descKey: 'settingsPage.index.installOnQuit.desc', aliases: 'update upgrade restart' },
   { section: 'general', titleKey: 'settings.updatePanel.channel.title', descKey: 'settingsPage.index.channel.desc', aliases: 'beta stable release channel update' },
   // Appearance
-  { section: 'appearance', titleKey: 'settingsPage.appearance.theme.title', descKey: 'settingsPage.appearance.theme.desc', aliases: 'opsmaxx dark light system colour color' },
+  { section: 'appearance', titleKey: 'settingsPage.appearance.theme.title', descKey: 'settingsPage.appearance.theme.desc', aliases: 'pmf-ops dark light system colour color' },
   {
     section: 'general',
     titleKey: 'settingsPage.autoStart.title',
@@ -471,7 +471,7 @@ function SettingSwitch({
  * Starting with the machine.
  *
  * This pairs with background checking rather than being a cosmetic preference:
- * the fleet poll runs from the app root, so an OpsMaxx that starts at login
+ * the fleet poll runs from the app root, so a PMF Ops that starts at login
  * is a fleet watched from login. Without it, "background checking" only means
  * background of whenever somebody last opened the app.
  *
@@ -485,7 +485,7 @@ function AutoStartSetting(): React.JSX.Element | null {
   const [state, setState] = useState<AutoStartState | null>(null)
 
   useEffect(() => {
-    void window.opsmaxx!.autoStart.get().then(setState)
+    void window.pmfOps!.autoStart.get().then(setState)
   }, [])
 
   if (!state) return null
@@ -502,7 +502,7 @@ function AutoStartSetting(): React.JSX.Element | null {
   }
 
   const set = (next: Partial<AutoStartSettings>): void => {
-    void window.opsmaxx!.autoStart
+    void window.pmfOps!.autoStart
       .set({ openAtLogin: state.openAtLogin, openAsHidden: state.openAsHidden, ...next })
       .then(setState)
   }
@@ -540,7 +540,7 @@ function TraySetting(): React.JSX.Element | null {
   const [prefs, setPrefs] = useState<{ minimizeToTray: boolean; closeToTray: boolean } | null>(null)
 
   useEffect(() => {
-    void window.opsmaxx?.window
+    void window.pmfOps?.window
       ?.trayPrefs?.()
       .then(setPrefs)
       .catch(() => setPrefs(null))
@@ -548,7 +548,7 @@ function TraySetting(): React.JSX.Element | null {
 
   if (!prefs) return null
   const set = (patch: { minimizeToTray?: boolean; closeToTray?: boolean }): void => {
-    void window.opsmaxx?.window
+    void window.pmfOps?.window
       .setTrayPrefs(patch)
       .then(setPrefs)
       .catch(() => toast(t('settingsPage.tray.notSaved'), 'error'))
@@ -648,7 +648,7 @@ function KnownHosts(): React.JSX.Element {
   const [hosts, setHosts] = useState<{ id: string; fingerprint: string; addedAt: string }[]>([])
 
   const load = (): void => {
-    void window.opsmaxx?.knownHosts.list().then((h) => setHosts(h ?? []))
+    void window.pmfOps?.knownHosts.list().then((h) => setHosts(h ?? []))
   }
   useEffect(load, [])
 
@@ -689,7 +689,7 @@ function KnownHosts(): React.JSX.Element {
           <button
             className="btn sm danger"
             onClick={async () => {
-              for (const h of stale) await window.opsmaxx?.knownHosts.forget(h.id)
+              for (const h of stale) await window.pmfOps?.knownHosts.forget(h.id)
               toast(t('settingsPage.knownHosts.stale.removedToast', { count: stale.length }), 'ok')
               load()
             }}
@@ -709,7 +709,7 @@ function KnownHosts(): React.JSX.Element {
           <button
             className="btn sm danger"
             onClick={async () => {
-              await window.opsmaxx?.knownHosts.forget(h.id)
+              await window.pmfOps?.knownHosts.forget(h.id)
               toast(t('settingsPage.knownHosts.forgotToast', { host: h.id }), 'ok')
               load()
             }}
@@ -740,7 +740,7 @@ function VaultState(): React.JSX.Element {
     // The vault can lock itself on the inactivity timer configured just below
     // this row, and a row that goes on saying "unlocked" after that is worse
     // than no row at all.
-    const off = bridgeOn('vault.onAutoLocked', window.opsmaxx?.vault?.onAutoLocked, () => void refresh())
+    const off = bridgeOn('vault.onAutoLocked', window.pmfOps?.vault?.onAutoLocked, () => void refresh())
     return () => off()
   }, [refresh])
 
@@ -875,7 +875,7 @@ function DebugPanel(): React.JSX.Element {
   const [status, setStatus] = useState<DebugStatus | null>(null)
 
   const refresh = useCallback((): void => {
-    const api = window.opsmaxx?.debug
+    const api = window.pmfOps?.debug
     if (!bridgeHas(api as Record<string, unknown> | undefined, 'status')) return
     void api
       ?.status()
@@ -917,7 +917,7 @@ function DebugPanel(): React.JSX.Element {
           <button
             className="btn sm"
             onClick={() => {
-              const api = window.opsmaxx?.debug
+              const api = window.pmfOps?.debug
               if (!bridgeHas(api as Record<string, unknown> | undefined, 'delete')) return
               void api?.delete().then(refresh)
               toast(t('settingsPage.debug.deletedToast'))
@@ -936,7 +936,7 @@ function DiagnosticsPanel(): React.JSX.Element {
   const [text, setText] = useState<string | null>(null)
 
   useEffect(() => {
-    const api = window.opsmaxx?.diagnostics
+    const api = window.pmfOps?.diagnostics
     if (!bridgeHas(api as Record<string, unknown> | undefined, 'text')) return
     let live = true
     void api
@@ -964,7 +964,7 @@ function DiagnosticsPanel(): React.JSX.Element {
           disabled={text === null}
           onClick={() => {
             if (text === null) return
-            window.opsmaxx?.clipboard.write(text)
+            window.pmfOps?.clipboard.write(text)
             toast(t('settingsPage.diagnostics.copiedToast'))
           }}
         >
@@ -1196,7 +1196,7 @@ export function Settings(): React.JSX.Element {
                   className="btn sm"
                   onClick={() => {
                     if (window.confirm(t('settingsPage.terminal.historyClear.confirm')))
-                      void window.opsmaxx?.commandHistory?.clear()
+                      void window.pmfOps?.commandHistory?.clear()
                   }}
                 >
                   {t('settingsPage.terminal.historyClear.button')}
@@ -1254,7 +1254,7 @@ export function Settings(): React.JSX.Element {
                     className="btn sm"
                     onClick={() => {
                       void (async () => {
-                        const text = await window.opsmaxx?.dialog.openScheme()
+                        const text = await window.pmfOps?.dialog.openScheme()
                         // Cancelled, or unreadable. Neither is worth a toast:
                         // the user either chose nothing or already knows.
                         if (!text) return
@@ -1526,7 +1526,7 @@ export function Settings(): React.JSX.Element {
               <div className="sub">{t('settingsPage.ssh.sub')}</div>
               <SshSessions />
               {/* Spelled out rather than summarised, because it is the one
-                  setting here that decides whether OpsMaxx writes anything
+                  setting here that decides whether PMF Ops writes anything
                   to your machines. An operator is owed the exact list, and the
                   honest description of what turning it OFF costs — which is not
                   "less is written", it is "a long command dies with the

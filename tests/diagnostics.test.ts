@@ -133,11 +133,11 @@ const CRASH = {
   message: "Cannot read properties of undefined (reading 'rows')",
   stack: [
     "TypeError: Cannot read properties of undefined (reading 'rows')",
-    '    at DatabasePanel (/Users/someone/OpsMaxx/out/renderer/assets/index-9f3a.js:4821:17)',
-    '    at renderWithHooks (file:///Users/someone/OpsMaxx/out/renderer/assets/vendor.js:1021:3)',
-    '    at C:\\Users\\someone\\AppData\\Local\\OpsMaxx\\app.asar\\out\\main\\index.js:77:9'
+    '    at DatabasePanel (/Users/someone/PMF Ops/out/renderer/assets/index-9f3a.js:4821:17)',
+    '    at renderWithHooks (file:///Users/someone/PMF Ops/out/renderer/assets/vendor.js:1021:3)',
+    '    at C:\\Users\\someone\\AppData\\Local\\PMF Ops\\app.asar\\out\\main\\index.js:77:9'
   ].join('\n'),
-  componentStack: '\n    in DatabasePanel (at /Users/someone/OpsMaxx/src/renderer/src/App.tsx:118)'
+  componentStack: '\n    in DatabasePanel (at /Users/someone/PMF Ops/src/renderer/src/App.tsx:118)'
 }
 
 beforeAll(() => {
@@ -282,13 +282,15 @@ describe('the diagnostics payload', () => {
     // platforms: scrubPaths handles a drive letter and backslashes too.
     const text = diagnosticsText(PROBES, {
       message:
-        'ENOENT: no such file, open /Users/someone/Projects/opsmaxx/config.json ' +
-        "and C:\\Users\\someone\\AppData\\Roaming\\OpsMaxx\\opsmaxx-secrets.json",
+        // On two lines: the Windows profile folder has a space in its name, and
+        // the scrubber keeps a path together across a space.
+        'ENOENT: no such file, open /Users/someone/Projects/pmf-ops/config.json\n' +
+        "and C:\\Users\\someone\\AppData\\Roaming\\PMF Ops\\pmf-ops-secrets.json",
       stack: null,
       componentStack: null
     })
     expect(text).toContain('config.json')
-    expect(text).toContain('opsmaxx-secrets.json')
+    expect(text).toContain('pmf-ops-secrets.json')
     expect(text).not.toContain('someone')
     expect(text).not.toContain('/Users/')
     expect(text).not.toContain('AppData')
@@ -390,7 +392,7 @@ describe('the secure store', () => {
     // WHAT IS ASSERTED, AND WHY IT IS NO LONGER A CALL COUNT. This used to be
     // `expect(decrypt).not.toHaveBeenCalled()`, which was the same claim while
     // the credential store was the only thing on this machine using
-    // safeStorage. It is not any more: store.ts seals opsmaxx-data.json with
+    // safeStorage. It is not any more: store.ts seals pmf-ops-data.json with
     // it, and the payload counts the servers in there, so a bare call count
     // now fails for a reason that has nothing to do with credentials.
     //

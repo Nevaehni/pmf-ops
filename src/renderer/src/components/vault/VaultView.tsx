@@ -50,7 +50,7 @@ const KINDS: VaultKind[] = ['login', 'url', 'key', 'sshkey', 'note']
 
 function copy(label: string, value: string): void {
   if (!value) return
-  window.opsmaxx?.clipboard.write(value)
+  window.pmfOps?.clipboard.write(value)
   toast(translate('vault.editor.copied', { label }))
 }
 
@@ -450,7 +450,7 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
 
 // Remembers a decline so the offer is made once, not every unlock. A UI
 // preference, so it lives with the UI rather than in the vault file.
-const BIO_OFFER_DISMISSED = 'opsmaxx.vault.bioOfferDismissed'
+const BIO_OFFER_DISMISSED = 'pmf-ops.vault.bioOfferDismissed'
 
 // Offered right after a successful unlock, which is the one moment the value
 // is obvious — the user has just typed a long password and is about to do it

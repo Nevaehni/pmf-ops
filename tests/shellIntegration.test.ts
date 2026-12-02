@@ -73,7 +73,7 @@ describe('snippets', () => {
   // Both mechanisms REPLACE the user's rc file rather than adding to it, so a
   // snippet that forgot this would silently wipe someone's shell config.
   it('sources the user own config, since it displaces it', () => {
-    expect(snippetFor('zsh')).toContain('OPSMAXX_USER_ZDOTDIR')
+    expect(snippetFor('zsh')).toContain('PMF_OPS_USER_ZDOTDIR')
     expect(snippetFor('zsh')).toContain('.zshrc')
     expect(snippetFor('bash')).toContain('.bashrc')
   })

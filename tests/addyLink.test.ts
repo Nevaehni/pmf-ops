@@ -1,3 +1,4 @@
+import { LEGACY_SLUG } from '../src/shared/legacyIdentity'
 import { describe, it, expect } from 'vitest'
 import { parseAddyLink, addyInviteLink, ADDY_LINK_SCHEME } from '../src/shared/addyLink'
 
@@ -6,50 +7,50 @@ import { parseAddyLink, addyInviteLink, ADDY_LINK_SCHEME } from '../src/shared/a
  * carrying a bearer token to spend there. So these are the tests of a trust
  * boundary, and the refusals matter more than the acceptance.
  */
-describe('opsmaxx:// links', () => {
-  const ok = 'opsmaxx://sync?relay=https%3A%2F%2Faddy.opsmaxx.dev&invite=' + 'a'.repeat(43)
+describe('pmfops:// links', () => {
+  const ok = 'pmfops://sync?relay=https%3A%2F%2Frelay.example.com&invite=' + 'a'.repeat(43)
 
   it('carries the relay and the invite, which is the whole point', () => {
     const r = parseAddyLink(ok)
     expect('link' in r).toBe(true)
     if (!('link' in r)) return
     expect(r.link.action).toBe('sync')
-    expect(r.link.relay).toBe('https://addy.opsmaxx.dev')
+    expect(r.link.relay).toBe('https://relay.example.com')
     expect(r.link.invite).toBe('a'.repeat(43))
   })
 
   it('round-trips what the console hands out', () => {
-    const built = addyInviteLink('https://addy.opsmaxx.dev/', 'b'.repeat(43))
+    const built = addyInviteLink('https://relay.example.com/', 'b'.repeat(43))
     const r = parseAddyLink(built)
     expect('link' in r, built).toBe(true)
     if (!('link' in r)) return
-    expect(r.link.relay).toBe('https://addy.opsmaxx.dev')
+    expect(r.link.relay).toBe('https://relay.example.com')
     expect(r.link.invite).toBe('b'.repeat(43))
   })
 
   // THE REFUSALS. Each names the attack it is refusing.
   const refused: [string, string][] = [
-    ['https://addy.opsmaxx.dev/console', 'an ordinary web link is not a sync link'],
-    ['opsmaxx://sync?invite=' + 'a'.repeat(43), 'no relay: nothing to join'],
+    ['https://relay.example.com/console', 'an ordinary web link is not a sync link'],
+    ['pmfops://sync?invite=' + 'a'.repeat(43), 'no relay: nothing to join'],
     [
-      'opsmaxx://sync?relay=http%3A%2F%2Faddy.opsmaxx.dev&invite=' + 'a'.repeat(43),
+      'pmfops://sync?relay=http%3A%2F%2Frelay.example.com&invite=' + 'a'.repeat(43),
       'plain http off-loopback: the invite is readable on the wire'
     ],
     [
-      'opsmaxx://sync?relay=https%3A%2F%2Faddy.opsmaxx.dev%40evil.example&invite=' + 'a'.repeat(43),
+      'pmfops://sync?relay=https%3A%2F%2Frelay.example.com%40evil.example&invite=' + 'a'.repeat(43),
       'userinfo hiding a different host behind a familiar one'
     ],
     [
-      'opsmaxx://sync?relay=https%3A%2F%2Fevil.example%2Faddy.opsmaxx.dev&invite=' + 'a'.repeat(43),
+      'pmfops://sync?relay=https%3A%2F%2Fevil.example%2Frelay.example.com&invite=' + 'a'.repeat(43),
       'a path dressed up to read as the host'
     ],
-    ['opsmaxx://drop?relay=https%3A%2F%2Faddy.opsmaxx.dev&invite=x', 'an action this app cannot do'],
+    ['pmfops://drop?relay=https%3A%2F%2Frelay.example.com&invite=x', 'an action this app cannot do'],
     [
-      'opsmaxx://sync?relay=https%3A%2F%2Faddy.opsmaxx.dev&invite=' + 'a'.repeat(4000),
+      'pmfops://sync?relay=https%3A%2F%2Frelay.example.com&invite=' + 'a'.repeat(4000),
       'a token longer than any token'
     ],
     [
-      'opsmaxx://sync?relay=https%3A%2F%2Faddy.opsmaxx.dev&invite=a%20b%3Brm%20-rf',
+      'pmfops://sync?relay=https%3A%2F%2Frelay.example.com&invite=a%20b%3Brm%20-rf',
       'anything that is not the token alphabet'
     ]
   ]
@@ -67,33 +68,40 @@ describe('opsmaxx:// links', () => {
     // invite spent on a second machine starts a separate sync group that syncs
     // with nothing. The address is not a credential — it is in the browser's
     // URL bar — and the link only fills the field.
-    const r = parseAddyLink('opsmaxx://sync?relay=https%3A%2F%2Faddy.opsmaxx.dev')
+    const r = parseAddyLink('pmfops://sync?relay=https%3A%2F%2Frelay.example.com')
     expect('link' in r, 'a relay-only link was refused, closing the only door the server can open').toBe(true)
     if (!('link' in r)) return
-    expect(r.link.relay).toBe('https://addy.opsmaxx.dev')
+    expect(r.link.relay).toBe('https://relay.example.com')
     expect(r.link.invite, 'an invite appeared from nowhere').toBeUndefined()
   })
 
   it('still refuses an invite that is not shaped like one, even relay-only', () => {
-    expect('reason' in parseAddyLink('opsmaxx://sync?relay=https%3A%2F%2Fa.example&invite=no spaces')).toBe(true)
+    expect('reason' in parseAddyLink('pmfops://sync?relay=https%3A%2F%2Fa.example&invite=no spaces')).toBe(true)
   })
 
   it('allows a loopback relay over http, because a dev relay is self-signed there', () => {
-    const r = parseAddyLink('opsmaxx://sync?relay=http%3A%2F%2F127.0.0.1%3A8443&invite=' + 'c'.repeat(43))
+    const r = parseAddyLink('pmfops://sync?relay=http%3A%2F%2F127.0.0.1%3A8443&invite=' + 'c'.repeat(43))
     expect('link' in r).toBe(true)
     if ('link' in r) expect(r.link.relay).toBe('http://127.0.0.1:8443')
   })
 
   it('takes a pairing link only with both halves', () => {
     const both =
-      'opsmaxx://pair?relay=https%3A%2F%2Faddy.opsmaxx.dev&code=' + 'd'.repeat(12) + '&id=' + 'e'.repeat(16)
+      'pmfops://pair?relay=https%3A%2F%2Frelay.example.com&code=' + 'd'.repeat(12) + '&id=' + 'e'.repeat(16)
     expect('link' in parseAddyLink(both)).toBe(true)
-    expect('reason' in parseAddyLink('opsmaxx://pair?relay=https%3A%2F%2Fa.example&code=' + 'd'.repeat(12))).toBe(
+    expect('reason' in parseAddyLink('pmfops://pair?relay=https%3A%2F%2Fa.example&code=' + 'd'.repeat(12))).toBe(
       true
     )
   })
 
   it('the scheme is one lowercase word, because the OS registers it verbatim', () => {
     expect(ADDY_LINK_SCHEME).toMatch(/^[a-z][a-z0-9]*$/)
+  })
+})
+
+describe('a link made before the rename', () => {
+  it('is still understood when pasted', () => {
+    const old = `${LEGACY_SLUG}://sync?relay=https%3A%2F%2Frelay.example.com`
+    expect('link' in parseAddyLink(old)).toBe(true)
   })
 })

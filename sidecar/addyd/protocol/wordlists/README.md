@@ -18,7 +18,7 @@ The roster head hash, rendered as five words a human can actually compare.
 
 Hex is not compared by people. They check the first four characters and the last
 four, which is most of the way to not checking at all -- and this is the check
-the entire anti-fork control rests on, performed between two OpsMaxx windows by
+the entire anti-fork control rests on, performed between two PMF Ops windows by
 somebody who is probably worried. Five words from 7,776 is about 64 bits, which
 is ample for a comparison, and they can be read down a phone.
 

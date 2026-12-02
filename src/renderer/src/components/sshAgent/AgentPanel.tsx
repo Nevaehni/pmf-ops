@@ -29,7 +29,7 @@ export function AgentPanel(): React.JSX.Element {
   const vaultLocked = useVault((s) => s.exists === true && !s.unlocked)
 
   const refresh = useCallback(async () => {
-    const bridge = window.opsmaxx?.sshAgent
+    const bridge = window.pmfOps?.sshAgent
     if (!bridge) return
     setStatus(await bridge.status())
     setKeys(await bridge.identities())
@@ -42,7 +42,7 @@ export function AgentPanel(): React.JSX.Element {
   const apply = async (next: Partial<typeof settings>): Promise<void> => {
     const merged = { ...settings, ...next }
     setSettings({ sshAgent: merged })
-    const result = await window.opsmaxx?.sshAgent.configure(merged)
+    const result = await window.pmfOps?.sshAgent.configure(merged)
     if (result) setStatus(result)
     void refresh()
   }

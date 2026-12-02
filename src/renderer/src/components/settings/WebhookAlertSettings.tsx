@@ -33,7 +33,7 @@ export function WebhookAlertSettings(): React.JSX.Element {
   const setSettings = useApp((s) => s.setSettings)
 
   useEffect(() => {
-    void window.opsmaxx?.webhook?.status().then((s) => s && setCfg(s))
+    void window.pmfOps?.webhook?.status().then((s) => s && setCfg(s))
   }, [])
 
   // What actually happened to the alerts this endpoint was supposed to carry.
@@ -43,7 +43,7 @@ export function WebhookAlertSettings(): React.JSX.Element {
   useEffect(() => {
     let live = true
     const read = (): void => {
-      void window.opsmaxx?.webhook?.delivery().then((d) => {
+      void window.pmfOps?.webhook?.delivery().then((d) => {
         if (live && d) setDelivery(d)
       })
     }
@@ -66,7 +66,7 @@ export function WebhookAlertSettings(): React.JSX.Element {
       webhookAlertsEnabled: merged.enabled,
       webhookNotifyOnResolved: merged.notifyOnResolved
     })
-    const s = await window.opsmaxx?.webhook?.configure({
+    const s = await window.pmfOps?.webhook?.configure({
       enabled: merged.enabled,
       notifyOnResolved: merged.notifyOnResolved
     })
@@ -74,7 +74,7 @@ export function WebhookAlertSettings(): React.JSX.Element {
   }
 
   const saveUrl = async (): Promise<void> => {
-    const res = await window.opsmaxx?.webhook?.setUrl(draft)
+    const res = await window.pmfOps?.webhook?.setUrl(draft)
     if (!res) return
     setSaveMsg(
       res.ok
@@ -87,7 +87,7 @@ export function WebhookAlertSettings(): React.JSX.Element {
     if (res.ok) {
       setDraft('')
       setTestMsg(null)
-      const s = await window.opsmaxx?.webhook?.status()
+      const s = await window.pmfOps?.webhook?.status()
       if (s) {
         setCfg(s)
         // Main turns the feature off when the URL is cleared, and settings has
@@ -103,7 +103,7 @@ export function WebhookAlertSettings(): React.JSX.Element {
   const test = async (): Promise<void> => {
     setTesting(true)
     setTestMsg(null)
-    const r = await window.opsmaxx?.webhook?.test()
+    const r = await window.pmfOps?.webhook?.test()
     setTesting(false)
     if (!r) return
     if (!r.ok) {

@@ -1,8 +1,8 @@
-===OPSMAXX-SECPM===
+===PMFOPS-SECPM===
 dnf
-===OPSMAXX-SECCHECK===
+===PMFOPS-SECCHECK===
 Error: Cache-only enabled but no cache for 'appstream'
-===OPSMAXX-SECLIST===
+===PMFOPS-SECLIST===
 Error: Cache-only enabled but no cache for 'appstream'
-===OPSMAXX-SECSUM===
+===PMFOPS-SECSUM===
 Error: Cache-only enabled but no cache for 'appstream'

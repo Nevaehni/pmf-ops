@@ -3,10 +3,10 @@ import type { WebContents } from 'electron'
 import type { LocalShell, LocalShellKind } from '../src/shared/local'
 
 /**
- * Why a Windows terminal OpsMaxx opened captured nothing.
+ * Why a Windows terminal PMF Ops opened captured nothing.
  *
  * Reported as: "in windows traffic capture nothing showed up when i ran it
- * with terminals opsmaxx opens i tried curl and it didn't show up." The panel
+ * with terminals pmf-ops opens i tried curl and it didn't show up." The panel
  * said "Capturing on 127.0.0.1:…", the certificate was there, the request
  * count stayed at zero. Three separate causes, all of which present exactly
  * like that:
@@ -99,7 +99,7 @@ import { childEnv, localConnect, localNotifyInspectStopped } from '../src/main/s
 /** The proxy the inspector is listening on. Values a stale variable could not
  *  coincidentally match. */
 const PROXY = 'http://127.0.0.1:58653'
-const CERT = 'C:\\Users\\x\\AppData\\Roaming\\OpsMaxx\\inspect\\opsmaxx-inspector-ca.crt'
+const CERT = 'C:\\Users\\x\\AppData\\Roaming\\PMF Ops\\inspect\\pmf-ops-inspector-ca.crt'
 
 /** inspectEnv()'s documented shape: both casings of each proxy variable,
  *  because on a POSIX machine they are two different variables and real tools

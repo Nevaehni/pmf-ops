@@ -249,7 +249,7 @@ describe.skipIf(process.platform === 'win32')('against OpenSSH itself', () => {
     expect(listed).toMatch(/SHA256:[A-Za-z0-9+/]+/)
 
     const pub = (await run('ssh-add', ['-L'], { env })).stdout
-    const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-agent-test-'))
+    const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-agent-test-'))
     const pubPath = join(dir, 'id.pub')
     writeFileSync(pubPath, pub)
 

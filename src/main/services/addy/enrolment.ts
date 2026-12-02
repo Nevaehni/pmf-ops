@@ -24,7 +24,7 @@ import { atomicWriteFileSync } from '../atomicWrite'
  * yesterday" failure.
  */
 
-const FILE = (): string => join(app.getPath('userData'), 'opsmaxx-addy.json')
+const FILE = (): string => join(app.getPath('userData'), 'pmf-ops-addy.json')
 
 export interface AddyEnrolment {
   /** `https://relay.example`. */

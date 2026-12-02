@@ -1,4 +1,4 @@
-module github.com/opsmaxx/opsmaxx/sidecar/addyd
+module github.com/nevaehni/pmf-ops/sidecar/addyd
 
 go 1.26.10
 

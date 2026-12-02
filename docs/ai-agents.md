@@ -1,6 +1,6 @@
 # AI agent access
 
-How Claude Code, Claude Desktop, Codex and other MCP clients reach your infrastructure through OpsMaxx without ever seeing a credential.
+How Claude Code, Claude Desktop, Codex and other MCP clients reach your infrastructure through PMF Ops without ever seeing a credential.
 
 [← Back to the README](../README.md)
 
@@ -10,7 +10,7 @@ How Claude Code, Claude Desktop, Codex and other MCP clients reach your infrastr
 
 Claude Code, Claude Desktop, Codex, Gemini CLI and anything else that speaks
 [MCP](https://modelcontextprotocol.io) can list your servers, run commands, browse/edit files and
-check metrics through OpsMaxx. The agent asks for a server by its friendly name; OpsMaxx
+check metrics through PMF Ops. The agent asks for a server by its friendly name; PMF Ops
 resolves the real connection, enforces per-capability policy, and can stop and ask you before
 anything sensitive runs.
 
@@ -20,9 +20,9 @@ computer rather than only on a remote host, because that is what reaching them r
 bounds that, and how to opt out of it, is in
 [AI-SECURITY.md](AI-SECURITY.md#cloud-servers-where-an-agents-input-does-reach-an-argv).
 
-![AI agent → MCP → OpsMaxx policy → approval → SSH/SFTP/database → servers](images/ai-mcp-architecture.svg)
+![AI agent → MCP → PMF Ops policy → approval → SSH/SFTP/database → servers](images/ai-mcp-architecture.svg)
 
-**An AI agent connected through OpsMaxx never receives:**
+**An AI agent connected through PMF Ops never receives:**
 
 - SSH passwords
 - SSH private keys or passphrases
@@ -34,11 +34,11 @@ It only ever gets a friendly server name, whatever a capability's ALLOW/ASK/DENY
 and redacted text output. See [AI-SECURITY.md](AI-SECURITY.md) for the full threat model —
 including what this design does **not** claim.
 
-![OpsMaxx's AI & MCP overview screen](images/ai-mcp-overview.png)
+![PMF Ops's AI & MCP overview screen](images/ai-mcp-overview.png)
 
 ### One choice: the profile
 
-Each session gets one **profile**, and only you can set it, in the OpsMaxx window:
+Each session gets one **profile**, and only you can set it, in the PMF Ops window:
 
 | Profile | What the agent can do |
 |---|---|
@@ -53,7 +53,7 @@ history. Every `execute_command` counts as a change, so on Read only the agent u
 `list_files` and the other read tools instead.
 
 **Custom** is for a policy the four do not express. An **access group** is a per-capability
-ALLOW/ASK/DENY policy with file-path rules on top. Five ship with OpsMaxx: **Read Only**,
+ALLOW/ASK/DENY policy with file-path rules on top. Five ship with PMF Ops: **Read Only**,
 **Commands, no writes**, **Read & Write**, **Sudo Access** and **Full Access**, and you can create
 your own:
 
@@ -79,11 +79,11 @@ does not lift.
 
 **You ask Claude Code:** *"Check my production Nginx server."*
 
-1. Claude Code calls OpsMaxx's `list_servers` tool. It gets back friendly names for whatever
+1. Claude Code calls PMF Ops's `list_servers` tool. It gets back friendly names for whatever
    the session's workspace(s) and profile can see — say, `Nginx Server Prod` — never a hostname,
    IP or username.
 2. It calls `get_server_metrics` (or `execute_command` with something like `systemctl status
-   nginx`) naming that server. OpsMaxx resolves `"Nginx Server Prod"` to the real server record,
+   nginx`) naming that server. PMF Ops resolves `"Nginx Server Prod"` to the real server record,
    checks the session's profile and any restriction on that server, and — if the answer is ALLOW — looks up the actual
    SSH credential from your OS keychain and connects. If it's ASK, the request sits in
    **Approvals** until you decide.
@@ -92,7 +92,7 @@ does not lift.
    it's returned.
 4. Claude Code sees the result — CPU, memory, `systemctl` output, whatever was asked for — and
    reports back to you. It never saw the server's IP, its username, or the key that authenticated
-   the connection. The whole exchange is in the **Audit Log**, alongside anything else OpsMaxx
+   the connection. The whole exchange is in the **Audit Log**, alongside anything else PMF Ops
    allowed, asked about, denied or failed:
 
 ![Audit Log showing agent, session, workspace/server, action and outcome](images/ai-audit-log.png)
@@ -122,15 +122,15 @@ under **Security**, which also decides what CLI-paired and OAuth sessions start 
 |---|---|
 | **Connect Claude Code** | Writes the entry, token in its `Authorization` header, into `~/.claude.json` — used by the terminal CLI and by Claude Desktop's **Code** tab alike. Start a new session to pick it up. The same `claude mcp add` command is copied too, for another machine |
 | **Connect Claude Desktop** | Writes the bridge entry into `claude_desktop_config.json`, merging with whatever is already there. Refuses while Claude Desktop is open: it rewrites that file from memory and would drop the entry |
-| **Connect Codex** | Writes a managed `[mcp_servers.opsmaxx]` block into `~/.codex/config.toml` |
+| **Connect Codex** | Writes a managed `[mcp_servers.pmf-ops]` block into `~/.codex/config.toml` |
 
 Existing config files are backed up first, other MCP servers in them are left alone, and running a
 button again replaces its own entry rather than adding a second one.
 
 **Why Claude Code gets a header, not a sign-in.** Claude Desktop's Code tab will not open a sign-in
-page that is not `https`, and OpsMaxx's OAuth pages are on `http://127.0.0.1`. An `opsmaxx` entry
+page that is not `https`, and PMF Ops's OAuth pages are on `http://127.0.0.1`. An `pmf-ops` entry
 added by hand, with no header, signs in fine from the terminal CLI and shows **Connect** forever in
-Desktop ("Refused to open sign-in URL for opsmaxx: must be https"). The button replaces such an
+Desktop ("Refused to open sign-in URL for pmf-ops: must be https"). The button replaces such an
 entry — including a project-scoped one of the same name, which would otherwise win in that folder. A workspace you have already
 assigned to an access group — including **No AI Access** — is never reassigned.
 
@@ -138,17 +138,17 @@ There is also a CLI, if you would rather not click:
 
 | Command | What it does |
 |---|---|
-| `pmf-ops claude` | Registers OpsMaxx with Claude Code (`claude mcp add`) and launches it — a one-time pairing code appears in OpsMaxx instead of copying a token by hand |
+| `pmf-ops claude` | Registers PMF Ops with Claude Code (`claude mcp add`) and launches it — a one-time pairing code appears in PMF Ops instead of copying a token by hand |
 | `pmf-ops codex` | Same, for Codex — writes a managed block into `~/.codex/config.toml` |
-| `pmf-ops run -- <command>` | Same pairing flow for any other MCP-aware CLI, via `OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` |
+| `pmf-ops run -- <command>` | Same pairing flow for any other MCP-aware CLI, via `PMF_OPS_MCP_COMMAND`/`PMF_OPS_MCP_ARGS` |
 
-The CLI was called `opsmaxx` before the rename to PMF Ops; that name still runs the same program.
+The CLI was called `pmf-ops` before the rename to PMF Ops; that name still runs the same program.
 
-> On macOS the `opsmaxx` command is not added to your `PATH` by the installer — only the Windows
+> On macOS the `pmf-ops` command is not added to your `PATH` by the installer — only the Windows
 > installer does that. Use the Connect buttons, or call the launcher inside the app bundle directly.
 
 Every other client connects over **Streamable HTTP** with a URL and a bearer token that
-OpsMaxx's own **Security** tab generates for you:
+PMF Ops's own **Security** tab generates for you:
 
 ![Security tab: enable toggle, port, approval timeout, and connection snippets](images/ai-security.png)
 
@@ -171,7 +171,7 @@ Not every client has a one-command launcher yet:
 ```json
 {
   "mcpServers": {
-    "opsmaxx": {
+    "pmf-ops": {
       "type": "http",
       "url": "http://127.0.0.1:<port>/mcp",
       "headers": { "Authorization": "Bearer <token>" }
@@ -183,7 +183,7 @@ Not every client has a one-command launcher yet:
 **Claude Code** needs no file editing at all — one command registers the same thing:
 
 ```bash
-claude mcp add -s user --transport http opsmaxx http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
+claude mcp add -s user --transport http pmf-ops http://127.0.0.1:<port>/mcp --header "Authorization: Bearer <token>"
 ```
 
 ### Connecting Claude Desktop
@@ -192,59 +192,53 @@ Claude Desktop **does not read `url` or `headers`** from `claude_desktop_config.
 that file are launched as stdio subprocesses; Desktop's remote-server support is a separate
 account-level Connectors feature with nowhere to put a bearer token for a `127.0.0.1` address.
 
-OpsMaxx ships a stdio bridge for exactly this case — a pure protocol relay that forwards
+PMF Ops ships a stdio bridge for exactly this case — a pure protocol relay that forwards
 messages to the same authenticated HTTP endpoint, so a stdio-only client gets the identical
 policy, approval and audit path (`src/cli/bridge.ts`).
 
-The short way is the npm package, which is the same relay without the absolute paths:
+The short way is the `pmf-ops` CLI the installer puts on your `PATH`. After you have run
+`pmf-ops claude` once, its bridge reads the session that run paired, so the entry needs no
+token:
 
 ```json
 {
   "mcpServers": {
-    "opsmaxx": {
-      "command": "npx",
-      "args": ["-y", "@opsmaxx/mcp"],
-      "env": { "OPSMAXX_MCP_TOKEN": "<token>", "OPSMAXX_MCP_PORT": "<port>" }
-    }
+    "pmf-ops": { "command": "pmf-ops", "args": ["bridge"] }
   }
 }
 ```
 
-If you have run `pmf-ops claude` at least once, the `env` block can be dropped: the package
-reads the session the CLI already cached. Source and detail:
-[`@opsmaxx/mcp`](https://github.com/OpsMaxx/opsmaxx-mcp).
-
-Or point Desktop straight at the bundled bridge, with no Node dependency at all:
+Or point Desktop straight at the bundled bridge by its full path, with a token of its own:
 
 ```json
 {
   "mcpServers": {
-    "opsmaxx": {
-      "command": "/Applications/OpsMaxx.app/Contents/MacOS/OpsMaxx",
+    "pmf-ops": {
+      "command": "/Applications/PMF Ops.app/Contents/MacOS/PMF Ops",
       "args": [
-        "/Applications/OpsMaxx.app/Contents/Resources/app.asar.unpacked/out/cli/index.js",
+        "/Applications/PMF Ops.app/Contents/Resources/app.asar.unpacked/out/cli/index.js",
         "bridge", "--port", "<port>"
       ],
-      "env": { "ELECTRON_RUN_AS_NODE": "1", "OPSMAXX_MCP_TOKEN": "<token>" }
+      "env": { "ELECTRON_RUN_AS_NODE": "1", "PMF_OPS_MCP_TOKEN": "<token>" }
     }
   }
 }
 ```
 
-On **Windows**, the two paths become `%LOCALAPPDATA%\Programs\OpsMaxx\OpsMaxx.exe` and
-`%LOCALAPPDATA%\Programs\OpsMaxx\resources\app.asar.unpacked\out\cli\index.js`.
+On **Windows**, the two paths become `%LOCALAPPDATA%\Programs\PMF Ops\PMF Ops.exe` and
+`%LOCALAPPDATA%\Programs\PMF Ops\resources\app.asar.unpacked\out\cli\index.js`.
 
 The config file lives at `~/Library/Application Support/Claude/claude_desktop_config.json` on
 macOS and `%APPDATA%\Claude\claude_desktop_config.json` on Windows. Quit Desktop completely
 before editing it — Desktop writes its in-memory copy back over the file while it runs, and an
 entry added meanwhile is lost — then open it again.
 
-`ELECTRON_RUN_AS_NODE` makes OpsMaxx's own bundled Electron binary run the bridge as plain
+`ELECTRON_RUN_AS_NODE` makes PMF Ops's own bundled Electron binary run the bridge as plain
 Node, so nothing has to be installed separately and none of this depends on what is on your
 `PATH` — which Claude Desktop does not inherit from your shell.
 
 > **Give the Desktop session no expiry.** Set **Expires** to *Never* when creating it. The
-> default is 60 minutes, after which Desktop silently stops being able to reach OpsMaxx until
+> default is 60 minutes, after which Desktop silently stops being able to reach PMF Ops until
 > you issue a new token.
 
 The token is shown only once and stored only as a hash — if you lose it, revoke that session
@@ -265,18 +259,18 @@ under **Active Sessions** and create a new one rather than hunting for it:
 inbox, starts Claude Code or Codex in a new local terminal to diagnose the problem and propose
 a fix. You pick the agent and one of two profiles:
 
-| Profile | What the agent can do through OpsMaxx |
+| Profile | What the agent can do through PMF Ops |
 |---|---|
 | **Ask first** (default) | Read anything the session can reach. Every change is held for your approval. |
 | **Read only** | Read anything the session can reach. Every change is refused. |
 
-What enforces this is the OpsMaxx MCP session, not the prompt. Each handoff creates a new
+What enforces this is the PMF Ops MCP session, not the prompt. Each handoff creates a new
 session in that profile, scoped to the alert's workspace only, that expires after 24 hours.
 Main refuses a handoff in any other profile. The agent is pointed at that session and no other:
 
 - **Claude Code** starts with `--strict-mcp-config`, so MCP servers from your own config,
-  including an OpsMaxx entry with a broader session, are not loaded.
-- **Codex** gets its `opsmaxx` entry overridden for that run: the bridge reads the handoff
+  including a PMF Ops entry with a broader session, are not loaded.
+- **Codex** gets its `pmf-ops` entry overridden for that run: the bridge reads the handoff
   session's token from a file and the entry's environment is replaced, so a token in your
   `~/.codex/config.toml` is not used. Codex also runs with `--sandbox read-only`.
 
@@ -284,7 +278,7 @@ The token is written to a `0600` file in a new private temporary directory; the 
 into the terminal names only a launcher script there. A protected workspace has to be
 unlocked first, and the MCP server is switched on if it was off.
 
-The profile governs what the agent does **through OpsMaxx**. Commands the agent runs on your
+The profile governs what the agent does **through PMF Ops**. Commands the agent runs on your
 own computer are governed by the agent's own permission settings. The session appears under
 **AI & MCP → Agents**, where you can revoke it.
 

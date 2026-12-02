@@ -132,7 +132,7 @@ function copyItems(req: ApiRequest, from: CurlSource): MenuEntry[] {
 }
 
 export function copyText(text: string): void {
-  window.opsmaxx?.clipboard?.write(text)
+  window.pmfOps?.clipboard?.write(text)
 }
 
 /** Where a copied request would be sent from: its collection, or a history entry's route. */

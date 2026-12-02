@@ -15,12 +15,12 @@ import type { MachineGrant, MachineGrantSubject } from '../../shared/machineGran
 // plaintext — so the predicate sits on the other side of that line and this
 // file calls it. One implementation, imported twice, instead of two copies
 // free to drift apart.
-const FILE = join(app.getPath('userData'), 'opsmaxx-secrets.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-secrets.json')
 
 /**
  * When each machine-only secret was first authorised. Id -> ISO 8601.
  *
- * A sidecar rather than a field, because `opsmaxx-secrets.json` is
+ * A sidecar rather than a field, because `pmf-ops-secrets.json` is
  * `id -> ciphertext` and every reader of it — including `exportSecrets`, which
  * a bundle depends on — assumes that shape. A date is not a secret, so it does
  * not want the keychain, and keeping it out of that file means the format the
@@ -29,7 +29,7 @@ const FILE = join(app.getPath('userData'), 'opsmaxx-secrets.json')
  * Only machine-only ids get an entry. Ordinary credentials are not standing
  * authorisations and there is no screen that would show their date.
  */
-const GRANTS_FILE = join(app.getPath('userData'), 'opsmaxx-secret-grants.json')
+const GRANTS_FILE = join(app.getPath('userData'), 'pmf-ops-secret-grants.json')
 
 type SecretMap = Record<string, string> // id -> base64 ciphertext
 

@@ -84,7 +84,7 @@ beforeEach(async () => {
   server = createServer((sock) => sock.destroy())
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   port = (server.address() as { port: number }).port
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-skroute-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-skroute-'))
   savedSock = process.env.SSH_AUTH_SOCK
   // No ambient agent, so the agent path has something to fail on and that
   // failure is legible. A machine running an agent would connect to port 1 and

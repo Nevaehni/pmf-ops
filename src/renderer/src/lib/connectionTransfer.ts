@@ -493,7 +493,7 @@ export async function applyImport(contents: TransferContents, options: ApplyOpti
     credentials: { stored: 0, skipped: 0, failed: 0 }
   }
 
-  const api = window.opsmaxx?.transfer
+  const api = window.pmfOps?.transfer
   if (!options.token || !api) return report
   if (!options.withCredentials) {
     await api.discard(options.token)

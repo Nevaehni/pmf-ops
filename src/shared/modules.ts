@@ -8,7 +8,7 @@ import type { MessageKey } from './i18n'
 //
 // It is emphatically NOT part (b), a third-party extension API. The two share a
 // registry and almost nothing else, and letting (a) drift into (b) by accident
-// is the failure this file is written to prevent. OpsMaxx's whole thesis is
+// is the failure this file is written to prevent. PMF Ops's whole thesis is
 // that credentials never leave it; code we did not write, running in-process
 // with access to `credentialResolver`, is a vault with no lock. (b) needs a real
 // sandbox and a capability-scoped API. It is a product, not a refactor.
@@ -450,7 +450,7 @@ export const MODULES: ModuleDef[] = [
   // Still `operate` and still OFF by default. The consequence has not changed:
   // this hands the verb to somebody else's scheduler and then has no say in it,
   // and it remains the weakest undo in the registry -- patch and broadcast at
-  // least act through a connection OpsMaxx holds and can drop.
+  // least act through a connection PMF Ops holds and can drop.
   {
     id: 'cicdTrigger',
     surface: 'operate',
@@ -571,13 +571,13 @@ export function modulesOnSurface(surface: ModuleSurface): ModuleDef[] {
  *    engine upgrade — five child panels, not one table.
  *  - `kubernetes` is about A CLUSTER, across fourteen analysis modules, and has
  *    its own four-way strip inside the panel already.
- *  - `cicd` is about PIPELINES ON A SERVICE OPSMAXX DOES NOT ADMINISTER. It is
+ *  - `cicd` is about PIPELINES ON A SERVICE PMFOPS DOES NOT ADMINISTER. It is
  *    the only module whose data does not come from the estate at all.
  *  - `processes` is about PROGRAMS ON THIS MACHINE. See below; it is the one
  *    that was already a known bug.
  *
  *  - `addy` is about THE USER'S OWN DEVICES. Not one estate host appears on
- *    it: the rows are the laptops and desktops this person runs OpsMaxx on,
+ *    it: the rows are the laptops and desktops this person runs PMF Ops on,
  *    and the numbers are about an account on a relay rather than about
  *    anything being administered. It also fails the "another fact about the
  *    estate" test in the other direction -- a person opens it when something
@@ -747,12 +747,12 @@ export function isForbiddenModuleImport(path: string): boolean {
  *
  * Every path above lives under src/main. Three of the five modules are renderer
  * components, and a renderer file does not import the vault — it calls
- * `window.opsmaxx.vault.list()`, which returns every entry with its password
+ * `window.pmfOps.vault.list()`, which returns every entry with its password
  * in it, from a file whose import closure is spotless. An import-closure guard
  * cannot see a global, so the closure walk alone was checking the modules least
  * able to violate it and saying nothing about the ones most able to.
  *
- * These are `window.opsmaxx` namespaces (src/preload/index.ts): `vault` is
+ * These are `window.pmfOps` namespaces (src/preload/index.ts): `vault` is
  * the vault, `secrets` is the OS keychain, `local` is a shell on the user's own
  * machine. A module needing any of them is not a module — it is part (b), and
  * needs the sandbox and the capability-scoped API that part (b) means.

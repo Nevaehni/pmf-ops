@@ -42,7 +42,7 @@ const {
 const { sealWithPassphrase } = await import('../src/main/services/backup')
 const { remapCredential, vaultRefsOf } = await import('../src/shared/transfer')
 
-const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-transfer-'))
+const dir = mkdtempSync(join(tmpdir(), 'pmf-ops-transfer-'))
 const PASS = 'correct horse battery staple'
 const MASTER = 'the vault master password'
 
@@ -162,7 +162,7 @@ describe('opening', () => {
 
   it('says a backup is a backup, rather than that it is not a file it knows', async () => {
     const path = join(dir, 'a.spbackup')
-    writeFileSync(path, await sealWithPassphrase('{}', PASS, 'opsmaxx-backup'))
+    writeFileSync(path, await sealWithPassphrase('{}', PASS, 'pmf-ops-backup'))
     expect(await openTransfer({ path, passphrase: PASS })).toMatchObject({ ok: false, code: 'backup' })
   })
 
@@ -170,7 +170,7 @@ describe('opening', () => {
     const path = join(dir, 'planted.json')
     writeFileSync(
       path,
-      JSON.stringify({ magic: 'opsmaxx-transfer', version: 1, payload: { ...records, credentials: { s1: '{"password":"x"}' } } })
+      JSON.stringify({ magic: 'pmf-ops-transfer', version: 1, payload: { ...records, credentials: { s1: '{"password":"x"}' } } })
     )
     const r = await openTransfer({ path })
     expect(r).toMatchObject({ ok: true, token: null })

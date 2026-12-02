@@ -330,7 +330,7 @@ function NoTabs(): React.JSX.Element {
 
   useEffect(() => {
     let live = true
-    void window.opsmaxx?.sshConfig?.read().then((r) => {
+    void window.pmfOps?.sshConfig?.read().then((r) => {
       if (!live) return
       setConfig(r?.ok ? { found: true, count: r.hosts?.length ?? 0 } : { found: false, count: 0 })
     })

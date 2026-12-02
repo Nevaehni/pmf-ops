@@ -40,7 +40,7 @@ const SUDO_PATHS = ['/usr/bin/sudo', '/bin/sudo', '/usr/local/bin/sudo']
 const ENV_PATHS = ['/usr/bin/env', '/bin/env']
 
 // Graphical password helpers, in the order a desktop is likely to have them.
-// A terminal askpass is deliberately not on this list: OpsMaxx has no
+// A terminal askpass is deliberately not on this list: PMF Ops has no
 // terminal to prompt in, so a text prompt would hang the connect forever.
 const ASKPASS_PATHS = [
   '/usr/bin/ssh-askpass',

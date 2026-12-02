@@ -1,6 +1,6 @@
 # FAQ
 
-Common questions about installing, trusting, and using OpsMaxx.
+Common questions about installing, trusting, and using PMF Ops.
 
 [← Back to the README](../README.md)
 
@@ -8,9 +8,9 @@ Common questions about installing, trusting, and using OpsMaxx.
 
 
 
-### What is OpsMaxx?
+### What is PMF Ops?
 
-OpsMaxx is a free, open-source, cross-platform desktop application that combines an SSH
+PMF Ops is a free, open-source, cross-platform desktop application that combines an SSH
 terminal, an SFTP file browser, an SSH tunnel manager, a multi-engine database client, an
 encrypted secrets vault and a secure MCP bridge for AI coding agents (Claude Code, Claude
 Desktop, Codex and others) in a single window. It runs on Windows, macOS and Linux, is released
@@ -18,19 +18,19 @@ under the MIT licence, and needs no account.
 
 ### Which file should I download?
 
-On Windows, `OpsMaxx-x.y.z-setup.exe` unless you specifically want the
+On Windows, `PMF-Ops-x.y.z-setup.exe` unless you specifically want the
 portable single-file build. On macOS, `-arm64.dmg` for an M1 or later and
 `-x64.dmg` for an Intel Mac. On Linux, the `.AppImage` works on any
 distribution, and the `.deb` is there if you would rather install through
 `apt` on Debian or Ubuntu. The `.blockmap` and `latest*.yml` files on the
 release page are build metadata — you never need to download them.
 
-### Is OpsMaxx really free?
+### Is PMF Ops really free?
 
 Yes. It is MIT licensed, free for personal and commercial use, with no paid tier, no
 session limit and no subscription. Nobody should be charging you for it.
 
-### Is OpsMaxx a good MobaXterm alternative?
+### Is PMF Ops a good MobaXterm alternative?
 
 It is the closest free alternative for most workflows, and unlike MobaXterm it runs on macOS
 and Linux as well as Windows. There is no 12-session cap, no Professional Edition, and the
@@ -46,17 +46,17 @@ right-click paste in the PuTTY style. It also imports the servers you already ha
 ### Is it an open-source Termius alternative?
 
 Yes. The functional difference is sync: Termius syncs your servers through its cloud on a
-paid plan. OpsMaxx keeps everything local by default and moves it between machines with a
+paid plan. PMF Ops keeps everything local by default and moves it between machines with a
 passphrase-encrypted backup file. It makes one connection on its own, the update check,
 described below.
 
-If you set up a relay of your own, OpsMaxx will also sync between your devices through it.
+If you set up a relay of your own, PMF Ops will also sync between your devices through it.
 That is off until you configure it, the relay is a server you run, and everything it
 carries is encrypted before it leaves the machine — the relay holds no key and cannot read
 any of it. It is still a machine your data passes through, so it is worth saying rather
 than leaving "nothing is uploaded anywhere" to cover it.
 
-### Does OpsMaxx support jump hosts and bastions?
+### Does PMF Ops support jump hosts and bastions?
 
 Yes — unlimited chained hops per server, configured in the same dialog as the server itself.
 Each hop can either reuse a saved server's credentials or define its own server, port, user and
@@ -87,12 +87,12 @@ In your operating system's own credential store through Electron `safeStorage` �
 Windows, Keychain on macOS, libsecret on Linux. Nothing is written in plaintext. The vault
 and encrypted backups add AES-256-GCM with scrypt key derivation on top of that.
 
-### Does OpsMaxx send any data anywhere?
+### Does PMF Ops send any data anywhere?
 
 No account, no telemetry, no analytics. Nothing about you, your estate or how you use the app
 is collected or sent anywhere.
 
-One connection you did not configure: OpsMaxx checks for a new release on launch and every six
+One connection you did not configure: PMF Ops checks for a new release on launch and every six
 hours after that, and downloads one it finds. That is on by default. It fetches release metadata
 from this project's GitHub releases — so GitHub sees what any HTTP request shows it, your IP
 address and the app's user agent — and it carries no identifier and nothing from your estate.
@@ -135,7 +135,7 @@ time. That stops the recording, builds one report out of it and the block above,
 whole thing, and — once you press Save — writes it as a single text file and opens the issue form
 with your version and operating system already filled in. Drag the file into the issue.
 
-Restarting OpsMaxx while it is recording is fine; the recording survives it, and starting a new
+Restarting PMF Ops while it is recording is fine; the recording survives it, and starting a new
 one clears the old.
 
 **What is in it.** Which internal operations ran, how long each took and which ones failed, plus
@@ -149,7 +149,7 @@ hostname from an ordinary word. That is precisely why the app puts the whole rep
 before it writes it: read it, and delete any line you would rather not publish.
 
 **Where it lives.** One file in the app's own data folder, readable only by your user account,
-capped at 8 MB. Nothing is sent anywhere — OpsMaxx never uploads it, and you attach the report
+capped at 8 MB. Nothing is sent anywhere — PMF Ops never uploads it, and you attach the report
 yourself or not at all. Settings → Advanced shows its size and has a **Delete** button; filing a
 bug report does not remove it.
 
@@ -171,7 +171,7 @@ unsafe — see [Install](install.md) for how to get past it and for the scan res
 
 **macOS does not warn any more.** Since 0.30.1 the macOS build is signed with an Apple
 Developer ID and notarized by Apple, with the ticket stapled into the app, so it opens
-normally even offline. `spctl -a -vvv /Applications/OpsMaxx.app` reports
+normally even offline. `spctl -a -vvv /Applications/PMF Ops.app` reports
 `source=Notarized Developer ID`.
 
 ### What are the system requirements?
@@ -179,9 +179,9 @@ normally even offline. `spctl -a -vvv /Applications/OpsMaxx.app` reports
 Windows 10 or later, macOS 11 or later (Apple Silicon and Intel), or a modern 64-bit Linux
 distribution. Building from source needs Node.js 20 or later.
 
-### Can I connect Claude Code, Claude Desktop or another AI agent to OpsMaxx?
+### Can I connect Claude Code, Claude Desktop or another AI agent to PMF Ops?
 
-Yes — see [AI Agent Access](ai-agents.md). OpsMaxx runs a local
+Yes — see [AI Agent Access](ai-agents.md). PMF Ops runs a local
 [MCP](https://modelcontextprotocol.io) server that Claude Code, Claude Desktop, Codex, Gemini CLI
 and other MCP-compatible clients can connect to, each session scoped to the workspace(s) and
 permission profile chosen for it. The agent never sees a password, private key, database credential or
@@ -192,10 +192,10 @@ allows.
 
 It's as safe as the profile you give it, and that's a real limitation, not a
 slogan — see [docs/AI-SECURITY.md](AI-SECURITY.md) for what this design does and does not protect
-against. What OpsMaxx does provide: the bridge only listens on `127.0.0.1`, every capability (run
+against. What PMF Ops does provide: the bridge only listens on `127.0.0.1`, every capability (run
 commands, read/write files, SFTP, tunnels, database access, sudo, metrics) is independently
 ALLOW/ASK/DENY, unrestricted root shells (`sudo -i`, `su`, ...) are refused on every profile but Bypass,
-and anything that asks stops and waits for you to approve or deny it in OpsMaxx — an agent
+and anything that asks stops and waits for you to approve or deny it in PMF Ops — an agent
 can never approve its own request. Each session has one profile only you can set: Read only, Ask
 first, Auto, Bypass permissions — which runs everything without asking, root shells included — or
 Custom, which applies an access group you pick. Mark a server Protected and no profile runs a change

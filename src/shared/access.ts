@@ -44,7 +44,7 @@ import { englishT, st } from './i18n'
 // `authorized_keys` is attacker-controlled text on a host that may already be
 // compromised, and a key comment is free-form. cron.ts dumps file text between
 // section markers, which is fine there and would not be fine here: a key
-// comment reading `===OPSMAXX-ACCESS===` would forge a section boundary.
+// comment reading `===PMFOPS-ACCESS===` would forge a section boundary.
 //
 // So this borrows hostFacts.ts's stricter discipline and extends it to a
 // multi-record stream. EVERY line the collector emits is a tagged record —
@@ -658,7 +658,7 @@ export interface AccessCollectOptions {
 
 /** The only structural token in the output. No record can equal it: every
  *  record line begins with a tag and a space. */
-export const ACCESS_STATUS_MARKER = '===OPSMAXX-ACCESS==='
+export const ACCESS_STATUS_MARKER = '===PMFOPS-ACCESS==='
 
 /**
  * The most accounts enumerated in one collection.
@@ -1802,7 +1802,7 @@ export function parseAccessCollection(output: string, deps: ParseAccessDeps): Ho
     else sessionKeyFingerprints.push(fp)
   }
   // A session the host says used no key at all leaves nothing to compare
-  // against, and the account OpsMaxx connects as is not where this build
+  // against, and the account PMF Ops connects as is not where this build
   // spends a maybe. Treated as "cannot tell", which is the conservative branch.
   if (sessionKeyFingerprints.length === 0) sessionKeysCertain = false
 
@@ -2214,7 +2214,7 @@ export function keyPresence(
 /**
  * The prefix every access fact is stored under in the durable store (item A).
  *
- * Same store as host facts, never a second one, and never `opsmaxx-data.json`
+ * Same store as host facts, never a second one, and never `pmf-ops-data.json`
  * — that blob is the encrypted backup payload rather than somewhere to keep an
  * hourly inventory.
  */
@@ -2503,7 +2503,7 @@ export const ACCESS_WRITE_DISABLED_REASON = englishT('shared.access.write.disabl
  * refusal after somebody has selected twelve hosts. "Revoke a key across the
  * fleet" describes something broader than what this builds: the staged command
  * resolves `$HOME/.ssh/authorized_keys` on the host, so it can only ever edit
- * the account OpsMaxx connects as — and rule 1 blocks it even there unless
+ * the account PMF Ops connects as — and rule 1 blocks it even there unless
  * sshd will say which key the session is authenticated with, which is off by
  * default.
  */
@@ -2520,7 +2520,7 @@ export const ACCESS_ROLLBACK_SECONDS = 300
 /** The marker whose EXISTENCE disarms the watchdog. Named per change, so two
  *  overlapping stages on one host cannot disarm each other. */
 export function accessCommitMarker(token: string): string {
-  return `.opsmaxx-access-${token}.commit`
+  return `.pmf-ops-access-${token}.commit`
 }
 
 export type AccessChangeKind = 'add' | 'revoke'
@@ -3043,10 +3043,10 @@ function buildStagedWrite(o: {
     // approved command text covers every host in the selection and
     // verifyApproval has something to compare.
     `SP_F="$HOME/.ssh/authorized_keys"`,
-    `SP_B="$SP_F.opsmaxx-${o.token}.bak"`,
-    `SP_T="$SP_F.opsmaxx-${o.token}.new"`,
+    `SP_B="$SP_F.pmf-ops-${o.token}.bak"`,
+    `SP_T="$SP_F.pmf-ops-${o.token}.new"`,
     `SP_M="$HOME/.ssh/${marker}"`,
-    'SP_LOCK="$HOME/.ssh/.opsmaxx-access.lock"',
+    'SP_LOCK="$HOME/.ssh/.pmf-ops-access.lock"',
 
     // ---- ONE STAGED CHANGE AT A TIME -------------------------------------
     //
@@ -3089,7 +3089,7 @@ function buildStagedWrite(o: {
     // backup stays. Refusing further automated changes on that host is the
     // right answer and a person should look at it, so the sentence says which
     // file and what checking it means.
-    'for SP_OLD in "$HOME"/.ssh/*.opsmaxx-*.bak; do [ -e "$SP_OLD" ] || continue; echo "a key change staged earlier is still waiting for its rollback window to close ($SP_OLD); nothing was changed. If that window has already passed, its rollback did not run on this server: compare that file against the live authorized_keys and remove it by hand once you are satisfied." >&2; exit 6; done',
+    'for SP_OLD in "$HOME"/.ssh/*.pmf-ops-*.bak; do [ -e "$SP_OLD" ] || continue; echo "a key change staged earlier is still waiting for its rollback window to close ($SP_OLD); nothing was changed. If that window has already passed, its rollback did not run on this server: compare that file against the live authorized_keys and remove it by hand once you are satisfied." >&2; exit 6; done',
 
     // Refuse before touching anything. A file this account cannot write is a
     // file the change cannot make, and finding that out after the backup is
@@ -3189,7 +3189,7 @@ function buildStagedWrite(o: {
     //     holds the backup path and the deadline. Polled for a few seconds, and
     //     the mv is gated on it. A watchdog that was launched into a slice
     //     about to be killed does not get that far, and nothing is replaced.
-    `SP_ARM="$SP_F.opsmaxx-${o.token}.armed"`,
+    `SP_ARM="$SP_F.pmf-ops-${o.token}.armed"`,
     'rm -f "$SP_M" "$SP_ARM"',
     'SP_L=',
     // `--quiet` so the scope name does not land in the job output; `--collect`
@@ -3307,7 +3307,7 @@ export function accessVerifyCommand(token: string): string {
     'LC_ALL=C',
     'export LC_ALL',
     'SP_F="$HOME/.ssh/authorized_keys"',
-    `SP_B="$SP_F.opsmaxx-${token}.bak"`,
+    `SP_B="$SP_F.pmf-ops-${token}.bak"`,
     // The backup is the staged change's own footprint, and it is named with
     // this change's token — so finding it is finding THIS change, on THIS
     // host, in THIS account's home directory. A session that landed somewhere
@@ -3442,7 +3442,7 @@ export function accessDisarmCommand(path: string, token: string): string {
 //                                  being rejected, and the operator has learned
 //                                  something real about that host.
 //   reverted-unconfirmed         — nobody ever told the host either way, so it
-//                                  did what it promised. OpsMaxx was closed,
+//                                  did what it promised. PMF Ops was closed,
 //                                  or the network went, or the confirmation
 //                                  itself could not be written. NOTHING IS
 //                                  WRONG WITH THE CHANGE. Reporting this as a
@@ -3627,7 +3627,7 @@ export function describeAccessOutcome(o: {
 /** Where the previous file is left, for the sentence above and for a person in
  *  a shell who needs it when this app is the thing that is locked out. */
 export function accessBackupPath(keyPath: string, token: string): string {
-  return `${keyPath}.opsmaxx-${token}.bak`
+  return `${keyPath}.pmf-ops-${token}.bak`
 }
 
 /**

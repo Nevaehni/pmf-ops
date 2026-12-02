@@ -133,7 +133,7 @@ function docker(): Promise<string> {
 }
 
 function helperName(network: string): string {
-  return `opsmaxx-db-relay-${network}`.slice(0, 120)
+  return `pmf-ops-db-relay-${network}`.slice(0, 120)
 }
 
 async function startHelper(network: string): Promise<string> {
@@ -143,7 +143,7 @@ async function startHelper(network: string): Promise<string> {
   await run(bin, ['rm', '-f', name]).catch(() => undefined)
   await run(
     bin,
-    ['run', '-d', '--rm', '--name', name, '--label', 'opsmaxx.role=db-relay', '--network', network, RELAY_IMAGE, 'sleep', 'infinity'],
+    ['run', '-d', '--rm', '--name', name, '--label', 'pmf-ops.role=db-relay', '--network', network, RELAY_IMAGE, 'sleep', 'infinity'],
     { timeout: 180_000 }
   ).catch((e: Error & { stderr?: string }) => {
     throw new Error(`The helper container could not be started: ${(e.stderr || e.message).trim()}`)

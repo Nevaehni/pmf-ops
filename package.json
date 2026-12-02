@@ -1,7 +1,7 @@
 {
   "name": "pmf-ops",
   "version": "0.65.0",
-  "description": "PMF Ops, the PM Factory build of OpsMaxx: free, open-source SSH client, SFTP browser, SSH tunnel manager, multi-engine database GUI and encrypted secrets vault in one cross-platform desktop app. A MobaXterm, PuTTY and Termius alternative for Windows, macOS and Linux.",
+  "description": "PMF Ops by PM Factory: free, open-source SSH client, SFTP browser, SSH tunnel manager, multi-engine database GUI and encrypted secrets vault in one cross-platform desktop app. A MobaXterm, PuTTY and Termius alternative for Windows, macOS and Linux.",
   "keywords": [
     "ssh",
     "ssh-client",
@@ -46,16 +46,14 @@
     "url": "https://github.com/Nevaehni/pmf-ops/issues"
   },
   "author": {
-    "name": "ghauri01",
-    "email": "support@opsmaxx.dev",
-    "url": "https://github.com/ghauri01"
+    "name": "PM Factory",
+    "url": "https://pmfactory.nl"
   },
   "license": "MIT",
   "main": "./out/main/index.js",
   "type": "module",
   "bin": {
-    "pmf-ops": "./out/cli/index.js",
-    "opsmaxx": "./out/cli/index.js"
+    "pmf-ops": "./out/cli/index.js"
   },
   "scripts": {
     "postinstall": "patch-package",
@@ -162,7 +160,7 @@
     "@azure/msal-node": "^7.1.0",
     "minimatch@>=9.0.0 <11.0.1": "^11.0.1"
   },
-  "productName": "OpsMaxx",
+  "productName": "PMF Ops",
   "engines": {
     "node": ">=20"
   },

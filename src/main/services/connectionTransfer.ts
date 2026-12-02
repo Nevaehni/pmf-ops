@@ -151,7 +151,7 @@ export async function exportTransfer(request: unknown): Promise<TransferExportRe
   const stamp = new Date().toISOString().slice(0, 10)
   const chosen = await dialog.showSaveDialog(ownerWindow() as BrowserWindow, {
     title: mt('main.transfer.saveDialogTitle'),
-    defaultPath: join(app.getPath('downloads'), `opsmaxx-connections-${stamp}.json`),
+    defaultPath: join(app.getPath('downloads'), `pmf-ops-connections-${stamp}.json`),
     filters: [{ name: mt('main.transfer.fileFilter'), extensions: ['json'] }]
   })
   if (chosen.canceled || !chosen.filePath) return { ok: false, cancelled: true }

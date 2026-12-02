@@ -44,7 +44,7 @@ const run = (path: string): string =>
   })
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), 'opsmaxx-drift-'))
+  dir = mkdtempSync(join(tmpdir(), 'pmf-ops-drift-'))
   mkdirSync(join(dir, 'ok'))
   mkdirSync(join(dir, 'noread'))
   mkdirSync(join(dir, 'notrav'))

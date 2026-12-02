@@ -45,7 +45,7 @@ export function openDatabaseEditor(id: string): void {
  *  leaving it open against a database the user just repointed. */
 export function saveDatabaseEdit(id: string, patch: Partial<DatabaseConn>): void {
   const state = useApp.getState()
-  if (typeof window !== 'undefined') void window.opsmaxx?.db?.close?.(id)
+  if (typeof window !== 'undefined') void window.pmfOps?.db?.close?.(id)
   state.replaceAll({
     databases: state.databases.map((d) =>
       d.id === id ? { ...d, ...patch, rev: (d.rev ?? 0) + 1 } : d

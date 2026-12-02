@@ -131,7 +131,7 @@ export function sanitisePayload(raw: unknown): AlertPayload | null {
   if (!event || !kind) return null
 
   const out: AlertPayload = {
-    source: 'opsmaxx',
+    source: 'pmf-ops',
     version: text(r.version, 32),
     event,
     kind,
@@ -279,7 +279,7 @@ export async function webhookTest(): Promise<WebhookTestResult> {
   const url = getSecret(SECRET_ID)
   if (!url) return { ok: false, error: 'No webhook URL is set.' }
   return post(url, {
-    source: 'opsmaxx',
+    source: 'pmf-ops',
     version: app.getVersion(),
     event: 'raised',
     kind: 'cpu',

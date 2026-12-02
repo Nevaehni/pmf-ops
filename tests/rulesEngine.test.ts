@@ -389,7 +389,7 @@ describe('running the pinned job', () => {
     h.tick(1000)
     await h.engine.sweep()
     expect(h.notified[0]).toMatchObject({
-      source: 'opsmaxx',
+      source: 'pmf-ops',
       version: '9.9.9',
       kind: 'disk',
       summary:

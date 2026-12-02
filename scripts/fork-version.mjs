@@ -1,21 +1,16 @@
 #!/usr/bin/env node
-// The version this fork's next release ships as, and a check that a fork build
-// will look for its updates in the repository it is being published to.
+// The version the next PMF Ops release ships as, and a check that a build will
+// look for its updates in the repository it is being published to.
 //
 // Used by .github/workflows/fork-release.yml, which publishes a release for
-// every green push to main. PMF Ops numbers its own releases, apart from
-// upstream's, and package.json keeps upstream's number so syncing from
-// upstream never conflicts on it. The version is chosen here instead:
+// every push to main. package.json's version is not used for releases; the
+// version is chosen here instead:
 //
 //   - 0.1.0 for the first release;
 //   - after that, one patch above the newest release, so every release is
 //     newer than the one before it and the updater offers it;
 //   - skipping any version whose tag already exists, so a release is never
 //     attached to a commit a tag already names.
-//
-// Upstream's tags (v0.1.0 to v0.65.0 and on) name upstream commits on the same
-// numbers, so they are not pushed to this repository. Where PMF Ops started
-// from upstream is kept as a commit, STARTED_FROM in scripts/release-notes.mjs.
 //
 // Plain x.y.z only. A prerelease suffix would put the build on electron-
 // updater's beta channel and mark it as a beta in the status bar.

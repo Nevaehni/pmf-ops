@@ -311,7 +311,7 @@ describe('minting a ticket', () => {
 
   it('surfaces a locked vault instead of connecting without a credential', async () => {
     defineServer('srv-5', fake.port)
-    credentialError = new Error('OPSMAXX_VAULT_LOCKED: the vault is locked.')
+    credentialError = new Error('PMF_OPS_VAULT_LOCKED: the vault is locked.')
     const result = await rdpMintTicket('srv-5')
     expect(result.ok).toBe(false)
     expect(result.code).toBe('no-credentials')

@@ -407,13 +407,13 @@ function ServerAssignment({ groups }: { groups: AccessGroup[] }): React.JSX.Elem
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiPolicy.listWorkspaces().then((w) => {
+    void window.pmfOps?.aiPolicy.listWorkspaces().then((w) => {
       setWorkspaces(w ?? [])
       setActiveWorkspaceId((prev) => prev || w?.[0]?.id || '')
     })
-    void window.opsmaxx?.aiPolicy.listServers().then((s) => setServers(s ?? []))
-    void window.opsmaxx?.aiPolicy.listAssignments().then((a) => setAssignments(a ?? []))
-    void window.opsmaxx?.aiPolicy.listProtected?.().then((p) => setProtectedScopes(p ?? []))
+    void window.pmfOps?.aiPolicy.listServers().then((s) => setServers(s ?? []))
+    void window.pmfOps?.aiPolicy.listAssignments().then((a) => setAssignments(a ?? []))
+    void window.pmfOps?.aiPolicy.listProtected?.().then((p) => setProtectedScopes(p ?? []))
   }
   useEffect(load, [])
 
@@ -443,7 +443,7 @@ function ServerAssignment({ groups }: { groups: AccessGroup[] }): React.JSX.Elem
   const setWorkspaceGroup = async (groupId: string | null): Promise<void> => {
     const scope = { level: 'workspace', workspaceId: activeWorkspaceId } as const
     await apply(
-      () => window.opsmaxx?.aiPolicy.setAssignment(scope, groupId),
+      () => window.pmfOps?.aiPolicy.setAssignment(scope, groupId),
       () => void setWorkspaceGroup(groupId)
     )
   }
@@ -455,13 +455,13 @@ function ServerAssignment({ groups }: { groups: AccessGroup[] }): React.JSX.Elem
   const clearWorkspaceAssignment = async (): Promise<void> => {
     if (!workspaceAssignment) return load()
     await apply(
-      () => window.opsmaxx?.aiPolicy.removeAssignment(workspaceAssignment.id),
+      () => window.pmfOps?.aiPolicy.removeAssignment(workspaceAssignment.id),
       () => void clearWorkspaceAssignment()
     )
   }
   const setServerOverride = async (serverId: string, groupId: string | null): Promise<void> => {
     await apply(
-      () => window.opsmaxx?.aiPolicy.setAssignment({ level: 'server', serverId }, groupId),
+      () => window.pmfOps?.aiPolicy.setAssignment({ level: 'server', serverId }, groupId),
       () => void setServerOverride(serverId, groupId)
     )
   }
@@ -473,7 +473,7 @@ function ServerAssignment({ groups }: { groups: AccessGroup[] }): React.JSX.Elem
     )
   const setProtected = async (scope: PolicyScope, on: boolean): Promise<void> => {
     await apply(
-      () => window.opsmaxx?.aiPolicy.setProtected(scope, on),
+      () => window.pmfOps?.aiPolicy.setProtected(scope, on),
       () => void setProtected(scope, on)
     )
   }
@@ -488,7 +488,7 @@ function ServerAssignment({ groups }: { groups: AccessGroup[] }): React.JSX.Elem
     const existing = assignments.find((a) => a.scope.level === 'server' && a.scope.serverId === serverId)
     if (!existing) return load()
     await apply(
-      () => window.opsmaxx?.aiPolicy.removeAssignment(existing.id),
+      () => window.pmfOps?.aiPolicy.removeAssignment(existing.id),
       () => void clearServerOverride(serverId)
     )
   }
@@ -621,7 +621,7 @@ export function AiAccessGroups(): React.JSX.Element {
   const t = useT()
 
   const load = (): void => {
-    void window.opsmaxx?.aiPolicy.listGroups().then((g) => {
+    void window.pmfOps?.aiPolicy.listGroups().then((g) => {
       setGroups(g ?? [])
       setSelectedId((prev) => prev ?? g?.[0]?.id ?? null)
     })
@@ -671,7 +671,7 @@ export function AiAccessGroups(): React.JSX.Element {
     const name = (newName ?? '').trim()
     if (!name) return
     try {
-      const g = await window.opsmaxx?.aiPolicy.createGroup(name)
+      const g = await window.pmfOps?.aiPolicy.createGroup(name)
       if (!g) throw new Error(t('ai.accessGroups.noGroupBack'))
       setNewName(null)
       load()
@@ -698,7 +698,7 @@ export function AiAccessGroups(): React.JSX.Element {
   const saveGroup = async (): Promise<boolean> => {
     if (!draft) return false
     try {
-      await window.opsmaxx?.aiPolicy.saveGroup(draft)
+      await window.pmfOps?.aiPolicy.saveGroup(draft)
       toast(t('ai.accessGroups.saved', { name: draft.name }), 'ok')
       load()
       return true
@@ -719,7 +719,7 @@ export function AiAccessGroups(): React.JSX.Element {
   // divergence the catch below describes.
   const deleteGroupById = async (id: string, name: string): Promise<void> => {
     try {
-      const result = await window.opsmaxx?.aiPolicy.deleteGroup(id)
+      const result = await window.pmfOps?.aiPolicy.deleteGroup(id)
       // No bridge means nothing was deleted. `result && !result.ok` read that
       // as success and toasted "Deleted X" over a call that never happened.
       if (!result) throw new Error(t('ai.accessGroups.unavailable'))

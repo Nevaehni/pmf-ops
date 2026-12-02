@@ -1,4 +1,4 @@
-// Command addyd is OpsMaxx's addy sidecar.
+// Command addyd is PMF Ops's addy sidecar.
 //
 // TWO SUBCOMMANDS, ONE BINARY, AND NO SHARED MEMORY BETWEEN THEM.
 //

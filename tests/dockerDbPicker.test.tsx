@@ -14,7 +14,7 @@ const PG: DbContainer = {
 }
 
 function bridge(r: unknown): void {
-  ;(window as unknown as { opsmaxx: unknown }).opsmaxx = { docker: { dbContainers: async () => r } }
+  ;(window as unknown as { pmfOps: unknown }).pmfOps = { docker: { dbContainers: async () => r } }
 }
 
 describe('the Docker database picker', () => {

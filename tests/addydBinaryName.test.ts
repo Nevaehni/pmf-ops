@@ -5,7 +5,7 @@ import { ADDYD_BINARY } from '../src/main/services/addy/sidecar'
 
 // Three files have to agree on one string and nothing made them:
 //
-//   scripts/build-addyd.sh   writes  resources/bin/<platform>/opsmaxx-addyd
+//   scripts/build-addyd.sh   writes  resources/bin/<platform>/pmf-ops-addyd
 //   resources/bin/manifest.json      records it under that same name
 //   sidecar.ts               asks    resolveBundledBinary(<name>)
 //

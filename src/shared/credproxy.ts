@@ -59,7 +59,7 @@
 import { englishT, st, type MessageKey, type Translate } from './i18n'
 
 /** The header a caller proves itself with. See CRED_PROXY_TOKEN_NOTE. */
-export const CRED_PROXY_TOKEN_HEADER = 'x-opsmaxx-proxy-token'
+export const CRED_PROXY_TOKEN_HEADER = 'x-pmf-ops-proxy-token'
 
 /** Loopback only, and 5178 rather than 5177 — 5177 is the MCP bridge. */
 export const DEFAULT_CRED_PROXY_PORT = 5178

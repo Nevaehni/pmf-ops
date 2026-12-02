@@ -40,7 +40,7 @@ import { Supervisor } from '../src/main/services/vpn/supervisor'
 // admin socket and real ANSI-coloured output arriving on stdout, so nothing
 // here is mocked: the tests drive tests/fixtures/fake-frpc.mjs through the real
 // Supervisor, and the driver resolves it through the real system-engine
-// resolver — OpsMaxx ships no frpc — as the path the profile confirmed.
+// resolver — PMF Ops ships no frpc — as the path the profile confirmed.
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/fake-frpc.mjs', import.meta.url))
 const FRPC = process.platform === 'win32' ? 'frpc.exe' : 'frpc'
@@ -308,7 +308,7 @@ describe('frp driver lifecycle', () => {
     async () => {
       // An upgrade from a build that shipped frpc lands exactly here: the
       // profile is intact, the engine is gone, and the row must say what to
-      // install rather than "reinstall OpsMaxx".
+      // install rather than "reinstall PMF Ops".
       withPath('')
       const info = await frpDriver.probe()
       expect(info.available).toBe(false)

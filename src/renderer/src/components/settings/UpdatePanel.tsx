@@ -192,7 +192,7 @@ export function UpdatePanel(): React.JSX.Element {
               {t('settings.updatePanel.restartAndUpdate')}
             </button>
           ) : (
-            <button className="btn sm" onClick={() => void window.opsmaxx?.updater.openReleasePage()}>
+            <button className="btn sm" onClick={() => void window.pmfOps?.updater.openReleasePage()}>
               <ExternalLink size={13} /> {t('settings.updatePanel.releasesPage')}
             </button>
           )}
@@ -209,7 +209,7 @@ export function UpdatePanel(): React.JSX.Element {
             </div>
             <div className="s-desc">{noSelfInstallReason(t, caps)}</div>
           </div>
-          <button className="btn sm" onClick={() => void window.opsmaxx?.updater.openReleasePage()}>
+          <button className="btn sm" onClick={() => void window.pmfOps?.updater.openReleasePage()}>
             <ExternalLink size={13} /> {t('settings.updatePanel.download')}
           </button>
         </div>
@@ -225,7 +225,7 @@ export function UpdatePanel(): React.JSX.Element {
               {t('settings.updatePanel.error.hint')}
             </div>
           </div>
-          <button className="btn sm" onClick={() => void window.opsmaxx?.updater.openReleasePage()}>
+          <button className="btn sm" onClick={() => void window.pmfOps?.updater.openReleasePage()}>
             <Download size={13} /> {t('settings.updatePanel.releasesPage')}
           </button>
         </div>

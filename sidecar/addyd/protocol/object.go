@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Vendored from github.com/opsmaxx/addy internal/protocol/object.go @ fe66709
+// Vendored from github.com/nevaehni/addy internal/protocol/object.go @ fe66709
 //
 // Edit it THERE and copy it here. A fix made only in this copy is a
 // protocol divergence with no symptom until an AEAD tag fails on somebody
@@ -108,7 +108,7 @@ var (
 	ErrObjectRollback = errors.New("object: the counter is behind one this device has already seen")
 	// ErrSchemaTooNew is the read-only case, and it is a feature rather than a
 	// failure. See OpenCollection.
-	ErrSchemaTooNew = errors.New("object: written by a newer OpsMaxx than this one understands")
+	ErrSchemaTooNew = errors.New("object: written by a newer PMF Ops than this one understands")
 )
 
 // OpenCollection opens an object.
@@ -155,7 +155,7 @@ func OpenCollection(object []byte, name string, acct AccountID, epoch uint64, kP
 	}
 
 	// READ-ONLY RATHER THAN DEGRADED. Two paired machines will sit on different
-	// OpsMaxx versions more or less permanently. Without this, v0.50 writes
+	// PMF Ops versions more or less permanently. Without this, v0.50 writes
 	// `servers` with a new per-record field, v0.43 reads it, drops the unknown
 	// field on its typed round-trip, edits one unrelated server and writes the
 	// whole document back -- and the field is now gone on both machines, with no

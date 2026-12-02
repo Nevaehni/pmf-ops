@@ -195,7 +195,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   // Remote writes triggered by an external save happen in the main process, so
   // the result is reported back here.
   useEffect(() => {
-    return bridgeOn('sftp.onExternalSaved', window.opsmaxx?.sftp?.onExternalSaved, (r) => {
+    return bridgeOn('sftp.onExternalSaved', window.pmfOps?.sftp?.onExternalSaved, (r) => {
       const name = r.remotePath.split('/').pop() ?? r.remotePath
       if (r.ok) toast(tr('panel.files.external.saved', { name }), 'ok')
       // No button: the file is open in the user's own editor, and saving it
@@ -247,7 +247,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   /**
    * Write to whichever kind of session this pane actually is.
    *
-   * This used to be `window.opsmaxx.ssh.write(session, …)` unconditionally. A
+   * This used to be `window.pmfOps.ssh.write(session, …)` unconditionally. A
    * local pane's session id belongs to the local pty map, so `ssh:write` looked
    * it up among the SSH sessions, found nothing and returned — every `cd` the
    * Files pane pushed to a local shell was dropped in silence.
@@ -255,8 +255,8 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   const writeToShell = useCallback(
     (data: string): void => {
       if (!session) return
-      if (local) window.opsmaxx?.local?.write(session, data)
-      else window.opsmaxx?.ssh?.write(session, data)
+      if (local) window.pmfOps?.local?.write(session, data)
+      else window.pmfOps?.ssh?.write(session, data)
     },
     [local, session]
   )
@@ -291,7 +291,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   const ask = (): void => {
     if (!session) return
     setAsked((prev) => new Set(prev).add(session))
-    window.opsmaxx?.ssh?.write(session, REMOTE_CWD_BOOTSTRAP)
+    window.pmfOps?.ssh?.write(session, REMOTE_CWD_BOOTSTRAP)
   }
 
   /**
@@ -372,7 +372,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       setError(null)
       let res: SftpResult<SftpEntry[]> | undefined
       try {
-        res = await unlocked(async () => window.opsmaxx?.sftp.list(key, p))
+        res = await unlocked(async () => window.pmfOps?.sftp.list(key, p))
       } catch (err) {
         res = { ok: false, error: errorText(err) }
       }
@@ -425,7 +425,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       : !session
         ? t('panel.files.terminalNotConnected')
         : // The quoting is POSIX. A local shell that reports its folder is one
-          // OpsMaxx instrumented — zsh, bash or fish — and cmd, PowerShell or
+          // PMF Ops instrumented — zsh, bash or fish — and cmd, PowerShell or
           // WSL never do, so this is what keeps a Windows path out of them.
           local && !termCwd
           ? t('panel.files.cd.needsReporting')
@@ -450,7 +450,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       setError(null)
       let res: SftpResult<{ home: string }> | undefined
       try {
-        res = await unlocked(async () => window.opsmaxx?.sftp.connect(key, cfg()))
+        res = await unlocked(async () => window.pmfOps?.sftp.connect(key, cfg()))
       } catch (err) {
         res = { ok: false, error: errorText(err) }
       }
@@ -529,7 +529,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   // back on every save, instead of the built-in inline editor.
   const openExternally = async (e: SftpEntry): Promise<void> => {
     const remote = join(path, e.name)
-    const r = await window.opsmaxx?.sftp.editExternal(key, remote, editorCommand)
+    const r = await window.pmfOps?.sftp.editExternal(key, remote, editorCommand)
     if (r?.ok) toast(t('panel.files.external.opened', { name: e.name }), 'ok')
     else
       toast(fileFailure('open', e.name, path, r?.error), 'error', {
@@ -546,7 +546,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       })
       return
     }
-    const res = await window.opsmaxx?.sftp.read(key, join(path, e.name))
+    const res = await window.pmfOps?.sftp.read(key, join(path, e.name))
     if (res?.ok) setEditor({ path: join(path, e.name), content: res.data ?? '' })
     // No button: the same read through the external editor goes down the same
     // channel and is refused for the same reason.
@@ -556,7 +556,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   const saveFile = async (content: string): Promise<void> => {
     if (!editor) return
     const name = editor.path.split('/').pop() ?? editor.path
-    const res = await window.opsmaxx?.sftp.write(key, editor.path, content)
+    const res = await window.pmfOps?.sftp.write(key, editor.path, content)
     if (res?.ok) {
       toast(t('panel.files.saved', { name }), 'ok')
       setEditor(null)
@@ -571,7 +571,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
 
   const createFolder = async (): Promise<void> => {
     if (!newName.trim()) return setCreating(false)
-    const res = await window.opsmaxx?.sftp.mkdir(key, join(path, newName.trim()))
+    const res = await window.pmfOps?.sftp.mkdir(key, join(path, newName.trim()))
     if (res?.ok) {
       toast(t('panel.files.created', { name: newName.trim() }))
       setNewName('')
@@ -585,7 +585,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   const doRename = async (from: SftpEntry, to: string): Promise<void> => {
     setRenaming(null)
     if (!to.trim() || to === from.name) return
-    const res = await window.opsmaxx?.sftp.rename(key, join(path, from.name), join(path, to.trim()))
+    const res = await window.pmfOps?.sftp.rename(key, join(path, from.name), join(path, to.trim()))
     if (res?.ok) void list(path)
     else
       toast(fileFailure('rename', from.name, path, res?.error), 'error', {
@@ -596,7 +596,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
 
   const remove = async (e: SftpEntry): Promise<void> => {
     if (!window.confirm(t('panel.files.deleteConfirm', { name: e.name }))) return
-    const res = await window.opsmaxx?.sftp.remove(key, join(path, e.name), e.dir)
+    const res = await window.pmfOps?.sftp.remove(key, join(path, e.name), e.dir)
     if (res?.ok) {
       toast(t('panel.files.deleted', { name: e.name }))
       void list(path)
@@ -607,7 +607,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
 
   // Transfer progress is reported from the main process while a transfer runs.
   useEffect(() => {
-    return bridgeOn('sftp.onProgress', window.opsmaxx?.sftp?.onProgress, (p) => {
+    return bridgeOn('sftp.onProgress', window.pmfOps?.sftp?.onProgress, (p) => {
       if (p.key === key) setProgress(p)
     })
   }, [key])
@@ -641,7 +641,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
     // A listing that failed says nothing about what is there, and reading it
     // as "nothing clashes" is how a file gets replaced without a word. Every
     // name is treated as a possible clash instead, and the dialog says why.
-    const listing = await window.opsmaxx?.sftp.list(key, dir)
+    const listing = await window.pmfOps?.sftp.list(key, dir)
     const unchecked = !listing?.ok
     const there = new Set(unchecked ? paths.map(baseName) : (listing.data ?? []).map((x) => x.name))
     let chosen = paths
@@ -655,7 +655,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
     const send = async (files: string[], inPlace?: string[]): Promise<SftpResult<SftpUploadSummary> | undefined> => {
       // Shown immediately: the first step event only arrives once bytes move.
       setProgress({ key, name: baseName(files[0]), transferred: 0, total: 0, index: 1, count: files.length })
-      return window.opsmaxx?.sftp.upload(key, files, dir, inPlace)
+      return window.pmfOps?.sftp.upload(key, files, dir, inPlace)
     }
     const res = await send(chosen)
     const sum: SftpUploadSummary = {
@@ -738,7 +738,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   }
 
   const pickAndUpload = async (): Promise<void> => {
-    const picked = await window.opsmaxx?.dialog.openUpload()
+    const picked = await window.pmfOps?.dialog.openUpload()
     if (picked?.length) upload(picked)
   }
 
@@ -760,7 +760,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       return
     }
     const remote = join(path, e.name)
-    const dir = await window.opsmaxx?.dialog.pickDownloadFolder()
+    const dir = await window.pmfOps?.dialog.pickDownloadFolder()
     if (dir) setQueue((q) => [...q, { kind: 'download', remotes: [remote], dir }])
   }
 
@@ -768,7 +768,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
     const name = (r: string): string => r.split('/').pop() ?? r
     const first = name(remotes[0])
     setProgress({ key, name: first, transferred: 0, total: 0, index: 1, count: remotes.length, direction: 'down' })
-    const res = await window.opsmaxx?.sftp.download(key, remotes, dir)
+    const res = await window.pmfOps?.sftp.download(key, remotes, dir)
     const saved = res?.data?.saved ?? []
     const failed = res?.data?.failed ?? []
     if (saved.length)
@@ -805,7 +805,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   const [cancelling, setCancelling] = useState(false)
   const cancelTransfer = (): void => {
     setCancelling(true)
-    void window.opsmaxx?.sftp.cancel(key)
+    void window.pmfOps?.sftp.cancel(key)
   }
 
   // One transfer at a time: they share the single cached SFTP channel. What
@@ -831,7 +831,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
     ev.preventDefault()
     setDropping(false)
     const paths = Array.from(ev.dataTransfer.files)
-      .map((f) => window.opsmaxx?.sftp.pathFor(f))
+      .map((f) => window.pmfOps?.sftp.pathFor(f))
       .filter((p): p is string => !!p)
     if (paths.length) upload(paths)
   }

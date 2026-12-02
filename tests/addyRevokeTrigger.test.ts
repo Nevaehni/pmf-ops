@@ -19,7 +19,7 @@ import { join } from 'node:path'
  * half that was missing and the half no unit test could see.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-revtrig-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-revtrig-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
   safeStorage: {
@@ -112,7 +112,7 @@ describe('when the chain still lists this device', () => {
 
 describe('when the chain no longer lists it', () => {
   it('wipes, and leaves a tombstone that survives for the next launch', async () => {
-    writeFileSync(join(userData, 'opsmaxx-data.json'), '{"servers":[{"id":"s1"}]}')
+    writeFileSync(join(userData, 'pmf-ops-data.json'), '{"servers":[{"id":"s1"}]}')
     attachFake(false, [OTHER])
 
     const roster = await addySession.refreshRoster()

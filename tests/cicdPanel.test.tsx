@@ -1000,7 +1000,7 @@ describe('the vocabulary this module fixed', () => {
 
 describe('the operator can stop a run without the agent', () => {
   // `cancel_run` existed as an MCP tool and a bridge method before any human
-  // could press it, so the only party able to stop a run from inside OpsMaxx
+  // could press it, so the only party able to stop a run from inside PMF Ops
   // was the AI — and STOP ALL AI ACCESS revokes the agent's session, which
   // meant pressing the panic button guaranteed the deploy finished. This path
   // is not gated by the AI policy, because it is not the AI doing it.
@@ -1154,7 +1154,7 @@ describe('a user can actually create a connection', () => {
     const saved = useApp.getState().cicdConnections
     expect(saved).toHaveLength(1)
     expect(saved[0].vaultEntryId).toBe('vault-xyz')
-    // `opsmaxx-data.json` is documented as carrying no credentials. The record
+    // `pmf-ops-data.json` is documented as carrying no credentials. The record
     // that reaches the store is the record that reaches that file.
     expect(JSON.stringify(saved)).not.toContain('ghp_secret')
   })
@@ -1185,7 +1185,7 @@ describe('a user can actually create a connection', () => {
     let calls = 0
     b.createSecret = vi.fn(async () => {
       calls++
-      if (calls === 1) throw new Error('OPSMAXX_VAULT_LOCKED: the vault is locked.')
+      if (calls === 1) throw new Error('PMF_OPS_VAULT_LOCKED: the vault is locked.')
       return 'vault-after-unlock'
     })
     const request = vi.fn(async () => true)
@@ -1203,7 +1203,7 @@ describe('a user can actually create a connection', () => {
   it('never shows the user the marker it recognises a locked vault by', async () => {
     const b = bridge()
     b.createSecret = vi.fn(async () => {
-      throw new Error('OPSMAXX_VAULT_LOCKED: the vault is locked.')
+      throw new Error('PMF_OPS_VAULT_LOCKED: the vault is locked.')
     })
     useVaultPrompt.setState({ request: vi.fn(async () => false) })
     useApp.setState({ cicdConnections: [] })
@@ -1212,7 +1212,7 @@ describe('a user can actually create a connection', () => {
     await userEvent.click(screen.getByRole('button', { name: /^connect$/i }))
 
     expect(await screen.findByText(/the vault is locked\./)).toBeTruthy()
-    expect(screen.queryByText(/OPSMAXX_VAULT_LOCKED/)).toBeNull()
+    expect(screen.queryByText(/PMF_OPS_VAULT_LOCKED/)).toBeNull()
   })
 })
 
@@ -1525,7 +1525,7 @@ describe('removing an account', () => {
 // bar forever, which is precisely the bug.
 // ---------------------------------------------------------------------------
 
-const VAULT_LOCKED_ERROR = 'OPSMAXX_VAULT_LOCKED: the vault is locked.'
+const VAULT_LOCKED_ERROR = 'PMF_OPS_VAULT_LOCKED: the vault is locked.'
 
 /** A connection whose first discovery died on the lock: no pipelines, no read. */
 const locked = (): CicdPanelState =>
@@ -1616,7 +1616,7 @@ describe('the locked-vault banner goes when the lock does', () => {
   it('never shows the marker it recognises the lock by', async () => {
     mounted(locked())
     await screen.findByText(BANNER)
-    expect(screen.queryByText(/OPSMAXX_VAULT_LOCKED/)).toBeNull()
+    expect(screen.queryByText(/PMF_OPS_VAULT_LOCKED/)).toBeNull()
   })
 })
 

@@ -18,7 +18,7 @@ import {
 } from '../src/main/services/vault'
 import { VAULT_MIN_PASSWORD } from '../src/shared/vault'
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-vault.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-vault.json')
 const read = (): Record<string, unknown> => JSON.parse(readFileSync(FILE, 'utf8'))
 
 beforeEach(() => {
@@ -218,7 +218,7 @@ describe('the two read paths', () => {
     expect(listed.ok).toBe(false)
     // Tagged, so the screen that asked offers an unlock rather than printing a
     // sentence the user has to act on by hand.
-    expect(listed.error).toContain('OPSMAXX_VAULT_LOCKED')
+    expect(listed.error).toContain('PMF_OPS_VAULT_LOCKED')
     expect(vaultEntriesForResolve()).not.toBeNull()
   })
 

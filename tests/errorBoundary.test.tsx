@@ -14,7 +14,7 @@ import { ErrorBoundary } from '../src/renderer/src/components/common/ErrorBounda
 const MESSAGE = 'Cannot read rows of db-prod.internal.example'
 
 const DIAGNOSTICS = [
-  'OpsMaxx diagnostics',
+  'PMF Ops diagnostics',
   'version: 0.6.2',
   '',
   '[crash]',
@@ -27,11 +27,11 @@ function Boom(): never {
 }
 
 const write = (): ReturnType<typeof vi.fn> =>
-  (window as unknown as { opsmaxx: { clipboard: { write: ReturnType<typeof vi.fn> } } }).opsmaxx
+  (window as unknown as { pmfOps: { clipboard: { write: ReturnType<typeof vi.fn> } } }).pmfOps
     .clipboard.write
 
 const text = (): ReturnType<typeof vi.fn> =>
-  (window as unknown as { opsmaxx: { diagnostics: { text: ReturnType<typeof vi.fn> } } }).opsmaxx
+  (window as unknown as { pmfOps: { diagnostics: { text: ReturnType<typeof vi.fn> } } }).pmfOps
     .diagnostics.text
 
 beforeEach(() => {

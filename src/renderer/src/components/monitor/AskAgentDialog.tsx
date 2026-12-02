@@ -26,7 +26,7 @@ export function pickHandoffShell(shells: LocalShell[]): LocalShell | null {
 /**
  * Hand an alert to Claude Code or Codex.
  *
- * The agent gets a new OpsMaxx session in Read only or Ask first, for this
+ * The agent gets a new PMF Ops session in Read only or Ask first, for this
  * server's workspace only, and starts in a new local terminal. The profile is
  * what stops it changing anything: Read only refuses changes, and Ask first
  * puts each one in front of you to approve.
@@ -47,7 +47,7 @@ export function AskAgentDialog({ brief, onClose }: { brief: AgentBrief; onClose:
   }, [refreshLocalShells])
 
   const shell = pickHandoffShell(shells)
-  const bridge = window.opsmaxx?.aiMcp?.startHandoff
+  const bridge = window.pmfOps?.aiMcp?.startHandoff
   const blocked = !server || !workspace ? t('monitor.askAgent.noServer') : !shell ? t('monitor.askAgent.noShell') : !bridge ? t('monitor.askAgent.unsupported') : null
 
   const start = async (): Promise<void> => {

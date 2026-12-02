@@ -8,8 +8,8 @@ import { atomicWriteFileSync } from './atomicWrite'
 import { vaultExportKey, vaultReopenSecured, vaultStatus, vaultUnlockWithKey } from './vault'
 
 const profile = app.getPath('userData')
-const preference = join(profile, 'opsmaxx-vault-windows-session.json')
-const registryName = 'OpsMaxxVaultSession-' + createHash('sha256').update(resolve(profile).toLowerCase()).digest('hex')
+const preference = join(profile, 'pmf-ops-vault-windows-session.json')
+const registryName = 'PmfOpsVaultSession-' + createHash('sha256').update(resolve(profile).toLowerCase()).digest('hex')
 let resumed = false
 
 // The logon hive is unloaded on sign-out, including the sign-out that precedes

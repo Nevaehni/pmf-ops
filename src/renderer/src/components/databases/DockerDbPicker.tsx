@@ -6,7 +6,7 @@ import { KIND_COLOR } from './DatabaseSidebar'
 import type { DbContainer } from '../../../../shared/dockerDb'
 
 // A product name and a protocol name, which are not translated.
-const APP = 'OpsMaxx'
+const APP = 'PMF Ops'
 const SSH = 'SSH'
 
 const ONE_LINE = { minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
@@ -40,7 +40,7 @@ export function DockerDbPicker({
     let live = true
     setFound(null)
     setNoAccess(false)
-    const fn = window.opsmaxx?.docker?.dbContainers
+    const fn = window.pmfOps?.docker?.dbContainers
     if (!fn) return
     void fn(target)
       .then((r) => {

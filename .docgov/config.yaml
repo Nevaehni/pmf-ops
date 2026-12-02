@@ -1,6 +1,6 @@
 version: 1
 project:
-  name: opsmaxx
+  name: pmf-ops
   mode: open-source
   visibility: mixed
   layout: full

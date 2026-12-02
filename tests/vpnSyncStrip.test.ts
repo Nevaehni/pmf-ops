@@ -15,7 +15,7 @@ import { join } from 'node:path'
  *    consults the bundled engine. A Windows user was told
  *    `/opt/homebrew/bin/openvpn` "does not exist"; a Mac user was told
  *    `C:\Program Files\...` "is a relative path". Both bypassed an engine
- *    OpsMaxx ships that would have worked.
+ *    PMF Ops ships that would have worked.
  *  * `OpenVpnSpec.sourcePath` — the `.ovpn` file a profile was discovered
  *    from, which exists to make a re-scan idempotent. A path on somebody
  *    else's disk names nothing here.
@@ -31,7 +31,7 @@ import { join } from 'node:path'
  * long as any device runs an older build.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-vpn-sync-strip-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-vpn-sync-strip-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
   // Identity "encryption", like tests/mocks/electron.ts and
@@ -46,7 +46,7 @@ vi.mock('electron', () => ({
 
 const { SOURCES } = await import('../src/main/services/addy/collections')
 
-const DATA = join(userData, 'opsmaxx-data.json')
+const DATA = join(userData, 'pmf-ops-data.json')
 
 const inbound = (vpns: unknown[]): Buffer => Buffer.from(JSON.stringify(vpns), 'utf8')
 
@@ -170,7 +170,7 @@ describe('a reverse-proxy profile arriving from another device', () => {
   })
 
   it('drops the frpc path, so this machine resolves its own', () => {
-    // OpsMaxx ships no frpc, so a path is how a Windows user runs one at all —
+    // PMF Ops ships no frpc, so a path is how a Windows user runs one at all —
     // and a Mac's /opt/homebrew/bin/frpc arriving there as their "confirmed"
     // choice would refuse to start with someone else's disk in the message.
     SOURCES.vpns!.write(inbound([frp({ spec: { ...frp().spec as object, binaryPath: '/opt/homebrew/bin/frpc' } })]))

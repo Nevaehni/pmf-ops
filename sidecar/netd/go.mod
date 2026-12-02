@@ -1,4 +1,4 @@
-module github.com/opsmaxx/opsmaxx/sidecar/netd
+module github.com/nevaehni/pmf-ops/sidecar/netd
 
 go 1.26.6
 

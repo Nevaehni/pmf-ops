@@ -3,7 +3,7 @@
  * PLAINTEXT, deliberately.
  *
  * WHY ANY PLAINTEXT AT ALL. A brand-new device should pull a usable-looking
- * OpsMaxx before any pairing has happened -- the right theme, the right
+ * PMF Ops before any pairing has happened -- the right theme, the right
  * terminal font -- rather than presenting defaults and then rearranging itself
  * once the user finds their phrase. That is the entire justification, and it is
  * why the list is as short as it is.
@@ -48,7 +48,7 @@ export type T2Field =
  * classified" but "no capability-gating key is in T2".
  */
 export const T2_ALLOWLIST: readonly T2Field[] = [
-  { name: 'theme', kind: 'enum', values: ['opsmaxx', 'opsmaxx-light', 'light', 'dark', 'system'] },
+  { name: 'theme', kind: 'enum', values: ['pmf-ops', 'pmf-ops-light', 'light', 'dark', 'system'] },
   { name: 'terminalFontSize', kind: 'int', min: 8, max: 32 },
   /**
    * The BUILT-IN scheme ids, and `''` for the app palette.

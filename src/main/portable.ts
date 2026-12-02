@@ -2,25 +2,9 @@ import { app } from 'electron'
 import { closeSync, constants, existsSync, fchmodSync, lstatSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 import { demoProfileDir } from './demoGuard'
-import { LEGACY_PRODUCT_NAME, portableDataDir, profileName } from '../shared/productIdentity'
-
-// The name the app runs under decides where its profile is (userData) and,
-// on macOS and Linux, which keychain item holds the key every stored secret is
-// encrypted with. The product was renamed from OpsMaxx to PMF Ops; an install
-// that has an OpsMaxx profile keeps running under that name, so it opens the
-// same data and decrypts with the same key. A fresh install uses the new name.
-// See shared/productIdentity.ts. First, before anything reads a path.
-//
-// A development run also recognises the lowercase name its profile had while
-// package.json was called opsmaxx (only Linux tells the two apart).
-// Guarded: nothing at this module's scope may throw (see ensureUserDataDir).
-try {
-  app.setName(
-    profileName(app.getPath('appData'), existsSync, app.isPackaged ? [LEGACY_PRODUCT_NAME] : [LEGACY_PRODUCT_NAME, 'opsmaxx'], join)
-  )
-} catch (err) {
-  console.error(`[identity] could not settle the app name: ${(err as Error).message}`)
-}
+import { portableDataDir, profileName } from '../shared/productIdentity'
+import { LEGACY_NAME, LEGACY_PORTABLE_DATA_DIR, LEGACY_SLUG } from '../shared/legacyIdentity'
+import { movePortableFolder, moveProfileFolder, renameDataFiles } from './legacyMigration'
 
 // electron-builder's portable target sets PORTABLE_EXECUTABLE_DIR to the folder
 // the .exe was launched from. When present, keep all app data beside the
@@ -32,10 +16,35 @@ try {
 // in declaration order.
 const portableDir = process.env.PORTABLE_EXECUTABLE_DIR
 
+// The name the app runs under decides where its profile is (userData) and,
+// on macOS and Linux, which keychain item holds the key every stored secret is
+// encrypted with. An install from before the rename has its profile under the
+// old name: on Windows it is moved to the new one here, elsewhere it stays in
+// use where it is (shared/productIdentity.ts). First, before anything reads a
+// path.
+//
+// A development run also recognises the lowercase name its profile had while
+// package.json had the old name (only Linux tells the two apart).
+// Guarded: nothing at this module's scope may throw (see ensureUserDataDir).
+try {
+  const appData = app.getPath('appData')
+  if (!portableDir) moveProfileFolder(appData)
+  app.setName(profileName(appData, existsSync, app.isPackaged ? [LEGACY_NAME] : [LEGACY_NAME, LEGACY_SLUG], join))
+} catch (err) {
+  console.error(`[identity] could not settle the app name: ${(err as Error).message}`)
+}
+
 if (portableDir) {
-  // The OpsMaxx-era folder when it is there, so an upgraded portable copy
-  // keeps its data; a new one gets the PMF Ops name.
-  app.setPath('userData', join(portableDir, portableDataDir(portableDir, existsSync, join)))
+  // The old folder is renamed when it can be, and used where it is when not.
+  movePortableFolder(portableDir)
+  app.setPath('userData', join(portableDir, portableDataDir(portableDir, existsSync, LEGACY_PORTABLE_DATA_DIR, join)))
+}
+
+// The data files inside the profile, which all carried the old name.
+try {
+  renameDataFiles(app.getPath('userData'))
+} catch (err) {
+  console.error(`[identity] could not rename the data files: ${(err as Error).message}`)
 }
 
 export const isPortable = !!portableDir
@@ -51,7 +60,7 @@ export const isPortable = !!portableDir
 // included -- quits instead of carrying on, because carrying on would run the
 // demo against the real profile.
 function resolveDemoDir(): string | null {
-  if (portableDir || app.isPackaged || !process.env.OPSMAXX_DEMO_PROFILE) return null
+  if (portableDir || app.isPackaged || !process.env.PMF_OPS_DEMO_PROFILE) return null
   try {
     return demoProfileDir(process.env, app.isPackaged, app.getPath('userData'))
   } catch (err) {

@@ -25,7 +25,7 @@ import { join } from 'node:path'
  * with the enrolment on a real disk and the keychain in a map.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-rotation-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-rotation-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
   safeStorage: {

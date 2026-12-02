@@ -130,7 +130,7 @@ beforeAll(async () => {
   })
   await setShares(
     SID,
-    [{ id: 'site', localDir: path.join(tmp, 'site'), mountpoint: '~/opsmaxx/site', readOnly: true, autoMount: true }],
+    [{ id: 'site', localDir: path.join(tmp, 'site'), mountpoint: '~/pmf-ops/site', readOnly: true, autoMount: true }],
     serverIdentity({ host: '127.0.0.1', port, username: 'deploy' })
   )
   wireFolderShares()

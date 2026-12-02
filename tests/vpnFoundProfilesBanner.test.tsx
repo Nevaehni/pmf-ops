@@ -177,7 +177,7 @@ describe('the found-profiles offer', () => {
   })
 
   it('reads the flag an older build wrote as "nothing in particular was declined"', async () => {
-    localStorage.setItem('opsmaxx.vpn.foundProfiles.dismissed', '1')
+    localStorage.setItem('pmf-ops.vpn.foundProfiles.dismissed', '1')
     discoverProfiles.mockResolvedValue([found()])
     render(<FoundProfilesBanner onReview={() => {}} />)
     // Otherwise the upgrade inherits a permanent silence it can never undo.

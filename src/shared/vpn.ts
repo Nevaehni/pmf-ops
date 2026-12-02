@@ -150,7 +150,7 @@ export interface FrpProxy {
 /**
  * Where a service published through this frp client actually appears.
  *
- * OpsMaxx does not own a public endpoint and this record is the whole
+ * PMF Ops does not own a public endpoint and this record is the whole
  * reason it never has to pretend otherwise. ngrok can hand out a URL because
  * ngrok runs the server the name resolves to; frp cannot, so somebody pointed
  * `*.<baseDomain>` at an frp server they control, and this is that somebody's
@@ -178,7 +178,7 @@ export interface FrpPublicHost {
    *
    * Its presence is what stops the guided setup asking again — the roadmap's
    * "a guided one-time thing and then never mentioned again" is this field.
-   * It records a claim, not a measurement: OpsMaxx never resolves the name,
+   * It records a claim, not a measurement: PMF Ops never resolves the name,
    * so this says the operator told us, and nothing stronger.
    */
   confirmedAt: number
@@ -223,7 +223,7 @@ export interface FrpSpec {
   publicHost?: FrpPublicHost
   strippedDirectives?: StrippedDirective[]
   // Explicit user override for the frpc program; absent means the allowlist
-  // (and PATH on POSIX). OpsMaxx does not ship frpc, and on Windows this is
+  // (and PATH on POSIX). PMF Ops does not ship frpc, and on Windows this is
   // the only way one is found. Machine-specific, so sync strips it on landing,
   // exactly like `OpenVpnSpec.binaryPath`.
   binaryPath?: string
@@ -260,7 +260,7 @@ export interface FrpConfirmations {
  *
  * There is almost nothing to configure, and that is the design rather than an
  * omission. `tailscaled` is a machine-wide daemon that other software depends
- * on and that the user installed deliberately; OpsMaxx does not start it, does
+ * on and that the user installed deliberately; PMF Ops does not start it, does
  * not stop it, and stores no credential for it — login is a browser flow the
  * Tailscale client owns. What this profile holds is the app's own view of it.
  */
@@ -327,7 +327,7 @@ export interface NgrokTunnel {
  * ngrok, running inside the bundled sidecar.
  *
  * No agent binary is involved. `golang.ngrok.com/ngrok/v2` is MIT and opens
- * endpoints from inside `opsmaxx-netd`, so this works on a machine that has
+ * endpoints from inside `pmf-ops-netd`, so this works on a machine that has
  * never heard of ngrok. The agent itself is closed-source and could not have
  * been shipped — which is true, and is not the same question as whether ngrok
  * can be embedded.
@@ -684,7 +684,7 @@ export interface VpnEngineInfo {
    * IPv6 link-local from iCloud Private Relay, AWDL and Continuity, so "has an
    * address" reported six interfaces that were not tunnels at all.
    *
-   * Both are cheap and both are advisory — OpsMaxx cannot tell which
+   * Both are cheap and both are advisory — PMF Ops cannot tell which
    * application owns an interface, whether it is the same network, or whether
    * the two would actually fight, and two tunnels to different networks coexist
    * perfectly well. So this is shown and never enforced: nothing refuses a
@@ -755,7 +755,7 @@ export interface VpnImportResultInternal extends VpnImportResult {
 
 // ------------------------------------------------------------- key material
 
-// A WireGuard keypair is the one place OpsMaxx mints a secret rather than
+// A WireGuard keypair is the one place PMF Ops mints a secret rather than
 // being handed one, so these shapes are separate on purpose.
 //
 // `VpnKeygenResult` carries a private key and therefore never leaves the

@@ -12,7 +12,7 @@ about. That is how `attach()` came to omit `rootSignPub` with 230 tests green.
 ## Setting it up
 
 1. Build the sidecar for this machine into a scratch dir and write it a
-   manifest, then point `OPSMAXX_VPN_BIN_DIR` at that dir. (Building into
+   manifest, then point `PMF_OPS_VPN_BIN_DIR` at that dir. (Building into
    `resources/bin` would change the checked-in `manifest.json`.)
 
 2. Build and run the relay from the addy repo, with a fake OIDC provider:
@@ -37,7 +37,7 @@ about. That is how `attach()` came to omit `rootSignPub` with 230 tests green.
 
 ## Running it
 
-    OPSMAXX_VPN_BIN_DIR=<scratch>/bin \
+    PMF_OPS_VPN_BIN_DIR=<scratch>/bin \
     NODE_EXTRA_CA_CERTS=<scratch>/certs1/ca.pem \
     ADDY_JAR=<scratch>/jar.txt ADDY_OUT=<scratch>/probe.txt \
     ADDY_SCRATCH=<scratch> \

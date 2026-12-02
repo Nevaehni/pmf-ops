@@ -113,7 +113,7 @@ export function VaultWaitingPrompt(): null {
     // start a second pass and raise the dialog twice.
     asked = true
     void (async () => {
-      const vault = window.opsmaxx?.vault as
+      const vault = window.pmfOps?.vault as
         | { waiting?: () => Promise<string[]> }
         | undefined
       // `vault.waiting` ships with the `vault:waiting` handler it calls. Until
@@ -129,7 +129,7 @@ export function VaultWaitingPrompt(): null {
       // is blocked however readable its own credential is) and it counts the
       // targets actually being watched. Zero — sampling switched off, nothing
       // configured — leaves the surface out instead of guessing at it.
-      const blocked = (await window.opsmaxx?.fleet?.status())?.vaultBlockedCount ?? 0
+      const blocked = (await window.pmfOps?.fleet?.status())?.vaultBlockedCount ?? 0
       if (blocked > 0) parts.push(t('vault.waiting.monitoredServers', { count: blocked }))
 
       const sentence = waitingSentence(parts)

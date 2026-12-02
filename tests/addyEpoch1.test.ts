@@ -12,7 +12,7 @@ import { join } from 'node:path'
  * send it after a login.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-epoch1-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-epoch1-'))
 vi.mock('electron', () => ({
   app: { getPath: () => userData, getVersion: () => '0' },
   safeStorage: {

@@ -1,14 +1,14 @@
 {
-  "name": "opsmaxx",
+  "name": "pmf-ops",
   "owner": {
-    "name": "OpsMaxx contributors",
-    "url": "https://opsmaxx.dev"
+    "name": "PMF Ops contributors",
+    "url": "https://github.com/Nevaehni/pmf-ops/releases"
   },
   "plugins": [
     {
-      "name": "opsmaxx",
-      "source": "./plugins/opsmaxx",
-      "description": "Work on your own servers through the OpsMaxx desktop app: scoped per capability, approved in the app, audited.",
+      "name": "pmf-ops",
+      "source": "./plugins/pmf-ops",
+      "description": "Work on your own servers through the PMF Ops desktop app: scoped per capability, approved in the app, audited.",
       "category": "devops",
       "tags": ["ssh", "servers", "containers", "ci", "infrastructure"]
     }

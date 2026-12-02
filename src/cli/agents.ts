@@ -17,7 +17,7 @@ function bridgeArgs(selfScript: string, port: number): string[] {
 }
 
 // The token goes in the environment, not argv (see BRIDGE_TOKEN_ENV).
-// ELECTRON_RUN_AS_NODE is set explicitly too: when this CLI runs on OpsMaxx's
+// ELECTRON_RUN_AS_NODE is set explicitly too: when this CLI runs on PMF Ops's
 // own Electron binary, execPath is that binary, and an MCP client that starts
 // it with a trimmed environment would otherwise launch the app, not the bridge.
 // Plain Node ignores it.
@@ -77,7 +77,7 @@ export function registerCodexMcp(execPath: string, selfScript: string, token: st
   ].join('\n')
 
   // 0600 and atomic, as the app's writer is: the block carries a bearer token,
-  // and this file lives outside any directory OpsMaxx owns, so the umask was
+  // and this file lives outside any directory PMF Ops owns, so the umask was
   // all that stood between the token and the rest of the machine.
-  atomicWriteFileSync(file, spliceCodexBlock(existing, block), 0o600, `${file}.opsmaxx-tmp`)
+  atomicWriteFileSync(file, spliceCodexBlock(existing, block), 0o600, `${file}.pmf-ops-tmp`)
 }

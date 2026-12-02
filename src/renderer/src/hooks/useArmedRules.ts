@@ -31,7 +31,7 @@ export function useArmedRules(nonce = 0): boolean {
     let live = true
     const run = async (): Promise<void> => {
       try {
-        const rules = (window.opsmaxx as unknown as {
+        const rules = (window.pmfOps as unknown as {
           rules?: { list?: () => Promise<{ enabled?: boolean }[]> }
         } | undefined)?.rules
         if (typeof rules?.list !== 'function') return

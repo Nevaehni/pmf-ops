@@ -1,11 +1,11 @@
 /**
  * OAuth 2.1 authorization server for the MCP bridge.
  *
- * OpsMaxx is both the resource server and the authorization server. There is no
+ * PMF Ops is both the resource server and the authorization server. There is no
  * external IdP: the human is already sitting in front of the app that holds the
  * credentials, so consent belongs in that window rather than behind a browser
  * sign-in to somewhere else. That is the argument CLI pairing already makes,
- * where the 6-digit code is shown ONLY in the OpsMaxx window.
+ * where the 6-digit code is shown ONLY in the PMF Ops window.
  *
  * Every shape here was observed from a real client rather than assumed. Claude
  * Code registers dynamically with `token_endpoint_auth_method: "none"`, so
@@ -22,7 +22,7 @@ import { getMcpConfig, createSession, rotateSessionToken, getSession, revokeSess
 import type { SessionMode, WorkspaceRef } from '../../shared/mcp'
 import { isSessionMode } from '../../shared/mcp'
 
-const OAUTH_FILE = join(app.getPath('userData'), 'opsmaxx-mcp-oauth.json')
+const OAUTH_FILE = join(app.getPath('userData'), 'pmf-ops-mcp-oauth.json')
 
 /** Short, so a leaked access token dies fast; the refresh token carries the session. */
 const ACCESS_TOKEN_MINUTES = 60
@@ -174,7 +174,7 @@ export function registerClient(body: unknown): { ok: true; client: OAuthClient }
     return { ok: false, error: 'redirect_uris must be loopback http URIs with no query or fragment' }
   }
   const rawName = typeof input.client_name === 'string' ? input.client_name : ''
-  // Observed as "Claude Code (opsmaxx)" -- the client's own name plus the key it
+  // Observed as "Claude Code (pmf-ops)" -- the client's own name plus the key it
   // was configured under. A human reads this in the consent dialog and decides
   // on the strength of it, so it is untrusted display text: strip control
   // characters and cap the length.
@@ -196,7 +196,7 @@ export function getClient(clientId: string): OAuthClient | null {
 }
 
 // ---------------------------------------------------------------------------
-// Consent, which happens in the OpsMaxx window
+// Consent, which happens in the PMF Ops window
 // ---------------------------------------------------------------------------
 
 export interface PendingConsent {

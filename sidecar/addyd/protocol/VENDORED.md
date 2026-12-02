@@ -1,7 +1,7 @@
 # Vendored from the addy server
 
 Everything in this directory except this file is a copy of
-`internal/protocol/` in [OpsMaxx/addy](https://github.com/OpsMaxx/addy), which
+`internal/protocol/` in [PMF Ops/addy](https://github.com/Nevaehni/addy), which
 is the source of truth. Edit it there and copy it here; a fix made only here
 is a protocol divergence with no symptom until an AEAD tag fails on a user's
 machine.
@@ -29,7 +29,7 @@ therefore forces a version bump. The bump reaches the wire through the
 `X-Addy-Protocol` header the parent (`src/main/services/addy/relay.ts`) sends on
 every request, whose value is pinned to `ProtocolVersion` here by
 `tests/addyRelayContract.test.ts`. A relay speaking a different version answers
-426 and the app says "update OpsMaxx or the relay" instead of failing an AEAD
+426 and the app says "update PMF Ops or the relay" instead of failing an AEAD
 check later. Two limits, stated rather than implied: the refusal happens per
 request, not at some earlier handshake, and a relay older than the header
 ignores it and accepts the request.

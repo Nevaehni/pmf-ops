@@ -3,7 +3,7 @@
  * of yours.
  *
  * DESIGNED IN FULL, IMPLEMENTED IN PART, and the split is deliberate. v1
- * restores OpsMaxx's own state and runs one user-written hook. The broader
+ * restores PMF Ops's own state and runs one user-written hook. The broader
  * thing people mean by provisioning -- package managers, runtimes, dotfiles --
  * is per-OS driver work that is Ansible plus nix-darwin plus chezmoi in one
  * row, and it gets its own sizing pass rather than a guess now.
@@ -24,9 +24,9 @@ export interface ProvisionManifest {
   /** Free text, shown before anything runs. The author is telling the operator
    *  what this machine is for. */
   description?: string
-  /** Restore OpsMaxx's own state from a backup. The only section v1 applies
+  /** Restore PMF Ops's own state from a backup. The only section v1 applies
    *  besides the hook. */
-  opsmaxx?: OpsMaxxSection
+  pmfOps?: PmfOpsSection
   /** One script, run after the restore. See `PostRestoreHook` for why this is
    *  the most dangerous field in the file. */
   postRestore?: PostRestoreHook
@@ -43,7 +43,7 @@ export interface ProvisionManifest {
   dotfiles?: DotfilesSection
 }
 
-export interface OpsMaxxSection {
+export interface PmfOpsSection {
   /** Where the backup bundle is. A path on this machine, or an addy
    *  generation name. Never a URL: fetching a bundle from an address in a
    *  manifest is a way to make somebody restore a bundle they did not choose. */
@@ -121,7 +121,7 @@ export interface ProvisionStep {
 
 /** The sections this build can actually apply. Everything else in the manifest
  *  is reported as unimplemented, by name. */
-export const IMPLEMENTED_SECTIONS = ['opsmaxx', 'postRestore'] as const
+export const IMPLEMENTED_SECTIONS = ['pmfOps', 'postRestore'] as const
 
 const WHY_NOT: Record<string, string> = {
   packages:
@@ -163,22 +163,22 @@ export function planProvision(manifest: unknown): ProvisionPlan {
 
   plan.description = typeof m.description === 'string' ? m.description : undefined
 
-  if (m.opsmaxx) {
-    const bundle = m.opsmaxx.bundle
+  if (m.pmfOps) {
+    const bundle = m.pmfOps.bundle
     if (!bundle || typeof bundle !== 'object') {
-      plan.problems.push('The opsmaxx section names no backup to restore from.')
+      plan.problems.push('The pmfOps section names no backup to restore from.')
     } else if (bundle.kind === 'file') {
       plan.steps.push({
         kind: 'restore',
-        summary: `Restore this machine's PMF Ops data from ${bundle.path}${m.opsmaxx.merge ? ', keeping what is already here' : ', replacing what is already here'}`
+        summary: `Restore this machine's PMF Ops data from ${bundle.path}${m.pmfOps.merge ? ', keeping what is already here' : ', replacing what is already here'}`
       })
     } else if (bundle.kind === 'addy') {
       plan.steps.push({
         kind: 'restore',
-        summary: `Restore from the addy generation ${bundle.generation}${m.opsmaxx.merge ? ', keeping what is already here' : ', replacing what is already here'}`
+        summary: `Restore from the addy generation ${bundle.generation}${m.pmfOps.merge ? ', keeping what is already here' : ', replacing what is already here'}`
       })
     } else {
-      plan.problems.push(`The opsmaxx section names a backup of an unknown kind.`)
+      plan.problems.push(`The pmfOps section names a backup of an unknown kind.`)
     }
   }
 

@@ -232,7 +232,7 @@ export function MongoMonitor({
   const command = useCallback(
     async (db: DbConnectConfig, cmd: Record<string, unknown>): Promise<Reply> => {
       try {
-        const r = await window.opsmaxx?.db.query(db, JSON.stringify(cmd))
+        const r = await window.pmfOps?.db.query(db, JSON.stringify(cmd))
         if (!r) return { ok: false, error: translate('databases.monitor.noBridge') }
         if (!r.ok) return { ok: false, error: r.error ?? translate('databases.monitor.commandFailed') }
         return { ok: true, json: r.json }

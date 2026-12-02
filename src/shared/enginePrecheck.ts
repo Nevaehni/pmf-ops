@@ -75,9 +75,9 @@ export function engineRepoExists(manager: PackageManager): boolean {
 }
 
 export const ENGINE_PRECHECK_MARKERS = {
-  liveRestore: '===OPSMAXX-ENGLR===',
-  packages: '===OPSMAXX-ENGPKG===',
-  running: '===OPSMAXX-ENGRUN==='
+  liveRestore: '===PMFOPS-ENGLR===',
+  packages: '===PMFOPS-ENGPKG===',
+  running: '===PMFOPS-ENGRUN==='
 } as const
 
 /**

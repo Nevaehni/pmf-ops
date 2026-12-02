@@ -40,7 +40,7 @@ import {
  *   master password.
  */
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-vault-pin.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-vault-pin.json')
 
 // The vault's own work factor (vault.ts). More would buy little: at the
 // keyboard the counter is what protects a PIN, and offline its length is.

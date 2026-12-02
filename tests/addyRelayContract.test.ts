@@ -14,7 +14,7 @@ import { join } from 'node:path'
  * device is not paired", a changed TLS key that locked every device out.
  */
 
-const userData = mkdtempSync(join(tmpdir(), 'opsmaxx-addy-contract-'))
+const userData = mkdtempSync(join(tmpdir(), 'pmf-ops-addy-contract-'))
 vi.mock('electron', () => ({ app: { getPath: () => userData }, clipboard: {} }))
 
 const relayMod = await import('../src/main/services/addy/relay')

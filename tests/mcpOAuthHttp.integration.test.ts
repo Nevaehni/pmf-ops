@@ -57,7 +57,7 @@ async function register(): Promise<string> {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      client_name: 'Claude Code (opsmaxx)',
+      client_name: 'Claude Code (pmf-ops)',
       redirect_uris: [REDIRECT],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
@@ -85,10 +85,10 @@ async function authorizeAndApprove(clientId: string, challenge: string): Promise
   expect(page.headers.get('content-type')).toContain('text/html')
   await page.text()
 
-  // Stands in for the human in the OpsMaxx window.
+  // Stands in for the human in the PMF Ops window.
   const pending = listPendingConsents()
   expect(pending).toHaveLength(1)
-  expect(pending[0].clientName).toBe('Claude Code (opsmaxx)')
+  expect(pending[0].clientName).toBe('Claude Code (pmf-ops)')
   expect(approveConsent(pending[0].id, {
     groupId: 'grp-read-only',
     groupName: 'Read Only',

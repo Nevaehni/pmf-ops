@@ -518,7 +518,7 @@ export function serveShare(sftp: SFTPWrapper, share: Share): void {
  * payload, not in any addy collection and not exported; backup.ts lists it
  * only so "delete all data" removes it.
  */
-const SHARES_FILE = (): string => path.join(app.getPath('userData'), 'opsmaxx-folder-shares.json')
+const SHARES_FILE = (): string => path.join(app.getPath('userData'), 'pmf-ops-folder-shares.json')
 
 interface StoredShare extends LocalShare {
   /** `serverIdentity` of the server when the share was saved or re-enabled. */
@@ -766,7 +766,7 @@ export function mountScript(mp: string, readOnly: boolean): string {
     `mkdir -p -- "$mp" >&2 || exit ${e.mkdirFailed}`,
     `[ -z "$(ls -A -- "$mp" 2>/dev/null)" ] || exit ${e.notEmpty}`,
     `o=slave; sshfs -h 2>&1 | grep -q passive && o=passive`,
-    `exec sshfs -f -o "$o" -o idmap=user -o fsname=opsmaxx${readOnly ? ' -o ro' : ''} :/ "$mp"`
+    `exec sshfs -f -o "$o" -o idmap=user -o fsname=pmf-ops${readOnly ? ' -o ro' : ''} :/ "$mp"`
   ].join('\n')
 }
 

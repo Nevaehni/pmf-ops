@@ -12,7 +12,7 @@ import { clearHostKeyMark, hostKeyExpected } from './syncTrust'
 // key presented, so a machine-in-the-middle on the path to a server can
 // capture the session and any credentials sent over it.
 
-const FILE = join(app.getPath('userData'), 'opsmaxx-known-hosts.json')
+const FILE = join(app.getPath('userData'), 'pmf-ops-known-hosts.json')
 
 export interface KnownHost {
   id: string // "host:port"
@@ -54,7 +54,7 @@ export function knownHostForget(id: string): void {
 }
 
 /**
- * Prompts that could not be shown because OpsMaxx had no window open, so the
+ * Prompts that could not be shown because PMF Ops had no window open, so the
  * connection error can say that instead of "not accepted" — which reads as
  * though somebody pressed Cancel.
  *

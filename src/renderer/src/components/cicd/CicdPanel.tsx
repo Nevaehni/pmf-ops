@@ -280,7 +280,7 @@ export function CicdPanel({
    * The token exists in this component for exactly as long as this function
    * runs. `createSecret` hands it to main, main writes the vault entry, and
    * what comes back is an id; the record that reaches the store and then
-   * `opsmaxx-data.json` carries the id and never the secret.
+   * `pmf-ops-data.json` carries the id and never the secret.
    *
    * Order matters and is not cosmetic. Saving the connection first would leave
    * a row pointing at a vault entry that does not exist if the vault is locked
@@ -869,7 +869,7 @@ function Freshness({
         // A locked vault is not a CI failure, and it has a button rather than a
         // retry. The poller's error string already carries the marker all the
         // way from `cicd/service.ts resolveSecret`, and this panel was printing
-        // it — so the row read `OPSMAXX_VAULT_LOCKED: …` at the user and
+        // it — so the row read `PMF_OPS_VAULT_LOCKED: …` at the user and
         // offered "Retry", which cannot succeed until something else happens
         // somewhere else. Checked BEFORE `expired`: a marker-carrying message
         // that happens to contain the word "token" is still a locked vault.

@@ -107,7 +107,7 @@ function healthTone(health: string | null): string {
  * wired yet is worse than one with a button that says so.
  */
 function bridge(): Partial<DockerBridge> | undefined {
-  return (window.opsmaxx as unknown as { docker?: Partial<DockerBridge> } | undefined)?.docker
+  return (window.pmfOps as unknown as { docker?: Partial<DockerBridge> } | undefined)?.docker
 }
 
 /** Bytes as docker would have written them, for the totals docker does not total. */
@@ -924,7 +924,7 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
     if (phrase !== null && window.prompt(t('docker.engine.prompt', { phrase, server: server.name })) !== phrase) {
       return
     }
-    await window.opsmaxx?.jobs?.run?.({
+    await window.pmfOps?.jobs?.run?.({
       jobId: crypto.randomUUID(),
       spec,
       approval: jobApprovalFor(spec, targets, { phrase, confirmedAt: Date.now() }),

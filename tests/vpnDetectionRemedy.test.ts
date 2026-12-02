@@ -8,11 +8,11 @@ import { useVpnProfiles } from '../src/renderer/src/components/vpn/useVpnProfile
 import type { VpnEngineInfo, VpnKind, VpnProfile } from '../src/renderer/src/types'
 
 /**
- * The row for a profile whose engine came with OpsMaxx and is not there.
+ * The row for a profile whose engine came with PMF Ops and is not there.
  *
  * Antivirus quarantining the WireGuard sidecar produced the worst row in the
  * app: a disabled Start, a sentence naming `scripts/build-sidecar.sh` — an
- * instruction for whoever builds OpsMaxx — and not one button. Nothing on
+ * instruction for whoever builds PMF Ops — and not one button. Nothing on
  * screen told the user what had happened or gave them anything to press.
  *
  * What is pinned here is that the row says something a non-developer can act
@@ -45,7 +45,7 @@ function missing(kind: VpnKind): VpnEngineInfo {
     bundled: true,
     reason:
       'The program that runs this tunnel could not be found. ' +
-      'It should be at bin/darwin-arm64/opsmaxx-netd — run scripts/build-sidecar.sh.'
+      'It should be at bin/darwin-arm64/pmf-ops-netd — run scripts/build-sidecar.sh.'
   } as unknown as VpnEngineInfo
 }
 
@@ -117,7 +117,7 @@ describe('a bundled engine that is not on disk', () => {
 describe('frp, which PMF Ops no longer ships', () => {
   // An upgrade from a build that bundled frpc lands every frp profile here.
   // The row has to say "install it", on every platform, and never "reinstall
-  // OpsMaxx" — reinstalling would bring nothing back.
+  // PMF Ops" — reinstalling would bring nothing back.
   it.each([
     ['darwin', 'https://formulae.brew.sh/formula/frpc'],
     ['linux', 'https://github.com/fatedier/frp/releases'],

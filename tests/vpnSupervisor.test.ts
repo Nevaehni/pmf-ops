@@ -109,7 +109,7 @@ let root: string
 function baseSpec(over: Partial<SupervisedSpec> = {}): SupervisedSpec {
   return {
     id: 'run-1',
-    command: '/opt/opsmaxx/engine',
+    command: '/opt/pmf-ops/engine',
     args: ['--config', 'stdin'],
     cwd: root,
     readiness: async () => {},
@@ -754,7 +754,7 @@ describe('a second, non-VPN consumer', () => {
         JSON.stringify({
           pid: 9101,
           startedAtIso: new Date(startedAtMs).toISOString(),
-          exePath: '/opt/opsmaxx/openvpn',
+          exePath: '/opt/pmf-ops/openvpn',
           runId: 'tunnel-1',
           runDir: join(vpnRoot, 'tunnel-1')
         })
@@ -769,7 +769,7 @@ describe('a second, non-VPN consumer', () => {
           if (signal !== 0) killed.push([pid, signal])
         },
         runProbe: async (command) =>
-          command === 'readlink' ? '/opt/opsmaxx/openvpn\n' : `${startedAtMs / 1000}\n`,
+          command === 'readlink' ? '/opt/pmf-ops/openvpn\n' : `${startedAtMs / 1000}\n`,
         reapTermGraceMs: 0,
         spawn: () => new FakeChild() as unknown as ChildProcess
       })

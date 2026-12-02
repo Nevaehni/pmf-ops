@@ -32,7 +32,7 @@ export function ForwardKeysPicker({
   useEffect(() => {
     let live = true
     const load = async (): Promise<void> => {
-      const api = window.opsmaxx?.sshAgent
+      const api = window.pmfOps?.sshAgent
       if (source === 'vault') {
         const ids = (await api?.identities?.()) ?? []
         if (live)

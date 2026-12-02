@@ -46,7 +46,7 @@ import type { BackupResult } from '../../../shared/backup'
  * asserts that absence, because a future edit that tidied it onto that list
  * would make the wipe erase its own record of having run.
  */
-export const REVOCATION_FILE = 'opsmaxx-addy-revoked.json'
+export const REVOCATION_FILE = 'pmf-ops-addy-revoked.json'
 
 export type RevocationStage = 'wiping' | 'wiped' | 'failed'
 

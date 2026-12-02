@@ -27,7 +27,7 @@ Only the third pile is work. The first is a writing problem and the second is a
 decision that deserves to be recorded once so it is not relitigated.
 
 One framing decision up front. Termius is a hosted, multi-tenant,
-account-based product with a paid team tier. OpsMaxx has no account and no
+account-based product with a paid team tier. PMF Ops has no account and no
 vendor cloud, and addy is deliberately one person with many of their own
 devices — `docs/plans/addy.md` has the non-goals. **That stance is kept.**
 Nothing below proposes an account system, an SSO integration or a team vault.
@@ -143,7 +143,7 @@ is sealed individually to each surviving device, so a revoked device holding
 the wipe so an interrupted wipe resumes, and sessions are closed before files
 are deleted.
 
-**The vault crosses as opaque bytes.** `opsmaxx-vault.json` — already
+**The vault crosses as opaque bytes.** `pmf-ops-vault.json` — already
 AES-256-GCM under scrypt(master password) — is carried verbatim and re-sealed
 under `K_profile_n`. Double-encrypted, and the sync layer has no path that
 opens it.
@@ -234,7 +234,7 @@ secret would be ceremony without a threat it answers.
 
 ### 4.1 The estate was plaintext on disk — FIXED
 
-`opsmaxx-data.json` held every hostname, port, username, label, folder,
+`pmf-ops-data.json` held every hostname, port, username, label, folder,
 workspace, database, tunnel, VPN and CI connection in the clear. On the relay
 the same data is sealed under `K_profile_n`; in a backup bundle it is
 AES-256-GCM. Only on the local disk — where it spends all of its time — was it
@@ -287,7 +287,7 @@ quiet. The main-process half already remembered why; nothing read it. It is now
 surfaced above the list, and above the empty state — because "No AI activity
 recorded yet" is a claim about the servers and the true one is about the file.
 
-**Not tamper-evident — fixed.** `opsmaxx-ai-audit.jsonl` is plain 0600
+**Not tamper-evident — fixed.** `pmf-ops-ai-audit.jsonl` is plain 0600
 JSONL; anyone running as the user can rewrite or truncate it undetected. The
 right primitive is already in the repo: the addy roster is `prev_hash`-chained
 and signature-verified. The protocol detail that matters is that a hash chain
@@ -339,8 +339,8 @@ The type is read from the file, not the filename: OpenSSH's v1 container keeps
 the public key in the clear even when the private half is encrypted, so the
 answer arrives without a passphrase prompt — which matters, because that prompt
 is exactly what we are trying not to raise for a key no passphrase would help
-with. Our own agent still refuses smartcard opcodes; that is OpsMaxx as a
-server, this is OpsMaxx as a client.
+with. Our own agent still refuses smartcard opcodes; that is PMF Ops as a
+server, this is PMF Ops as a client.
 
 **What is verified, and what is not.** The detector is checked against real
 `ssh-keygen` output — ed25519, RSA and an encrypted ed25519 — and the routing is
@@ -388,7 +388,7 @@ reads any other.
 
 The ancestor is kept as a fingerprint per id, not as the records. It answers
 both questions the merge asks — was this record present, and has it changed —
-and nothing else, so `opsmaxx-addy-sync.json` does not become a second
+and nothing else, so `pmf-ops-addy-sync.json` does not become a second
 plaintext copy of the estate sitting beside the sealed one. Ids are generated
 and opaque; no hostname, username or label is in it.
 
@@ -436,7 +436,7 @@ could not settle them.
 **The estate at rest, in real Electron against the real macOS keychain.** A
 harness run under `npx electron` — not `ELECTRON_RUN_AS_NODE`, which has no
 `safeStorage`, and not a mocked cipher, which proves nothing about a keychain —
-took a plaintext `opsmaxx-data.json` of the shape an existing install has. It
+took a plaintext `pmf-ops-data.json` of the shape an existing install has. It
 confirmed: the estate loads identically after migration; the primary and the
 `.bak` are both unreadable as text afterwards; `settings` and `tabs` survive —
 the keys with no relay copy, the ones destroyed the last time the

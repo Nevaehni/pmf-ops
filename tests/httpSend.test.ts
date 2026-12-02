@@ -215,7 +215,7 @@ describe('send', () => {
     await vi.waitFor(() => expect(useHttp.getState().responses[tab]).toMatchObject({ status: 'sending' }))
     const requestId = request.mock.calls[0][0].requestId
     cancel(tab)
-    expect((window.opsmaxx.http as unknown as { cancel: ReturnType<typeof vi.fn> }).cancel).toHaveBeenCalledWith(requestId)
+    expect((window.pmfOps.http as unknown as { cancel: ReturnType<typeof vi.fn> }).cancel).toHaveBeenCalledWith(requestId)
     finish({ ok: true, status: 200, statusText: 'OK', headers: {}, body: new ArrayBuffer(0), durationMs: 1, truncated: false })
     await sending
     expect(useHttp.getState().responses[tab]).toMatchObject({ status: 'error', errorClass: 'aborted' })
@@ -257,7 +257,7 @@ describe('introspect', () => {
     expect(spec.headers.Authorization).toBe('Bearer t')
     expect(useHttp.getState().responses[tab]).toBeUndefined()
     expect(useHttpCookies.getState().list()).toEqual([])
-    expect(window.opsmaxx.httpHistory.append).not.toHaveBeenCalled()
+    expect(window.pmfOps.httpHistory.append).not.toHaveBeenCalled()
   })
 
   it('reports a build or transport failure with URLs masked', async () => {
@@ -449,7 +449,7 @@ describe('final wiring (M2, M3, m2, m9)', () => {
     await vi.waitFor(() => expect(useHttpRuntime.getState().inflight[tab]).toBeDefined())
     const requestId = useHttpRuntime.getState().inflight[tab]
     useHttp.getState().closeTab(tab)
-    expect((window.opsmaxx.http as unknown as { cancel: ReturnType<typeof vi.fn> }).cancel).toHaveBeenCalledWith(requestId)
+    expect((window.pmfOps.http as unknown as { cancel: ReturnType<typeof vi.fn> }).cancel).toHaveBeenCalledWith(requestId)
     expect(useHttpRuntime.getState().files[tab]).toBeUndefined()
     finish({ ok: true, status: 200, statusText: 'OK', headers: {}, body: new ArrayBuffer(0), durationMs: 1, truncated: false })
     await sending
@@ -498,7 +498,7 @@ describe('finalsec: cookies, methods, keys, routes, review, protocols', () => {
 
   it('records the tab’s workspace on the history entry', async () => {
     await send(scratch())
-    const entry = (window.opsmaxx.httpHistory as unknown as { append: ReturnType<typeof vi.fn> }).append.mock.calls[0][0]
+    const entry = (window.pmfOps.httpHistory as unknown as { append: ReturnType<typeof vi.fn> }).append.mock.calls[0][0]
     expect(entry.workspaceId).toBe(ws())
   })
 
