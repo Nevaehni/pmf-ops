@@ -969,6 +969,7 @@ const api = {
     list: (opts: { targets?: string[]; query?: string; limit?: number }): Promise<CommandEntry[]> =>
       ipcRenderer.invoke('commandHistory:list', opts),
     clear: (target?: string): Promise<void> => ipcRenderer.invoke('commandHistory:clear', target),
+    setOutput: (id: string, output: string): Promise<boolean> => ipcRenderer.invoke('commandHistory:setOutput', id, output),
     sealed: (): Promise<boolean> => ipcRenderer.invoke('commandHistory:sealed')
   },
   httpHistory: {

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, History, Play, Search, Trash2 } from 'lucide-react'
+import { ChevronRight, ClipboardList, Copy, History, Play, Search, Trash2 } from 'lucide-react'
+import { Modal } from '../common/Modal'
+import { CodeEditor } from '../common/CodeEditor'
+import { HighlightedOutput, outputLanguage } from '../../lib/outputHighlight'
+import { clsx } from '../../lib/format'
 import { EmptyState } from '../common/EmptyState'
 import { useApp } from '../../store/app'
 import { toast } from '../../store/toast'
-import { useT } from '../../lib/i18n'
+import { t, useT } from '../../lib/i18n'
 import { onCommandRecorded } from '../../lib/commandCapture'
 import type { CommandEntry } from '../../../../shared/commandHistory'
 
@@ -63,9 +67,7 @@ export function HistoryView({
     if (redacted) toast(t('panel.history.fillRedacted'), 'info')
   }
 
-  const copy = (e: CommandEntry): void => {
-    void navigator.clipboard.writeText(e.command).then(() => toast(t('panel.history.copied'), 'ok'))
-  }
+  const copy = (e: CommandEntry): void => copyText(e.command)
 
   const clear = async (): Promise<void> => {
     if (!window.confirm(t('panel.history.clearConfirm'))) return
@@ -109,10 +111,23 @@ export function HistoryView({
                 {new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 <span className="history-day">{new Date(e.at).toLocaleDateString()}</span>
               </time>
-              <code className="history-cmd" title={e.cwd ? t('panel.history.ranIn', { cwd: e.cwd }) : undefined}>
-                {e.command}
-              </code>
+              <div className="history-main">
+                <code className="history-cmd" title={e.cwd ? t('panel.history.ranIn', { cwd: e.cwd }) : undefined}>
+                  {e.command}
+                </code>
+                {e.output && <OutputBlock entry={e} />}
+              </div>
               <span className="history-actions">
+                {e.output && (
+                  <button
+                    className="icon-btn"
+                    title={t('panel.history.copyOutput')}
+                    aria-label={t('panel.history.copyOutput')}
+                    onClick={() => copyText(e.output ?? '')}
+                  >
+                    <ClipboardList size={14} />
+                  </button>
+                )}
                 <button className="icon-btn" title={t('panel.history.copy')} aria-label={t('panel.history.copy')} onClick={() => copy(e)}>
                   <Copy size={14} />
                 </button>
@@ -130,5 +145,58 @@ export function HistoryView({
         </ul>
       )}
     </div>
+  )
+}
+
+function copyText(text: string): void {
+  void navigator.clipboard.writeText(text).then(() => toast(t('panel.history.copied'), 'ok'))
+}
+
+/** Up to this many lines opens in place; more opens in a dialog. */
+const INLINE_MAX = 25
+
+/**
+ * A command's output: shown as is when it is one or two lines, folded behind
+ * its line count otherwise. Opening it shows it in place up to 25 lines, and
+ * in a dialog beyond that, where JSON, YAML and XML get the editor's own
+ * highlighting.
+ */
+function OutputBlock({ entry }: { entry: CommandEntry }): React.JSX.Element {
+  const tr = useT()
+  const text = entry.output ?? ''
+  const lines = text.split('\n').length
+  const [open, setOpen] = useState(false)
+  const [dialog, setDialog] = useState(false)
+  if (lines <= 2) return <HighlightedOutput text={text} />
+  const language = dialog ? outputLanguage(text) : 'text'
+  return (
+    <>
+      <button
+        className="history-out-toggle"
+        aria-expanded={lines > INLINE_MAX ? undefined : open}
+        onClick={() => (lines > INLINE_MAX ? setDialog(true) : setOpen((o) => !o))}
+      >
+        <ChevronRight size={12} className={clsx('chev', open && 'open')} />
+        {tr('panel.history.outputLines', { count: lines })}
+      </button>
+      {open && <HighlightedOutput text={text} />}
+      {dialog && (
+        <Modal
+          title={entry.command}
+          size="lg"
+          onClose={() => setDialog(false)}
+          cancelLabel={tr('common.close')}
+          confirm={{ label: tr('panel.history.copyOutput'), onClick: () => copyText(text) }}
+        >
+          {language === 'text' ? (
+            <HighlightedOutput text={text} className="history-out in-dialog" />
+          ) : (
+            <div className="history-out-editor">
+              <CodeEditor value={text} language={language} readOnly wrap ariaLabel={tr('panel.history.output')} />
+            </div>
+          )}
+        </Modal>
+      )}
+    </>
   )
 }

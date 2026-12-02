@@ -6574,8 +6574,14 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 .history-day {
   opacity: 0.75;
 }
-.history-cmd {
+.history-main {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.history-cmd {
   min-width: 0;
   font-family: var(--font-mono);
   white-space: pre-wrap;
@@ -6829,4 +6835,72 @@ body.popout-window {
 }
 .bk-note.warn > svg {
   color: var(--warn);
+}
+
+/* A command's output in History, highlighted like code. */
+.history-out {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-left: 2px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+.history-out.in-dialog {
+  max-height: 60vh;
+  overflow: auto;
+  border-left: none;
+  background: var(--bg-app);
+  border-radius: var(--r-md);
+}
+.history-out-editor {
+  max-height: 60vh;
+  overflow: auto;
+}
+.history-out-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.history-out-toggle:hover {
+  color: var(--text);
+}
+.history-out-toggle .chev {
+  transition: transform 0.12s;
+}
+.history-out-toggle .chev.open {
+  transform: rotate(90deg);
+}
+.hl-err {
+  color: var(--danger);
+}
+.hl-warn {
+  color: var(--warn);
+}
+.hl-ok {
+  color: var(--ok);
+}
+.hl-url,
+.hl-path {
+  color: var(--accent-ink);
+}
+.hl-ip,
+.hl-num {
+  color: var(--info);
+}
+.hl-str {
+  color: var(--ok);
+  opacity: 0.85;
+}
+.hl-key {
+  color: var(--text);
+  font-weight: 600;
 }

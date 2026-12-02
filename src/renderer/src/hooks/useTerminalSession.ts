@@ -15,8 +15,8 @@ import { resolveScheme, type TerminalScheme } from '../../../shared/terminalThem
 import { parseOsc133, parseOsc7 } from '../../../shared/shellIntegration'
 import { parseOsc52 } from '../../../shared/osc52'
 import { NO_PROMPT, applyMark, movementFor, isClickNotDrag, type PromptState } from '../lib/clickToMove'
-import { commandAtCursor, recordCommand, type ScreenRows } from '../lib/commandCapture'
-import { registerTerminal } from '../lib/terminalRegistry'
+import { commandAtCursor, isBarePrompt, recordCommand, recordOutput, type ScreenRows } from '../lib/commandCapture'
+import { registerTerminal, rowsText } from '../lib/terminalRegistry'
 import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
@@ -735,9 +735,74 @@ export function useTerminalSession(
       c.marker.dispose()
       if (row < 0 || !transport.historyTarget) return
       const command = commandAtCursor(rowsOf(term.buffer.normal), row, c.prompt, c.cols, false)
-      if (command) recordCommand(transport.historyTarget, command, tabId ? useApp.getState().tabCwd[tabId] : undefined)
+      if (!command) return
+      const id = recordCommand(transport.historyTarget, command, tabId ? useApp.getState().tabCwd[tabId] : undefined)
+      // Its output starts on the row after the command's last (wrapped) row.
+      const buf = term.buffer.normal
+      if (useApp.getState().settings.commandHistoryOutput === false || term.buffer.active.type === 'alternate') return
+      let last = row
+      while (buf.getLine(last + 1)?.isWrapped) last++
+      const start = term.registerMarker(last + 1 - (buf.baseY + buf.cursorY))
+      if (start) {
+        output = { id, target: transport.historyTarget, start, sawRunning: false, idle: null, limit: setTimeout(() => finishOutput(), 10 * 60_000) }
+        // A quick command can print and show the next prompt in the same
+        // write that ended the capture, after which nothing else arrives.
+        watchOutput()
+      }
+    }
+
+    /**
+     * The output of the command just recorded, kept with it in History.
+     *
+     * Read off the screen like the command, between the row after it and the
+     * row before the next prompt. It ends when the shell says the command
+     * finished (OSC 133), when Enter is pressed at the next prompt, or when
+     * output has gone quiet with a bare prompt on the cursor's line. A
+     * full-screen program's screen is not output, and nothing is kept for it.
+     */
+    let output: {
+      id: string
+      target: string
+      start: IMarker
+      sawRunning: boolean
+      idle: ReturnType<typeof setTimeout> | null
+      limit: ReturnType<typeof setTimeout>
+    } | null = null
+    const dropOutput = (): void => {
+      const o = output
+      output = null
+      if (!o) return
+      if (o.idle) clearTimeout(o.idle)
+      clearTimeout(o.limit)
+      o.start.dispose()
+    }
+    const finishOutput = (): void => {
+      const o = output
+      if (!o) return
+      const start = o.start.line
+      const buf = term.buffer.normal
+      // The cursor is on the next prompt's row; the output ends above it.
+      const end = buf.baseY + buf.cursorY - 1
+      dropOutput()
+      if (start < 0 || end < start) return
+      const text = rowsText(term, start, end)
+      if (text.trim()) recordOutput(o.target, o.id, text)
+    }
+    const watchOutput = (): void => {
+      const o = output
+      if (!o) return
+      if (term.buffer.active.type === 'alternate') return dropOutput()
+      if (promptRef.current.running) o.sawRunning = true
+      else if (o.sawRunning) return finishOutput()
+      if (o.idle) clearTimeout(o.idle)
+      o.idle = setTimeout(() => {
+        const buf = term.buffer.normal
+        const line = buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? ''
+        if (output === o && !promptRef.current.running && isBarePrompt(line)) finishOutput()
+      }, 1200)
     }
     const onParsed = term.onWriteParsed(() => {
+      watchOutput()
       if (!capture) return
       const buf = term.buffer.active
       if (buf.type === 'alternate') return finishCapture()
@@ -763,6 +828,8 @@ export function useTerminalSession(
 
     const onInput = term.onData((d) => {
       if (d === '\r' && transport.historyTarget && useApp.getState().settings.commandHistory !== false) {
+        // Enter at the next prompt: the previous command's output is complete.
+        if (output && !promptRef.current.running && term.buffer.active.type !== 'alternate') finishOutput()
         finishCapture()
         const buf = term.buffer.active
         if (buf.type !== 'alternate' && !promptRef.current.running) {
@@ -784,6 +851,7 @@ export function useTerminalSession(
         capture.marker.dispose()
         capture = null
       }
+      dropOutput()
       offData()
       offStatus()
       offClose()

@@ -13,7 +13,7 @@ vi.mock('../src/main/services/secretsBackend', () => ({
   secretsBackend: () => keyring.backend
 }))
 
-const { appendCommand, clearCommandHistory, listCommands, resetCommandHistoryForTests } = await import(
+const { appendCommand, clearCommandHistory, listCommands, resetCommandHistoryForTests, setCommandOutput } = await import(
   '../src/main/services/commandHistory'
 )
 
@@ -114,5 +114,21 @@ describe('the stored history', () => {
     clearCommandHistory()
     expect(listCommands({})).toHaveLength(0)
     expect(existsSync(FILE)).toBe(false)
+  })
+
+  it('keeps output redacted and sealed, and reads it back after a restart', () => {
+    const e = add('env')!
+    expect(setCommandOutput(e.id, 'HOME=/root\nAPI_TOKEN=abc123secret')).toBe(true)
+    expect(readFileSync(FILE, 'utf8')).not.toContain('HOME=/root')
+    resetCommandHistoryForTests()
+    const [back] = listCommands({})
+    expect(back.id).toBe(e.id)
+    expect(back.output).toContain('HOME=/root')
+    expect(back.output).not.toContain('abc123secret')
+    expect(listCommands({})).toHaveLength(1)
+  })
+
+  it('ignores output for a command it never recorded', () => {
+    expect(setCommandOutput('nope-not-an-id', 'x')).toBe(false)
   })
 })

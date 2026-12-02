@@ -67,14 +67,32 @@ export function onCommandRecorded(cb: Listener): () => void {
   return () => listeners.delete(cb)
 }
 
-/** Hand one command to main, which redacts and keeps it. */
-export function recordCommand(target: string, command: string, cwd?: string): void {
+/** Hand one command to main, which redacts and keeps it. Returns its id,
+ *  for attaching its output once it has finished. */
+export function recordCommand(target: string, command: string, cwd?: string): string {
+  const id = crypto.randomUUID()
   const api = window.opsmaxx?.commandHistory
-  if (!api) return
+  if (!api) return id
   void api
-    .add({ id: crypto.randomUUID(), at: Date.now(), target, command, ...(cwd ? { cwd } : {}) })
+    .add({ id, at: Date.now(), target, command, ...(cwd ? { cwd } : {}) })
     .then((kept) => {
       if (kept) for (const l of listeners) l(target)
     })
     .catch(() => {})
+  return id
+}
+
+/** Attach a recorded command's output. Main redacts and caps it. */
+export function recordOutput(target: string, id: string, output: string): void {
+  void window.opsmaxx?.commandHistory
+    ?.setOutput(id, output)
+    .then((kept) => {
+      if (kept) for (const l of listeners) l(target)
+    })
+    .catch(() => {})
+}
+
+/** A prompt with nothing typed after it: the shell is waiting again. */
+export function isBarePrompt(line: string): boolean {
+  return /^.{0,200}[$#%>❯»]$/.test(line.trimEnd())
 }

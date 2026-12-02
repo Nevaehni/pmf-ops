@@ -283,6 +283,7 @@ const SETTING_INDEX: SettingEntry[] = [
   },
   { section: 'terminal', titleKey: 'settingsPage.terminal.aiEngine.title', descKey: 'settingsPage.terminal.aiEngine.desc', aliases: 'ai command helper claude code codex suggest' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.historyOutput.title', descKey: 'settingsPage.terminal.historyOutput.desc', aliases: 'command output history record' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyClear.title', descKey: 'settingsPage.terminal.historyClear.desc', aliases: 'delete commands history forget' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontFamily.title', descKey: 'settingsPage.terminal.fontFamily.desc', aliases: 'typeface monospace' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontSize.title', descKey: 'settingsPage.index.fontSize.desc', aliases: 'zoom bigger smaller text size' },
@@ -1175,6 +1176,14 @@ export function Settings(): React.JSX.Element {
                 checked={settings.commandHistory !== false}
                 onChange={(v) => setSettings({ commandHistory: v })}
               />
+              {settings.commandHistory !== false && (
+                <SettingSwitch
+                  label={t('settingsPage.terminal.historyOutput.title')}
+                  desc={t('settingsPage.terminal.historyOutput.desc')}
+                  checked={settings.commandHistoryOutput !== false}
+                  onChange={(v) => setSettings({ commandHistoryOutput: v })}
+                />
+              )}
               <div className="setting-row">
                 <div className="s-info">
                   <div className="s-title">{t('settingsPage.terminal.historyClear.title')}</div>

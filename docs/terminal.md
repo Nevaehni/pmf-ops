@@ -26,7 +26,12 @@ connection (this computer's default shell when no tab is open).
 **History.** The **History** tab, beside Terminal, Monitor and Files, lists the commands you
 ran on that connection, newest first, with when. Hover a row to copy it or run it again in the
 tab's terminal. A command with a redacted part is typed without Enter so you can fill it in.
-Turn recording off, or clear it, in **Settings → Terminal**. What is and is not recorded is in
+Each command keeps what it printed: one or two lines show under it, longer output folds
+behind its line count and opens in place up to 25 lines, or in a dialog beyond that, with a
+copy button. Output is highlighted (errors, warnings, paths, addresses, numbers), and JSON,
+YAML and XML open in the dialog with the editor's highlighting. Output from full-screen
+programs such as `vim` or `top` is not kept. Turn recording, or just the output, off, or
+clear it, in **Settings → Terminal**. What is and is not recorded is in
 [SECURITY.md](../SECURITY.md).
 
 **AI command helper.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in a terminal, or

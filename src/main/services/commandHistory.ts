@@ -3,11 +3,12 @@ import { lstatSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { atomicWriteFileSync } from './atomicWrite'
 import { appendLogLine } from './logAppend'
-import { redactPatterns } from './secretRedaction'
+import { redactOutput, redactPatterns } from './secretRedaction'
 import { secretsAvailable, secretsBackend } from './secretsBackend'
 import {
   MAX_COMMAND_AGE_MS,
   MAX_COMMAND_ENTRIES,
+  capOutput,
   isCommandTarget,
   redactCommandLine,
   sanitizeCommandEntry,
@@ -55,9 +56,12 @@ function decode(line: string): CommandEntry | null {
   }
 }
 
-/** Newest first, within the age and count caps. */
+/** Newest first, within the age and count caps. A later line for the same id
+ *  (the entry again, with its output) replaces the earlier one. */
 function retain(list: CommandEntry[], now: number): CommandEntry[] {
-  return list
+  const byId = new Map<string, CommandEntry>()
+  for (const e of list) byId.set(e.id, e)
+  return [...byId.values()]
     .filter((e) => now - e.at <= MAX_COMMAND_AGE_MS)
     .sort((a, b) => b.at - a.at)
     .slice(0, MAX_COMMAND_ENTRIES)
@@ -115,7 +119,8 @@ export function pruneCommandHistory(now = Date.now()): void {
 export function appendCommand(raw: unknown): CommandEntry | null {
   const clean = sanitizeCommandEntry(raw)
   if (!clean) return null
-  const entry: CommandEntry = { ...clean, command: redactPatterns(redactCommandLine(clean.command)) }
+  const { output: _ignored, ...rest } = clean
+  const entry: CommandEntry = { ...rest, command: redactPatterns(redactCommandLine(clean.command)) }
   const list = load()
   if (list.some((e) => e.id === entry.id)) return null
   entries = [entry, ...list].sort((a, b) => b.at - a.at)
@@ -129,6 +134,30 @@ export function appendCommand(raw: unknown): CommandEntry | null {
   if (++appendsSincePrune >= PRUNE_EVERY) pruneCommandHistory()
   else if (entries.length > MAX_COMMAND_ENTRIES) entries = entries.slice(0, MAX_COMMAND_ENTRIES)
   return entry
+}
+
+/**
+ * Attach what a recorded command printed. Redacted here, whatever the
+ * renderer did, and capped. The entry is written again as one more sealed
+ * line, which replaces the first when the file is read.
+ */
+export function setCommandOutput(id: unknown, output: unknown): boolean {
+  if (typeof id !== 'string' || typeof output !== 'string') return false
+  const list = load()
+  const at = list.findIndex((e) => e.id === id)
+  if (at === -1) return false
+  const text = capOutput(redactOutput(output))
+  if (!text.trim()) return false
+  const entry: CommandEntry = { ...list[at], output: text }
+  list[at] = entry
+  if (commandHistorySealed()) {
+    try {
+      appendLogLine(historyFile(), lineFor(entry))
+    } catch (err) {
+      console.error('[commandHistory] append refused:', err)
+    }
+  }
+  return true
 }
 
 /** Newest first. `targets` limits it to those connections; absent means all. */

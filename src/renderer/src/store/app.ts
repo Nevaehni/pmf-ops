@@ -161,6 +161,8 @@ export interface AppSettings {
   aiCommandEngine?: 'claude' | 'codex'
   /** Record commands typed at a terminal prompt for the History view. On unless false. */
   commandHistory?: boolean
+  /** Keep each recorded command's output with it. On unless false. */
+  commandHistoryOutput?: boolean
   sshAgentForwardSource?: 'system' | 'vault'
   /** Per server, the keys to forward for each source: fingerprints for
    *  `system`, vault entry ids for `vault`. Absent or empty forwards all. */

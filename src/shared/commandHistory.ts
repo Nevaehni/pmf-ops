@@ -12,11 +12,29 @@ export interface CommandEntry {
   command: string
   /** The working directory the shell last reported, when it reported one. */
   cwd?: string
+  /** What it printed, as it was on screen, redacted and capped. Absent when
+   *  output is not recorded, or it ran in a full-screen program. */
+  output?: string
 }
 
 export const MAX_COMMAND_ENTRIES = 5000
 export const MAX_COMMAND_AGE_MS = 90 * 86_400_000
 export const MAX_COMMAND_LENGTH = 4096
+export const MAX_OUTPUT_LINES = 2000
+export const MAX_OUTPUT_CHARS = 128_000
+
+/** Output kept to the caps: the first lines, and a note saying how many went. */
+export function capOutput(text: string): string {
+  let lines = text.replace(/\r/g, '').split('\n')
+  let dropped = 0
+  if (lines.length > MAX_OUTPUT_LINES) {
+    dropped = lines.length - MAX_OUTPUT_LINES
+    lines = lines.slice(0, MAX_OUTPUT_LINES)
+  }
+  let out = lines.join('\n')
+  if (out.length > MAX_OUTPUT_CHARS) out = out.slice(0, MAX_OUTPUT_CHARS)
+  return dropped ? `${out}\n[${dropped} more lines not kept]` : out
+}
 
 const TARGET = /^(server|local):[A-Za-z0-9._:@-]{1,200}$/
 const ID = /^[A-Za-z0-9_-]{6,64}$/
@@ -43,6 +61,7 @@ export function sanitizeCommandEntry(raw: unknown): CommandEntry | null {
   if (!command || command.length > MAX_COMMAND_LENGTH) return null
   const entry: CommandEntry = { id: r.id, at: r.at, target: r.target, command }
   if (typeof r.cwd === 'string' && r.cwd.length > 0 && r.cwd.length <= 1024) entry.cwd = r.cwd
+  if (typeof r.output === 'string' && r.output.length > 0) entry.output = capOutput(r.output)
   return entry
 }
 

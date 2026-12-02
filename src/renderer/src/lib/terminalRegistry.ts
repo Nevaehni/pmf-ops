@@ -29,7 +29,7 @@ export function liveTerminal(paneId: string): LiveTerminal | undefined {
 }
 
 /** Rows `from`..`to` of the normal buffer as text, trailing blanks dropped. */
-function rowsText(term: Terminal, from: number, to: number): string {
+export function rowsText(term: Terminal, from: number, to: number): string {
   const buf = term.buffer.normal
   const out: string[] = []
   for (let r = Math.max(0, from); r <= to; r++) {
