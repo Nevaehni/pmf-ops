@@ -78,7 +78,7 @@ Click the import icon to read your existing SSH config. OpsMaxx parses `Host`, `
 
 ### Export and import connections
 
-Settings → Backup & Restore → **Export connections…** writes the servers, databases, tunnels and folders of the workspaces you tick to one file, optionally with your settings and the credentials those connections log in with. A locked workspace can be exported once you unlock it. **Import connections…** merges such a file into what is already here, and never removes or changes anything that is:
+Settings → Backup & Sync → **Export connections…** writes the servers, databases, tunnels and folders of the workspaces you tick to one file, optionally with your settings and the credentials those connections log in with. A locked workspace can be exported once you unlock it. **Import connections…** merges such a file into what is already here, and never removes or changes anything that is:
 
 - Each workspace in the file goes into the one here with the same name, or into a new one. The preview lets you pick another.
 - Folders merge by path, so a file's `EU/DE` lands inside your own `EU` folder.

@@ -38,16 +38,14 @@ export type SettingsSection =
   | 'general'
   | 'appearance'
   | 'terminal'
-  | 'connections'
   | 'ssh'
-  | 'security'
-  | 'sftp'
+  | 'editor'
   | 'monitoring'
   | 'modules'
-  | 'editor'
-  | 'shortcuts'
+  | 'vault'
+  | 'security'
   | 'backup'
-  | 'notifications'
+  | 'shortcuts'
   | 'advanced'
 
 /**
@@ -61,16 +59,14 @@ export const SETTINGS_SECTION_LABEL_KEYS: Record<SettingsSection, MessageKey> = 
   general: 'nav.settings.general',
   appearance: 'nav.settings.appearance',
   terminal: 'nav.settings.terminal',
-  connections: 'nav.settings.connections',
   ssh: 'nav.settings.ssh',
-  security: 'nav.settings.security',
-  sftp: 'nav.settings.sftp',
+  editor: 'nav.settings.editor',
   monitoring: 'nav.settings.monitoring',
   modules: 'nav.settings.modules',
-  editor: 'nav.settings.editor',
-  shortcuts: 'nav.settings.shortcuts',
+  vault: 'nav.settings.vault',
+  security: 'nav.settings.security',
   backup: 'nav.settings.backup',
-  notifications: 'nav.settings.notifications',
+  shortcuts: 'nav.settings.shortcuts',
   advanced: 'nav.settings.advanced'
 }
 

@@ -6,14 +6,11 @@ import {
   Sliders,
   Palette,
   TerminalSquare,
-  Server,
   KeyRound,
   Shield,
-  FolderCog,
   Activity,
   Code2,
   Keyboard,
-  Bell,
   Wrench,
   DatabaseBackup, Compass, Lock, LockOpen, Blocks } from 'lucide-react'
 import { useApp } from '../../store/app'
@@ -117,16 +114,14 @@ const SECTION_ICONS: Record<SettingsSection, React.JSX.Element> = {
   general: <Sliders size={16} />,
   appearance: <Palette size={16} />,
   terminal: <TerminalSquare size={16} />,
-  connections: <Server size={16} />,
   ssh: <KeyRound size={16} />,
-  security: <Shield size={16} />,
-  sftp: <FolderCog size={16} />,
+  editor: <Code2 size={16} />,
   monitoring: <Activity size={16} />,
   modules: <Blocks size={16} />,
-  editor: <Code2 size={16} />,
-  shortcuts: <Keyboard size={16} />,
+  vault: <Lock size={16} />,
+  security: <Shield size={16} />,
   backup: <DatabaseBackup size={16} />,
-  notifications: <Bell size={16} />,
+  shortcuts: <Keyboard size={16} />,
   advanced: <Wrench size={16} />
 }
 
@@ -135,22 +130,9 @@ const SECTION_META = Object.fromEntries(
   SETTINGS_SECTIONS.map((id) => [id, { labelKey: SETTINGS_SECTION_LABEL_KEYS[id], icon: SECTION_ICONS[id] }])
 ) as Record<SettingsSection, { labelKey: MessageKey; icon: React.JSX.Element }>
 
-const SECTIONS: SettingsSection[] = [
-  'general',
-  'appearance',
-  'terminal',
-  'connections',
-  'ssh',
-  'security',
-  'sftp',
-  'monitoring',
-  'modules',
-  'editor',
-  'shortcuts',
-  'backup',
-  'notifications',
-  'advanced'
-]
+// Grouped by what a person comes to change: the app itself, then working on
+// servers, then watching them, then keeping credentials and data safe.
+const SECTIONS: SettingsSection[] = SETTINGS_SECTIONS
 
 /**
  * Every setting, by the words a person would type looking for it.
@@ -193,27 +175,27 @@ interface SettingEntry {
 }
 
 const SETTING_INDEX: SettingEntry[] = [
-  // Connections: the sidebar's sections
+  // Appearance: the sidebar's sections
   {
-    section: 'connections',
+    section: 'appearance',
     titleKey: 'settingsPage.sidebar.thisMachine.title',
     descKey: 'settingsPage.sidebar.thisMachine.desc',
     aliases: 'sidebar section hide show local shell this machine'
   },
   {
-    section: 'connections',
+    section: 'appearance',
     titleKey: 'settingsPage.sidebar.favorites.title',
     descKey: 'settingsPage.sidebar.favorites.desc',
     aliases: 'sidebar section hide show favourites starred'
   },
   {
-    section: 'connections',
+    section: 'appearance',
     titleKey: 'settingsPage.sidebar.connections.title',
     descKey: 'settingsPage.sidebar.connections.desc',
     aliases: 'sidebar section hide show servers tree folders'
   },
   {
-    section: 'connections',
+    section: 'appearance',
     titleKey: 'settingsPage.sidebar.recent.title',
     descKey: 'settingsPage.sidebar.recent.desc',
     aliases: 'sidebar section hide show recent history'
@@ -242,37 +224,37 @@ const SETTING_INDEX: SettingEntry[] = [
   // Appearance
   { section: 'appearance', titleKey: 'settingsPage.appearance.theme.title', descKey: 'settingsPage.appearance.theme.desc', aliases: 'opsmaxx dark light system colour color' },
   {
-    section: 'appearance',
+    section: 'general',
     titleKey: 'settingsPage.autoStart.title',
     descKey: 'settingsPage.index.autoStart.desc',
     aliases: 'autostart auto start login item startup boot'
   },
   {
-    section: 'appearance',
+    section: 'general',
     titleKey: 'settingsPage.autoStart.hidden.title',
     descKey: 'settingsPage.index.startHidden.desc',
     aliases: 'autostart hidden headless tray dock'
   },
   {
-    section: 'appearance',
+    section: 'general',
     titleKey: 'settingsPage.tray.minimize.title',
     descKey: 'settingsPage.tray.minimize.desc',
     aliases: 'tray notification area system tray minimise minimize hide taskbar'
   },
   {
-    section: 'appearance',
+    section: 'general',
     titleKey: 'settingsPage.tray.close.title',
     descKey: 'settingsPage.tray.close.desc',
     aliases: 'tray notification area system tray close keep running background'
   },
   {
-    section: 'appearance',
+    section: 'security',
     titleKey: 'settingsPage.security.accessWrite.title',
     descKey: 'settingsPage.index.accessWrite.desc',
     aliases: 'access write authorized keys revoke'
   },
   {
-    section: 'appearance',
+    section: 'vault',
     titleKey: 'settingsPage.vault.touchId.title',
     descKey: 'settingsPage.index.touchId.desc',
     aliases: 'biometrics touchid fingerprint face id unlock'
@@ -370,7 +352,7 @@ const SETTING_INDEX: SettingEntry[] = [
   // the top of this list. `lock` stays in the aliases: it is what people will
   // search for, and it is still what the control eventually leads to.
   { section: 'monitoring', titleKey: 'settingsPage.monitoring.dbSize.title', descKey: 'settingsPage.index.dbSize.desc', aliases: 'database size sampler growth disk history' },
-  { section: 'security', titleKey: 'settingsPage.vault.autoLock.title', descKey: 'settingsPage.index.autoLock.desc', aliases: 'vault auto lock secure timeout idle' },
+  { section: 'vault', titleKey: 'settingsPage.vault.autoLock.title', descKey: 'settingsPage.index.autoLock.desc', aliases: 'vault auto lock secure timeout idle' },
   { section: 'security', titleKey: 'settingsPage.knownHosts.title', descKey: 'settingsPage.index.knownHosts.desc', aliases: 'known hosts fingerprint host key mismatch' },
   { section: 'security', titleKey: 'settingsPage.index.keychain.title', descKey: 'settingsPage.index.keychain.desc', aliases: 'keychain secrets password storage' },
   { section: 'security', titleKey: 'settingsPage.index.autoLockWorkspaces.title', descKey: 'settingsPage.index.autoLockWorkspaces.desc', aliases: 'workspace lock idle' },
@@ -378,6 +360,7 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'security', titleKey: 'settingsPage.credProxy.heading', descKey: 'settingsPage.index.credProxy.desc', aliases: 'proxy token api key injection' },
   // Backup
   { section: 'backup', titleKey: 'settingsPage.backup.heading', descKey: 'settingsPage.backup.sub', aliases: 'export import archive restore snapshot' },
+  { section: 'backup', titleKey: 'settingsPage.sync.heading', descKey: 'settingsPage.sync.sub', aliases: 'sync devices addy pair phone laptop' },
   { section: 'backup', titleKey: 'settingsPage.transfer.heading', descKey: 'settingsPage.index.transfer.desc', aliases: 'export import connections servers move share migrate merge' },
   // Modules
   { section: 'modules', titleKey: 'settingsPage.modules.heading', descKey: 'settingsPage.index.modules.desc', aliases: 'features enable disable subsystem' },
@@ -1072,6 +1055,15 @@ export function Settings(): React.JSX.Element {
 
           {section === 'general' && (
             <div className="settings-section">
+              <h2>{t('settingsPage.startup.heading')}</h2>
+              <div className="sub">{t('settingsPage.startup.sub')}</div>
+              <AutoStartSetting />
+              <TraySetting />
+            </div>
+          )}
+
+          {section === 'general' && (
+            <div className="settings-section">
               <h2>{t('settingsPage.walkthrough.heading')}</h2>
               <div className="sub">{t('settingsPage.walkthrough.sub')}</div>
               <div className="setting-row">
@@ -1107,8 +1099,6 @@ export function Settings(): React.JSX.Element {
                   ))}
                 </div>
               </div>
-              <AutoStartSetting />
-              <TraySetting />
               <SettingSwitch
                 label={t('settingsPage.appearance.compact.title')}
                 desc={t('settingsPage.appearance.compact.desc')}
@@ -1476,10 +1466,32 @@ export function Settings(): React.JSX.Element {
               <div className="sub">{t('settingsPage.backup.sub')}</div>
               <BackupPanel />
               <ConnectionTransfer />
+
+              {/* The feature's one name. This heading said "addy" — the relay's
+                  name — so the same feature was Sync on the rail, Sync &
+                  devices on its page and addy here. */}
+              <h3>{t('settingsPage.sync.heading')}</h3>
+              <div className="sub">
+                {t('settingsPage.sync.sub')}
+                {moduleEnabled(settings.modules, 'addy') && (
+                  <>
+                    {' '}
+                    <button className="linklike" onClick={() => openMonitor('addy')}>
+                      {t('settingsPage.sync.open')}
+                    </button>
+                  </>
+                )}
+              </div>
+              {/* Guards itself now. Unguarded, this was a second door to
+                  minting an account on a machine that already has one — and
+                  `createAccount` overwrites the account and the enrolment
+                  file, so it silently took the device off the first one. */}
+              <AddySetup />
+
             </div>
           )}
 
-          {section === 'security' && (
+          {section === 'vault' && (
             <div className="settings-section">
               <h2>{t('settingsPage.vault.heading')}</h2>
               <div className="sub">{t('settingsPage.vault.sub')}</div>
@@ -1518,13 +1530,16 @@ export function Settings(): React.JSX.Element {
                 checked={settings.vaultAutoBiometricPrompt}
                 onChange={(v) => setSettings({ vaultAutoBiometricPrompt: v })}
               />
+
+              <h3>{t('settingsPage.import.heading')}</h3>
+              <BitwardenImport />
             </div>
           )}
 
           {/* Filed directly under the vault, because this is the list of what
               the vault is NOT protecting, and the two are only meaningful
               next to each other. */}
-          {section === 'security' && (
+          {section === 'vault' && (
             <div className="settings-section">
               <h2>{t('settingsPage.machineGrants.heading')}</h2>
               <div className="sub">{t('settingsPage.machineGrants.sub')}</div>
@@ -1575,33 +1590,10 @@ export function Settings(): React.JSX.Element {
               <div className="sub">{t('settingsPage.credProxy.sub')}</div>
               <CredProxyPanel />
 
-              {/* The feature's one name. This heading said "addy" — the relay's
-                  name — so the same feature was Sync on the rail, Sync &
-                  devices on its page and addy here. */}
-              <h3>{t('settingsPage.sync.heading')}</h3>
-              <div className="sub">
-                {t('settingsPage.sync.sub')}
-                {moduleEnabled(settings.modules, 'addy') && (
-                  <>
-                    {' '}
-                    <button className="linklike" onClick={() => openMonitor('addy')}>
-                      {t('settingsPage.sync.open')}
-                    </button>
-                  </>
-                )}
-              </div>
-              {/* Guards itself now. Unguarded, this was a second door to
-                  minting an account on a machine that already has one — and
-                  `createAccount` overwrites the account and the enrolment
-                  file, so it silently took the device off the first one. */}
-              <AddySetup />
-
-              <h3>{t('settingsPage.import.heading')}</h3>
-              <BitwardenImport />
             </div>
           )}
 
-          {section === 'connections' && <SidebarSettings />}
+          {section === 'appearance' && <SidebarSettings />}
 
           {section === 'advanced' && (
             <div className="settings-section">
@@ -1612,46 +1604,6 @@ export function Settings(): React.JSX.Element {
             </div>
           )}
 
-          {/* The pages that render real content, and therefore must not also get
-              the "Reset <section>" placeholder below.
-
-              `modules` was missing from this list while rendering a full panel
-              above, so that page showed its modules AND a stray Reset row whose
-              button toasts "nothing to reset". `advanced` joins it now that it
-              has content of its own. */}
-          {![
-            'general',
-            'appearance',
-            'terminal',
-            'shortcuts',
-            'security',
-            'editor',
-            'backup',
-            'ssh',
-            'monitoring',
-            'modules',
-            'advanced',
-            'connections'
-          ].includes(section) && (
-            <div className="settings-section">
-              <h2>{t(SECTION_META[section].labelKey)}</h2>
-              <div className="sub">{t('settingsPage.placeholder.sub', { section })}</div>
-              <div className="setting-row">
-                <div className="s-info">
-                  <div className="s-title">{t('settingsPage.placeholder.resetTitle', { section })}</div>
-                  <div className="s-desc">{t('settingsPage.placeholder.resetDesc')}</div>
-                </div>
-                <button
-                  className="btn sm"
-                  onClick={() =>
-                    toast(t('settingsPage.placeholder.nothingToReset', { section: t(SECTION_META[section].labelKey) }))
-                  }
-                >
-                  {t('common.reset')}
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -1041,7 +1041,7 @@ export function ConnectionTree(): React.JSX.Element {
       {!showMachine && !showFavorites && !showConnections && !showRecent && (
         <div className="sidebar-empty-hint">
           <p className="s-desc">{t('connections.tree.allHidden')}</p>
-          <button className="btn sm" onClick={() => openSettings('connections')}>
+          <button className="btn sm" onClick={() => openSettings('appearance')}>
             <Settings2 size={13} /> {t('connections.tree.showSections')}
           </button>
         </div>
@@ -1060,7 +1060,7 @@ export function ConnectionTree(): React.JSX.Element {
             {
               label: t('connections.tree.sidebarSettings'),
               icon: <Settings2 size={14} />,
-              onClick: () => openSettings('connections')
+              onClick: () => openSettings('appearance')
             }
           ]}
           onClose={() => setSectionCtx(null)}

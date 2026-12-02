@@ -204,7 +204,7 @@ Audit Log with secrets redacted, including which ones only ran because of Bypass
 
 ### How do I move my setup to another machine?
 
-Settings → Backup & Restore writes a single passphrase-encrypted file containing workspaces,
+Settings → Backup & Sync writes a single passphrase-encrypted file containing workspaces,
 servers, databases, tunnels, credentials, the vault and trusted host keys. Restore it on the
 new machine with the same passphrase. A restore replaces everything on that machine.
 

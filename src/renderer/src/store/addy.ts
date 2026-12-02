@@ -153,14 +153,14 @@ export function pruneDeferred(existing: number[]): void {
  *
  * And it goes somewhere: the link opens Sync & devices, because otherwise the
  * screen that can use it is one the user has to find. With the module off (an
- * upgraded install) the setup flow lives in Settings → Security instead.
+ * upgraded install) the setup flow lives in Settings → Backup & Sync instead.
  */
 export function startAddyLinkWatch(): () => void {
   const bridge = window.opsmaxx?.addy
   if (typeof bridge?.takeLink !== 'function') return () => {}
   const go = (): void => {
     if (moduleEnabled(useApp.getState().settings.modules, 'addy')) openMonitor('addy')
-    else openSettings('security')
+    else openSettings('backup')
   }
   const pull = (): void => {
     void bridge.takeLink().then(
