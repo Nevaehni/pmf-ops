@@ -72,6 +72,7 @@ describe('connection tree keyboard', () => {
     render(<ConnectionTree />)
     const u = userEvent.setup()
     await u.tab() // the search box
+    await u.tab() // the Favorites header, which folds like Recent's
     await u.tab()
     // Favorites first: bastion.
     expect(focused()).toContain('bastion')

@@ -59,6 +59,10 @@ const uid = (p: string): string => `${p}-${Date.now().toString(36)}-${seq++}`
 
 export type ThemeMode = 'opsmaxx' | 'opsmaxx-light' | 'dark' | 'light' | 'system'
 
+/** The sections of the Connections sidebar, which Settings can switch off. */
+export const SIDEBAR_SECTIONS = ['thisMachine', 'favorites', 'connections', 'recent'] as const
+export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number]
+
 // The axis a tab's panes are laid out along. 'v' puts the next pane to the
 // right, 'h' puts it underneath — the same two letters `toggleSplit` has always
 // taken, so the shortcuts and the viewbar buttons keep their contract.
@@ -338,6 +342,24 @@ export interface AppSettings {
   recentCollapsed?: boolean
   /** The sidebar's This Machine list is folded. Absent means open. */
   localMachineCollapsed?: boolean
+  /** The sidebar's Favorites list is folded. Absent means open. */
+  favoritesCollapsed?: boolean
+  /** The sidebar's Connections tree is folded. Absent means open. */
+  connectionsCollapsed?: boolean
+  /**
+   * Folders folded in the Connections tree, by id. Absent means all open.
+   *
+   * Kept here rather than in the tree's own state, which is where it used to
+   * live: every restart and every trip to another activity reopened every
+   * folder, so a large estate had to be folded up again each time.
+   */
+  collapsedFolders?: string[]
+  /**
+   * Connection sidebar sections the user switched off in Settings. Absent
+   * shows them all, for the reason `shellIntegration` gives: a default that
+   * ever shipped as a value would outrank a later change.
+   */
+  hiddenSidebarSections?: SidebarSection[]
   // Command used to open remote files. Empty means the OS default handler.
   externalEditorCommand: string
   // Double-clicking a file opens it externally rather than in the inline editor.

@@ -31,6 +31,7 @@ import { AgentPanel } from '../sshAgent/AgentPanel'
 import { BitwardenImport } from '../vault/BitwardenImport'
 import { AddySetup } from '../addy/AddySetup'
 import { UpdatePanel } from './UpdatePanel'
+import { SidebarSettings } from './SidebarSettings'
 import { useOnboarding } from '../../store/onboarding'
 import { SshSessions } from './SshSessions'
 import { WebhookAlertSettings } from './WebhookAlertSettings'
@@ -197,6 +198,31 @@ interface SettingEntry {
 }
 
 const SETTING_INDEX: SettingEntry[] = [
+  // Connections: the sidebar's sections
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.thisMachine.title',
+    descKey: 'settingsPage.sidebar.thisMachine.desc',
+    aliases: 'sidebar section hide show local shell this machine'
+  },
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.favorites.title',
+    descKey: 'settingsPage.sidebar.favorites.desc',
+    aliases: 'sidebar section hide show favourites starred'
+  },
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.connections.title',
+    descKey: 'settingsPage.sidebar.connections.desc',
+    aliases: 'sidebar section hide show servers tree folders'
+  },
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.recent.title',
+    descKey: 'settingsPage.sidebar.recent.desc',
+    aliases: 'sidebar section hide show recent history'
+  },
   // General
   {
     section: 'general',
@@ -1547,6 +1573,8 @@ export function Settings(): React.JSX.Element {
             </div>
           )}
 
+          {section === 'connections' && <SidebarSettings />}
+
           {section === 'advanced' && (
             <div className="settings-section">
               <h2>{t('settingsPage.advanced.heading')}</h2>
@@ -1574,7 +1602,8 @@ export function Settings(): React.JSX.Element {
             'ssh',
             'monitoring',
             'modules',
-            'advanced'
+            'advanced',
+            'connections'
           ].includes(section) && (
             <div className="settings-section">
               <h2>{t(SECTION_META[section].labelKey)}</h2>
