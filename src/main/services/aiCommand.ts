@@ -17,7 +17,7 @@
 // The answer is only ever shown. Inserting it into a terminal is a separate
 // click, and it is typed without Enter.
 
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -147,6 +147,41 @@ export async function suggestCommand(raw: unknown): Promise<CommandResult> {
   return { ok: true, command }
 }
 
+/**
+ * Ends the CLI and everything it started. On Windows the child is cmd.exe
+ * (shell: true), and killing it leaves the CLI it launched running, still
+ * holding the temporary folder as its working directory.
+ */
+function killTree(child: ChildProcess): void {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  if (process.platform === 'win32' && child.pid) {
+    try {
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {})
+      return
+    } catch {
+      /* fall through */
+    }
+  }
+  child.kill('SIGKILL')
+}
+
+/**
+ * Removes a temporary folder without ever failing the caller. Windows refuses
+ * to delete a folder a process still has open, which happens for a moment
+ * after the CLI is killed, so a failed delete is tried once more later.
+ */
+function removeDir(dir: string): void {
+  const attempt = (): boolean => {
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+      return true
+    } catch {
+      return false
+    }
+  }
+  if (!attempt()) setTimeout(attempt, 5_000).unref()
+}
+
 export const engineName = (engine: CommandEngine): string => (engine === 'claude' ? 'Claude Code' : 'Codex')
 
 /**
@@ -178,7 +213,7 @@ export async function runLocalAgent(
       })
       let stdout = ''
       let stderr = ''
-      const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
+      const timer = setTimeout(() => killTree(child), timeoutMs)
       child.stdout?.on('data', (c: Buffer) => (stdout += c.toString('utf8')))
       child.stderr?.on('data', (c: Buffer) => (stderr += c.toString('utf8')))
       child.on('error', (err: NodeJS.ErrnoException) => {
@@ -208,7 +243,7 @@ export async function runLocalAgent(
     }
     return { ok: true, reply }
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    removeDir(dir)
   }
 }
 
@@ -322,7 +357,7 @@ async function askCli(
         if (done) return
         done = true
         clearTimeout(timer)
-        child.kill()
+        killTree(child)
         resolve(v)
       }
       const timer = setTimeout(() => finish({ ok: false, error: 'It did not answer in time.' }), timeoutMs)
@@ -353,7 +388,7 @@ async function askCli(
       for (const l of lines) child.stdin?.write(`${JSON.stringify(l)}\n`)
     })
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    removeDir(dir)
   }
 }
 
