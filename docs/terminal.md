@@ -27,6 +27,14 @@ are available. The server must allow forwarding. Your private keys stay local, b
 privileged user on the server can use the forwarded agent while the SSH connection is open.
 The setting is off by default and saved in this device's settings.
 
+Keys come from this computer's SSH agent unless you choose **the PMF Ops vault** in
+**Settings → SSH → Forwarded keys come from** (hover the checkbox to see the current
+source). Vault keys need the vault unlocked, and every signature they make is asked about.
+Under the checkbox, pick **All keys** or **Only these**: a key you leave out is not listed
+to the server and cannot be used to sign. Commands an AI agent runs on that server
+forward the same keys, so `git push` over SSH works from an agent without a key on the
+server.
+
 **Open files in your own editor.** In the Files view, right-click a remote file
 and choose **Open in code** to edit it in VS Code (or whatever you configure in
 Settings → Editor). Saving uploads it back to the server automatically — no

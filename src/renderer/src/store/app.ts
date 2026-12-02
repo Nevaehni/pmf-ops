@@ -155,6 +155,12 @@ export interface AppSettings {
   sshMasterIdleMinutes: number
   /** Local opt-ins, keyed by server ID and bound to the approved SSH destination. */
   sshAgentForwarding?: Record<string, string>
+  /** Where forwarded keys come from: this computer's agent (default) or the
+   *  vault's SSH keys. */
+  sshAgentForwardSource?: 'system' | 'vault'
+  /** Per server, the keys to forward for each source: fingerprints for
+   *  `system`, vault entry ids for `vault`. Absent or empty forwards all. */
+  sshAgentForwardKeys?: Record<string, { system?: string[]; vault?: string[] }>
   /**
    * The SSH agent OpsMaxx SERVES, for other tools to use.
    *

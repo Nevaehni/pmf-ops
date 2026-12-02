@@ -124,7 +124,9 @@ user — it is a boundary against that code using a key *without you seeing a
 prompt*. A prompt you approve without reading is a key used. If you forward
 this agent to a remote host, anyone with root there can ask it to sign; the
 per-request prompt is what limits that, and it is the reason forwarding is
-asked about every time.
+asked about every time. A connection can also forward only some keys: the agent
+that answers the server lists only those and refuses to sign with any other,
+whether the keys come from the vault or from this computer's own agent.
 
 **Prompts refuse on their own** after two minutes, and refuse immediately if no
 window is open. A command that waits forever on a dialog nobody saw is worse

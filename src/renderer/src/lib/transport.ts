@@ -164,7 +164,7 @@ export function sshTransport(
             rev: server.rev,
             cols,
             rows,
-            ...(forwardAgent ? { forwardAgent: true } : {}),
+            ...(forwardAgent ? { forwardAgent: true, forward: forwardSpecFor(server.id) } : {}),
             // Jump hops need their own credentials: either the secrets stored
             // against the saved server they point at, or a key path set
             // directly on the hop.
@@ -341,4 +341,12 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
       }) ?? ((): void => {}),
     onClose: (id, cb) => api()?.onClose(id, (info) => cb(localCloseReason(info))) ?? ((): void => {})
   }
+}
+
+/** Where this server's forwarded keys come from, and which; see ForwardSpec. */
+export function forwardSpecFor(serverId: string): { source: 'system' | 'vault'; keys?: string[] } {
+  const settings = useApp.getState().settings
+  const source = settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+  const keys = settings.sshAgentForwardKeys?.[serverId]?.[source]
+  return { source, ...(keys && keys.length ? { keys } : {}) }
 }

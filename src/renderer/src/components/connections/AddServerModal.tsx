@@ -43,6 +43,7 @@ import { FolderSharesSection } from '../panel/LocalMounts'
 import { serverIdentity, sharesProblem, type LocalShare } from '../../../../shared/localMounts'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
+import { ForwardKeysPicker } from './ForwardKeysPicker'
 import type { MessageKey, Translate } from '../../../../shared/i18n'
 
 // `unavailable` says why rather than hiding the option.
@@ -253,6 +254,11 @@ export function AddServerModal(): React.JSX.Element {
   const [sftpOnly, setSftpOnly] = useState(existing?.sftpOnly === true)
   const [forwardAgentFor, setForwardAgentFor] = useState(
     () => (existing && useApp.getState().settings.sshAgentForwarding?.[existing.id]) ?? null
+  )
+  const forwardSource = useApp((s) => (s.settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'))
+  // Per source, so switching the source in Settings keeps each list.
+  const [forwardKeys, setForwardKeys] = useState<{ system?: string[]; vault?: string[] }>(
+    () => (existing && useApp.getState().settings.sshAgentForwardKeys?.[existing.id]) ?? {}
   )
   // Folder shares. NOT part of `fields`: they are per-machine and live in
   // main's own file, never on the server record, which syncs and is backed up
@@ -705,6 +711,16 @@ export function AddServerModal(): React.JSX.Element {
       const next = { ...forwarding }
       delete next[id]
       store.setSettings({ sshAgentForwarding: next })
+    }
+    {
+      const all = store.settings.sshAgentForwardKeys ?? {}
+      const chosen = Object.fromEntries(Object.entries(forwardKeys).filter(([, v]) => v && v.length > 0))
+      if (Object.keys(chosen).length > 0) store.setSettings({ sshAgentForwardKeys: { ...all, [id]: chosen } })
+      else if (Object.hasOwn(all, id)) {
+        const next = { ...all }
+        delete next[id]
+        store.setSettings({ sshAgentForwardKeys: next })
+      }
     }
     if (sharesLoaded && (shares.length || editId)) {
       // Stamped with who the server is as saved, so a later change of address
@@ -1430,12 +1446,28 @@ export function AddServerModal(): React.JSX.Element {
             style={{ marginTop: 3 }}
           />
           <span className="col" style={{ gap: 2 }}>
-            <span id="ssh-agent-forwarding-label">{t('connections.addServer.forwardAgentLabel')}</span>
+            <span
+              id="ssh-agent-forwarding-label"
+              title={t('connections.addServer.forwardAgentSource', {
+                source:
+                  forwardSource === 'vault'
+                    ? t('connections.addServer.forwardSourceVault')
+                    : t('connections.addServer.forwardSourceSystem')
+              })}
+            >
+              {t('connections.addServer.forwardAgentLabel')}
+            </span>
             <span className="field-hint" id="ssh-agent-forwarding-hint">
               {t('connections.addServer.forwardAgentHint')}
             </span>
           </span>
         </label>
+      )}
+      {speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity && (
+        <ForwardKeysPicker
+          value={forwardKeys[forwardSource] ?? []}
+          onChange={(next) => setForwardKeys((k) => ({ ...k, [forwardSource]: next }))}
+        />
       )}
 
       {/* No longer indented: it was a sub-block of the "This machine speaks"

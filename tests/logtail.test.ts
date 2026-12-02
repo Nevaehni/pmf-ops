@@ -176,7 +176,7 @@ describe('what the fan-out paths ask of an unknown server', () => {
     // every hop and a trust prompt sat outside the timeout the caller asked
     // for. A "30 second" exec could wait indefinitely.
     const ssh = read('src/main/services/ssh.ts')
-    expect(ssh).toMatch(/withDeadline\(\s*\n?\s*acquire\(cfg, undefined, allowPrompt\)/)
+    expect(ssh).toMatch(/withDeadline\(\s*\n?\s*acquire\(cfg, undefined, allowPrompt(?:, fwd)?\)/)
   })
 })
 

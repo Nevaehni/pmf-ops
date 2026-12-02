@@ -6445,3 +6445,21 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 .tree-ws-label .chev.open {
   transform: rotate(90deg);
 }
+
+/* Which keys a connection forwards (AddServerModal). Indented under the
+   checkbox it belongs to. */
+.forward-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-3) 22px;
+  align-items: flex-start;
+}
+.forward-keys-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  max-height: 140px;
+  overflow-y: auto;
+  width: 100%;
+}

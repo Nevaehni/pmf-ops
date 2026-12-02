@@ -348,6 +348,12 @@ const SETTING_INDEX: SettingEntry[] = [
     descKey: 'settingsPage.index.jobsDetached.desc',
     aliases: 'detached nohup background jobs apt dpkg'
   },
+  {
+    section: 'ssh',
+    titleKey: 'settingsPage.ssh.forwardSource.title',
+    descKey: 'settingsPage.ssh.forwardSource.desc',
+    aliases: 'agent forwarding forward keys vault ssh-agent pageant'
+  },
   // Security
   // `titleKey` must be the key the rendered `.s-title` uses — the contract at
   // the top of this list. `lock` stays in the aliases: it is what people will
@@ -1473,6 +1479,21 @@ export function Settings(): React.JSX.Element {
 
               <h3>{t('settingsPage.ssh.agent.heading')}</h3>
               <div className="sub">{t('settingsPage.ssh.agent.sub')}</div>
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.ssh.forwardSource.title')}</div>
+                  <div className="s-desc">{t('settingsPage.ssh.forwardSource.desc')}</div>
+                </div>
+                <select
+                  className="select"
+                  style={{ width: 220 }}
+                  value={settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'}
+                  onChange={(e) => setSettings({ sshAgentForwardSource: e.target.value === 'vault' ? 'vault' : 'system' })}
+                >
+                  <option value="system">{t('connections.addServer.forwardSourceSystem')}</option>
+                  <option value="vault">{t('connections.addServer.forwardSourceVault')}</option>
+                </select>
+              </div>
               <AgentPanel />
             </div>
           )}

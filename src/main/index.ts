@@ -13,7 +13,7 @@ import { installDemo } from './demo'
 import { parseAddyLink, ADDY_LINK_SCHEME, type AddyLink } from '../shared/addyLink'
 import { app, shell, BrowserWindow, clipboard, globalShortcut, ipcMain, nativeTheme, dialog, session, Menu, Notification, powerMonitor, webContents } from 'electron'
 import { join, resolve} from 'node:path'
-import { hostname } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { readFileSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -555,6 +555,8 @@ import { onCliPairingEvent, cancelCliPairing } from './services/cliPairing'
 import { HANDOFF_TTL_MINUTES, cleanHandoffDirs, handoffPrompt, prepareHandoffLaunch } from './services/agentHandoff'
 import { APP_ID, PRODUCT_NAME } from '../shared/productIdentity'
 import { generateSshKey, importSshKey, toPpk } from './services/vaultKeys'
+import { systemAgentIdentities } from './services/sshAgent/forward'
+import { agentForHop } from '../shared/sshAgent'
 import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
 import { sessionModeLabel } from '../shared/mcp'
 import {
@@ -5108,6 +5110,13 @@ ipcMain.handle('backup:relaunch', () => relaunchApp())
 // agent for a given host. This is the one other tools talk to.
 ipcMain.handle('sshAgent:status', () => sshAgent.status())
 ipcMain.handle('sshAgent:identities', () => sshAgent.identities())
+// This computer's agent, for choosing which of its keys a connection forwards.
+// Public keys and comments only. Pageant cannot be listed this way.
+ipcMain.handle('sshAgent:systemIdentities', async () => {
+  const { agent } = agentForHop(undefined, { env: process.env, home: homedir(), platform: process.platform })
+  if (typeof agent !== 'string' || agent === 'pageant') return []
+  return systemAgentIdentities(agent)
+})
 ipcMain.handle('sshAgent:configure', (_e, settings: SshAgentSettings) => sshAgent.configure(settings))
 ipcMain.handle('sshAgent:resolve', (_e, id: string, decision: AgentDecision) =>
   sshAgent.resolve(id, decision)

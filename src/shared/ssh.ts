@@ -77,6 +77,17 @@ export interface SshHop {
   certificatePath?: string
 }
 
+/**
+ * Agent forwarding for one connection. `system` is this computer's agent,
+ * `vault` the PMF Ops vault's SSH keys. `keys` limits what the server can see
+ * and sign with: fingerprints (SHA256:…) for `system`, vault entry ids for
+ * `vault`. Absent or empty forwards every key of that source.
+ */
+export interface ForwardSpec {
+  source: 'system' | 'vault'
+  keys?: string[]
+}
+
 export interface SshConnectConfig extends SshHop {
   sessionId: string
   cols: number
@@ -84,6 +95,8 @@ export interface SshConnectConfig extends SshHop {
   hops?: SshHop[]
   /** Requested by a saved connection's interactive login shell only. */
   forwardAgent?: boolean
+  /** Where forwarded keys come from, and which; only read with forwardAgent. */
+  forward?: ForwardSpec
   /**
    * Run this instead of the login shell, on a PTY.
    *

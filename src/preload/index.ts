@@ -363,6 +363,9 @@ const api = {
    */
   sshAgent: {
     status: (): Promise<AgentStatus> => ipcRenderer.invoke('sshAgent:status'),
+    /** Keys in this computer's SSH agent (fingerprint and comment). */
+    systemIdentities: (): Promise<{ fingerprint: string; comment: string; type: string }[]> =>
+      ipcRenderer.invoke('sshAgent:systemIdentities'),
     /** Keys the agent can offer, including ones that will not parse -- those
      *  carry a `problem` and are shown with it rather than silently missing. */
     identities: (): Promise<AgentIdentity[]> => ipcRenderer.invoke('sshAgent:identities'),

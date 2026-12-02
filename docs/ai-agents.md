@@ -97,6 +97,11 @@ does not lift.
 
 ![Audit Log showing agent, session, workspace/server, action and outcome](images/ai-audit-log.png)
 
+**Git and other SSH from the server.** When **Forward SSH agent** is on for a connection, an
+agent's commands there get the same forwarded agent as your terminal, with the same keys. A vault
+key still asks you before each signature, so a `git push` the agent starts shows a prompt naming
+the key. The agent never receives the key itself.
+
 ### Connecting an agent
 
 The quickest route is **AI & MCP → Overview → Connect an agent**. One click turns on the bridge,
