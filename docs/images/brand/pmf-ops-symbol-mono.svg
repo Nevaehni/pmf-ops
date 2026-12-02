@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>PMF Ops</title>
+  <path d="M184 97.6L198 36L314 36L328 97.6L357.2 114.4L417.5 95.8L475.5 196.2L429.2 239.2L429.2 272.8L475.5 315.8L417.5 416.2L357.2 397.6L328 414.4L314 476L198 476L184 414.4L154.8 397.6L94.5 416.2L36.5 315.8L82.8 272.8L82.8 239.2L36.5 196.2L94.5 95.8L154.8 114.4Z" fill="#0D1720" stroke="#0D1720" stroke-width="34" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="140" fill="#FFFFFF"/>
+  <path d="M196 206 L252 256 L196 306" fill="none" stroke="#0D1720" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M270 312 H326" stroke="#0D1720" stroke-width="34" stroke-linecap="round"/>
+</svg>

@@ -6,6 +6,7 @@ import { NotificationBell } from './NotificationBell'
 import { useShortcutHint } from '../../hooks/useShortcutHint'
 import { bridgeOn } from '../../lib/bridge'
 import { useT } from '../../lib/i18n'
+import markUrl from '../../assets/pmf-ops-mark.svg'
 
 export function TitleBar(): React.JSX.Element {
   const t = useT()
@@ -29,9 +30,10 @@ export function TitleBar(): React.JSX.Element {
 
   return (
     <div className="titlebar" style={isMac ? { paddingLeft: 78 } : undefined}>
-      {/* The wordmark alone: the PMF Ops symbol is not approved yet, so
-          there is none here rather than a placeholder that would stick. */}
+      {/* The symbol is decoration beside the name, so it is hidden from
+          screen readers; the wordmark says the same thing in words. */}
       <div className="brand">
+        <img className="brand-mark" src={markUrl} alt="" aria-hidden width={18} height={18} draggable={false} />
         <span className="wordmark">
           <span className="wm-primary">PMF</span> <span className="wm-accent">Ops</span>
         </span>
