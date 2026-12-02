@@ -260,6 +260,18 @@ const SETTING_INDEX: SettingEntry[] = [
   },
   {
     section: 'appearance',
+    titleKey: 'settingsPage.tray.minimize.title',
+    descKey: 'settingsPage.tray.minimize.desc',
+    aliases: 'tray notification area system tray minimise minimize hide taskbar'
+  },
+  {
+    section: 'appearance',
+    titleKey: 'settingsPage.tray.close.title',
+    descKey: 'settingsPage.tray.close.desc',
+    aliases: 'tray notification area system tray close keep running background'
+  },
+  {
+    section: 'appearance',
     titleKey: 'settingsPage.security.accessWrite.title',
     descKey: 'settingsPage.index.accessWrite.desc',
     aliases: 'access write authorized keys revoke'
@@ -518,6 +530,51 @@ function AutoStartSetting(): React.JSX.Element | null {
           onChange={(v) => set({ openAsHidden: v })}
         />
       )}
+    </>
+  )
+}
+
+/**
+ * Minimizing and closing to the notification area.
+ *
+ * Main owns both, in the same file as the hidden-launch preference, because it
+ * acts on them in the window's own close and minimize events. Read back from
+ * main after every change rather than assumed, so the switch shows what is in
+ * force.
+ */
+function TraySetting(): React.JSX.Element | null {
+  const t = useT()
+  const [prefs, setPrefs] = useState<{ minimizeToTray: boolean; closeToTray: boolean } | null>(null)
+
+  useEffect(() => {
+    void window.opsmaxx?.window
+      ?.trayPrefs?.()
+      .then(setPrefs)
+      .catch(() => setPrefs(null))
+  }, [])
+
+  if (!prefs) return null
+  const set = (patch: { minimizeToTray?: boolean; closeToTray?: boolean }): void => {
+    void window.opsmaxx?.window
+      .setTrayPrefs(patch)
+      .then(setPrefs)
+      .catch(() => toast(t('settingsPage.tray.notSaved'), 'error'))
+  }
+
+  return (
+    <>
+      <SettingSwitch
+        label={t('settingsPage.tray.minimize.title')}
+        desc={t('settingsPage.tray.minimize.desc')}
+        checked={prefs.minimizeToTray}
+        onChange={(v) => set({ minimizeToTray: v })}
+      />
+      <SettingSwitch
+        label={t('settingsPage.tray.close.title')}
+        desc={t('settingsPage.tray.close.desc')}
+        checked={prefs.closeToTray}
+        onChange={(v) => set({ closeToTray: v })}
+      />
     </>
   )
 }
@@ -1083,6 +1140,7 @@ export function Settings(): React.JSX.Element {
                 </select>
               </div>
               <AutoStartSetting />
+              <TraySetting />
               <SettingSwitch
                 label={t('settingsPage.appearance.compact.title')}
                 desc={t('settingsPage.appearance.compact.desc')}

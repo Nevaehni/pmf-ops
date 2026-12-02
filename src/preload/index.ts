@@ -618,6 +618,13 @@ const api = {
     control: (action: WindowAction): Promise<void> =>
       ipcRenderer.invoke('window:control', action),
     isMaximized: (): Promise<boolean> => ipcRenderer.invoke('window:isMaximized'),
+    /** Whether minimizing and closing hide the window to the notification area. */
+    trayPrefs: (): Promise<{ minimizeToTray: boolean; closeToTray: boolean }> =>
+      ipcRenderer.invoke('window:trayPrefs'),
+    setTrayPrefs: (patch: {
+      minimizeToTray?: boolean
+      closeToTray?: boolean
+    }): Promise<{ minimizeToTray: boolean; closeToTray: boolean }> => ipcRenderer.invoke('window:setTrayPrefs', patch),
     onMaximizedChange: (cb: (maximized: boolean) => void): (() => void) => {
       const handler = (_e: unknown, value: boolean): void => cb(value)
       ipcRenderer.on('window:maximized', handler)

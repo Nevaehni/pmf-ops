@@ -350,6 +350,14 @@ import { ServiceCheckRunner } from './services/serviceChecks'
 import * as cicd from './services/cicd/wiring'
 import type { CicdConnection } from '../shared/cicd'
 import { setStartupPrefs, shouldStartHidden, startupPrefs } from './services/startupPrefs'
+import {
+  markQuitting,
+  noteHiddenToTray,
+  revealWindow,
+  shouldHideOnClose,
+  shouldHideOnMinimize,
+  syncTray
+} from './services/tray'
 import { localExec, type LocalExecResult } from './services/localExec'
 import { setShellIntegrationRoot } from './services/shellIntegrationFiles'
 import { localMetricsForget, localMetricsSample } from './services/localMetrics'
@@ -739,6 +747,23 @@ function createWindow(): void {
     mainWindow?.show()
   })
 
+  // Closing and minimizing to the notification area, when Settings asks for
+  // it. The preference is read on each event rather than captured here, so a
+  // switch flipped in Settings applies to the very next close.
+  //
+  // A real quit is never turned into a hide: `before-quit` marks it first, and
+  // every quit goes through there, the updater's quit-and-install included.
+  mainWindow.on('close', (e) => {
+    if (!shouldHideOnClose(startupPrefs())) return
+    e.preventDefault()
+    mainWindow?.hide()
+    noteHiddenToTray()
+  })
+  mainWindow.on('minimize', () => {
+    if (!shouldHideOnMinimize(startupPrefs())) return
+    mainWindow?.hide()
+  })
+
   // A right-click menu, because Electron ships none.
   //
   // The Edit menu's roles give Cmd+C and Cmd+V, so the keyboard has always
@@ -932,6 +957,24 @@ ipcMain.handle('window:control', (_e, action: unknown) => {
 })
 
 ipcMain.handle('window:isMaximized', () => mainWindow?.isMaximized() ?? false)
+
+/** The tray icon follows the two preferences that need it. */
+function refreshTray(): void {
+  syncTray(startupPrefs(), () => mainWindow, () => app.quit(), appIcon())
+}
+ipcMain.handle('window:trayPrefs', () => {
+  const p = startupPrefs()
+  return { minimizeToTray: p.minimizeToTray, closeToTray: p.closeToTray }
+})
+ipcMain.handle('window:setTrayPrefs', (_e, patch: unknown) => {
+  const raw = (patch ?? {}) as Record<string, unknown>
+  const next: { minimizeToTray?: boolean; closeToTray?: boolean } = {}
+  if (typeof raw.minimizeToTray === 'boolean') next.minimizeToTray = raw.minimizeToTray
+  if (typeof raw.closeToTray === 'boolean') next.closeToTray = raw.closeToTray
+  const saved = setStartupPrefs(next)
+  refreshTray()
+  return { minimizeToTray: saved.minimizeToTray, closeToTray: saved.closeToTray }
+})
 
 ipcMain.handle('app:platform', () => process.platform)
 // What the user already calls this machine, for the one form that names it.
@@ -4941,11 +4984,7 @@ function notifyApprovalPending(request: ApprovalRequest): boolean {
     icon: appIcon()
   })
   n.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    revealWindow(mainWindow)
   })
   n.show()
   return true
@@ -4958,10 +4997,7 @@ ipcMain.handle('notify:show', (_e, title: string, body: string) => {
   if (!Notification.isSupported()) return false
   const n = new Notification({ title, body, silent: true, icon: appIcon() })
   n.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.focus()
-    }
+    revealWindow(mainWindow)
   })
   n.show()
   return true
@@ -5216,11 +5252,7 @@ addySession.onDeviceAdded((d) => {
     icon: appIcon()
   })
   n.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    revealWindow(mainWindow)
   })
   n.show()
 })
@@ -6391,6 +6423,9 @@ ipcMain.handle('aiMcp:auditIntegrity', () => verifyAuditLog())
 // twice is at best noisy.
 let teardownStarted = false
 app.on('before-quit', (e) => {
+  // First, so the window's close handler lets this quit close it rather than
+  // hiding it to the tray.
+  markQuitting()
   if (teardownStarted) {
     // Still prevent the default. Without this, the second fire (Cmd+Q twice,
     // or the platforms where this handler runs twice by itself) quits
@@ -6604,8 +6639,8 @@ function deliverLink(raw: string): void {
   }
   pendingLink.link = parsed.link
   if (!mainWindow || mainWindow.isDestroyed()) return
-  if (mainWindow.isMinimized()) mainWindow.restore()
-  mainWindow.focus()
+  // Shown as well as focused: a window hidden to the tray is not minimized.
+  revealWindow(mainWindow)
   // A nudge. The renderer answers it by taking the link above, so a window
   // that is still loading loses nothing: it takes it when it is ready.
   mainWindow.webContents.send('addy:link', parsed.link)
@@ -6627,8 +6662,8 @@ if (!app.requestSingleInstanceLock()) {
     const raw = linkInArgv(argv)
     if (raw) deliverLink(raw)
     if (!mainWindow || mainWindow.isDestroyed()) return
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.focus()
+    // Shown as well as focused: a window hidden to the tray is not minimized.
+    revealWindow(mainWindow)
   })
 }
 
@@ -6664,6 +6699,8 @@ app.whenReady().then(() => {
   ruleEngine.start()
   createWindow()
   installMenu()
+  // After the window, so the icon's menu has something to show.
+  refreshTray()
   // A COLD START FROM A LINK on Windows and Linux: the URL is in this
   // process's own argv, and only `second-instance` was ever looking at argv.
   const coldLink = linkInArgv(process.argv)
@@ -6878,10 +6915,7 @@ app.whenReady().then(() => {
         icon: appIcon()
       })
       n.on('click', () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          if (mainWindow.isMinimized()) mainWindow.restore()
-          mainWindow.focus()
-        }
+        revealWindow(mainWindow)
       })
       n.show()
     },
@@ -6903,10 +6937,7 @@ app.whenReady().then(() => {
         icon: appIcon()
       })
       n.on('click', () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          if (mainWindow.isMinimized()) mainWindow.restore()
-          mainWindow.focus()
-        }
+        revealWindow(mainWindow)
       })
       n.show()
     }
