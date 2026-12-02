@@ -354,7 +354,7 @@ import {
   pruneCommandHistory,
   setCommandOutput
 } from './services/commandHistory'
-import { draftBugReport, suggestCommand } from './services/aiCommand'
+import { draftBugReport, listModels, suggestCommand } from './services/aiCommand'
 import { redactOutput } from './services/secretRedaction'
 import { setTerminalBridgeSender, windowAnswered } from './services/terminalBridge'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
@@ -1667,6 +1667,7 @@ ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
 // The terminal's AI command helper: the user's own Claude Code or Codex, run
 // tool-less in an empty folder; see services/aiCommand.ts.
 ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
+ipcMain.handle('aiCommand:models', (_e, engine: unknown, fresh: unknown) => listModels(engine, fresh === true))
 
 // Popped-out terminal windows, by frame name. Keep on top is set from the
 // window's own toolbar.

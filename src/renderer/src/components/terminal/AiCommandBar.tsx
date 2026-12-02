@@ -48,6 +48,7 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
     const os = tab.kind === 'local' ? navigatorOs() : server?.os || 'Linux'
     const r = await window.opsmaxx?.aiCommand?.suggest({
       engine,
+      ...(useApp.getState().settings.aiCommandChoice?.[engine] ?? {}),
       request,
       os,
       shell: shell?.label,

@@ -159,6 +159,8 @@ export interface AppSettings {
    *  vault's SSH keys. */
   /** Which local CLI the terminal's AI command helper runs. Claude Code unless 'codex'. */
   aiCommandEngine?: 'claude' | 'codex'
+  /** The model and reasoning effort asked of each CLI; absent means its default. */
+  aiCommandChoice?: { claude?: { model?: string; effort?: string }; codex?: { model?: string; effort?: string } }
   /** Record commands typed at a terminal prompt for the History view. On unless false. */
   commandHistory?: boolean
   /** Monitor sections folded on this device, by id. */

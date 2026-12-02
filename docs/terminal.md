@@ -38,7 +38,9 @@ clear it, in **Settings → Terminal**. What is and is not recorded is in
 the sparkle button in the toolbar, describe what you want, and press Enter. You get one command
 back: **Insert** types it into the terminal without running it, **Copy** copies it. It runs your
 own Claude Code (or Codex, chosen in **Settings → Terminal**) on this computer, so the server
-needs neither. The CLI gets no tools, no MCP servers and an empty folder: it only answers. The
+needs neither. **Model and reasoning**, beside it, lists the models your CLI offers (read from the
+CLI, so new models appear without an update) and the reasoning levels the chosen one takes;
+leave either on its default to use the CLI's own. The CLI gets no tools, no MCP servers and an empty folder: it only answers. The
 request includes the target's OS, the shell and the current folder, nothing else.
 
 **Pop out.** The pop-out button at the right of the toolbar (or **Pop out** on a tab's

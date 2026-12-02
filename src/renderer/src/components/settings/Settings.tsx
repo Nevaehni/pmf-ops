@@ -25,6 +25,7 @@ import { bridgeOn, bridgeHas } from '../../lib/bridge'
 import { ShortcutManager } from './ShortcutManager'
 import { BackupPanel, DeleteAllData } from './BackupPanel'
 import { BackupCard } from './BackupCard'
+import { AiModelPicker } from './AiModelPicker'
 import { ConnectionTransfer } from './ConnectionTransfer'
 import { AgentPanel } from '../sshAgent/AgentPanel'
 import { BitwardenImport } from '../vault/BitwardenImport'
@@ -281,6 +282,7 @@ const SETTING_INDEX: SettingEntry[] = [
     descKey: 'settingsPage.index.clickToMove.desc',
     aliases: 'mouse click cursor position move caret cmux'
   },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.aiModel.title', descKey: 'settingsPage.terminal.aiModel.desc', aliases: 'model reasoning effort thinking claude codex' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.aiEngine.title', descKey: 'settingsPage.terminal.aiEngine.desc', aliases: 'ai command helper claude code codex suggest' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyOutput.title', descKey: 'settingsPage.terminal.historyOutput.desc', aliases: 'command output history record' },
@@ -1170,6 +1172,7 @@ export function Settings(): React.JSX.Element {
                   ))}
                 </select>
               </div>
+              <AiModelPicker />
               <SettingSwitch
                 label={t('settingsPage.terminal.history.title')}
                 desc={t('settingsPage.terminal.history.desc')}

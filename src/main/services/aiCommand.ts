@@ -69,10 +69,29 @@ export function cleanReply(reply: string): string {
 /** cmd.exe quoting for a constant argument. Only constants come through here. */
 const winQuote = (a: string): string => `"${a.replace(/"/g, '""')}"`
 
+/** The model and reasoning effort to ask the CLI for. Absent means its default. */
+export interface AgentChoice {
+  model?: string
+  effort?: string
+}
+
+const MODEL_ID = /^[A-Za-z0-9._:/-]{1,100}$/
+const EFFORT = /^(?:minimal|none|low|medium|high|xhigh|max)$/
+
+/** Only ids and levels of a safe shape reach a command line. */
+export function cleanChoice(raw: unknown): AgentChoice {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  return {
+    ...(typeof r.model === 'string' && MODEL_ID.test(r.model) ? { model: r.model } : {}),
+    ...(typeof r.effort === 'string' && EFFORT.test(r.effort) ? { effort: r.effort } : {})
+  }
+}
+
 export function argsFor(
   engine: CommandEngine,
   lastMessageFile: string,
-  system: string = SYSTEM_PROMPT
+  system: string = SYSTEM_PROMPT,
+  choice: AgentChoice = {}
 ): { program: string; args: string[] } {
   if (engine === 'claude') {
     return {
@@ -85,6 +104,8 @@ export function argsFor(
         '',
         '--strict-mcp-config',
         '--no-session-persistence',
+        ...(choice.model ? ['--model', choice.model] : []),
+        ...(choice.effort ? ['--effort', choice.effort] : []),
         '--system-prompt',
         system
       ]
@@ -92,7 +113,21 @@ export function argsFor(
   }
   return {
     program: 'codex',
-    args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '--color', 'never', '--output-last-message', lastMessageFile, '-']
+    args: [
+      'exec',
+      '--skip-git-repo-check',
+      '--sandbox',
+      'read-only',
+      '--color',
+      'never',
+      ...(choice.model ? ['--model', choice.model] : []),
+      // A bare word is read as a string by Codex's -c parser, so no quotes
+      // are needed, which keeps it safe on a cmd.exe line too.
+      ...(choice.effort ? ['-c', `model_reasoning_effort=${choice.effort}`] : []),
+      '--output-last-message',
+      lastMessageFile,
+      '-'
+    ]
   }
 }
 
@@ -105,7 +140,7 @@ export async function suggestCommand(raw: unknown): Promise<CommandResult> {
   if (!request) return { ok: false, error: 'Describe the command first.' }
   const input: CommandRequest = { engine, request, os: str(r.os, 100), shell: str(r.shell, 40), cwd: str(r.cwd, 500) }
 
-  const r2 = await runLocalAgent(engine, SYSTEM_PROMPT, promptFor(input))
+  const r2 = await runLocalAgent(engine, SYSTEM_PROMPT, promptFor(input), TIMEOUT_MS, cleanChoice(r))
   if (!r2.ok) return r2
   const command = cleanReply(r2.reply)
   if (!command) return { ok: false, error: `${engineName(engine)} returned no command.` }
@@ -123,11 +158,12 @@ export async function runLocalAgent(
   engine: CommandEngine,
   system: string,
   prompt: string,
-  timeoutMs = TIMEOUT_MS
+  timeoutMs = TIMEOUT_MS,
+  choice: AgentChoice = {}
 ): Promise<{ ok: true; reply: string } | { ok: false; error: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'pmf-aicmd-'))
   const lastMessage = join(dir, 'reply.txt')
-  const { program, args } = argsFor(engine, lastMessage, system)
+  const { program, args } = argsFor(engine, lastMessage, system, choice)
   const win = process.platform === 'win32'
   const stdin = engine === 'claude' ? prompt : `${system}\n\n${prompt}`
   const env = { ...process.env, PATH: await resolveLoginPath(), NO_COLOR: '1' }
@@ -199,7 +235,162 @@ export async function draftBugReport(
   if (!description) return { ok: false, error: 'Describe what went wrong first.' }
   const tail = diagnostics.length > MAX_DIAGNOSTICS ? diagnostics.slice(-MAX_DIAGNOSTICS) : diagnostics
   const prompt = `What went wrong, in the user's words:\n${description}\n\nDiagnostics:\n${tail}`
-  const out = await runLocalAgent(engine, BUG_SYSTEM_PROMPT, prompt, 180_000)
+  const out = await runLocalAgent(engine, BUG_SYSTEM_PROMPT, prompt, 180_000, cleanChoice(r))
   if (!out.ok) return out
   return { ok: true, draft: out.reply.trim() }
+}
+
+// --- Which models the CLI offers -------------------------------------------
+//
+// Read from the CLI each time rather than kept in a list here: both change
+// their models more often than this app ships.
+//
+//   Claude Code  The SDK's `initialize` control request answers with the
+//                models this account can use and the effort levels of each.
+//                It starts no conversation and calls no model.
+//   Codex        `codex app-server` answers `model/list` the same way.
+
+export interface CliModel {
+  id: string
+  name: string
+  description?: string
+  /** Reasoning levels this model takes; empty when it takes none. */
+  efforts: string[]
+  defaultEffort?: string
+}
+
+const listCache = new Map<CommandEngine, { at: number; models: CliModel[] }>()
+const LIST_TTL_MS = 10 * 60_000
+
+/** Claude Code's `initialize` answer, as models. */
+export function parseClaudeModels(response: unknown): CliModel[] {
+  const list = (response as { models?: unknown })?.models
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((m): m is Record<string, unknown> => typeof m === 'object' && m !== null && typeof m.value === 'string')
+    .filter((m) => m.value !== 'default')
+    .map((m) => ({
+      id: String(m.value),
+      name: typeof m.displayName === 'string' ? m.displayName : String(m.value),
+      ...(typeof m.description === 'string' ? { description: m.description } : {}),
+      efforts: Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e): e is string => typeof e === 'string') : []
+    }))
+}
+
+/** Codex's `model/list` answer, as models. Shapes vary by version, so read loosely. */
+export function parseCodexModels(result: unknown): CliModel[] {
+  const r = result as { data?: unknown; models?: unknown; items?: unknown }
+  const list = Array.isArray(r?.data) ? r.data : Array.isArray(r?.models) ? r.models : Array.isArray(r?.items) ? r.items : []
+  return list
+    .filter((m): m is Record<string, unknown> => typeof m === 'object' && m !== null)
+    .map((m) => {
+      const id = String(m.model ?? m.id ?? m.slug ?? '')
+      const raw = (m.supportedReasoningEfforts ?? m.supported_reasoning_efforts ?? m.reasoningEfforts ?? []) as unknown[]
+      const efforts = raw
+        .map((e) => (typeof e === 'string' ? e : String((e as { reasoningEffort?: unknown; effort?: unknown })?.reasoningEffort ?? (e as { effort?: unknown })?.effort ?? '')))
+        .filter(Boolean)
+      const def = m.defaultReasoningEffort ?? m.default_reasoning_effort
+      return {
+        id,
+        name: typeof m.displayName === 'string' ? m.displayName : typeof m.display_name === 'string' ? m.display_name : id,
+        ...(typeof m.description === 'string' ? { description: m.description } : {}),
+        efforts,
+        ...(typeof def === 'string' ? { defaultEffort: def } : {})
+      }
+    })
+    .filter((m) => MODEL_ID.test(m.id))
+}
+
+/** Start a CLI, send it JSON lines, and resolve with the first line `pick` accepts. */
+async function askCli(
+  program: string,
+  args: string[],
+  lines: unknown[],
+  pick: (msg: Record<string, unknown>) => unknown | undefined,
+  timeoutMs = 30_000
+): Promise<{ ok: true; value: unknown } | { ok: false; error: string; missing?: boolean }> {
+  const dir = mkdtempSync(join(tmpdir(), 'pmf-aicmd-'))
+  const win = process.platform === 'win32'
+  const env = { ...process.env, PATH: await resolveLoginPath(), NO_COLOR: '1' }
+  try {
+    return await new Promise((resolve) => {
+      const child = spawn(program, win ? args.map(winQuote) : args, { cwd: dir, env, windowsHide: true, shell: win })
+      let buf = ''
+      let stderr = ''
+      let done = false
+      const finish = (v: { ok: true; value: unknown } | { ok: false; error: string; missing?: boolean }): void => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        child.kill()
+        resolve(v)
+      }
+      const timer = setTimeout(() => finish({ ok: false, error: 'It did not answer in time.' }), timeoutMs)
+      child.stdout?.on('data', (c: Buffer) => {
+        buf += c.toString('utf8')
+        let nl: number
+        while ((nl = buf.indexOf('\n')) !== -1) {
+          const line = buf.slice(0, nl).trim()
+          buf = buf.slice(nl + 1)
+          if (!line) continue
+          try {
+            const got = pick(JSON.parse(line) as Record<string, unknown>)
+            if (got !== undefined) finish({ ok: true, value: got })
+          } catch {
+            /* not JSON: a banner or a log line */
+          }
+        }
+      })
+      child.stderr?.on('data', (c: Buffer) => (stderr += c.toString('utf8')))
+      child.on('error', (err: NodeJS.ErrnoException) => finish({ ok: false, error: err.message, missing: err.code === 'ENOENT' }))
+      child.on('close', (code) =>
+        finish({
+          ok: false,
+          missing: code === 9009 || /is not recognized as an internal/.test(stderr),
+          error: stderr.trim().split('\n').slice(-1)[0] || 'It exited without listing models.'
+        })
+      )
+      for (const l of lines) child.stdin?.write(`${JSON.stringify(l)}\n`)
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+export async function listModels(
+  raw: unknown,
+  fresh = false
+): Promise<{ ok: true; models: CliModel[] } | { ok: false; error: string }> {
+  const engine: CommandEngine = raw === 'codex' ? 'codex' : 'claude'
+  const cached = listCache.get(engine)
+  if (!fresh && cached && Date.now() - cached.at < LIST_TTL_MS) return { ok: true, models: cached.models }
+  const r =
+    engine === 'claude'
+      ? await askCli(
+          'claude',
+          ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--no-session-persistence'],
+          [{ type: 'control_request', request_id: 'pmf-models', request: { subtype: 'initialize' } }],
+          (m) => {
+            const resp = m.type === 'control_response' ? (m.response as Record<string, unknown> | undefined) : undefined
+            return resp?.request_id === 'pmf-models' ? resp.response ?? null : undefined
+          }
+        )
+      : await askCli(
+          'codex',
+          ['app-server'],
+          [
+            { id: 1, method: 'initialize', params: { clientInfo: { name: 'pmf-ops', title: 'PMF Ops', version: '1' } } },
+            { method: 'initialized' },
+            { id: 2, method: 'model/list', params: {} }
+          ],
+          (m) => (m.id === 2 ? (m.result ?? { error: m.error }) : undefined)
+        )
+  const name = engineName(engine)
+  if (!r.ok) {
+    return { ok: false, error: r.missing ? `${name} was not found.` : `${name} did not list its models: ${r.error}` }
+  }
+  const models = engine === 'claude' ? parseClaudeModels(r.value) : parseCodexModels(r.value)
+  if (!models.length) return { ok: false, error: `${name} listed no models.` }
+  listCache.set(engine, { at: Date.now(), models })
+  return { ok: true, models }
 }

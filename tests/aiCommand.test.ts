@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../src/main/services/localExec', () => ({ resolveLoginPath: async () => process.env.PATH ?? '' }))
-const { SYSTEM_PROMPT, argsFor, cleanReply, promptFor, suggestCommand } = await import('../src/main/services/aiCommand')
+const { SYSTEM_PROMPT, argsFor, cleanChoice, cleanReply, parseClaudeModels, parseCodexModels, promptFor, suggestCommand } = await import(
+  '../src/main/services/aiCommand'
+)
 
 /**
  * The AI command helper runs the user's own CLI. What matters here: nothing
@@ -45,5 +47,53 @@ describe('what comes back', () => {
 
   it('asks for a request before running anything', async () => {
     expect(await suggestCommand({ engine: 'claude', request: '   ' })).toEqual({ ok: false, error: expect.any(String) })
+  })
+})
+
+describe('the model and reasoning effort', () => {
+  it('reach the command line only in a safe shape', () => {
+    expect(cleanChoice({ model: 'claude-opus-5-5', effort: 'high' })).toEqual({ model: 'claude-opus-5-5', effort: 'high' })
+    expect(cleanChoice({ model: 'x" & calc', effort: 'ultra' })).toEqual({})
+  })
+
+  it('are passed as each CLI expects', () => {
+    const claude = argsFor('claude', '/tmp/r', SYSTEM_PROMPT, { model: 'sonnet', effort: 'low' }).args
+    expect(claude[claude.indexOf('--model') + 1]).toBe('sonnet')
+    expect(claude[claude.indexOf('--effort') + 1]).toBe('low')
+    const codex = argsFor('codex', '/tmp/r', SYSTEM_PROMPT, { model: 'gpt-5-codex', effort: 'high' }).args
+    expect(codex[codex.indexOf('--model') + 1]).toBe('gpt-5-codex')
+    expect(codex).toContain('model_reasoning_effort=high')
+    expect(argsFor('claude', '/tmp/r').args).not.toContain('--model')
+  })
+
+  it("reads Claude Code's model list, leaving out its 'default' alias", () => {
+    const models = parseClaudeModels({
+      models: [
+        { value: 'default', displayName: 'Default' },
+        { value: 'opus', displayName: 'Opus', description: 'Best', supportedEffortLevels: ['low', 'high'] },
+        { value: 'claude-haiku-4-5', displayName: 'Haiku 4.5' }
+      ]
+    })
+    expect(models.map((m) => m.id)).toEqual(['opus', 'claude-haiku-4-5'])
+    expect(models[0].efforts).toEqual(['low', 'high'])
+    expect(models[1].efforts).toEqual([])
+  })
+
+  it("reads Codex's model list in the shapes it has used", () => {
+    const models = parseCodexModels({
+      data: [
+        {
+          model: 'gpt-5-codex',
+          displayName: 'GPT-5 Codex',
+          supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'high' }],
+          defaultReasoningEffort: 'high'
+        },
+        { id: 'o4-mini', supported_reasoning_efforts: ['medium'] }
+      ]
+    })
+    expect(models).toEqual([
+      { id: 'gpt-5-codex', name: 'GPT-5 Codex', efforts: ['low', 'high'], defaultEffort: 'high' },
+      { id: 'o4-mini', name: 'o4-mini', efforts: ['medium'] }
+    ])
   })
 })

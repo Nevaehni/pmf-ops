@@ -735,6 +735,8 @@ const api = {
     aiDraft: (req: {
       engine: 'claude' | 'codex'
       description: string
+      model?: string
+      effort?: string
     }): Promise<({ ok: true; draft: string } | { ok: false; error: string }) & { bundle: DebugBundle }> =>
       ipcRenderer.invoke('debug:aiDraft', req),
     /** Remove the trace. The user's copy of their own hostnames is theirs. */
@@ -962,7 +964,17 @@ const api = {
       os?: string
       shell?: string
       cwd?: string
-    }): Promise<{ ok: true; command: string } | { ok: false; error: string }> => ipcRenderer.invoke('aiCommand:suggest', req)
+      model?: string
+      effort?: string
+    }): Promise<{ ok: true; command: string } | { ok: false; error: string }> => ipcRenderer.invoke('aiCommand:suggest', req),
+    /** The models the chosen CLI offers, read from the CLI itself. */
+    models: (
+      engine: 'claude' | 'codex',
+      fresh?: boolean
+    ): Promise<
+      | { ok: true; models: { id: string; name: string; description?: string; efforts: string[]; defaultEffort?: string }[] }
+      | { ok: false; error: string }
+    > => ipcRenderer.invoke('aiCommand:models', engine, fresh)
   },
   commandHistory: {
     add: (entry: CommandEntry): Promise<CommandEntry | null> => ipcRenderer.invoke('commandHistory:add', entry),

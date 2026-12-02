@@ -52,7 +52,8 @@ export const useBugReport = create<BugReportState>((set, get) => ({
     stopRecording()
     set({ phase: 'gathering', draft: null, bundle: null, error: null })
     const engine = useApp.getState().settings.aiCommandEngine === 'codex' ? 'codex' : 'claude'
-    const r = await api.aiDraft({ engine, description }).catch((err: unknown) => ({
+    const choice = useApp.getState().settings.aiCommandChoice?.[engine] ?? {}
+    const r = await api.aiDraft({ engine, description, ...choice }).catch((err: unknown) => ({
       ok: false as const,
       error: String(err),
       bundle: null
