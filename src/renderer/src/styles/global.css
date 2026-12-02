@@ -2484,6 +2484,146 @@ details[open] > .disclosure-head .chev {
   min-width: 0;
   background: var(--bg-terminal);
 }
+/* A pane's place in its tab's grid, and the node its terminal lives in. The
+   terminal is rendered elsewhere and moved in (see PaneLayer.tsx), so each
+   layer between the pane and .terminal-wrap has to pass the height down. */
+.pane-slot,
+.pane-host,
+.pane-host-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.pane-controls {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: var(--z-pane-control);
+  display: flex;
+  gap: 2px;
+  background: var(--bg-panel);
+  border-radius: var(--r-sm);
+}
+.pane-grip {
+  cursor: grab;
+}
+/* Where a pane dragged within its tab would land. Over the terminal, which
+   would otherwise take the dragover and refuse the drop. */
+.pane-drop {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-pane-overlay);
+}
+.pane-drop-hint {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent-border);
+  pointer-events: none;
+}
+.pane-drop-hint.edge-left {
+  right: 50%;
+}
+.pane-drop-hint.edge-right {
+  left: 50%;
+}
+.pane-drop-hint.edge-top {
+  bottom: 50%;
+}
+.pane-drop-hint.edge-bottom {
+  top: 50%;
+}
+
+/* The layout chooser over a tab that another tab or pane is dragged onto. */
+.snap-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg-app) 55%, transparent);
+}
+.snap-flyout {
+  display: flex;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+.snap-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.snap-option.disabled {
+  opacity: 0.4;
+}
+.snap-frame {
+  position: relative;
+  display: flex;
+  width: 128px;
+  height: 84px;
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.snap-frame.snap-h {
+  flex-direction: column;
+}
+.snap-zone {
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-strong);
+}
+.snap-zone.snap-half {
+  flex: 1;
+}
+.snap-zone.snap-cover {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border-color: transparent;
+}
+.snap-zone.hot {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.snap-tile-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
+}
+.snap-tile-grid.two {
+  grid-template-rows: 1fr;
+}
+.snap-tile-grid.three > :first-child {
+  grid-row: 1 / span 2;
+}
+.snap-tile {
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-strong);
+}
+.snap-tile.incoming {
+  border-color: var(--accent-border);
+}
+.snap-full {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
 
 /* ============================= Log viewer ============================= */
 .logview {

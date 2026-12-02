@@ -365,6 +365,12 @@ and it shows whatever you have rebound them to.
 | <kbd>Ctrl</kbd>+<kbd>\</kbd> | Split right | Outside terminals |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>\</kbd> | Split down | Outside terminals |
 | Double-click a server | Open an additional session in a new tab | |
+| Right-click a tab → **Split Vertically** / **Split Horizontally** | Another session on the same connection, inside that tab | |
+| Drag a tab onto another tab | Rest on it to open it, then drop on a layout: side by side, stacked or tiles | |
+| Drag a pane by its grip | Onto another pane to rearrange, or onto the tab bar to give it a tab of its own | |
+
+A tab holds up to four sessions. A session moved to another tab keeps running:
+nothing reconnects, and the scrollback stays.
 
 ### Workspaces
 

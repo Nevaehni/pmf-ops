@@ -13,6 +13,7 @@ import {
   SplitSquareHorizontal,
   SplitSquareVertical,
   Columns3,
+  LayoutGrid,
   Search,
   Server as ServerIcon,
   Monitor as MonitorIcon,
@@ -27,7 +28,8 @@ import {
   useWorkspaceServers,
   useWorkspaceTabs
 } from '../../store/app'
-import type { TabPanes } from '../../store/app'
+import type { SplitDirection, TabPanes } from '../../store/app'
+import { usePaneDrag } from '../../store/paneDrag'
 import { ContextMenu, MenuEntry } from '../connections/ContextMenu'
 import { clsx } from '../../lib/format'
 import { EmptyState } from '../common/EmptyState'
@@ -36,6 +38,8 @@ import { containerTransport, localTransport, sshTransport } from '../../lib/tran
 import { LocalShellMenu } from '../terminal/LocalShellMenu'
 import { TabStrip } from './TabStrip'
 import { PaneGrid } from './PaneGrid'
+import { PaneLayer } from './PaneLayer'
+import { SnapOverlay } from './SnapOverlay'
 import { MonitorView } from './MonitorView'
 import { LOCAL_ID, LOCAL_NAME } from '../../../../shared/execTarget'
 import { MonitorStrip } from './MonitorStrip'
@@ -400,6 +404,11 @@ export function WorkspacePanel(): React.JSX.Element {
   const panes = useApp((s) => s.panes)
   const toggleSplit = useApp((s) => s.toggleSplit)
   const splitPane = useApp((s) => s.splitPane)
+  const setPaneLayout = useApp((s) => s.setPaneLayout)
+  const detachPane = useApp((s) => s.detachPane)
+  const drag = usePaneDrag((s) => s.drag)
+  const startDrag = usePaneDrag((s) => s.start)
+  const endDrag = usePaneDrag((s) => s.end)
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tabId: string } | null>(null)
   // Which tab the context menu asked to rename. The strip owns the editor.
   const [renaming, setRenaming] = useState<{ id: string; nonce: number } | null>(null)
@@ -412,6 +421,45 @@ export function WorkspacePanel(): React.JSX.Element {
   const activeSplit = splitDirectionOf(panes, active?.id)
   const activePaneCount = active ? panes[active.id]?.panes.length ?? 1 : 1
   const atPaneCap = activePaneCount >= MAX_PANES
+  // Two panes tiled are two panes side by side, and the buttons say so.
+  const shownSplit = activeSplit === 'tiles' && activePaneCount < 3 ? 'v' : activeSplit
+
+  // A drag whose source left the page mid-drag (a tab merged away under it)
+  // never hears its own dragend. The first plain pointer move after a drag is
+  // its end, whatever ended it.
+  useEffect(() => {
+    if (!drag) return
+    const onMove = (e: PointerEvent): void => {
+      if (e.buttons === 0) endDrag()
+    }
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [drag, endDrag])
+
+  // A pane dropped on the strip leaves its tab for one of its own, there.
+  const paneOut =
+    drag?.kind === 'pane' && (panes[drag.tabId]?.panes.length ?? 0) > 1
+      ? (gap: number): void => {
+          endDrag()
+          detachPane(drag.tabId, drag.paneId, gap)
+        }
+      : null
+
+  // Another session on the same connection, inside the tab rather than beside it.
+  const canSplit = (tabId: string): boolean => {
+    const tab = tabs.find((t) => t.id === tabId)
+    if (!tab || tab.kind === 'rdp') return false
+    if (tab.kind === 'ssh') {
+      const srv = servers.find((sv) => sv.id === tab.serverId)
+      if (!srv || srv.sftpOnly === true) return false
+    }
+    return (panes[tabId]?.panes.length ?? MAX_PANES) < MAX_PANES
+  }
+  const splitFromMenu = (tabId: string, dir: SplitDirection): void => {
+    setActiveTab(tabId)
+    setTabView(tabId, 'terminal')
+    splitPane(tabId, dir)
+  }
   // What the viewbar says the tab is talking to. An SSH tab names the account;
   // a local one names the shell it started, which is the only comparable fact
   // and the one the dead-session overlay shows too.
@@ -439,6 +487,18 @@ export function WorkspacePanel(): React.JSX.Element {
         onClick: () => setRenaming({ id: tabId, nonce: Date.now() })
       },
       { label: tr('panel.tabMenu.duplicate'), icon: <Copy size={14} />, onClick: () => duplicateTab(tabId) },
+      {
+        label: tr('panel.tabMenu.splitVertical'),
+        icon: <SplitSquareHorizontal size={14} />,
+        disabled: !canSplit(tabId),
+        onClick: () => splitFromMenu(tabId, 'v')
+      },
+      {
+        label: tr('panel.tabMenu.splitHorizontal'),
+        icon: <SplitSquareVertical size={14} />,
+        disabled: !canSplit(tabId),
+        onClick: () => splitFromMenu(tabId, 'h')
+      },
       { separator: true, label: '' },
       { label: tr('common.close'), icon: <X size={14} />, onClick: () => closeTab(tabId) },
       {
@@ -489,6 +549,10 @@ export function WorkspacePanel(): React.JSX.Element {
         onSelect={setActiveTab}
         onClose={closeTab}
         onReorder={moveTab}
+        onDragStart={(id) => startDrag({ kind: 'tab', tabId: id })}
+        onDragEnd={endDrag}
+        onDragHover={setActiveTab}
+        externalDrop={paneOut}
         onContextMenu={(tabId, x, y) => setTabMenu({ x, y, tabId })}
         onRename={renameTab}
         renameRequest={renaming ?? undefined}
@@ -558,18 +622,26 @@ export function WorkspacePanel(): React.JSX.Element {
                 <Search size={15} />
               </button>
               <button
-                className={clsx('icon-btn', activeSplit === 'v' && 'active')}
+                className={clsx('icon-btn', shownSplit === 'v' && 'active')}
                 title={tr('panel.toolbar.splitVertical')}
                 onClick={() => toggleSplit(active.id, 'v')}
               >
                 <SplitSquareHorizontal size={15} />
               </button>
               <button
-                className={clsx('icon-btn', activeSplit === 'h' && 'active')}
+                className={clsx('icon-btn', shownSplit === 'h' && 'active')}
                 title={tr('panel.toolbar.splitHorizontal')}
                 onClick={() => toggleSplit(active.id, 'h')}
               >
                 <SplitSquareVertical size={15} />
+              </button>
+              <button
+                className={clsx('icon-btn', shownSplit === 'tiles' && 'active')}
+                disabled={activePaneCount < 3}
+                title={tr('panel.toolbar.tiles')}
+                onClick={() => setPaneLayout(active.id, 'tiles')}
+              >
+                <LayoutGrid size={15} />
               </button>
               {/* The two buttons above are toggles — they take a tab between
                   one pane and two, which is the contract they have always had.
@@ -617,6 +689,9 @@ export function WorkspacePanel(): React.JSX.Element {
             />
           </div>
         ))}
+        {/* Every terminal, rendered once whichever tab holds it. See PaneLayer. */}
+        <PaneLayer />
+        {active && <SnapOverlay targetTabId={active.id} />}
       </div>
     </div>
   )
