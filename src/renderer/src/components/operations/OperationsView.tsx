@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Wrench } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Plus, TriangleAlert, X } from 'lucide-react'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
+import { useApp } from '../../store/app'
+import { useClickOutside } from '../../hooks/useClickOutside'
 import type { MessageKey } from '../../../../shared/i18n'
 import {
   moduleEnabled,
@@ -67,6 +69,14 @@ const CONSEQUENCE: Record<OperateModuleId, MessageKey> = {
   // makes you find it again. The module is still its own grant; only the
   // location is shared.
   cicdTrigger: 'operations.consequence.cicdTrigger'
+}
+
+/** Short names for the tabs; the module's full name leads the tooltip. */
+const TAB_LABEL: Record<Exclude<OperateModuleId, 'cicdTrigger'>, MessageKey> = {
+  broadcast: 'operations.tab.broadcast',
+  patch: 'operations.tab.patch',
+  jobs: 'operations.tab.jobs',
+  keyRevoke: 'operations.tab.keyRevoke'
 }
 
 /**
@@ -165,92 +175,155 @@ export function OperationsView({
     () => modulesOnSurface('operate').filter((m) => !moduleEnabled(modules, m.id)),
     [modules]
   )
+  // Start a build has no tab here: its controls render in the CI/CD panel on
+  // the Monitoring rail, beside the runs they act on (see CONSEQUENCE). It is
+  // still listed among the modules that are off, because turning it on is
+  // done from here as well.
+  const tabs = enabled.filter((m) => m.id !== 'cicdTrigger')
 
   // A module switched off while its tab is open would otherwise leave the rail
-  // blank with no way back — the same guard FleetMonitor applies to its own.
-  const activeTab = enabled.some((m) => m.id === tab) ? tab : (enabled[0]?.id ?? null)
-  // The tab somebody ASKED for, when it is not the one they got. A pointer from
-  // a Monitoring panel names a module that may be switched off — every operate
-  // module ships off — and silently landing them on Broadcast instead would be
-  // the "pointer that opens the wrong place" this codebase refuses. Naming it
-  // costs one line and turns a wrong landing into an answered question.
-  const asked = tab === activeTab ? null : off.find((m) => m.id === tab)
-  const offLabels = off.map((m) => t(m.labelKey))
-  const offList =
-    offLabels.length < 2
-      ? (offLabels[0] ?? '')
-      : offLabels.length === 2
-        ? t('operations.list.two', { a: offLabels[0], b: offLabels[1] })
-        : t('operations.list.many', {
-            rest: offLabels.slice(0, -1).join(', '),
-            last: offLabels[offLabels.length - 1]
-          })
+  // blank with no way back, the same guard FleetMonitor applies to its own.
+  const activeTab = tabs.some((m) => m.id === tab) ? tab : (tabs[0]?.id ?? null)
+
+  // The tab somebody ASKED for, when it is not the one they got: a pointer from
+  // a Monitoring panel can name a module that is switched off, and landing on
+  // another tab without a word would be the "pointer that opens the wrong
+  // place". Only for a request made while the app is open: the tab remembered
+  // from the default is not a request, and naming it greeted every visit with
+  // a note about a module nobody asked for.
+  const [asked, setAsked] = useState<ModuleDef | null>(null)
+  const lastTab = useRef(tab)
+  useEffect(() => {
+    if (lastTab.current === tab) return
+    lastTab.current = tab
+    setAsked(off.find((m) => m.id === tab) ?? null)
+  }, [tab, off])
+
+  const turnOn = (id: OperateModuleId): void => {
+    const app = useApp.getState()
+    app.setSettings({ modules: { ...app.settings.modules, [id]: true } })
+    if (id !== 'cicdTrigger') setTab(id)
+    setAsked(null)
+  }
+
+  const [offOpen, setOffOpen] = useState(false)
+  const offHost = useRef<HTMLDivElement>(null)
+  const offBtn = useRef<HTMLButtonElement>(null)
+  useClickOutside(offHost, () => setOffOpen(false), offOpen)
+
   const show = (id: OperateModuleId): React.CSSProperties | undefined =>
     activeTab === id ? undefined : { display: 'none' }
+
+  const offRow = (m: ModuleDef): React.JSX.Element => (
+    <div key={m.id} className="mon-pop-row static ops-off-row">
+      <span className="grow">
+        <span className="s-title">{t(m.labelKey)}</span>
+        <span className="s-desc">{t(CONSEQUENCE[m.id as OperateModuleId])}</span>
+      </span>
+      <button className="btn sm" title={t(m.detailKey)} onClick={() => turnOn(m.id as OperateModuleId)}>
+        {t('operations.turnOn')}
+      </button>
+    </div>
+  )
 
   return (
     <div className="content ops-content" style={hidden ? { display: 'none' } : undefined}>
       {/* Sticky for the same reason Monitoring's strip is: one screen into a
           patch plan or a fan-out result table, nothing else on screen says
-          which rail you are on, and this rail is the one where that matters. */}
+          which rail you are on, and this rail is the one where that matters.
+          The same header and strip as Monitoring, so the two halves read as one
+          app; the warning chip is what says this half changes servers. */}
       <div className="ops-sticky">
-        <div className="ops-banner">
-          <Wrench size={16} />
+        <div className="content-header">
           <div>
-            <div className="ops-banner-title">{t('layout.activity.operations')}</div>
-            <div className="ops-banner-sub">{t('operations.banner.sub')}</div>
+            <h1 className="ui-page-title">
+              {t('layout.activity.operations')}
+              <span className="chip warn ops-chip" title={t('operations.banner.sub')}>
+                <TriangleAlert size={11} /> {t('operations.chip')}
+              </span>
+            </h1>
           </div>
         </div>
 
-        {enabled.length > 0 && (
-          <div className="ops-rail">
-            {enabled.map((m) => {
+        {tabs.length > 0 && (
+          <div className="segment monitor-tabs monitor-strip">
+            {tabs.map((m) => {
               const id = m.id as OperateModuleId
               return (
                 <button
                   key={m.id}
-                  className={clsx('ops-rail-btn', activeTab === m.id && 'active')}
+                  className={clsx('seg-btn', activeTab === m.id && 'active')}
+                  title={`${t(m.labelKey)}: ${t(CONSEQUENCE[id])}`}
                   onClick={() => setTab(id)}
                 >
-                  <span className="ops-rail-label">{t(m.labelKey)}</span>
-                  <span className="ops-rail-consequence">{t(CONSEQUENCE[id])}</span>
+                  {id === 'cicdTrigger' ? t(m.labelKey) : t(TAB_LABEL[id])}
                 </button>
               )
             })}
+            <span className="grow" />
+            {off.length > 0 && (
+              <div
+                className="mon-pop-host"
+                ref={offHost}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape') return
+                  setOffOpen(false)
+                  offBtn.current?.focus()
+                }}
+              >
+                <button
+                  ref={offBtn}
+                  className={clsx('seg-btn', offOpen && 'active')}
+                  title={t('operations.offModulesTitle', { count: off.length })}
+                  aria-expanded={offOpen}
+                  onClick={() => setOffOpen((v) => !v)}
+                >
+                  <Plus size={14} />
+                </button>
+                {offOpen && (
+                  <div className="mon-pop wide">
+                    {off.map(offRow)}
+                    <button
+                      className="btn sm ghost"
+                      style={{ marginTop: 'var(--sp-2)' }}
+                      onClick={() => {
+                        setOffOpen(false)
+                        openSettings('modules')
+                      }}
+                    >
+                      {t('operations.chooseModules')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {asked !== undefined && asked !== null && (
-        <div className="panel-note is-unknown" data-testid="ops-tab-off">
-          <Trans
-            i18nKey="operations.tabOff"
-            values={{ name: t(asked.labelKey), detail: t(asked.detailKey) }}
-            components={{ b: <b /> }}
-          />{' '}
-          <button className="btn ghost sm" onClick={() => openSettings('modules')}>
-            {t('operations.chooseModules')}
+      {asked && (
+        <div className="panel-note is-unknown ops-asked" data-testid="ops-tab-off">
+          <span className="grow">
+            <Trans i18nKey="operations.tabOff" values={{ name: t(asked.labelKey) }} components={{ b: <b /> }} />
+          </span>
+          <button className="btn sm" title={t(asked.detailKey)} onClick={() => turnOn(asked.id as OperateModuleId)}>
+            {t('operations.turnOn')}
+          </button>
+          <button className="icon-btn" aria-label={t('common.close')} onClick={() => setAsked(null)}>
+            <X size={14} />
           </button>
         </div>
       )}
 
-      {enabled.length === 0 && (
-        // Not an apology for an empty page — a description of what the rail is
-        // for. EVERY operate module ships off (`backfillModules`: an upgrade is
-        // not consent), so for most installs this IS the Operations page, and
-        // it has to be able to explain itself without a trip to Settings.
+      {tabs.length === 0 && (
+        // Not an apology for an empty page, a list of what the rail can do.
+        // EVERY operate module ships off (`backfillModules`: an upgrade is not
+        // consent), so for most installs this IS the Operations page, and it
+        // has to be able to explain itself and offer the switch in place.
         <div className="ops-empty">
-          <div className="s-title">{t('operations.empty.title')}</div>
-          {off.map((m) => (
-            <div key={m.id} className="s-desc" style={{ marginTop: 8 }}>
-              <b>{t(m.labelKey)}</b>  · {t(m.detailKey)}
-            </div>
-          ))}
-          <div style={{ marginTop: 12 }}>
-            <button className="btn sm primary" onClick={() => openSettings('modules')}>
-              {t('operations.chooseModules')}
-            </button>
-          </div>
+          <h3 className="ops-empty-title">{t('operations.empty.title')}</h3>
+          <div className="s-desc">{t('operations.empty.sub')}</div>
+          <div className="ops-empty-list">{off.map(offRow)}</div>
         </div>
       )}
 
@@ -278,16 +351,18 @@ export function OperationsView({
           would throw one away every time somebody glanced at a crontab. */}
       {moduleEnabled(modules, 'jobs') && (
         <div className="ops-card" style={show('jobs')}>
-          <div className="ops-subrail">
+          <div className="segment ops-subrail" role="tablist">
             {JOBS_SUBTABS.map((s) => (
               <button
                 key={s.id}
-                className={clsx('ops-subrail-btn', jobsSub === s.id && 'active')}
+                role="tab"
+                aria-selected={jobsSub === s.id}
+                className={clsx('seg-btn', jobsSub === s.id && 'active')}
                 data-testid={`jobs-sub-${s.id}`}
+                title={t(s.consequenceKey)}
                 onClick={() => setJobsSub(s.id)}
               >
-                <span className="ops-subrail-label">{t(s.labelKey)}</span>
-                <span className="ops-subrail-consequence">{t(s.consequenceKey)}</span>
+                {t(s.labelKey)}
               </button>
             ))}
           </div>
@@ -317,20 +392,6 @@ export function OperationsView({
           registry does not have. Restoring it is this block and the MODULES
           entry it names. */}
 
-      {/* Some operate modules on and others off: say so here rather than
-          leaving the person to guess that patching lives behind a setting. The
-          list is empty when they are all on, so this costs nothing then. */}
-      {enabled.length > 0 && off.length > 0 && (
-        <div className="s-desc" style={{ marginTop: 14 }}>
-          {/* Not `join(' and ')`. With four operate modules that produced "Patch
-              and Jobs and Revoke a key", which reads as a machine listing rather
-              than a sentence somebody wrote. */}
-          {t('operations.offList', { count: off.length, list: offList })}{' '}
-          <button className="btn ghost sm" onClick={() => openSettings('modules')}>
-            {t('operations.chooseModules')}
-          </button>
-        </div>
-      )}
     </div>
   )
 }
