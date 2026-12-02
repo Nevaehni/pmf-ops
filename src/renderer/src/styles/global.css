@@ -6305,3 +6305,50 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   flex: 1;
   min-height: 0;
 }
+
+/* ===================== Workspaces shown together ===================== */
+/* A switcher row: the workspace itself, then its show-together checkbox. */
+.ws-menu-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-right: var(--sp-1);
+}
+.ws-menu-row .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+/* One workspace's group in the Connections tree when several are shown. */
+.tree-ws-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: var(--r-sm);
+}
+.tree-ws-label.active {
+  color: var(--text);
+}
+.tree-ws-label .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-ws-label .count {
+  margin-left: auto;
+  color: var(--text-faint);
+}
+.tree-ws-label.dragover {
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.tree-ws-label .chev {
+  transition: transform 0.12s;
+  flex: none;
+}
+.tree-ws-label .chev.open {
+  transform: rotate(90deg);
+}

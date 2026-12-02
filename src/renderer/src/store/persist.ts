@@ -180,6 +180,11 @@ async function hydrate(): Promise<void> {
     // workspace would otherwise open unchallenged on launch.
     const st = useApp.getState()
     if (!st.isWorkspaceAccessible(st.activeWorkspaceId)) st.lockWorkspace(st.activeWorkspaceId)
+    // Every protected workspace starts locked, so it starts out of the shared
+    // view too, and returns only when someone ticks it again.
+    const view = st.settings.workspaceView ?? []
+    const open = view.filter((id) => st.isWorkspaceAccessible(id))
+    if (open.length !== view.length) st.setSettings({ workspaceView: open })
   }
 
   /**

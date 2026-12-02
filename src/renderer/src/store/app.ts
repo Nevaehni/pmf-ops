@@ -358,6 +358,12 @@ export interface AppSettings {
    */
   collapsedFolders?: string[]
   /**
+   * Workspaces shown together with the active one in the Connections tree, by
+   * id. Hidden and locked ones are dropped when read (see `viewIds`), so a
+   * stale id here shows nothing. Absent shows only the active workspace.
+   */
+  workspaceView?: string[]
+  /**
    * Connection sidebar sections the user switched off in Settings. Absent
    * shows them all, for the reason `shellIntegration` gives: a default that
    * ever shipped as a value would outrank a later change.
@@ -670,6 +676,13 @@ interface AppState {
   // The active workspace id, resolved against the workspaces that exist.
   activeId: () => string
   activeWorkspace: () => Workspace
+  /** The workspaces whose connections the tree shows: the active one, plus any
+   *  chosen to show with it that are neither hidden nor locked. In list order. */
+  viewIds: () => string[]
+  /** Add or remove a workspace from the ones shown with the active one. */
+  toggleWorkspaceInView: (id: string) => void
+  viewServers: () => Server[]
+  viewFolders: (kind?: FolderKind) => Folder[]
   workspaceDatabases: () => DatabaseConn[]
   workspaceServers: () => Server[]
   workspaceFolders: (kind?: FolderKind) => Folder[]
@@ -1544,6 +1557,34 @@ export const useApp = create<AppState>((set, get) => ({
 
   activeWorkspace: () =>
     get().workspaces.find((w) => w.id === get().activeId()) ?? get().workspaces[0],
+  viewIds: () => {
+    const s = get()
+    const active = s.activeId()
+    const extra = new Set(s.settings.workspaceView ?? [])
+    return s.workspaces
+      .filter((w) => w.id === active || (extra.has(w.id) && !w.hidden && s.isWorkspaceAccessible(w.id)))
+      .map((w) => w.id)
+  },
+  toggleWorkspaceInView: (id) => {
+    const s = get()
+    const w = s.workspaces.find((x) => x.id === id)
+    if (!w || id === s.activeId()) return
+    const current = s.viewIds()
+    const next = current.includes(id)
+      ? current.filter((x) => x !== id)
+      : w.hidden || !s.isWorkspaceAccessible(id)
+        ? current
+        : [...current, id]
+    s.setSettings({ workspaceView: next })
+  },
+  viewServers: () => {
+    const ids = new Set(get().viewIds())
+    return get().servers.filter((s) => ids.has(s.workspaceId))
+  },
+  viewFolders: (kind: FolderKind = 'server') => {
+    const ids = new Set(get().viewIds())
+    return get().folders.filter((f) => ids.has(f.workspaceId) && (f.kind ?? 'server') === kind)
+  },
   workspaceDatabases: () => get().databases.filter((d) => d.workspaceId === get().activeId()),
   workspaceServers: () => get().servers.filter((s) => s.workspaceId === get().activeId()),
   workspaceFolders: (kind: FolderKind = 'server') =>
@@ -1567,6 +1608,12 @@ export const useApp = create<AppState>((set, get) => ({
       return
     }
     const mine = get().tabs.filter((t) => t.workspaceId === id)
+    // Switching to a workspace already on screen keeps the others with it;
+    // switching anywhere else shows that one alone.
+    const view = get().viewIds()
+    if (!view.includes(id) && (get().settings.workspaceView ?? []).length > 0) {
+      get().setSettings({ workspaceView: [] })
+    }
     set({
       activeWorkspaceId: id,
       pendingWorkspaceId: null,
@@ -1598,15 +1645,19 @@ export const useApp = create<AppState>((set, get) => ({
   lockWorkspace: (id) =>
     set((s) => {
       const unlockedWorkspaces = s.unlockedWorkspaces.filter((x) => x !== id)
-      if (s.activeWorkspaceId !== id) return { unlockedWorkspaces }
+      // A locked workspace leaves the shared view, and does not come back by
+      // itself when it is unlocked again.
+      const view = s.settings.workspaceView ?? []
+      const settings = view.includes(id) ? { ...s.settings, workspaceView: view.filter((x) => x !== id) } : s.settings
+      if (s.activeWorkspaceId !== id) return { unlockedWorkspaces, settings }
       // Locking the workspace you are standing in: move to the first one that
       // is still reachable, else force the unlock prompt.
       const fallback = s.workspaces.find(
         (w) => w.id !== id && (!w.hasPassword || unlockedWorkspaces.includes(w.id))
       )
       return fallback
-        ? { unlockedWorkspaces, activeWorkspaceId: fallback.id }
-        : { unlockedWorkspaces, pendingWorkspaceId: id }
+        ? { unlockedWorkspaces, settings, activeWorkspaceId: fallback.id }
+        : { unlockedWorkspaces, settings, pendingWorkspaceId: id }
     }),
 
   setWorkspaceProtected: (id, hasPassword) =>
@@ -3088,6 +3139,9 @@ export const useWorkspaceFolders = (kind: FolderKind = 'server') =>
 export const useWorkspaceVpns = () => useApp(useShallow((s) => s.workspaceVpns()))
 export const useWorkspaceTunnels = () => useApp(useShallow((s) => s.workspaceTunnels()))
 export const useWorkspaceDatabases = () => useApp(useShallow((s) => s.workspaceDatabases()))
+export const useViewServers = () => useApp(useShallow((s) => s.viewServers()))
+export const useViewFolders = (kind: FolderKind = 'server') => useApp(useShallow((s) => s.viewFolders(kind)))
+export const useViewIds = () => useApp(useShallow((s) => s.viewIds()))
 export const useWorkspaceTabs = () => useApp(useShallow((s) => s.workspaceTabs()))
 export const useWorkspaceMonitorGroups = () =>
   useApp(useShallow((s) => s.workspaceMonitorGroups()))

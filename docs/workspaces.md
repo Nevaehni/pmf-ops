@@ -17,12 +17,19 @@ Open the switcher in the title bar, or **Manage Workspaces** (<kbd>Ctrl</kbd>+<k
 
 **What a workspace gives you**
 
-- **Isolation** — the sidebar, tabs and databases only ever show the active workspace
+- **Isolation** — tabs and databases only ever show the active workspace; the Connections tree shows it too, unless you add others to the view
+- **Several at once** — tick other workspaces in the switcher to list their connections in the same tree, grouped under each workspace's name
 - **Colour coding** — pick a colour so production never looks like staging
 - **Fast switching** — <kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>9</kbd> jump straight to a workspace
 - **Hiding** — clutter you rarely touch can be hidden from the switcher
 - **Password protection** — lock a workspace behind a password
 - **Live sessions survive** — switching workspaces never disconnects a running session
+
+**Several workspaces in one view**
+
+In the switcher, tick the box beside a workspace to show its connections with the active one. The Connections tree then groups servers and folders under each workspace's name, and Favorites and Recent cover all of them. Opening, editing or adding to a row makes its workspace the active one, so tabs and dialogs land where the row lives; the other workspaces stay in view. Picking a workspace outside the view shows that one alone again.
+
+Hidden workspaces cannot join the view, and neither can a locked one. Locking a workspace removes it from the view, and it does not come back on its own when it is unlocked. Servers cannot be dragged from one workspace's group to another's.
 
 **Password-protected workspaces**
 

@@ -22,7 +22,8 @@ import {
   ChevronsUpDown,
   Settings2
 } from 'lucide-react'
-import { useApp, useWorkspaceFolders, useWorkspaceServers } from '../../store/app'
+import { useApp, useViewFolders, useViewIds, useViewServers } from '../../store/app'
+import { colorVar } from '../layout/WorkspaceSwitcher'
 import type { SidebarSection } from '../../store/app'
 import { openSettings } from '../../store/nav'
 import { useFleet } from '../../store/fleet'
@@ -234,8 +235,20 @@ function LocalMachineSection({ query }: { query: string }): React.JSX.Element | 
 
 export function ConnectionTree(): React.JSX.Element {
   const t = useT()
-  const folders = useWorkspaceFolders()
-  const servers = useWorkspaceServers()
+  // Every workspace on screen: the active one, plus any shown with it. With
+  // more than one, the Connections tree groups by workspace.
+  const folders = useViewFolders()
+  const servers = useViewServers()
+  const viewIds = useViewIds()
+  const workspaces = useApp((s) => s.workspaces)
+  const activeWsId = useApp((s) => s.activeId())
+  const setWorkspace = useApp((s) => s.setWorkspace)
+  const multi = viewIds.length > 1
+  /** Acting on a row of another workspace makes that workspace the active
+   *  one (the view stays), so tabs and dialogs open where the row lives. */
+  const enter = (workspaceId: string): void => {
+    if (workspaceId !== useApp.getState().activeId()) setWorkspace(workspaceId)
+  }
   // Two servers with the same name render identically here and everywhere the
   // sidebar sends you. The suffix is added ONLY where a name actually collides,
   // so an estate of unique names is untouched — see shared/serverNames.ts.
@@ -270,7 +283,8 @@ export function ConnectionTree(): React.JSX.Element {
   const collapsed = useMemo(() => new Set(collapsedFolders ?? []), [collapsedFolders])
   const writeCollapsed = (next: Set<string>): void => {
     // Pruned to folders that still exist, so deleted ones do not pile up.
-    const known = new Set(useApp.getState().folders.map((f) => f.id))
+    const st = useApp.getState()
+    const known = new Set([...st.folders.map((f) => f.id), ...st.workspaces.map((w) => `ws:${w.id}`)])
     setSettings({ collapsedFolders: [...next].filter((id) => known.has(id)) })
   }
   const setFolderCollapsed = (id: string, fold: boolean): void => {
@@ -317,13 +331,15 @@ export function ConnectionTree(): React.JSX.Element {
     key: string,
     positionFor: (e: RowDragEvent) => Position,
     move: (serverId: string, position: Position) => void,
+    workspaceId: string,
     targetServerId?: string
   ): Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'> => {
     const source = (e: RowDragEvent): Server | null => {
       const server = draggedServer.current
       return server &&
         server.id !== targetServerId &&
-        server.workspaceId === useApp.getState().activeId() &&
+        // Moves stay inside a workspace: dropping across groups does nothing.
+        server.workspaceId === workspaceId &&
         e.dataTransfer.types.includes(CONNECTION_DRAG_TYPE)
         ? server
         : null
@@ -350,14 +366,15 @@ export function ConnectionTree(): React.JSX.Element {
     }
   }
 
-  const folderDropTarget = (folder?: FolderRecord): ReturnType<typeof dropTarget> =>
+  const folderDropTarget = (folder?: FolderRecord, rootOf: string = activeWsId): ReturnType<typeof dropTarget> =>
     dropTarget(
-      folder ? `folder:${folder.id}` : 'root',
+      folder ? `folder:${folder.id}` : multi ? `root:${rootOf}` : 'root',
       () => 'inside',
       (serverId) => {
         moveServerToFolder(serverId, folder?.id ?? null)
         if (folder) toast(t('connections.tree.movedTo', { name: folder.name }))
-      }
+      },
+      folder?.workspaceId ?? rootOf
     )
 
   /**
@@ -399,7 +416,7 @@ export function ConnectionTree(): React.JSX.Element {
     }
     lastKeys.current = keys
     // Everything that decides which rows exist.
-  }, [focusKey, query, collapsed, recentCollapsed, favoritesCollapsed, connectionsCollapsed, servers, folders])
+  }, [focusKey, query, collapsed, recentCollapsed, favoritesCollapsed, connectionsCollapsed, servers, folders, viewIds])
 
   const onTreeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     const el = e.target as HTMLElement
@@ -451,7 +468,26 @@ export function ConnectionTree(): React.JSX.Element {
     { label: t('connections.tree.expandAll'), icon: <ChevronsUpDown size={14} />, onClick: () => foldAll(false) }
   ]
 
-  const folderMenu = (id: string, name: string): MenuEntry[] => [
+  const folderMenu = (id: string, name: string): MenuEntry[] =>
+    inWorkspace(folders.find((f) => f.id === id)?.workspaceId, folderMenuEntries(id, name))
+
+  /** A menu's actions, each first entering the workspace its row belongs to. */
+  const inWorkspace = (workspaceId: string | undefined, list: MenuEntry[]): MenuEntry[] =>
+    !workspaceId
+      ? list
+      : list.map((e) =>
+          e.onClick
+            ? {
+                ...e,
+                onClick: () => {
+                  enter(workspaceId)
+                  e.onClick!()
+                }
+              }
+            : e
+        )
+
+  const folderMenuEntries = (id: string, name: string): MenuEntry[] => [
     { label: t('connections.tree.addHere'), icon: <Plus size={14} />, onClick: () => openAddServer(id) },
     { label: t('connections.tree.rename'), icon: <Route size={14} />, onClick: () => setRenaming(id) },
     {
@@ -498,13 +534,14 @@ export function ConnectionTree(): React.JSX.Element {
   // The editor, opened with this folder already chosen. A pointer shortcut,
   // hidden from assistive tech: a tree may hold only rows, and the row's own
   // menu (right-click, Shift+F10) carries the same entry for the keyboard.
-  const addHereButton = (id: string): React.JSX.Element => (
+  const addHereButton = (id: string, workspaceId: string): React.JSX.Element => (
     <span
       className="icon-btn xs tree-add"
       aria-hidden="true"
       title={t('connections.tree.addHere')}
       onClick={(e) => {
         e.stopPropagation()
+        enter(workspaceId)
         openAddServer(id)
       }}
       onDoubleClick={(e) => e.stopPropagation()}
@@ -519,8 +556,11 @@ export function ConnectionTree(): React.JSX.Element {
 
   const favorites = servers.filter((s) => s.favorite && match(s))
 
-  const serversIn = (folderId: string | null): Server[] =>
-    servers.filter((s) => s.folderId === folderId && match(s))
+  // A folder id names one workspace already; the root is per workspace.
+  const serversIn = (folderId: string | null, workspaceId?: string): Server[] =>
+    servers.filter(
+      (s) => s.folderId === folderId && (!workspaceId || s.workspaceId === workspaceId) && match(s)
+    )
 
   // While searching, a folder with nothing matching in it is not an answer:
   // "Production 0" and "Staging 0" were listed under every query. One being
@@ -528,13 +568,13 @@ export function ConnectionTree(): React.JSX.Element {
   const shows = (folderId: string, count: number): boolean => !q || count > 0 || renaming === folderId
   const childFoldersOf = (id: string): FolderRecord[] =>
     folders.filter((cf) => cf.parentId === id && shows(cf.id, serversIn(cf.id).length))
-  const rootFolders = folders.filter(
-    (f) =>
-      f.parentId === null &&
-      shows(f.id, serversIn(f.id).length + childFoldersOf(f.id).length)
-  )
-
-  const rootServers = serversIn(null)
+  const rootFoldersOf = (workspaceId: string): FolderRecord[] =>
+    folders.filter(
+      (f) =>
+        f.workspaceId === workspaceId &&
+        f.parentId === null &&
+        shows(f.id, serversIn(f.id).length + childFoldersOf(f.id).length)
+    )
 
   // Servers actually opened, most recent first, and searched like the rest.
   const recentIds = useApp((s) => s.recentServerIds)
@@ -555,7 +595,9 @@ export function ConnectionTree(): React.JSX.Element {
     )
   }
 
-  const entries = (s: Server): MenuEntry[] => [
+  const entries = (s: Server): MenuEntry[] => inWorkspace(s.workspaceId, serverEntries(s))
+
+  const serverEntries = (s: Server): MenuEntry[] => [
     { label: t('connections.tree.connect'), icon: <Plug size={14} />, onClick: () => openServer(s.id, 'terminal') },
     { label: t('connections.tree.newSession'), icon: <TerminalIcon size={14} />, onClick: () => newSession(s.id) },
     { label: t('connections.tree.openMonitor'), icon: <Activity size={14} />, onClick: () => openServer(s.id, 'monitor') },
@@ -670,6 +712,7 @@ export function ConnectionTree(): React.JSX.Element {
               return e.clientY < row.top + row.height / 2 ? 'before' : 'after'
             },
             (serverId, position) => moveServerBeside(serverId, s.id, position),
+            s.workspaceId,
             s.id
           ))}
         // Handled on mousedown via the click counter: the click handler swaps
@@ -678,11 +721,13 @@ export function ConnectionTree(): React.JSX.Element {
         onMouseDown={(e) => {
           if (e.detail >= 2) {
             e.preventDefault()
+            enter(s.workspaceId)
             newSession(s.id)
           }
         }}
         onClick={(e) => {
           if (e.detail >= 2) return
+          enter(s.workspaceId)
           openServer(s.id)
         }}
         onContextMenu={(e) => {
@@ -728,6 +773,103 @@ export function ConnectionTree(): React.JSX.Element {
         <span className="spacer" />
         {s.favorite && <Star size={12} className="fav" fill="currentColor" />}
       </div>
+    )
+  }
+
+  // One workspace's folders and servers, as a tree of its own. Called as a
+  // function for the reason `folderLabel` gives.
+  const workspaceTree = (workspaceId: string, label: string): React.JSX.Element | null => {
+    const rootFolders = rootFoldersOf(workspaceId)
+    const rootServers = serversIn(null, workspaceId)
+    if (rootFolders.length === 0 && rootServers.length === 0) return null
+    return (
+    <div role="tree" aria-label={label}>
+      {rootFolders.map((f) => {
+        // A search opens every folder it found something in: a match
+        // inside a folded folder is a search that shows nothing.
+        const open = q !== '' || !collapsed.has(f.id)
+        const childFolders = childFoldersOf(f.id)
+        const direct = serversIn(f.id)
+        return (
+          <div key={f.id}>
+            <div
+              role="treeitem"
+              aria-level={1}
+              aria-expanded={open}
+              data-key={`folder:${f.id}`}
+              data-folder={f.id}
+              tabIndex={focusKey === `folder:${f.id}` ? 0 : -1}
+              className={clsx('tree-row', dropHint?.key === `folder:${f.id}` && 'dragover')}
+              onClick={() => renaming !== f.id && q === '' && setFolderCollapsed(f.id, open)}
+              onDoubleClick={() => setRenaming(f.id)}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                setFolderCtx({ x: e.clientX, y: e.clientY, id: f.id })
+              }}
+              {...folderDropTarget(f)}
+            >
+              <ChevronRight size={14} className={clsx('chev', open && 'open')} />
+              {open ? (
+                <FolderOpen size={15} className="folder-icon" />
+              ) : (
+                <Folder size={15} className="folder-icon" />
+              )}
+              {folderLabel(f.id, f.name)}
+              <span className="spacer" />
+              {addHereButton(f.id, f.workspaceId)}
+              <span className="faint" style={{ fontSize: 11 }}>
+                {direct.length + childFolders.reduce((n, c) => n + serversIn(c.id).length, 0)}
+              </span>
+            </div>
+            {open && (
+              <div className="tree-children" role="group">
+                {childFolders.map((cf) => {
+                  const copen = q !== '' || !collapsed.has(cf.id)
+                  return (
+                    <div key={cf.id}>
+                      <div
+                        role="treeitem"
+                        aria-level={2}
+                        aria-expanded={copen}
+                        data-key={`folder:${cf.id}`}
+                        data-folder={cf.id}
+                        tabIndex={focusKey === `folder:${cf.id}` ? 0 : -1}
+                        className={clsx('tree-row', dropHint?.key === `folder:${cf.id}` && 'dragover')}
+                        onClick={() => renaming !== cf.id && q === '' && setFolderCollapsed(cf.id, copen)}
+                        onDoubleClick={() => setRenaming(cf.id)}
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          setFolderCtx({ x: e.clientX, y: e.clientY, id: cf.id })
+                        }}
+                        {...folderDropTarget(cf)}
+                      >
+                        <ChevronRight size={14} className={clsx('chev', copen && 'open')} />
+                        {copen ? (
+                          <FolderOpen size={15} className="folder-icon" />
+                        ) : (
+                          <Folder size={15} className="folder-icon" />
+                        )}
+                        {folderLabel(cf.id, cf.name)}
+                        <span className="spacer" />
+                        {addHereButton(cf.id, cf.workspaceId)}
+                      </div>
+                      {copen && (
+                        <div className="tree-children" role="group">
+                          {serversIn(cf.id).map((s) => serverRow(s, `srv:${s.id}`, 3))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+                {direct.map((s) => serverRow(s, `srv:${s.id}`, 2))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+
+      {rootServers.map((s) => serverRow(s, `srv:${s.id}`, 1))}
+    </div>
     )
   }
 
@@ -805,95 +947,49 @@ export function ConnectionTree(): React.JSX.Element {
             </button>
           </div>
 
-          {!connectionsCollapsed && (rootFolders.length > 0 || rootServers.length > 0) && (
-            <div role="tree" aria-label={t('layout.activity.connections')}>
-              {rootFolders.map((f) => {
-                // A search opens every folder it found something in: a match
-                // inside a folded folder is a search that shows nothing.
-                const open = q !== '' || !collapsed.has(f.id)
-                const childFolders = childFoldersOf(f.id)
-                const direct = serversIn(f.id)
-                return (
-                  <div key={f.id}>
-                    <div
-                      role="treeitem"
-                      aria-level={1}
-                      aria-expanded={open}
-                      data-key={`folder:${f.id}`}
-                      data-folder={f.id}
-                      tabIndex={focusKey === `folder:${f.id}` ? 0 : -1}
-                      className={clsx('tree-row', dropHint?.key === `folder:${f.id}` && 'dragover')}
-                      onClick={() => renaming !== f.id && q === '' && setFolderCollapsed(f.id, open)}
-                      onDoubleClick={() => setRenaming(f.id)}
-                      onContextMenu={(e) => {
-                        e.preventDefault()
-                        setFolderCtx({ x: e.clientX, y: e.clientY, id: f.id })
-                      }}
-                      {...folderDropTarget(f)}
-                    >
-                      <ChevronRight size={14} className={clsx('chev', open && 'open')} />
-                      {open ? (
-                        <FolderOpen size={15} className="folder-icon" />
-                      ) : (
-                        <Folder size={15} className="folder-icon" />
-                      )}
-                      {folderLabel(f.id, f.name)}
-                      <span className="spacer" />
-                      {addHereButton(f.id)}
-                      <span className="faint" style={{ fontSize: 11 }}>
-                        {direct.length + childFolders.reduce((n, c) => n + serversIn(c.id).length, 0)}
-                      </span>
-                    </div>
-                    {open && (
-                      <div className="tree-children" role="group">
-                        {childFolders.map((cf) => {
-                          const copen = q !== '' || !collapsed.has(cf.id)
-                          return (
-                            <div key={cf.id}>
-                              <div
-                                role="treeitem"
-                                aria-level={2}
-                                aria-expanded={copen}
-                                data-key={`folder:${cf.id}`}
-                                data-folder={cf.id}
-                                tabIndex={focusKey === `folder:${cf.id}` ? 0 : -1}
-                                className={clsx('tree-row', dropHint?.key === `folder:${cf.id}` && 'dragover')}
-                                onClick={() => renaming !== cf.id && q === '' && setFolderCollapsed(cf.id, copen)}
-                                onDoubleClick={() => setRenaming(cf.id)}
-                                onContextMenu={(e) => {
-                                  e.preventDefault()
-                                  setFolderCtx({ x: e.clientX, y: e.clientY, id: cf.id })
-                                }}
-                                {...folderDropTarget(cf)}
-                              >
-                                <ChevronRight size={14} className={clsx('chev', copen && 'open')} />
-                                {copen ? (
-                                  <FolderOpen size={15} className="folder-icon" />
-                                ) : (
-                                  <Folder size={15} className="folder-icon" />
-                                )}
-                                {folderLabel(cf.id, cf.name)}
-                                <span className="spacer" />
-                                {addHereButton(cf.id)}
-                              </div>
-                              {copen && (
-                                <div className="tree-children" role="group">
-                                  {serversIn(cf.id).map((s) => serverRow(s, `srv:${s.id}`, 3))}
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })}
-                        {direct.map((s) => serverRow(s, `srv:${s.id}`, 2))}
+          {!connectionsCollapsed &&
+            (multi
+              ? viewIds.map((wsId) => {
+                  const ws = workspaces.find((w) => w.id === wsId)
+                  if (!ws) return null
+                  const key = `ws:${wsId}`
+                  const open = q !== '' || !collapsed.has(key)
+                  const count = servers.filter((sv) => sv.workspaceId === wsId && match(sv)).length
+                  return (
+                    <div key={wsId} className="tree-ws-group">
+                      <div
+                        className={clsx(
+                          'tree-ws-label',
+                          wsId === activeWsId && 'active',
+                          dropHint?.key === `root:${wsId}` && 'dragover'
+                        )}
+                        {...folderDropTarget(undefined, wsId)}
+                      >
+                        <span
+                          className="tree-section-fold"
+                          {...foldProps(open, () => q === '' && setFolderCollapsed(key, open))}
+                        >
+                          <ChevronRight size={11} className={clsx('chev', open && 'open')} />
+                          <span className="ws-dot" style={{ background: colorVar[ws.color], color: colorVar[ws.color] }} />
+                          <span className="label">{ws.name}</span>
+                        </span>
+                        <span className="count">{count}</span>
+                        <button
+                          className="icon-btn xs"
+                          title={t('connections.tree.newFolderIn', { name: ws.name })}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setRenaming(addFolder(t('layout.sidebar.newFolderName'), null, 'server', wsId))
+                          }}
+                        >
+                          <FolderPlus size={13} />
+                        </button>
                       </div>
-                    )}
-                  </div>
-                )
-              })}
-
-              {rootServers.map((s) => serverRow(s, `srv:${s.id}`, 1))}
-            </div>
-          )}
+                      {open && workspaceTree(wsId, ws.name)}
+                    </div>
+                  )
+                })
+              : workspaceTree(activeWsId, t('layout.activity.connections')))}
         </div>
         )}
 
@@ -920,7 +1016,10 @@ export function ConnectionTree(): React.JSX.Element {
                       data-key={key}
                       tabIndex={focusKey === key ? 0 : -1}
                       className="tree-row"
-                      onClick={() => openServer(s.id)}
+                      onClick={() => {
+                        enter(s.workspaceId)
+                        openServer(s.id)
+                      }}
                       // The same menu as the server's row in the tree, which is
                       // also what Shift+F10 on this row opens.
                       onContextMenu={(e) => {
