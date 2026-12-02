@@ -2810,14 +2810,65 @@ details[open] > .disclosure-head .chev {
   min-height: 0;
   padding: var(--sp-6);
 }
+/* One type scale and one rhythm for every page built from settings sections:
+   all of Settings and all of AI & MCP.
+
+   Measured before this: page titles at 14px on eleven pages and 19.5px on
+   Modules (which used bare markup and got the browser's h2), and sub-headings
+   at 15.2px, LARGER than the title above them, because a bare h3 was left at
+   the browser's 1.17em. Now:
+
+     h2   section title     16px, 600   then 4px, then its description
+     .sub description       13px, muted then 20px to the first row
+     h3   sub-section       14px, 600   24px above, 4px below
+     rows                   13px        title 550, description muted
+
+   and 32px between two sections on one page. */
+.settings-section + .settings-section {
+  margin-top: var(--sp-8);
+}
 .settings-section h2 {
-  font-size: var(--fs-lg);
-  margin-bottom: var(--sp-1);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-section-weight);
+  margin: 0 0 var(--sp-1);
 }
 .settings-section > .sub {
   color: var(--text-muted);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
+  max-width: var(--type-note-measure);
   margin-bottom: var(--sp-5);
+}
+.settings-section > h3,
+.settings-section .settings-group-title {
+  font-size: var(--type-subtitle-size);
+  font-weight: 600;
+  margin: var(--sp-6) 0 var(--sp-1);
+}
+/* A heading nested in a card or editor keeps its own spacing but not the
+   browser's size: an unstyled h3 there came out at 15.2px bold, bigger than
+   the section's sub-headings. :where() keeps this below any named rule. */
+.settings-section :where(h3) {
+  font-size: var(--type-subtitle-size);
+  font-weight: 600;
+}
+.settings-section :where(h4) {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+/* Straight after the section's own description there is already a gap. */
+.settings-section > .sub + h3,
+.settings-section > .sub + .settings-group .settings-group-title {
+  margin-top: 0;
+}
+.settings-section > h3 + .sub,
+.settings-section .settings-group-detail {
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+  max-width: var(--type-note-measure);
+  margin: 0 0 var(--sp-2);
+}
+.settings-section .s-title {
+  font-weight: 550;
 }
 .setting-row {
   display: flex;
@@ -6248,14 +6299,7 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   margin-bottom: var(--sp-5);
 }
 .settings-group-title {
-  margin: 0 0 var(--sp-1);
-  font-size: var(--fs-body);
-  font-weight: 600;
   color: var(--text);
-}
-.settings-group-detail {
-  margin: 0 0 var(--sp-3);
-  max-width: 68ch;
 }
 
 /* ---------------------------------------------------------------------------

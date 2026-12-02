@@ -286,7 +286,7 @@ export function AiSecurity(): React.JSX.Element {
         </button>
       </div>
 
-      <h3 style={{ marginTop: 24 }}>{t('ai.security.claudeTitle')}</h3>
+      <h3>{t('ai.security.claudeTitle')}</h3>
       <div className="setting-row" style={{ alignItems: 'flex-start' }}>
         <div className="s-info">
           <div className="s-desc">
@@ -309,7 +309,7 @@ export function AiSecurity(): React.JSX.Element {
         </button>
       </div>
 
-      <h3 style={{ marginTop: 18 }}>{t('ai.security.otherTitle')}</h3>
+      <h3>{t('ai.security.otherTitle')}</h3>
       <div className="s-desc">{t('ai.security.otherDesc')}</div>
       <div className="setting-row">
         <pre className="mono" style={{ flex: 1, whiteSpace: 'pre-wrap' }}>{jsonConfig}</pre>
@@ -319,7 +319,7 @@ export function AiSecurity(): React.JSX.Element {
       </div>
       <div className="s-desc">{t('ai.security.portable')}</div>
 
-      <h3 style={{ marginTop: 18 }}>{t('ai.security.cliTitle')}</h3>
+      <h3>{t('ai.security.cliTitle')}</h3>
       <div className="s-desc">
         <Trans
           i18nKey="ai.security.cliDesc"

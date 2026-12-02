@@ -1406,13 +1406,15 @@ export function Settings(): React.JSX.Element {
           )}
 
           {section === 'modules' && (
-            <>
+            <div className="settings-section">
               <h2>{t('settingsPage.modules.heading')}</h2>
-              <p className="muted">{t('settingsPage.modules.intro')}</p>
               {/* A module added by an update is off until you switch it on,
                   even though a new install would have it on. An upgrade is not
-                  consent — see backfillModules. */}
-              <p className="muted">{t('settingsPage.modules.addedByUpdate')}</p>
+                  consent, see backfillModules. Said on hover: it is true of
+                  every row, and read once. */}
+              <div className="sub" title={t('settingsPage.modules.addedByUpdate')}>
+                {t('settingsPage.modules.intro')}
+              </div>
               {/* Grouped by what a module DOES to a server, which is the one
                   division this registry already commits to: `surface` is
                   load-bearing, and "nothing on a read surface may write to a
@@ -1430,7 +1432,7 @@ export function Settings(): React.JSX.Element {
                 return (
                   <div key={g.id} className="settings-group">
                     <h3 className="settings-group-title">{t(g.labelKey)}</h3>
-                    <p className="muted settings-group-detail">{t(g.detailKey)}</p>
+                    <div className="settings-group-detail">{t(g.detailKey)}</div>
                     {rows.map((m) => (
                       <div className="setting-row" key={m.id}>
                         <div className="s-info">
@@ -1449,7 +1451,7 @@ export function Settings(): React.JSX.Element {
                   </div>
                 )
               })}
-            </>
+            </div>
           )}
 
           {section === 'monitoring' && (

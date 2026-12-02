@@ -154,7 +154,7 @@ export function AiApprovals(): React.JSX.Element {
           resolved and the agent has long since been answered. */}
       {recent.length > 0 && (
         <>
-          <h3 style={{ marginTop: 20 }}>{t('ai.approvals.recentTitle')}</h3>
+          <h3>{t('ai.approvals.recentTitle')}</h3>
           <div className="sub">{t('ai.approvals.recentSub')}</div>
           {recent.map((a) => (
             <div className="list-row" key={a.id} style={{ opacity: 0.75 }}>

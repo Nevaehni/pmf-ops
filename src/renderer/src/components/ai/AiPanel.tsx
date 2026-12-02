@@ -72,7 +72,7 @@ function Overview(): React.JSX.Element {
 
       <ConnectAgent onConnected={load} />
 
-      <h3 style={{ marginTop: 24 }}>{t('ai.overview.howItWorks')}</h3>
+      <h3>{t('ai.overview.howItWorks')}</h3>
       <ol className="s-desc" style={{ lineHeight: 1.8 }}>
         <li>{t('ai.overview.step1')}</li>
         <li>{t('ai.overview.step2')}</li>

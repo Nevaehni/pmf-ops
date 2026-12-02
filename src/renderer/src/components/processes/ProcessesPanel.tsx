@@ -195,7 +195,7 @@ export function ProcessesPanel(): React.JSX.Element {
     <div className="panel-body">
       <div className="content-header" style={{ paddingLeft: 0, paddingRight: 0 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t('processes.title')}</h2>
+          <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)' }}>{t('processes.title')}</h2>
           <div className="sub">{t('processes.sub')}</div>
         </div>
         <span className="spacer" />
