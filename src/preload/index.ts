@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
 import type {
   TransferCommitRequest,
@@ -15,6 +16,7 @@ import type { MachineGrant } from '../shared/machineGrants'
 import type { CredentialMoveResult } from '../shared/credentialShape'
 import type { HttpRequestSpec, HttpResult } from '../shared/httpClient'
 import type { HistoryEntry } from '../shared/httpHistory'
+import type { CommandEntry } from '../shared/commandHistory'
 import { socketBridge, type SocketIpc } from '../shared/httpSocket'
 import type { CheckResult, HttpCheck } from '../shared/httpMonitor'
 import type {
@@ -187,7 +189,7 @@ export interface SshPromptRequest {
 import type { DbConnectConfig, DbInfo, DbQueryResult, DbTestResult } from '../shared/db'
 import type { DbShellResult } from '../shared/dbshell'
 import type { DbOpsReport } from '../shared/dbOps'
-import type { VaultEntry, VaultListResult, VaultResult, VaultStatus } from '../shared/vault'
+import type { VaultEntry, VaultListResult, VaultPinUnlockResult, VaultResult, VaultStatus } from '../shared/vault'
 import type { KernelStatus } from '../shared/kernelStatus'
 import type { StorageLayout } from '../shared/storageLayout'
 import type { NetworkInfo } from '../shared/network'
@@ -362,6 +364,9 @@ const api = {
    */
   sshAgent: {
     status: (): Promise<AgentStatus> => ipcRenderer.invoke('sshAgent:status'),
+    /** Keys in this computer's SSH agent (fingerprint and comment). */
+    systemIdentities: (): Promise<{ fingerprint: string; comment: string; type: string }[]> =>
+      ipcRenderer.invoke('sshAgent:systemIdentities'),
     /** Keys the agent can offer, including ones that will not parse -- those
      *  carry a `problem` and are shown with it rather than silently missing. */
     identities: (): Promise<AgentIdentity[]> => ipcRenderer.invoke('sshAgent:identities'),
@@ -727,6 +732,13 @@ const api = {
     status: (): Promise<DebugStatus> => ipcRenderer.invoke('debug:status'),
     build: (): Promise<DebugBundle> => ipcRenderer.invoke('debug:build'),
     save: (text: string): Promise<SaveResult> => ipcRenderer.invoke('debug:save', text),
+    aiDraft: (req: {
+      engine: 'claude' | 'codex'
+      description: string
+      model?: string
+      effort?: string
+    }): Promise<({ ok: true; draft: string } | { ok: false; error: string }) & { bundle: DebugBundle }> =>
+      ipcRenderer.invoke('debug:aiDraft', req),
     /** Remove the trace. The user's copy of their own hostnames is theirs. */
     delete: (): Promise<void> => ipcRenderer.invoke('debug:delete'),
     /** Fire-and-forget, and dropped in main when debug mode is off. `send`
@@ -933,6 +945,45 @@ const api = {
    * or held in memory only when there is no real keyring. Main re-applies the
    * redaction to every entry it is handed.
    */
+  popout: {
+    /** Keep a popped-out terminal window above other windows, or not. */
+    setOnTop: (frameName: string, onTop: boolean): void => ipcRenderer.send('popout:onTop', frameName, onTop)
+  },
+  terminalBridge: {
+    onRequest: (cb: (msg: { id: string; request: unknown }) => void): (() => void) => {
+      const listener = (_e: unknown, msg: { id: string; request: unknown }): void => cb(msg)
+      ipcRenderer.on('terminalBridge:request', listener)
+      return () => ipcRenderer.removeListener('terminalBridge:request', listener)
+    },
+    reply: (id: string, result: unknown): void => ipcRenderer.send('terminalBridge:reply', id, result)
+  },
+  aiCommand: {
+    suggest: (req: {
+      engine: 'claude' | 'codex'
+      request: string
+      os?: string
+      shell?: string
+      cwd?: string
+      model?: string
+      effort?: string
+    }): Promise<{ ok: true; command: string } | { ok: false; error: string }> => ipcRenderer.invoke('aiCommand:suggest', req),
+    /** The models the chosen CLI offers, read from the CLI itself. */
+    models: (
+      engine: 'claude' | 'codex',
+      fresh?: boolean
+    ): Promise<
+      | { ok: true; models: { id: string; name: string; description?: string; efforts: string[]; defaultEffort?: string }[] }
+      | { ok: false; error: string }
+    > => ipcRenderer.invoke('aiCommand:models', engine, fresh)
+  },
+  commandHistory: {
+    add: (entry: CommandEntry): Promise<CommandEntry | null> => ipcRenderer.invoke('commandHistory:add', entry),
+    list: (opts: { targets?: string[]; query?: string; limit?: number }): Promise<CommandEntry[]> =>
+      ipcRenderer.invoke('commandHistory:list', opts),
+    clear: (target?: string): Promise<void> => ipcRenderer.invoke('commandHistory:clear', target),
+    setOutput: (id: string, output: string): Promise<boolean> => ipcRenderer.invoke('commandHistory:setOutput', id, output),
+    sealed: (): Promise<boolean> => ipcRenderer.invoke('commandHistory:sealed')
+  },
   httpHistory: {
     /** `workspaceId` keeps a page to that workspace's entries (see historyInWorkspace). */
     list: (opts: { limit: number; before?: number; query?: string; workspaceId?: string }): Promise<HistoryEntry[]> =>
@@ -1768,7 +1819,9 @@ const api = {
     discard: (token: string): Promise<void> => ipcRenderer.invoke('transfer:discard', token)
   },
   backup: {
-    export: (password: string): Promise<BackupResult> => ipcRenderer.invoke('backup:export', password),
+    /** With a vault, `masterPassword` is required; see main. */
+    export: (password: string, masterPassword?: string): Promise<BackupResult & { needsMasterPassword?: boolean }> =>
+      ipcRenderer.invoke('backup:export', password, masterPassword),
     inspect: (password: string, path?: string): Promise<BackupResult> =>
       ipcRenderer.invoke('backup:inspect', password, path),
     import: (password: string, path: string): Promise<BackupResult> =>
@@ -1823,8 +1876,13 @@ const api = {
     hasMachinePassphrase: (id: string): Promise<boolean> =>
       ipcRenderer.invoke('backup:hasMachinePassphrase', id),
     alarms: (): Promise<BackupAlarm[]> => ipcRenderer.invoke('backup:alarms'),
-    saveDestinations: (destinations: BackupDestination[]): Promise<BackupTargetsFile> =>
-      ipcRenderer.invoke('backup:saveDestinations', destinations),
+    /** Adding or changing a destination takes the master password when a
+     *  vault exists; the answer then says `needsMasterPassword`. */
+    saveDestinations: (
+      destinations: BackupDestination[],
+      masterPassword?: string
+    ): Promise<BackupTargetsFile | { needsMasterPassword: true; error?: string }> =>
+      ipcRenderer.invoke('backup:saveDestinations', destinations, masterPassword),
     runDestination: (id: string, password: string): Promise<BackupRunReport> =>
       ipcRenderer.invoke('backup:runDestination', id, password),
     listRemote: (id: string): Promise<RemoteListResult> => ipcRenderer.invoke('backup:listRemote', id),
@@ -2146,7 +2204,9 @@ const api = {
     waiting: (): Promise<string[]> => ipcRenderer.invoke('vault:waiting'),
     create: (password: string): Promise<VaultResult> => ipcRenderer.invoke('vault:create', password),
     unlock: (password: string): Promise<VaultResult> => ipcRenderer.invoke('vault:unlock', password),
-    setWindowsSession: (enabled: boolean): Promise<VaultResult> => ipcRenderer.invoke('vault:set-windows-session', enabled),
+    /** Turning it on takes the master password. */
+    setWindowsSession: (enabled: boolean, masterPassword?: string): Promise<VaultResult & { needsMasterPassword?: boolean }> =>
+      ipcRenderer.invoke('vault:set-windows-session', enabled, masterPassword),
     continueWindowsSession: (): Promise<VaultResult> => ipcRenderer.invoke('vault:continue-windows-session'),
     lock: (): Promise<VaultResult> => ipcRenderer.invoke('vault:lock'),
     list: (): Promise<VaultListResult> => ipcRenderer.invoke('vault:list'),
@@ -2157,8 +2217,9 @@ const api = {
     bioSupport: (): Promise<{ available: boolean; kind: string; reason?: string }> =>
       ipcRenderer.invoke('vault:bio-support'),
     bioEnabled: (): Promise<boolean> => ipcRenderer.invoke('vault:bio-enabled'),
-    bioEnable: (scope: 'session' | 'persistent' = 'session'): Promise<VaultResult> =>
-      ipcRenderer.invoke('vault:bio-enable', scope),
+    /** `persistent` takes the master password. */
+    bioEnable: (scope: 'session' | 'persistent' = 'session', masterPassword?: string): Promise<VaultResult & { needsMasterPassword?: boolean }> =>
+      ipcRenderer.invoke('vault:bio-enable', scope, masterPassword),
     bioScope: (): Promise<'session' | 'persistent' | null> => ipcRenderer.invoke('vault:bio-scope'),
     setAutoLock: (minutes: number): Promise<void> => ipcRenderer.invoke('vault:set-auto-lock', minutes),
     onAutoLocked: (cb: () => void): (() => void) => {
@@ -2197,7 +2258,33 @@ const api = {
       return () => ipcRenderer.removeListener('vault:replaced', h)
     },
     bioDisable: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-disable'),
-    bioUnlock: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-unlock')
+    bioUnlock: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-unlock'),
+    /** Takes the master password even when the vault is open; see main. */
+    pinSet: (masterPassword: string, pin: string): Promise<VaultResult> =>
+      ipcRenderer.invoke('vault:pin-set', masterPassword, pin),
+    pinDisable: (): Promise<VaultResult> => ipcRenderer.invoke('vault:pin-disable'),
+    pinUnlock: (pin: string): Promise<VaultPinUnlockResult> => ipcRenderer.invoke('vault:pin-unlock', pin),
+    /** A new SSH key pair, for the entry being edited. */
+    keyGenerate: (
+      type: 'ed25519' | 'rsa' | 'ecdsa',
+      comment: string
+    ): Promise<{ ok: true; privateKey: string; publicKey: string; fingerprint: string } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('vault:key-generate', type, comment),
+    /** Picks a key file (or re-reads `path` with a passphrase) and parses it. */
+    keyImport: (
+      path?: string,
+      passphrase?: string
+    ): Promise<
+      | { ok: true; privateKey: string; publicKey: string; comment: string; fingerprint: string; encrypted: boolean; path: string }
+      | { ok: false; needsPassphrase?: boolean; canceled?: boolean; error?: string; path?: string }
+    > => ipcRenderer.invoke('vault:key-import', path, passphrase),
+    /** Writes a saved entry's key to a file. Private formats take the master password. */
+    keyExport: (
+      entryId: string,
+      format: 'openssh' | 'ppk' | 'public',
+      masterPassword?: string
+    ): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }> =>
+      ipcRenderer.invoke('vault:key-export', entryId, format, masterPassword)
   },
   workspaceLock: {
     ids: (): Promise<string[]> => ipcRenderer.invoke('wslock:ids'),
@@ -2300,6 +2387,9 @@ const api = {
       mode?: SessionMode
     }): Promise<{ session: McpAgentSession; token: string }> => ipcRenderer.invoke('aiMcp:createSession', input),
     listSessions: (): Promise<McpAgentSession[]> => ipcRenderer.invoke('aiMcp:listSessions'),
+    /** Hand an alert to Claude Code or Codex: a new Read only or Ask first
+     *  session for one workspace, and the line to type to start the agent. */
+    startHandoff: (input: HandoffRequest): Promise<HandoffResult> => ipcRenderer.invoke('aiMcp:startHandoff', input),
     revokeSession: (id: string): Promise<void> => ipcRenderer.invoke('aiMcp:revokeSession', id),
     deleteSession: (id: string): Promise<boolean> => ipcRenderer.invoke('aiMcp:deleteSession', id),
     setSessionGroup: (id: string, groupId: string | null, groupName: string): Promise<McpAgentSession | null> =>

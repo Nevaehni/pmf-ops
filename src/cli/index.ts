@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { getOrPairSession } from './pairing.js'
 import { runBridge } from './bridge.js'
 import { registerClaudeMcp, registerCodexMcp } from './agents.js'
@@ -31,17 +32,19 @@ function spawnInherit(cmd: string, args: string[], extraEnv: Record<string, stri
 }
 
 function printHelp(): void {
-  console.log(`OpsMaxx CLI launcher
+  console.log(`PMF Ops CLI launcher
 
 Usage:
-  opsmaxx claude            Launch Claude Code with OpsMaxx MCP auto-configured
-  opsmaxx codex             Launch Codex with OpsMaxx MCP auto-configured
-  opsmaxx run -- <command>  Launch any command with OPSMAXX_MCP_COMMAND/ARGS set
-  opsmaxx vpn <subcommand>  List, start or stop VPN profiles (see: opsmaxx vpn help)
+  pmf-ops claude            Launch Claude Code with PMF Ops MCP auto-configured
+  pmf-ops codex             Launch Codex with PMF Ops MCP auto-configured
+  pmf-ops run -- <command>  Launch any command with OPSMAXX_MCP_COMMAND/ARGS set
+  pmf-ops vpn <subcommand>  List, start or stop VPN profiles (see: pmf-ops vpn help)
 
-Requires OpsMaxx Desktop/Core already running, with AI & MCP enabled (AI & MCP → Security).
-First run pairs with it: a one-time code appears in OpsMaxx for you to type here. Set
-OPSMAXX_PORT if OpsMaxx's MCP bridge is not on the default port 5177.`)
+The opsmaxx command is the same program under its former name.
+
+Requires PMF Ops Desktop/Core already running, with AI & MCP enabled (AI & MCP → Security).
+First run pairs with it: a one-time code appears in PMF Ops for you to type here. Set
+OPSMAXX_PORT if PMF Ops's MCP bridge is not on the default port 5177.`)
 }
 
 async function main(): Promise<void> {
@@ -53,10 +56,26 @@ async function main(): Promise<void> {
     // before the switch, and wins when given -- an explicit flag is the more
     // deliberate of the two, and a stale variable left in someone's shell must
     // not quietly override it.
-    const token = argValue(rest, '--token') || process.env[BRIDGE_TOKEN_ENV]
+    //
+    // `--token-file` is how an alert handoff hands over its own session: the
+    // file is 0600 and named by path, so the token is on no command line, and
+    // it outranks the environment so a broader token in an existing client
+    // config cannot stand in for it.
+    const tokenFile = argValue(rest, '--token-file')
+    let fileToken: string | undefined
+    if (tokenFile) {
+      try {
+        fileToken = readFileSync(tokenFile, 'utf8').trim() || undefined
+      } catch {
+        console.error(`Could not read the token file ${tokenFile}`)
+        process.exitCode = 1
+        return
+      }
+    }
+    const token = argValue(rest, '--token') || fileToken || process.env[BRIDGE_TOKEN_ENV]
     const port = Number(argValue(rest, '--port'))
     if (!token || !port) {
-      console.error(`Usage: ${BRIDGE_TOKEN_ENV}=<token> opsmaxx bridge --port <port>`)
+      console.error(`Usage: ${BRIDGE_TOKEN_ENV}=<token> pmf-ops bridge --port <port>`)
       process.exitCode = 1
       return
     }
@@ -82,7 +101,7 @@ async function main(): Promise<void> {
     const sepIdx = rest.indexOf('--')
     const target = sepIdx === -1 ? rest : rest.slice(sepIdx + 1)
     if (target.length === 0) {
-      console.error('Usage: opsmaxx run -- <command> [args...]')
+      console.error('Usage: pmf-ops run -- <command> [args...]')
       process.exitCode = 1
       return
     }
@@ -99,7 +118,7 @@ async function main(): Promise<void> {
     // Routed through the MCP session rather than straight into the app, so it
     // inherits the vpnControl capability check, the approval prompt and the
     // audit entry instead of quietly bypassing all three.
-    const session = await getOrPairSession('cli-vpn', 'OpsMaxx CLI (vpn)')
+    const session = await getOrPairSession('cli-vpn', 'PMF Ops CLI (vpn)')
     process.exitCode = await runVpnCommand(rest, session)
     return
   }

@@ -182,7 +182,7 @@ describe('create_vault_entry', () => {
       const c = await clientFor('grp-full')
       try {
         const out = await call(c, { ...login, name: `While ${stage}` })
-        expect(out).toMatch(/unlock it in OpsMaxx/)
+        expect(out).toMatch(/unlock it in PMF Ops/)
         expect(out).toMatch(/Do not ask them for the master password/)
         expect(a.asked).toHaveLength(0)
         expect(written).toHaveLength(0)

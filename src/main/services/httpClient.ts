@@ -202,14 +202,14 @@ function explainDroppedRoute(
   // The ECONNREFUSED tail is actively wrong here — it tells them to do the
   // thing the policy just declined to do — so it is cut rather than appended to.
   const bare = error.replace(
-    / — nothing is listening there\. If the service is bound to the server's loopback, send the request through that server\./,
+    /: nothing is listening there\. If the service is bound to the server's loopback, send the request through that server\./,
     ''
   )
   const what = dropped.hadRoute
     ? 'was reached from this machine rather than through the route you configured'
     : 'was reached with normal certificate checking'
   return (
-    `${bare} — ${remoteText(dropped.to, 120)} ${what}: ` +
+    `${bare}: ${remoteText(dropped.to, 120)} ${what}: ` +
     `${remoteText(dropped.from, 120)} redirected there, and a redirect target does not inherit ` +
     'the route, private CA or certificate exemption you granted the host you named.'
   )
@@ -221,7 +221,7 @@ function messageOf(err: unknown): string {
   // to switch verification off: the HTTP client never offers that from an
   // error (its fix is adding the CA), and a suggestion here would read as one.
   if (codeOf(err) === 'ECONNREFUSED') {
-    return `${raw} — nothing is listening there. If the service is bound to the server's loopback, send the request through that server.`
+    return `${raw}: nothing is listening there. If the service is bound to the server's loopback, send the request through that server.`
   }
   return raw
 }
@@ -382,7 +382,7 @@ async function sendOnce(
             finish({
               ok: false,
               error:
-                'This endpoint answers with a server-sent event stream, which OpsMaxx cannot display yet — the response is read in full before it is shown, and a stream has no end to wait for.',
+                'This endpoint answers with a server-sent event stream, which PMF Ops cannot display yet. The response is read in full before it is shown, and a stream has no end to wait for.',
               code: 'ESTREAMUNSUPPORTED'
             })
             return
@@ -603,7 +603,7 @@ export async function httpRequest(
         ok: false,
         error:
           `${remoteText(hop.url, 120)} answered ${res.status} with ${remoteText(next, 120)}, on another origin, ` +
-          'and asked for the request body to be sent there. OpsMaxx does not send a body across origins on a redirect; ' +
+          'and asked for the request body to be sent there. PMF Ops does not send a body across origins on a redirect; ' +
           'send the request to that URL yourself if that is what you mean.',
         code: 'ECROSSORIGINBODY'
       }

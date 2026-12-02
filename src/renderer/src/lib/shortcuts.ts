@@ -174,6 +174,16 @@ export const COMMANDS: Command[] = [
   }),
 
   cmd({ id: 'open-files', nameKey: 'lib.shortcuts.openFiles.name', groupKey: 'lib.shortcuts.group.views', scope: 'global', keys: 'Ctrl+Shift+E' }),
+  cmd({ id: 'open-terminal-view', nameKey: 'lib.shortcuts.openTerminalView.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: '' }),
+  cmd({ id: 'open-history', nameKey: 'lib.shortcuts.openHistory.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: 'Ctrl+Shift+H' }),
+  cmd({ id: 'pop-out-terminal', nameKey: 'lib.shortcuts.popOut.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: 'Ctrl+Shift+O' }),
+  cmd({ id: 'next-pane', nameKey: 'lib.shortcuts.nextPane.name', groupKey: 'lib.shortcuts.group.tabs', scope: 'app', keys: 'Ctrl+Shift+]' }),
+  cmd({ id: 'prev-pane', nameKey: 'lib.shortcuts.prevPane.name', groupKey: 'lib.shortcuts.group.tabs', scope: 'app', keys: 'Ctrl+Shift+[' }),
+  cmd({ id: 'close-pane', nameKey: 'lib.shortcuts.closePane.name', groupKey: 'lib.shortcuts.group.tabs', scope: 'app', keys: '' }),
+  cmd({ id: 'go-connections', nameKey: 'lib.shortcuts.goConnections.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: '' }),
+  cmd({ id: 'go-databases', nameKey: 'lib.shortcuts.goDatabases.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: '' }),
+  cmd({ id: 'go-http', nameKey: 'lib.shortcuts.goHttp.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: '' }),
+  cmd({ id: 'go-vault', nameKey: 'lib.shortcuts.goVault.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: '' }),
   cmd({ id: 'open-monitor', nameKey: 'lib.shortcuts.openMonitor.name', groupKey: 'lib.shortcuts.group.views', scope: 'app', keys: 'Ctrl+M', winKeys: 'Ctrl+Shift+M' }),
   cmd({ id: 'zoom-in', nameKey: 'lib.shortcuts.zoomIn.name', groupKey: 'lib.shortcuts.group.views', scope: 'global', keys: 'Ctrl+=' }),
   cmd({
@@ -310,6 +320,8 @@ export const COMMANDS: Command[] = [
     keys: 'Shift+Insert'
   }),
   cmd({ id: 'term-find', nameKey: 'lib.shortcuts.termFind.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+F' }),
+  cmd({ id: 'term-ai-command', nameKey: 'lib.shortcuts.termAiCommand.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+Space' }),
+  cmd({ id: 'term-clear', nameKey: 'lib.shortcuts.termClear.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+K' }),
   cmd({
     id: 'term-find-alt',
     nameKey: 'lib.shortcuts.termFindAlt.name',
@@ -473,4 +485,81 @@ export function findShadowed(bindings: Map<string, string>): Map<string, string[
     if (shadowed.length) out.set(id, shadowed.map(([other]) => other))
   }
   return out
+}
+
+// ---- Presets ----------------------------------------------------------------
+//
+// A preset is a set of overrides applied on top of the defaults, so anything it
+// does not name keeps its default. Bindings are written the way `comboFrom`
+// stores them: Ctrl is the platform's app modifier (Cmd on macOS), which is
+// what each editor's own keymap means by it there too. Sequences (Vim's `gt`,
+// VS Code's chords) cannot be expressed as one combo, so each preset uses the
+// single-key form of the same habit.
+
+export type PresetId = 'default' | 'vscode' | 'jetbrains' | 'vim'
+
+export const SHORTCUT_PRESETS: { id: PresetId; nameKey: MessageKey; bindings: Record<string, string> }[] = [
+  { id: 'default', nameKey: 'lib.shortcuts.preset.default', bindings: {} },
+  {
+    id: 'vscode',
+    nameKey: 'lib.shortcuts.preset.vscode',
+    // The palette is already on Ctrl+Shift+P everywhere (palette-global).
+    bindings: {
+      'new-terminal': 'Ctrl+Shift+`',
+      'close-tab': 'Ctrl+F4',
+      'next-tab': 'Ctrl+PageDown',
+      'prev-tab': 'Ctrl+PageUp',
+      'split-v': 'Ctrl+Shift+5',
+      'toggle-sidebar': 'Ctrl+B',
+      'open-files': 'Ctrl+Shift+E',
+      'term-find': 'Ctrl+F',
+      'term-clear': 'Ctrl+Shift+K',
+      'next-pane': 'Ctrl+Alt+PageDown',
+      'prev-pane': 'Ctrl+Alt+PageUp'
+    }
+  },
+  {
+    id: 'jetbrains',
+    nameKey: 'lib.shortcuts.preset.jetbrains',
+    bindings: {
+      palette: 'Ctrl+Shift+A',
+      settings: 'Ctrl+Alt+S',
+      'new-terminal': 'Ctrl+Shift+T',
+      'close-tab': 'Ctrl+F4',
+      'next-tab': 'Alt+Right',
+      'prev-tab': 'Alt+Left',
+      // Not Alt+1: Alt and a digit switch tabs off macOS. This is JetBrains'
+      // own "hide all tool windows".
+      'toggle-sidebar': 'Ctrl+Shift+F12',
+      'term-find': 'Ctrl+F',
+      'next-pane': 'Ctrl+Alt+Down',
+      'prev-pane': 'Ctrl+Alt+Up'
+    }
+  },
+  {
+    id: 'vim',
+    nameKey: 'lib.shortcuts.preset.vim',
+    bindings: {
+      'prev-tab': 'Alt+H',
+      'next-tab': 'Alt+L',
+      'next-pane': 'Alt+J',
+      'prev-pane': 'Alt+K',
+      'split-v': 'Alt+V',
+      'split-h': 'Alt+S',
+      'close-pane': 'Alt+Q',
+      'new-terminal': 'Alt+T',
+      'term-find': 'Alt+/',
+      palette: 'Alt+;'
+    }
+  }
+]
+
+/** The preset whose bindings `overrides` equals exactly, if any. */
+export function presetMatching(overrides: Record<string, string>): PresetId | null {
+  const keys = Object.keys(overrides)
+  for (const p of SHORTCUT_PRESETS) {
+    const want = Object.keys(p.bindings)
+    if (want.length === keys.length && want.every((id) => overrides[id] === p.bindings[id])) return p.id
+  }
+  return null
 }

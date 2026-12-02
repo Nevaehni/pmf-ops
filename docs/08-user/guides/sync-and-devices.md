@@ -18,7 +18,7 @@ Keep your servers, workspaces, tunnels and vault the same on every computer you 
 
 You use OpsMaxx on more than one machine and want the same estate on each, without exporting and importing. Sync & devices carries your data between your own devices through a relay you run (the relay software is called addy). Everything is sealed on your device before it leaves, and the relay holds no key, so it stores your data without being able to read it.
 
-**Where it is.** The **Sync** button on the left-hand rail (its tooltip says *Sync & devices*). On a new install it is on. On an install that was upgraded, turn it on in **Settings → Modules**. The same setup flow is also in **Settings → Security → Sync & devices**.
+**Where it is.** The **Sync** button on the left-hand rail (its tooltip says *Sync & devices*). On a new install it is on. On an install that was upgraded, turn it on in **Settings → Modules**. The same setup flow is also in **Settings → Backup & Sync → Sync & devices**.
 
 **What syncs.** Servers, workspaces, folders, tunnels, VPN profiles, saved databases, CI/CD connections, HTTP collections and environments, HTTP checks, monitor groups, your trusted SSH host keys, and which environment variables hold secrets.
 

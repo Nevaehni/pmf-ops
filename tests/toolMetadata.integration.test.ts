@@ -144,6 +144,9 @@ describe('tool metadata', () => {
       'pod_command',
       'query_database',
       'rerun_run',
+      // A shell command typed into the user's terminal on a server:
+      // execute_command's reason, in the user's own session.
+      'run_in_terminal',
       // Dials a real host and hangs up. It runs nothing and returns nothing
       // from the far end, but whether the connection comes up is a fact about
       // the outside world and not about OpsMaxx's own configuration.

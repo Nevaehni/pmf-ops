@@ -326,9 +326,9 @@ export function AiSecurity(): React.JSX.Element {
           components={{
             install: <code className="mono">npm install -g opsmaxx</code>,
             installLocal: <code className="mono">npm install -g .</code>,
-            claude: <code className="mono">opsmaxx claude</code>,
-            codex: <code className="mono">opsmaxx codex</code>,
-            run: <code className="mono">opsmaxx run -- &lt;command&gt;</code>
+            claude: <code className="mono">pmf-ops claude</code>,
+            codex: <code className="mono">pmf-ops codex</code>,
+            run: <code className="mono">pmf-ops run -- &lt;command&gt;</code>
           }}
         />
       </div>

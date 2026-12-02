@@ -714,7 +714,7 @@ function AddyKpis({
           </span>
           <span className="kpi-label">{t('addy.kpi.account')}</span>
         </div>
-        <div className="kpi-value">{!supported ? '—' : enrolled ? t('common.on') : t('common.none')}</div>
+        <div className="kpi-value">{!supported ? '-' : enrolled ? t('common.on') : t('common.none')}</div>
         <div className="kpi-sub" title={relay ?? undefined}>
           {!supported
             ? relay
@@ -733,7 +733,7 @@ function AddyKpis({
           </span>
           <span className="kpi-label">{t('addy.kpi.devices')}</span>
         </div>
-        <div className="kpi-value">{devices ? devices.filter((d) => !d.revoked).length : '—'}</div>
+        <div className="kpi-value">{devices ? devices.filter((d) => !d.revoked).length : '-'}</div>
         <div className="kpi-sub">
           {devices
             ? devices.some((d) => d.self)
@@ -752,7 +752,7 @@ function AddyKpis({
         </div>
         <div className="kpi-value">
           {sync === undefined
-            ? '—'
+            ? '-'
             : !sync.running
               ? t('common.off')
               : sync.connected
@@ -790,7 +790,7 @@ function AddyKpis({
           <span className="kpi-label">{t('addy.kpi.lastSync')}</span>
         </div>
         <div className="kpi-value">
-          {sync?.lastSyncAt ? ago(sync.lastSyncAt) : sync?.lastSyncAt === null ? t('common.never') : '—'}
+          {sync?.lastSyncAt ? ago(sync.lastSyncAt) : sync?.lastSyncAt === null ? t('common.never') : '-'}
         </div>
         <div className="kpi-sub">
           {sync?.lastSyncAt

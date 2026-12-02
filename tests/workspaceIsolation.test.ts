@@ -38,14 +38,14 @@ describe('the walkthrough does not overclaim isolation', () => {
     // The vault is filtered by workspace, not cryptographically separated, and
     // nothing the user is shown may imply otherwise.
     const text = FULL_WALKTHROUGH.map((s) => englishT(s.bodyKey)).join(' ')
-    expect(text).toMatch(/marked shared/i)
+    expect(text).toMatch(/shared across workspaces/i)
   })
 
   it('still tells people workspaces can be password-protected', () => {
     // The real isolation is worth keeping; only the vault claim was wrong.
     const step = FULL_WALKTHROUGH.find((s) => /workspace/i.test(englishT(s.titleKey)))
     expect(step, 'the walkthrough no longer explains workspaces at all').toBeDefined()
-    expect(englishT(step!.bodyKey)).toMatch(/password-protect/i)
+    expect(englishT(step!.bodyKey)).toMatch(/lock a workspace with a password/i)
   })
 })
 

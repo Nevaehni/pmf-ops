@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { ChevronDown, Plus, Settings2, Eye, EyeOff, Check } from 'lucide-react'
-import { useApp } from '../../store/app'
+import { ChevronDown, Plus, Settings2, Eye, EyeOff, Check, Square, SquareCheck, Lock } from 'lucide-react'
+import { useApp, useViewIds } from '../../store/app'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { switchableWorkspaces } from '../../hooks/useHotkeys'
 import type { WorkspaceColor } from '../../types'
@@ -28,6 +28,9 @@ export function WorkspaceSwitcher(): React.JSX.Element {
   const activeId = useApp((s) => s.activeWorkspaceId)
   const setWorkspace = useApp((s) => s.setWorkspace)
   const setModal = useApp((s) => s.setModal)
+  const viewIds = useViewIds()
+  const toggleInView = useApp((s) => s.toggleWorkspaceInView)
+  const unlocked = useApp((s) => s.unlockedWorkspaces)
 
   const includeHidden = useApp((s) => s.settings.switchHiddenWorkspaces)
 
@@ -57,29 +60,61 @@ export function WorkspaceSwitcher(): React.JSX.Element {
       <button className="ws-trigger" onClick={() => setOpen((v) => !v)}>
         <span className="ws-dot" style={{ background: colorVar[active.color], color: colorVar[active.color] }} />
         <span>{active.name}</span>
+        {viewIds.length > 1 && (
+          <span className="chip" title={t('layout.workspaces.shownTogether', { n: viewIds.length })}>
+            +{viewIds.length - 1}
+          </span>
+        )}
         <ChevronDown size={14} className="faint" />
       </button>
 
       {open && (
-        <div className="menu" style={{ top: 34, left: 0, width: 260 }}>
+        <div className="menu" style={{ top: 34, left: 0, width: 280 }}>
           <div className="menu-label">{t('layout.workspaces.heading')}</div>
-          {visible.map((w) => (
-            <button
-              key={w.id}
-              className="menu-item"
-              onClick={() => {
-                setWorkspace(w.id)
-                setOpen(false)
-              }}
-            >
-              <span className="ws-dot" style={{ background: colorVar[w.color], color: colorVar[w.color] }} />
-              <span>{w.name}</span>
-              {w.locked && <span className="chip">🔒</span>}
-              <span className="spacer" />
-              {badge(w.id)}
-              {w.id === activeId && <Check size={14} className="accent" style={{ color: 'var(--accent-ink)' }} />}
-            </button>
-          ))}
+          {visible.map((w) => {
+            // isWorkspaceAccessible's rule, read from subscribed state so the
+            // row redraws when a lock changes.
+            const locked = w.hasPassword && !unlocked.includes(w.id)
+            const shown = viewIds.includes(w.id)
+            const isActive = w.id === activeId
+            return (
+              <div key={w.id} className="ws-menu-row">
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    setWorkspace(w.id)
+                    setOpen(false)
+                  }}
+                >
+                  <span className="ws-dot" style={{ background: colorVar[w.color], color: colorVar[w.color] }} />
+                  <span>{w.name}</span>
+                  {locked && <Lock size={12} className="faint" aria-label={t('layout.workspaces.locked')} />}
+                  <span className="spacer" />
+                  {badge(w.id)}
+                  {isActive && <Check size={14} className="accent" style={{ color: 'var(--accent-ink)' }} />}
+                </button>
+                {/* Show this workspace's connections with the active one's.
+                    Not for the active one (always shown) or a locked one. */}
+                <button
+                  className="icon-btn xs"
+                  role="checkbox"
+                  aria-checked={shown}
+                  disabled={isActive || locked}
+                  title={
+                    isActive
+                      ? t('layout.workspaces.activeShown')
+                      : locked
+                        ? t('layout.workspaces.unlockToShow')
+                        : t('layout.workspaces.showTogether', { name: w.name })
+                  }
+                  aria-label={t('layout.workspaces.showTogether', { name: w.name })}
+                  onClick={() => toggleInView(w.id)}
+                >
+                  {shown ? <SquareCheck size={14} /> : <Square size={14} />}
+                </button>
+              </div>
+            )
+          })}
 
           {hidden.length > 0 && (
             <>

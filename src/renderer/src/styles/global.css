@@ -140,21 +140,18 @@ button {
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-.brand-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-sm);
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, var(--accent), var(--brand-grad-end));
-  color: var(--brand-ink);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-}
-.brand-name {
-  font-size: var(--fs-md);
-}
-.brand-name b {
+/* "PMF Ops": two words, one space, two colours (design spec, section 3.1). */
+.wordmark {
+  font-size: var(--fs-lg);
   font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.wordmark .wm-primary {
+  color: var(--wordmark-primary);
+}
+.wordmark .wm-accent {
+  color: var(--wordmark-accent);
 }
 .titlebar-search {
   flex: 1;
@@ -1514,6 +1511,9 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* An input's intrinsic width is about 20 characters. Without this a field
+     in a half-width column insisted on it, and the dialog scrolled sideways. */
+  min-width: 0;
 }
 .field-label {
   font-size: var(--fs-sm);
@@ -1572,8 +1572,34 @@ button {
 }
 .field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …) rather than 1fr, whose minimum is the content's: two inputs
+     side by side must shrink to fit, not push the dialog wider. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-3);
+}
+/* Host, port and user on one line: the address gets the room, the port
+   needs five digits. */
+.field-row.host-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5.5rem) minmax(0, 1fr);
+}
+/* A form in two columns, for the dialogs with the most fields. One column
+   below 760px, where two would be too narrow to type in. */
+.form-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4) var(--sp-6);
+  align-items: start;
+}
+.form-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .form-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Segmented radio (auth method) */
@@ -1581,6 +1607,17 @@ button {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--sp-2);
+}
+/* One line of choices with the icon beside the label, for a picker that is
+   not the main question of its dialog (a server's connection type). */
+.radio-cards.compact {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+.radio-cards.compact .radio-card {
+  flex-direction: row;
+  justify-content: center;
+  padding: var(--sp-2);
+  text-align: center;
 }
 .radio-card {
   display: flex;
@@ -1774,7 +1811,7 @@ button.switch {
   }
 }
 .modal {
-  width: min(620px, 92vw);
+  width: min(680px, 92vw);
   max-height: 94vh;
   display: flex;
   flex-direction: column;
@@ -1785,7 +1822,7 @@ button.switch {
   animation: pop 0.14s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .modal.lg {
-  width: min(880px, 94vw);
+  width: min(960px, 94vw);
 }
 @keyframes pop {
   from {
@@ -1823,6 +1860,13 @@ button.switch {
      scrolling inside it. */
   flex: 1 1 auto;
   min-height: 0;
+  /* Never sideways: a dialog's content wraps or shrinks to its width. */
+  overflow-x: hidden;
+}
+/* Flex items default to their content's minimum width; this lets a long
+   path or a row of inputs shrink inside the dialog instead of widening it. */
+.modal-body > * {
+  min-width: 0;
 }
 .modal-footer {
   display: flex;
@@ -2484,6 +2528,146 @@ details[open] > .disclosure-head .chev {
   min-width: 0;
   background: var(--bg-terminal);
 }
+/* A pane's place in its tab's grid, and the node its terminal lives in. The
+   terminal is rendered elsewhere and moved in (see PaneLayer.tsx), so each
+   layer between the pane and .terminal-wrap has to pass the height down. */
+.pane-slot,
+.pane-host,
+.pane-host-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.pane-controls {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: var(--z-pane-control);
+  display: flex;
+  gap: 2px;
+  background: var(--bg-panel);
+  border-radius: var(--r-sm);
+}
+.pane-grip {
+  cursor: grab;
+}
+/* Where a pane dragged within its tab would land. Over the terminal, which
+   would otherwise take the dragover and refuse the drop. */
+.pane-drop {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-pane-overlay);
+}
+.pane-drop-hint {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent-border);
+  pointer-events: none;
+}
+.pane-drop-hint.edge-left {
+  right: 50%;
+}
+.pane-drop-hint.edge-right {
+  left: 50%;
+}
+.pane-drop-hint.edge-top {
+  bottom: 50%;
+}
+.pane-drop-hint.edge-bottom {
+  top: 50%;
+}
+
+/* The layout chooser over a tab that another tab or pane is dragged onto. */
+.snap-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg-app) 55%, transparent);
+}
+.snap-flyout {
+  display: flex;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+.snap-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.snap-option.disabled {
+  opacity: 0.4;
+}
+.snap-frame {
+  position: relative;
+  display: flex;
+  width: 128px;
+  height: 84px;
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.snap-frame.snap-h {
+  flex-direction: column;
+}
+.snap-zone {
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-strong);
+}
+.snap-zone.snap-half {
+  flex: 1;
+}
+.snap-zone.snap-cover {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border-color: transparent;
+}
+.snap-zone.hot {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.snap-tile-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
+}
+.snap-tile-grid.two {
+  grid-template-rows: 1fr;
+}
+.snap-tile-grid.three > :first-child {
+  grid-row: 1 / span 2;
+}
+.snap-tile {
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-strong);
+}
+.snap-tile.incoming {
+  border-color: var(--accent-border);
+}
+.snap-full {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
 
 /* ============================= Log viewer ============================= */
 .logview {
@@ -2814,6 +2998,72 @@ details[open] > .disclosure-head .chev {
   color: var(--danger);
   font-size: var(--fs-xs);
 }
+.sc-record.clash {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.sc-row.jumped {
+  background: var(--accent-soft);
+}
+.sc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.sc-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+}
+.sc-search .input {
+  flex: 1;
+}
+.sc-preset {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.sc-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+}
+.sc-filters .seg-btn.danger:not(.active) {
+  color: var(--danger);
+}
+.sc-group {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  margin-bottom: var(--sp-4);
+  overflow: hidden;
+}
+.sc-group-title {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.sc-group .sc-row:last-child {
+  border-bottom: none;
+}
+.sc-scope {
+  margin-left: var(--sp-2);
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: var(--fs-identifier);
+}
+.sc-empty {
+  padding: var(--sp-6) 0;
+  text-align: center;
+}
 
 /* ============================= Toasts ============================= */
 .toasts {
@@ -3059,8 +3309,46 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   flex: 1;
   min-height: 0;
 }
+/* A label above its control, not beside it: a fixed label column let
+   "PASSPHRASE" run underneath the input in a narrow window. */
+.vault-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.vault-field > .input,
+.vault-field > select {
+  width: 100%;
+}
+.vault-key-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.vault-key-generate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  width: 100%;
+}
+.vault-key-generate .input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.vault-editor-actions {
+  position: sticky;
+  bottom: -14px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  margin-bottom: -14px;
+  background: var(--bg-app);
+  border-top: 1px solid var(--border-subtle);
+}
 .vault-label {
-  width: 82px;
   flex: none;
   font-size: var(--fs-body);
   font-weight: 600;
@@ -4393,9 +4681,9 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   --state-unknown-soft: rgba(154, 156, 143, 0.16);
 }
 
-/* The OpsMaxx theme's display type is set tight, as its heavier weight wants,
-   and an empty view carries the faint square grid the site uses. Only the
-   empty state: a grid behind a table or a terminal is noise over data. */
+/* The OpsMaxx theme's display type is set tight, as its heavier weight wants.
+   Empty views have no background pattern: the square grid they carried read
+   as a texture over every blank pane and was removed. */
 :root[data-theme='opsmaxx-light'] {
   --state-unknown: #626456;
   --state-unknown-soft: rgba(98, 100, 86, 0.12);
@@ -4404,15 +4692,6 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 :root[data-theme='opsmaxx-light'] .ui-page-title {
   letter-spacing: -0.03em;
 }
-:root[data-theme='opsmaxx'] .empty,
-:root[data-theme='opsmaxx-light'] .empty {
-  background-image:
-    linear-gradient(var(--border-subtle) 1px, transparent 1px),
-    linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-position: center;
-}
-
 /* ---- Status markers -------------------------------------------------------
    Colour is never the only signal. Each state carries a distinct SHAPE as well
    as a distinct colour: filled disc, filled triangle, filled square, hollow
@@ -5588,6 +5867,17 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   font-weight: 600;
   color: var(--text);
 }
+/* What the card is for, on every screen. */
+.setup-lead {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-6) 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.setup-q-label {
+  font-weight: 600;
+  color: var(--text-muted);
+}
 .setup-steps {
   display: flex;
   gap: var(--sp-3);
@@ -6164,4 +6454,486 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+/* ===================== Workspaces shown together ===================== */
+/* A switcher row: the workspace itself, then its show-together checkbox. */
+.ws-menu-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-right: var(--sp-1);
+}
+.ws-menu-row .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+/* One workspace's group in the Connections tree when several are shown. */
+.tree-ws-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: var(--r-sm);
+}
+.tree-ws-label.active {
+  color: var(--text);
+}
+.tree-ws-label .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-ws-label .count {
+  margin-left: auto;
+  color: var(--text-faint);
+}
+.tree-ws-label.dragover {
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.tree-ws-label .chev {
+  transition: transform 0.12s;
+  flex: none;
+}
+.tree-ws-label .chev.open {
+  transform: rotate(90deg);
+}
+
+/* Which keys a connection forwards (AddServerModal). Indented under the
+   checkbox it belongs to. */
+.forward-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-3) 22px;
+  align-items: flex-start;
+}
+.forward-keys-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  max-height: 140px;
+  overflow-y: auto;
+  width: 100%;
+}
+
+/* The History view: one command per row, newest first. */
+.history-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.history-toolbar {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.history-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1;
+  color: var(--text-muted);
+}
+.history-search .input {
+  flex: 1;
+  max-width: 420px;
+}
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.history-row:hover {
+  background: var(--bg-hover);
+}
+.history-when {
+  display: flex;
+  flex-direction: column;
+  width: 76px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.history-day {
+  opacity: 0.75;
+}
+.history-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.history-cmd {
+  min-width: 0;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.history-actions {
+  display: flex;
+  gap: var(--sp-1);
+  opacity: 0;
+}
+.history-row:hover .history-actions,
+.history-row:focus-within .history-actions {
+  opacity: 1;
+}
+
+/* A popped-out terminal: the placeholder left in its tab, and the window it
+   went to (store/popout.ts builds that page from these styles). */
+.popout-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-pane-overlay);
+  background: var(--bg-app);
+}
+body.popout-window {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+  overflow: hidden;
+}
+#pmf-popout-panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#pmf-popout-panes > .pane-host {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+#pmf-popout-panes > .pane-host + .pane-host {
+  border-left: 1px solid var(--border-subtle);
+}
+.popout-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 32px;
+  padding: 0 var(--sp-2);
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* The AI command helper, over the bottom of the terminal. */
+.ai-command {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sp-4);
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 32px));
+  z-index: var(--z-pane-control);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+.ai-command-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--accent-ink);
+}
+.ai-command-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  padding: var(--sp-1) 0;
+}
+.ai-command-engine {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.ai-command-note {
+  color: var(--text-muted);
+}
+.ai-command-note.danger {
+  color: var(--danger);
+}
+.ai-command-result {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.ai-command-cmd {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-app);
+  border-radius: var(--r-sm);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* An agent at work in a tab (MCP terminal tools). */
+.tab-agent {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-ink);
+  animation: tab-agent-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tab-agent-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-agent {
+    animation: none;
+  }
+}
+
+/* The sidebar toggle at the top of the rail: a control, not a destination. */
+.activity-toggle {
+  flex: none;
+  width: 32px;
+  height: 28px;
+  margin: var(--sp-2) auto var(--sp-1);
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.activity-toggle:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.activity-rule {
+  flex: none;
+  height: 1px;
+  margin: var(--sp-1) var(--sp-3) var(--sp-2);
+  background: var(--border-subtle);
+}
+
+/* Report a bug. */
+.field-info {
+  display: inline-flex;
+  color: var(--text-muted);
+  cursor: help;
+}
+.recording-dot {
+  color: var(--danger);
+  fill: var(--danger);
+}
+.bug-gathering {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+}
+.status-bug {
+  position: relative;
+}
+.status-dot-badge {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.status-dot-badge.danger {
+  background: var(--danger);
+}
+
+/* Backup & Sync: a status card with the two everyday actions, then one card
+   per job. */
+.bk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+.bk-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.bk-hero.is-ok > svg {
+  color: var(--ok);
+}
+.bk-hero.is-warn > svg {
+  color: var(--warn);
+}
+.bk-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  margin-bottom: var(--sp-4);
+}
+.bk > .bk-card {
+  margin-bottom: 0;
+}
+.bk-card.danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.bk-card.danger .bk-card-title {
+  color: var(--danger);
+}
+.bk-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+}
+.bk-card-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.bk-card-body {
+  padding: 0 var(--sp-4) var(--sp-4);
+}
+.bk-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  color: var(--text-muted);
+  cursor: help;
+}
+.bk-note.warn > svg {
+  color: var(--warn);
+}
+
+/* A command's output in History, highlighted like code. */
+.history-out {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-left: 2px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+.history-out.in-dialog {
+  max-height: 60vh;
+  overflow: auto;
+  border-left: none;
+  background: var(--bg-app);
+  border-radius: var(--r-md);
+}
+.history-out-editor {
+  max-height: 60vh;
+  overflow: auto;
+}
+.history-out-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.history-out-toggle:hover {
+  color: var(--text);
+}
+.history-out-toggle .chev {
+  transition: transform 0.12s;
+}
+.history-out-toggle .chev.open {
+  transform: rotate(90deg);
+}
+.hl-err {
+  color: var(--danger);
+}
+.hl-warn {
+  color: var(--warn);
+}
+.hl-ok {
+  color: var(--ok);
+}
+.hl-url,
+.hl-path {
+  color: var(--accent-ink);
+}
+.hl-ip,
+.hl-num {
+  color: var(--info);
+}
+.hl-str {
+  color: var(--ok);
+  opacity: 0.85;
+}
+.hl-key {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* A folding Monitor card. */
+.monitor-section {
+  margin-bottom: 16px;
+}
+.monitor-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.monitor-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.monitor-section-toggle .chev {
+  transition: transform 0.12s;
+  color: var(--text-muted);
+}
+.monitor-section-toggle .chev.open {
+  transform: rotate(90deg);
+}
+.monitor-section-body {
+  margin-top: 12px;
+}
+.monitor-section.folded {
+  padding-block: var(--sp-2);
 }

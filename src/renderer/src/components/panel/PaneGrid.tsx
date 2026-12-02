@@ -1,95 +1,43 @@
-import { X, Terminal as TerminalIcon } from 'lucide-react'
+import { useState } from 'react'
+import { X, GripHorizontal } from 'lucide-react'
 import { useApp } from '../../store/app'
-import type { Pane, PaneTarget, TabPanes } from '../../store/app'
+import type { PaneEdge, TabPanes } from '../../store/app'
+import { usePaneDrag } from '../../store/paneDrag'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
-import { EmptyState } from '../common/EmptyState'
-import { TerminalView } from '../terminal/TerminalView'
-import { localTransport, sshTransport, containerTransport} from '../../lib/transport'
-import type { TerminalTransport } from '../../lib/transport'
-import type { Server } from '../../types'
+import { PaneSlot } from './PaneLayer'
 
-// The N panes of one tab, laid out along a single axis.
-//
-// Replaces the hard-coded two-pane block this file was extracted from, which
-// gave the second pane no `tabId` — so its OSC-7 cwd and its session id went
-// nowhere and SFTP could only ever follow the first one.
+// The N panes of one tab: along one axis, or tiled in a grid.
 //
 // Two things here are load-bearing and easy to undo by accident:
 //
-//  - **The React key is the pane id, minted by the store.** It is what keeps the
-//    xterm instance and its scrollback alive across a re-render, a re-orient and
-//    a sibling being closed. An id derived during render would rebuild every
-//    terminal on every render.
-//  - **The grid is rendered even for a single pane.** Wrapping the lone terminal
-//    in the same `.splits`/`.split-pane` markup a split one uses means splitting
-//    and un-splitting moves nothing in the DOM around the surviving pane, so its
-//    session survives. Rendering the terminal bare when unsplit and wrapped when
-//    split would remount it on every toggle.
+//  - **The React key is the pane id, minted by the store.** It keeps each
+//    pane's slot, and with it the terminal's node, in place across a re-render,
+//    a re-orient and a sibling being closed.
+//  - **The grid is rendered even for a single pane.** Splitting and
+//    un-splitting then move nothing in the DOM around the surviving pane.
+//
+// The terminals themselves are not rendered here: PaneLayer renders each one
+// once and this grid gives it a slot, so a pane can change tabs without its
+// session noticing. See PaneLayer.tsx.
 export function PaneGrid({ tabId, tp }: { tabId: string; tp: TabPanes }): React.JSX.Element {
   const t = useT()
-  const servers = useApp((s) => s.servers)
-  const localShells = useApp((s) => s.localShells)
-  const setServerStatus = useApp((s) => s.setServerStatus)
   const setActivePane = useApp((s) => s.setActivePane)
   const closePane = useApp((s) => s.closePane)
-  // For the dead-session card's own dismiss. The `×` above appears only with a
-  // sibling to close, so a single failed pane had no way out but the tab strip.
   const closeTab = useApp((s) => s.closeTab)
+  const drag = usePaneDrag((s) => s.drag)
+  const startDrag = usePaneDrag((s) => s.start)
+  const endDrag = usePaneDrag((s) => s.end)
 
-  // Transports are deliberately rebuilt on every render. Both effects in
-  // useTerminalSession key on `transport.key`, never on the object, so identity
-  // churn costs nothing — and memoising it would only hide the fact that the
-  // key, not the reference, is what a session's lifetime is tied to.
-  const resolve = (target: PaneTarget): { transport?: TerminalTransport; server?: Server } => {
-    if (target.kind === 'local') {
-      const shell = localShells.find((sh) => sh.id === target.shellId)
-      return shell ? { transport: localTransport(shell, target.cwd) } : {}
-    }
-    const server = servers.find((sv) => sv.id === target.serverId)
-    if (!server) return {}
-    // BEFORE the ssh case. A container pane carries a serverId too, so falling
-    // through here would open a shell on the HOST under the container's name —
-    // which is what made adding this target a prerequisite for minting panes
-    // on a container tab at all, rather than a tidy-up afterwards.
-    if (target.kind === 'container') {
-      return server.demo === false
-        ? {
-            transport: containerTransport(
-              server,
-              target.containerRef,
-              setServerStatus,
-              target.sudo ?? false
-            ),
-            server
-          }
-        : { server }
-    }
-    // A demo server has no transport: TerminalView falls through to the
-    // simulated shell, which is the one case `server` is still passed for.
-    return server.demo === false
-      ? { transport: sshTransport(server, setServerStatus), server }
-      : { server }
-  }
+  const count = tp.panes.length
+  const single = count < 2
+  // Tiles differs from side by side only from three panes up.
+  const tiled = tp.direction === 'tiles' && count >= 3
+  // A pane of THIS tab on the move: the others show where it would land. A
+  // pane from another tab is the panel's SnapOverlay's business instead.
+  const moving = drag?.kind === 'pane' && drag.tabId === tabId && !single ? drag.paneId : null
 
-  const single = tp.panes.length < 2
-
-  /**
-   * What "close" means, decided when it is CLICKED rather than when the card
-   * was drawn.
-   *
-   * `closePane` refuses to remove the last pane on purpose — closing the only
-   * pane of a tab is a tab close, and the store will not do one when asked for
-   * the other. So a dismiss built from a render-time pane count silently did
-   * nothing whenever that count had since dropped to one: the sibling was
-   * closed by its own `×`, by its session ending, or by a re-orient, and the
-   * button that was drawn saying "Close pane" went on calling `closePane` on
-   * what was now the last pane. A no-op, no error, nothing on screen — which
-   * is exactly how it was reported.
-   *
-   * Reading the store at click time costs nothing and removes the window
-   * entirely: whichever container the pane is in now is the one that goes.
-   */
+  // Read at click time; see the note on `dismiss` in PaneLayer.
   const dismiss = (paneId: string) => (): void => {
     const now = useApp.getState().panes[tabId]
     if (now && now.panes.length > 1) closePane(tabId, paneId)
@@ -97,19 +45,26 @@ export function PaneGrid({ tabId, tp }: { tabId: string; tp: TabPanes }): React.
   }
 
   return (
-    <div className="splits" style={{ flexDirection: tp.direction === 'h' ? 'column' : 'row' }}>
-      {tp.panes.map((p) => (
+    <div
+      className="splits"
+      style={
+        tiled
+          ? { display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr' }
+          : { flexDirection: tp.direction === 'h' ? 'column' : 'row' }
+      }
+    >
+      {tp.panes.map((p, i) => (
         <div
           key={p.id}
           className={clsx('split-pane', !single && p.id === tp.activePaneId && 'active')}
-          // mousedown rather than click: focus should follow the press that put
-          // the cursor in the terminal, before xterm swallows the event.
           onMouseDown={() => setActivePane(tabId, p.id)}
           style={{
             position: 'relative',
             display: 'flex',
             flexDirection: 'column',
             minHeight: 0,
+            // Three tiles: the first takes the whole left column.
+            gridRow: tiled && count === 3 && i === 0 ? '1 / span 2' : undefined,
             // Only meaningful with a sibling to distinguish it from, and drawn
             // inside the pane so it costs no layout.
             outline: !single && p.id === tp.activePaneId ? '1px solid var(--accent)' : undefined,
@@ -117,76 +72,107 @@ export function PaneGrid({ tabId, tp }: { tabId: string; tp: TabPanes }): React.
           }}
         >
           {!single && (
-            <button
-              className="icon-btn"
-              title={t('panel.pane.closePane')}
-              aria-label={t('panel.pane.closePane')}
-              // Sits over the terminal, so it carries its own background rather
-              // than relying on whatever character happens to be underneath it.
-              style={{
-                position: 'absolute',
-                top: 4,
-                right: 6,
-                zIndex: 'var(--z-pane-control)',
-                background: 'var(--bg-panel)'
-              }}
-              onClick={(e) => {
-                e.stopPropagation()
-                dismiss(p.id)()
-              }}
-            >
-              <X size={13} />
-            </button>
+            <div className="pane-controls">
+              <button
+                className="icon-btn pane-grip"
+                draggable
+                title={t('panel.pane.drag')}
+                aria-label={t('panel.pane.drag')}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  // Never read: the drag store is the source of truth, because
+                  // dataTransfer cannot be inspected during dragover.
+                  e.dataTransfer.setData('text/plain', p.id)
+                  startDrag({ kind: 'pane', tabId, paneId: p.id })
+                }}
+                onDragEnd={endDrag}
+              >
+                <GripHorizontal size={13} />
+              </button>
+              <button
+                className="icon-btn"
+                title={t('panel.pane.closePane')}
+                aria-label={t('panel.pane.closePane')}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  dismiss(p.id)()
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
           )}
-          {/* Both ids live here and nowhere below, so the closure is built here
-              rather than threading a second id through PaneBody — the `tabId`
-              prop TerminalView receives is a PANE id, as the note below says. */}
-          <PaneBody
-            pane={p}
-            resolve={resolve}
-            onClose={dismiss(p.id)}
-            closeLabel={single ? t('panel.pane.closeTab') : t('panel.pane.closePane')}
-          />
+          <PaneSlot paneId={p.id} />
+          {moving && moving !== p.id && (
+            <PaneDropZone tabId={tabId} paneId={moving} targetPaneId={p.id} swap={tp.direction === 'tiles'} />
+          )}
         </div>
       ))}
     </div>
   )
 }
 
-function PaneBody({
-  pane,
-  resolve,
-  onClose,
-  closeLabel
-}: {
-  pane: Pane
-  resolve: (t: PaneTarget) => { transport?: TerminalTransport; server?: Server }
-  onClose: () => void
-  closeLabel: string
-}): React.JSX.Element {
-  const t = useT()
-  const { transport, server } = resolve(pane.target)
-  if (!transport && !server) {
-    return (
-      <EmptyState
-        icon={<TerminalIcon size={26} />}
-        title={t('panel.pane.unavailableTitle')}
-        message={
-          pane.target.kind === 'local' ? t('panel.pane.shellGone') : t('panel.pane.serverGone')
-        }
-      />
-    )
+/**
+ * The edge of a pane the pointer is nearest to, as fractions of its box.
+ * Exported for the test: jsdom has no layout to drag across.
+ */
+export function nearestEdge(x: number, y: number): Exclude<PaneEdge, 'center'> {
+  const distance = { left: x, right: 1 - x, top: y, bottom: 1 - y }
+  let best: Exclude<PaneEdge, 'center'> = 'left'
+  for (const edge of ['right', 'top', 'bottom'] as const) {
+    if (distance[edge] < distance[best]) best = edge
   }
-  // `tabId` is the prop's name, but a **pane** id is what it is given: it is the
-  // key `tabSession`/`tabCwd` are written under, and a session belongs to a
-  // pane. SftpView reads the active pane's entry back out through the same key.
+  return best
+}
+
+/**
+ * Laid over another pane of the same tab while one is dragged: the half it
+ * would take is shown, and the drop puts it there. In a grid the two swap.
+ * Over the terminal, because xterm would otherwise take the dragover and the
+ * drop would not be allowed.
+ */
+function PaneDropZone({
+  tabId,
+  paneId,
+  targetPaneId,
+  swap
+}: {
+  tabId: string
+  paneId: string
+  targetPaneId: string
+  swap: boolean
+}): React.JSX.Element {
+  const dropPaneOnPane = useApp((s) => s.dropPaneOnPane)
+  const endDrag = usePaneDrag((s) => s.end)
+  const [edge, setEdge] = useState<PaneEdge | null>(null)
+
+  const edgeAt = (e: React.DragEvent<HTMLDivElement>): PaneEdge => {
+    if (swap) return 'center'
+    const box = e.currentTarget.getBoundingClientRect()
+    if (box.width === 0 || box.height === 0) return 'right'
+    return nearestEdge((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height)
+  }
+
   return (
-    <TerminalView
-      transport={transport}
-      server={server}
-      tabId={pane.id}
-      onClose={onClose}
-      closeLabel={closeLabel}
-    />
+    <div
+      className="pane-drop"
+      data-testid="pane-drop"
+      onDragOver={(e) => {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        const next = edgeAt(e)
+        if (next !== edge) setEdge(next)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEdge(null)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        dropPaneOnPane(tabId, paneId, targetPaneId, edgeAt(e))
+        endDrag()
+      }}
+    >
+      {edge && <div className={clsx('pane-drop-hint', `edge-${edge}`)} />}
+    </div>
   )
 }

@@ -105,7 +105,7 @@ describe('what the change log says it could not read', () => {
     expect(approvals.textContent).toContain('EACCES: permission denied')
 
     expect(screen.getByTestId('changelog-coverage-agent-audit').textContent).toContain(
-      'this record does not exist on this machine'
+      'This record does not exist on this machine'
     )
     expect(screen.getByTestId('changelog-coverage-history').textContent).toContain(
       'Older entries exist and are NOT in the timeline below.'
@@ -123,7 +123,7 @@ describe('what the change log says it could not read', () => {
       'what an agent did through the MCP bridge'
     )
     expect(screen.getByTestId('changelog-coverage-local-shell').textContent).toContain(
-      'never keystrokes, and never what a shell printed'
+      'Never keystrokes, and never what a shell printed'
     )
   })
 
@@ -131,7 +131,7 @@ describe('what the change log says it could not read', () => {
     stub(() => page())
     render(<ChangeLogPanel servers={SERVERS} />)
     expect((await screen.findByTestId('changelog-empty')).textContent).toContain(
-      'read the coverage above before reading that as a quiet period'
+      'Read the coverage above before reading that as a quiet period'
     )
   })
 })
@@ -152,9 +152,9 @@ describe('the switch', () => {
     render(<ChangeLogPanel servers={SERVERS} />)
 
     const off = await screen.findByTestId('changelog-off')
-    expect(off.textContent).toContain('does NOT stop anything being recorded')
+    expect(off.textContent).toContain('Recording continues')
     expect(off.textContent).toContain(
-      'Switching this off removes the timeline, not the records behind it.'
+      'Turning this off only hides the timeline.'
     )
     // The tab is reachable and says why it is empty. It does not render a
     // coverage table or an empty timeline, either of which would invite the
@@ -204,7 +204,7 @@ describe('the timeline', () => {
     render(<ChangeLogPanel servers={SERVERS} />)
     const text = (await screen.findByTestId('changelog-entries')).textContent ?? ''
     expect(text).toContain('An agent · ran a terminal call · db-01')
-    expect(text).toContain('OpsMaxx itself · host-unreachable')
+    expect(text).toContain('PMF Ops itself · host-unreachable')
   })
 
   it('shows the commands and targets it was given', async () => {
@@ -215,7 +215,7 @@ describe('the timeline', () => {
             id: 'a',
             actor: 'human',
             kind: 'approval',
-            summary: 'Job granted — Restart nginx',
+            summary: 'Job granted, Restart nginx',
             detail: ['systemctl restart nginx'],
             hosts: ['web-01']
           })
@@ -224,7 +224,7 @@ describe('the timeline', () => {
     )
     render(<ChangeLogPanel servers={SERVERS} />)
     const text = (await screen.findByTestId('changelog-entries')).textContent ?? ''
-    expect(text).toContain('You · Job granted — Restart nginx · web-01')
+    expect(text).toContain('You · Job granted, Restart nginx · web-01')
     expect(text).toContain('systemctl restart nginx')
   })
 
@@ -372,7 +372,7 @@ describe('collapsing the noise', () => {
     // Two rows for fifteen entries: the burst, and the one thing that was not
     // the burst. That second row is what the fourteen were burying.
     expect(rows(container)).toHaveLength(2)
-    expect(rows(container)[0].textContent).toContain('OpsMaxx itself · fact-changed · Chain305')
+    expect(rows(container)[0].textContent).toContain('PMF Ops itself · fact-changed · Chain305')
     expect(rows(container)[0].textContent).toContain('×14')
     expect(rows(container)[1].textContent).toContain('zsh (default) exited on this machine')
 
@@ -499,7 +499,7 @@ describe('the answer above the list', () => {
     const band = await screen.findByTestId('changelog-summary')
     const changes = band.querySelector('.kpi') as HTMLElement
     expect(changes.querySelector('.kpi-value')?.textContent).toBe('5+')
-    expect(changes.textContent).toContain('at least — the page was cut')
+    expect(changes.textContent).toContain('at least, the page was cut')
   })
 
   it('names the one event that repeated, and stays quiet when nothing did', async () => {

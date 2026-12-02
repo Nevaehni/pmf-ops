@@ -236,7 +236,7 @@ describe('coverage honesty, per kind, because the kinds do not share a source', 
     useApp.getState().setSettings({ fleetSamplingEnabled: false })
     render(<AlertsPanel />)
     await waitFor(() =>
-      expect(screen.getByText(/only fire while you are already looking/)).toBeTruthy()
+      expect(screen.getByText(/only fire while you are looking/)).toBeTruthy()
     )
     expect(document.body.textContent).not.toContain('wherever you are')
   })
@@ -245,7 +245,7 @@ describe('coverage honesty, per kind, because the kinds do not share a source', 
     useApp.getState().setSettings({ fleetSamplingEnabled: true })
     useFleetStatus.getState().setStatus({ running: false } as never)
     render(<AlertsPanel />)
-    await waitFor(() => expect(screen.getByText(/switched on but not running/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/on but not running/)).toBeTruthy())
     expect(document.body.textContent).not.toContain('wherever you are')
   })
 
@@ -283,7 +283,7 @@ describe('coverage honesty, per kind, because the kinds do not share a source', 
       useFleetStatus.getState().setStatus({ running } as never)
       const view = render(<AlertsPanel />)
       await waitFor(() =>
-        expect(screen.getByText(/opened the Databases page and read it/)).toBeTruthy()
+        expect(screen.getByText(/someone opens the Databases page/)).toBeTruthy()
       )
       const db = screen.getByTestId('alert-coverage-read-on-demand').textContent ?? ''
       expect(db).toContain('Database alarm')
@@ -298,7 +298,7 @@ describe('coverage honesty, per kind, because the kinds do not share a source', 
     useFleetStatus.getState().setStatus({ running: false } as never)
     render(<AlertsPanel />)
     const line = (await screen.findByTestId('alert-coverage-app-root')).textContent ?? ''
-    expect(line).toContain('watched from the moment the app starts')
+    expect(line).toContain('always watched while the app runs')
     expect(line).toContain('Job failed')
     expect(line).toContain('Tunnel down')
   })
@@ -535,8 +535,8 @@ describe('the explanation, kept but folded', () => {
     // Folded, NOT deleted. Every sentence is still there, and each one states
     // a semantic a sysadmin needs — which is why this is a disclosure and not
     // a cut.
-    expect(fold.textContent).toContain('opened the Databases page and read it')
-    expect(fold.textContent).toContain('Security posture module is on for this workspace')
+    expect(fold.textContent).toContain('someone opens the Databases page')
+    expect(fold.textContent).toContain('Security posture module on')
     expect(fold.textContent).toContain('occurrences rather than conditions')
   })
 
@@ -600,7 +600,7 @@ describe('the explanation, kept but folded', () => {
     // Folded, and still whole: the box and the paragraph explaining why disk,
     // inodes and load are not settable per host are both in there.
     expect(fold.contains(screen.getByLabelText('CPU and memory threshold for web-1'))).toBe(true)
-    expect(fold.textContent).toContain('deliberately not settable per server')
+    expect(fold.textContent).toContain('cannot be set per server')
   })
 })
 

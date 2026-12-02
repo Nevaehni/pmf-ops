@@ -171,7 +171,7 @@ export function readEnrolment(): { enrolment: AddyEnrolment | null; unreadable?:
       enrolment: null,
       unreadable:
         `${path} exists but cannot be read: ${err instanceof Error ? err.message : String(err)}. ` +
-        `This machine may still be enrolled — do not set up a new account until this is resolved, ` +
+        `This machine may still be enrolled. Do not set up a new account until this is resolved, ` +
         `or you will end up with two sets of devices that cannot see each other.`
     }
   }

@@ -45,9 +45,61 @@ export function shouldHideOnMinimize(prefs: TrayBehaviour): boolean {
 /** Bring the window back from wherever it went: hidden, minimized or behind. */
 export function revealWindow(win: BrowserWindow | null): void {
   if (!win || win.isDestroyed()) return
+  const fromTray = minimizedToTray.has(win)
+  backOnTaskbar(win)
   if (win.isMinimized()) win.restore()
   if (!win.isVisible()) win.show()
+  // Elsewhere a window minimized to the tray was hidden, and a hidden window
+  // reports isMinimized() false, so it is restored after it is shown.
+  if (fromTray || win.isMinimized()) win.restore()
+  // Windows hands the foreground only to a window that is topmost for a
+  // moment; focus() alone flashes the taskbar button instead.
+  if (process.platform === 'win32') {
+    win.setAlwaysOnTop?.(true)
+    win.setAlwaysOnTop?.(false)
+  }
+  win.moveTop?.()
   win.focus()
+  // The page was hidden while minimized; make sure it repaints and takes
+  // input again rather than showing the last frame it drew.
+  win.webContents?.invalidate?.()
+  win.webContents?.focus?.()
+}
+
+const minimizedToTray = new WeakSet<BrowserWindow>()
+
+/**
+ * Send a window that was just minimized to the tray.
+ *
+ * On Windows it stays minimized and only leaves the taskbar. Hiding it, as
+ * every other platform does, is what froze it: the main window has no OS
+ * frame, and a frameless window that was minimized, hidden and shown again
+ * came back painted but taking no clicks, still held as minimized or with the
+ * whole page treated as its title bar. A minimized window that is restored is
+ * the most ordinary thing Windows does, so nothing is left to go wrong.
+ *
+ * Elsewhere it is hidden, a tick later so the minimize finishes first.
+ */
+export function hideMinimizedToTray(win: BrowserWindow): void {
+  minimizedToTray.add(win)
+  if (process.platform === 'win32') {
+    win.setSkipTaskbar(true)
+    return
+  }
+  setImmediate(() => {
+    if (!win.isDestroyed()) win.hide()
+  })
+}
+
+/**
+ * The window is back, however it came back: the tray, Alt+Tab, a second
+ * launch. Main calls this on `restore` as well, so a window restored some
+ * other way never stays off the taskbar.
+ */
+export function backOnTaskbar(win: BrowserWindow): void {
+  if (!minimizedToTray.has(win)) return
+  minimizedToTray.delete(win)
+  if (process.platform === 'win32' && !win.isDestroyed()) win.setSkipTaskbar(false)
 }
 
 function trayImage(iconPath: string | undefined): NativeImage {
@@ -78,7 +130,7 @@ export function syncTray(
   }
   if (tray && !tray.isDestroyed()) return
   tray = new Tray(trayImage(iconPath))
-  tray.setToolTip('OpsMaxx')
+  tray.setToolTip('PMF Ops')
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: mt('main.tray.show'), click: () => revealWindow(getWindow()) },
@@ -102,7 +154,7 @@ export function noteHiddenToTray(): void {
   if (process.platform !== 'win32') return
   try {
     tray.displayBalloon({
-      title: 'OpsMaxx',
+      title: 'PMF Ops',
       content: mt('main.tray.stillRunning'),
       iconType: 'info'
     })

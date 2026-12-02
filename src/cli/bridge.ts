@@ -81,11 +81,11 @@ function tokenRejected(err: unknown): string | null {
   const json = text.slice(text.indexOf('{'))
   try {
     const why = (JSON.parse(json) as { error_description?: unknown }).error_description
-    if (typeof why === 'string' && why) return `OpsMaxx refused this client's token. ${why}`
+    if (typeof why === 'string' && why) return `PMF Ops refused this client's token. ${why}`
   } catch {
     /* fall through to the generic wording */
   }
-  return 'OpsMaxx refused this client\'s token — the session was revoked, expired or replaced. In OpsMaxx, use AI & MCP > Overview > Connect for this client again, then restart the client.'
+  return 'PMF Ops refused this client\'s token. The session was revoked, expired or replaced. In PMF Ops, use AI & MCP > Overview > Connect for this client again, then restart the client.'
 }
 
 // ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
       error: {
         code: ErrorCode.ConnectionClosed,
         message:
-          'OpsMaxx closed the connection before this call finished — most likely the app quit or restarted. The call may already have run: check AI & MCP > Audit Log in OpsMaxx before trying it again.'
+          'PMF Ops closed the connection before this call finished. Most likely the app quit or restarted. The call may already have run: check AI & MCP > Audit Log in PMF Ops before trying it again.'
       }
     })
   }
@@ -193,7 +193,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
     c.onclose = () => {
       if (client === c) client = null
     }
-    c.onerror = (err) => console.error('[opsmaxx bridge] http error:', err.message)
+    c.onerror = (err) => console.error('[pmf-ops bridge] http error:', err.message)
     return c
   }
 
@@ -262,7 +262,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
   function refuse(message: JSONRPCMessage, err: unknown): void {
     const rejected = tokenRejected(err)
     console.error(
-      rejected ? '[opsmaxx bridge] token rejected:' : '[opsmaxx bridge] upstream unreachable:',
+      rejected ? '[pmf-ops bridge] token rejected:' : '[pmf-ops bridge] upstream unreachable:',
       err instanceof Error ? err.message : String(err)
     )
     // Only a request is owed a reply. An undeliverable notification is dropped,
@@ -275,7 +275,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
         code: ErrorCode.ConnectionClosed,
         message:
           rejected ??
-          `OpsMaxx is not reachable on port ${port} — check the desktop app is running, and that its MCP port (AI & MCP > Security) is still ${port}; if it changed, connect this client again. The bridge stays up and reconnects on its own, so retrying usually just works.`
+          `PMF Ops is not reachable on port ${port}: check the desktop app is running, and that its MCP port (AI & MCP > Security) is still ${port}; if it changed, connect this client again. The bridge stays up and reconnects on its own, so retrying usually just works.`
       }
     })
   }
@@ -293,7 +293,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
   }
   // The only fatal close. See the header.
   server.onclose = () => void shutdown()
-  server.onerror = (err) => console.error('[opsmaxx bridge] stdio error:', err.message)
+  server.onerror = (err) => console.error('[pmf-ops bridge] stdio error:', err.message)
 
   await server.start()
   // Best effort. A bridge started before the app is up must still be listening
@@ -301,7 +301,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
   // than a spawn failure it will not retry.
   await connect().catch((err: unknown) => {
     console.error(
-      '[opsmaxx bridge] upstream not up yet:',
+      '[pmf-ops bridge] upstream not up yet:',
       err instanceof Error ? err.message : String(err)
     )
   })

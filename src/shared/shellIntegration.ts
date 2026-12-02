@@ -60,9 +60,12 @@
 // vars or as argv elements — node-pty takes an args ARRAY, so a path passed as
 // `--init-file <path>` is never shell-parsed.
 //
-// Note what is deliberately absent: `633;E`, the command line itself. localPty
-// promises nothing typed into the shell is recorded, and a snippet that reports
-// command text is a keylogger with a friendly name.
+// Note what is deliberately absent: `633;E`, the command line itself. A
+// snippet that reports command text would record it from every shell, with no
+// say over what. The History view (shared/commandHistory.ts) records commands
+// instead from the screen, only at a prompt, only while its setting is on, and
+// redacted and sealed in main: a record the user asked for and can switch off
+// or clear, which this snippet could not offer.
 
 import type { LocalShellKind } from './local'
 
@@ -78,10 +81,10 @@ const OSC = (body: string): string => `\\033]${body}\\007`
  * and the line wraps early.
  */
 const ZSH = `
-# OpsMaxx shell integration (OSC 133). Injected per session; not installed.
+# PMF Ops shell integration (OSC 133). Injected per session; not installed.
 #
 # ZDOTDIR points here, which means zsh reads THIS file instead of the user's
-# ~/.zshrc — so the first thing it must do is read theirs, and restore ZDOTDIR
+# ~/.zshrc, so the first thing it must do is read theirs, and restore ZDOTDIR
 # so anything in it that references ZDOTDIR still resolves to their directory.
 if [ -n "$OPSMAXX_USER_ZDOTDIR" ]; then
   ZDOTDIR="$OPSMAXX_USER_ZDOTDIR"
@@ -109,7 +112,7 @@ PS1="$PS1"$'%{${OSC('133;B')}%}'
  * zero-width markers, the counterpart of zsh's `%{ %}`.
  */
 const BASH = `
-# OpsMaxx shell integration (OSC 133). Injected per session; not installed.
+# PMF Ops shell integration (OSC 133). Injected per session; not installed.
 #
 # --init-file makes bash read THIS file instead of ~/.bashrc, so it has to read
 # theirs first or an interactive shell loses its own configuration entirely.
@@ -121,7 +124,7 @@ __om_precmd() {
   printf '${OSC('133;A')}'
   printf '${OSC('7;file://%s')}' "$PWD"
 }
-# Prepended, keeping anything already there — a bare assignment would silently
+# Prepended, keeping anything already there. A bare assignment would silently
 # disable another tool's prompt hook.
 PROMPT_COMMAND="__om_precmd\${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 PS0='\\e]133;C\\a'
@@ -148,7 +151,7 @@ PS1="$PS1"'\\[\\e]133;B\\a\\]'
  * terminal cannot know where its prompt ends.
  */
 const FISH = `
-# OpsMaxx shell integration (OSC 133 + OSC 7). Injected per session; not installed.
+# PMF Ops shell integration (OSC 133 + OSC 7). Injected per session; not installed.
 function __om_preexec --on-event fish_preexec
   printf '${OSC('133;C')}'
 end
@@ -194,9 +197,9 @@ export type IntegrationShell = 'zsh' | 'bash' | 'fish'
  * `$HOME` is what zsh itself would have used.
  */
 export function zshPassthrough(file: '.zshenv' | '.zprofile' | '.zlogin'): string {
-  return `# OpsMaxx shell integration: hand back to this user's own ${file}.
-# ZDOTDIR points at OpsMaxx's directory, which redirects zsh's ENTIRE startup
-# chain — so without this file, ${file} would simply never be read.
+  return `# PMF Ops shell integration: hand back to this user's own ${file}.
+# ZDOTDIR points at PMF Ops's directory, which redirects zsh's ENTIRE startup
+# chain, so without this file, ${file} would simply never be read.
 [ -f "\${OPSMAXX_USER_ZDOTDIR:-$HOME}/${file}" ] && . "\${OPSMAXX_USER_ZDOTDIR:-$HOME}/${file}"
 `
 }

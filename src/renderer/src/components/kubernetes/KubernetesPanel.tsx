@@ -201,7 +201,7 @@ function EventRows({ events }: { events: K8sEvent[] }): React.JSX.Element {
       {events.map((e, i) => (
         <div key={`${e.objectName}-${e.reason}-${e.lastSeen}-${i}`} className="cron-row">
           <span className={clsx('chip', e.type === 'Warning' && 'warn')}>{e.reason}</span>
-          <span className="mono cron-when">{k8sRelativeTime(e.lastSeen) || '—'}</span>
+          <span className="mono cron-when">{k8sRelativeTime(e.lastSeen) || '-'}</span>
           <span className="faint cron-desc" title={`${e.objectKind}/${e.objectName}`}>
             {e.objectName}
           </span>
@@ -1097,7 +1097,7 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
           {eligible.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
-              {s.note ? ` — ${s.note}` : ''}
+              {s.note ? ` · ${s.note}` : ''}
             </option>
           ))}
         </select>
@@ -1605,7 +1605,7 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
                       <div key={n.name} className="cron-row">
                         <span className={clsx('chip', nodeIsUnhealthy(n) && 'danger')}>{n.status}</span>
                         <span className="mono cron-when">{n.age}</span>
-                        <span className="faint cron-desc">{n.roles || '—'}</span>
+                        <span className="faint cron-desc">{n.roles || '-'}</span>
                         <span className="mono grow cron-cmd">{n.name}</span>
                         <span className="faint">{n.version}</span>
                         {/* Cordon and uncordon are one button, because the node
@@ -1808,7 +1808,7 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
                         </span>
                         <span className="faint cron-desc">{v.namespace}</span>
                         <span className="mono grow cron-cmd">{v.name}</span>
-                        <span className="faint">{v.storageClass || '—'}</span>
+                        <span className="faint">{v.storageClass || '-'}</span>
                         <span className="faint">{v.accessModes}</span>
                       </div>
                     ))
@@ -1838,7 +1838,7 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
                         <span className="mono grow cron-cmd" title={i.rules.join(' · ')}>
                           {i.name} · {i.rules.join(' · ') || t('k8s.panel.noRules')}
                         </span>
-                        <span className="faint">{i.className || '—'}</span>
+                        <span className="faint">{i.className || '-'}</span>
                         {i.tlsSecrets.length > 0 && (
                           <span className="chip">tls: {i.tlsSecrets.join(', ')}</span>
                         )}
@@ -2188,7 +2188,7 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
                   <span className="mono">
                     {b.namespace}/{b.subject}
                   </span>{' '}
-                  — {b.detail}
+                   · {b.detail}
                 </div>
               ))}
 

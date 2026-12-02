@@ -196,7 +196,7 @@ export async function authenticateFor(kind: BiometricKind, reason: string): Prom
   }
 }
 
-export async function biometricUnlock(reason = 'unlock your OpsMaxx vault'): Promise<VaultResult> {
+export async function biometricUnlock(reason = 'unlock your PMF Ops vault'): Promise<VaultResult> {
   const stored = sessionKey ?? read()
   if (!stored) return { ok: false, error: 'Biometric unlock is not set up for this vault.' }
   const support = biometricSupport()
@@ -226,7 +226,7 @@ export async function biometricUnlock(reason = 'unlock your OpsMaxx vault'): Pro
       return {
         ok: false,
         error:
-          'The saved biometric key no longer opens this vault — the master password was changed, ' +
+          'The saved biometric key no longer opens this vault: the master password was changed, ' +
           'or the vault file was replaced. Biometric unlock has been switched off: unlock with ' +
           'your master password and turn it back on.'
       }

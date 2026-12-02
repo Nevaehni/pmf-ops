@@ -1383,7 +1383,7 @@ export function planCronEdit(doc: CronDocument, edit: CronEdit): CronEditPlan {
   if (doc.unparsed.length > 0) {
     const first = doc.unparsed[0].line
     return refuse(
-      `this crontab has ${doc.unparsed.length} line${doc.unparsed.length === 1 ? '' : 's'} OpsMaxx could not parse, starting with \`${first.length > 60 ? `${first.slice(0, 57)}…` : first}\`. Writing a whole file back around a line we did not understand is how a schedule quietly stops running, so nothing here can be edited until that line is dealt with by hand.`
+      `this crontab has ${doc.unparsed.length} line${doc.unparsed.length === 1 ? '' : 's'} PMF Ops could not parse, starting with \`${first.length > 60 ? `${first.slice(0, 57)}…` : first}\`. Writing a whole file back around a line we did not understand is how a schedule quietly stops running, so nothing here can be edited until that line is dealt with by hand.`
     )
   }
 
@@ -1429,7 +1429,7 @@ export function planCronEdit(doc: CronDocument, edit: CronEdit): CronEditPlan {
     // to that. It round-trips untouched; it just cannot be the line we edit.
     if (target.text.includes('\r')) {
       return refuse(
-        `line ${edit.lineIndex + 1} contains a carriage return inside the line itself. OpsMaxx will not rewrite it, because there is no way to put that character back where it was.`
+        `line ${edit.lineIndex + 1} contains a carriage return inside the line itself. PMF Ops will not rewrite it, because there is no way to put that character back where it was.`
       )
     }
     if (edit.op === 'remove') {
@@ -1460,7 +1460,7 @@ export function planCronEdit(doc: CronDocument, edit: CronEdit): CronEditPlan {
   const reparsed = parseCrontabDocument(after, doc.origin, doc.kind, doc.hasUserField)
   if (reparsed.unparsed.length > 0) {
     return refuse(
-      `the file this change would produce has a line OpsMaxx cannot parse back (\`${reparsed.unparsed[0].line}\`), so it was not written.`
+      `the file this change would produce has a line PMF Ops cannot parse back (\`${reparsed.unparsed[0].line}\`), so it was not written.`
     )
   }
   const expected = edit.op === 'remove' ? doc.entries.length - 1 : edit.op === 'add' ? doc.entries.length + 1 : doc.entries.length
@@ -1516,7 +1516,7 @@ function buildJobLine(
   // to edit anyway; this is the check that keeps the two facts consistent
   // rather than relying on them being consistent.
   if (hasUserField) {
-    return { ok: false, reason: 'OpsMaxx does not add jobs to files that carry a user column.' }
+    return { ok: false, reason: 'PMF Ops does not add jobs to files that carry a user column.' }
   }
   return { ok: true, text: `${s} ${rest}` }
 }
@@ -1651,7 +1651,7 @@ export function buildCronWriteCommand(o: CronWriteRequest): string {
     // by whether the plan expected an empty file — and if it did not, the
     // comparison below refuses anyway.
     '[ "$SP_RC" = 0 ] || [ ! -s "$SP_E" ] || { rm -f "$SP_E" "$SP_B"; sp_say "this account’s crontab could not be read back to be backed up"; sp_end backup-failed - 3; }',
-    'cmp -s "$SP_B" "$SP_E" || { rm -f "$SP_E" "$SP_B"; sp_say "the crontab on this server is not the one this change was planned against — it has been edited since it was read, so nothing was changed"; sp_end changed - 4; }',
+    'cmp -s "$SP_B" "$SP_E" || { rm -f "$SP_E" "$SP_B"; sp_say "the crontab on this server is not the one this change was planned against. It has been edited since it was read, so nothing was changed"; sp_end changed - 4; }',
     // Belt and braces on the backup itself. `cmp` above proves it matches what
     // we expected, which on a non-empty crontab already proves it landed; this
     // catches the one case that does not — an empty expected file, where a
@@ -1754,7 +1754,7 @@ export function parseCronWriteResult(stdout: string): CronWriteResult {
     return {
       outcome: 'no-answer',
       detail:
-        'the server did not report what happened to this change. It may or may not have been applied — read the crontab again before doing anything else.'
+        'the server did not report what happened to this change. It may or may not have been applied. Read the crontab again before doing anything else.'
     }
   }
   const [outcome, backup] = m[1].trim().split(/\s+/)

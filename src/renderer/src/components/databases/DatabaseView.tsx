@@ -1053,7 +1053,7 @@ function Results({
               <td className="faint">{i + 1}</td>
               {cols.map((c) => (
                 <td key={c} className="mono selectable" style={CELL_STYLE}>
-                  {c in o ? cell(o[c]) : <span className="faint">—</span>}
+                  {c in o ? cell(o[c]) : <span className="faint">-</span>}
                 </td>
               ))}
             </tr>
@@ -1128,7 +1128,7 @@ export function DatabaseWorkspace(): React.JSX.Element {
               {KIND_SHORT[d.kind]}
             </span>
           ),
-          tooltip: `${d.name} — ${KIND_LABEL[d.kind]}`
+          tooltip: `${d.name}: ${KIND_LABEL[d.kind]}`
         }))}
         activeId={active.id}
         onSelect={setActive}

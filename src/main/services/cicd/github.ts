@@ -32,10 +32,13 @@
 
 import { remoteText } from '../../../shared/remoteText'
 import {
+  CICD_RUN_LOG_JOB_BYTES,
+  CICD_RUN_LOG_MAX_JOBS,
   githubOutcome,
   type CicdAdapter,
   type CicdCapabilities,
   type CicdHttp,
+  type CicdJobLog,
   type CicdLogChunk,
   type CicdParam,
   type CicdPipeline,
@@ -695,44 +698,76 @@ export function createGithubAdapter(http: CicdHttp, opts: GithubOptions): Github
         // not a log that is on its way either.
         return { mode: 'snapshot', text: '', more: false }
       }
-      const jobId = num(job.id) ?? str(job.id)
-      const done = str(job.status) === 'completed'
+      return jobLog(owner, repo, job, opts.maxLogBytes ?? DEFAULT_MAX_LOG_BYTES, cursor)
+    },
 
-      const res = await http({
-        method: 'GET',
-        path: `/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`,
-        headers: baseHeaders(),
-        // The 302 goes to a signed blob on another origin that expires in one
-        // minute and 401s if an Authorization header is present. This option
-        // exists for exactly this; the target is fetched now and never stored.
-        followRedirect: true
-      })
-
-      if (res.status === 404) {
-        // EXPECTED. A job that is still running has no log yet — the endpoint
-        // 404s rather than returning partials, and treating that as a failing
-        // endpoint makes the poller back off every running build in the estate.
-        return { mode: 'pending', text: '', more: true }
+    async getRunLogs(ref: string, runId: string): Promise<{ jobs: CicdJobLog[]; total: number }> {
+      const { owner, repo } = parsePipelineRef(ref)
+      const listed = obj(await get(`/repos/${owner}/${repo}/actions/runs/${runId}/jobs?per_page=100`, 'job list'))
+      const all = arr(listed.jobs).map(obj)
+      const total = num(listed.total_count) ?? all.length
+      const jobs: CicdJobLog[] = []
+      // One at a time: each is a redirect to a signed blob, and a run with
+      // thirty jobs should not open thirty transfers at once.
+      const cap = Math.min(opts.maxLogBytes ?? DEFAULT_MAX_LOG_BYTES, CICD_RUN_LOG_JOB_BYTES)
+      for (const job of all.slice(0, CICD_RUN_LOG_MAX_JOBS)) {
+        jobs.push({
+          name: str(job.name) || 'job',
+          status: str(job.conclusion) || str(job.status) || undefined,
+          // A job that has not completed has no log yet; asking only buys a 404.
+          chunk:
+            str(job.status) === 'completed'
+              ? await jobLog(owner, repo, job, cap)
+              : { mode: 'pending', text: '', more: true }
+        })
       }
-      if (res.status < 200 || res.status >= 300) throw fail('log fetch', res)
+      return { jobs, total }
+    }
+  }
 
-      const whole = res.body
-      const from = cursor ? Number(cursor) : 0
-      const resumed = Number.isFinite(from) && from > 0 && from <= whole.length ? whole.slice(from) : whole
-      const cap = opts.maxLogBytes ?? DEFAULT_MAX_LOG_BYTES
-      // Keep the tail: the end of a failing build is what anybody is looking
-      // for. This bounds tokens, not risk — see §9.4.
-      const text = resumed.length > cap ? resumed.slice(resumed.length - cap) : resumed
-      const withheld = resumed.length - text.length
-      return {
-        mode: 'snapshot',
-        text,
-        cursor: String(whole.length),
-        // A completed job's log is final. There is no streaming API and none is
-        // coming, so "more" only ever means "ask again later".
-        more: !done,
-        ...(withheld > 0 ? { withheldBytes: withheld } : {})
-      }
+  async function jobLog(
+    owner: string,
+    repo: string,
+    job: Record<string, unknown>,
+    cap: number,
+    cursor?: string
+  ): Promise<CicdLogChunk> {
+    const jobId = num(job.id) ?? str(job.id)
+    const done = str(job.status) === 'completed'
+
+    const res = await http({
+      method: 'GET',
+      path: `/repos/${owner}/${repo}/actions/jobs/${jobId}/logs`,
+      headers: baseHeaders(),
+      // The 302 goes to a signed blob on another origin that expires in one
+      // minute and 401s if an Authorization header is present. This option
+      // exists for exactly this; the target is fetched now and never stored.
+      followRedirect: true
+    })
+
+    if (res.status === 404) {
+      // EXPECTED. A job that is still running has no log yet — the endpoint
+      // 404s rather than returning partials, and treating that as a failing
+      // endpoint makes the poller back off every running build in the estate.
+      return { mode: 'pending', text: '', more: true }
+    }
+    if (res.status < 200 || res.status >= 300) throw fail('log fetch', res)
+
+    const whole = res.body
+    const from = cursor ? Number(cursor) : 0
+    const resumed = Number.isFinite(from) && from > 0 && from <= whole.length ? whole.slice(from) : whole
+    // Keep the tail: the end of a failing build is what anybody is looking
+    // for. This bounds tokens, not risk — see §9.4.
+    const text = resumed.length > cap ? resumed.slice(resumed.length - cap) : resumed
+    const withheld = resumed.length - text.length
+    return {
+      mode: 'snapshot',
+      text,
+      cursor: String(whole.length),
+      // A completed job's log is final. There is no streaming API and none is
+      // coming, so "more" only ever means "ask again later".
+      more: !done,
+      ...(withheld > 0 ? { withheldBytes: withheld } : {})
     }
   }
 }
@@ -838,7 +873,7 @@ export async function triggerGithub(
       ...(str(matched?.html_url) ? { webUrl: str(matched?.html_url) } : {}),
       note: correlation
         ? `Started run ${id}.`
-        : `Started run ${id} — matched by time and branch, so it could be another dispatch if two landed together.`
+        : `Started run ${id}: matched by time and branch, so it could be another dispatch if two landed together.`
     }
   }
   return {

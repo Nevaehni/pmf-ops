@@ -159,6 +159,8 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
     'device-local: a certificate authority installed into THIS machine OS trust store; syncing it would install one machine interception CA on every other',
   rdpCerts: 'device-local: trusted RDP host certificates, per-machine like known hosts',
   vaultBio: 'device-local: a biometric enrolment bound to this machine secure enclave',
+  vaultPin:
+    'device-local: the vault key sealed under a PIN and this machine safeStorage, with a count of wrong tries; a PIN set on one device must not open the vault on another',
   vaultWindowsSession:
     'device-local: an opt-in and revocation token paired with a vault key held only in THIS Windows logon session; opting one machine in must not opt in every other',
   vpnState:
@@ -196,6 +198,7 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
   apiWorkspaceLegacy:
     'a one-time pre-upgrade copy kept for local recovery; syncing it would resurrect v1 data on upgraded devices',
   httpHistory: 'device-local request history; sealed with this machine\'s keyring and never backed up',
+  commandHistory: 'device-local terminal command history; sealed with this machine\'s keyring and never backed up',
   apiLocal:
     'device-local HTTP state: the upgrade report until its banner is dismissed, and which collections\' certificate settings this device has not reviewed',
 }

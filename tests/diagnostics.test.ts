@@ -152,7 +152,7 @@ beforeAll(() => {
 describe('the diagnostics payload', () => {
   it('is non-empty, plain text, and short enough to read', () => {
     const text = diagnosticsText(PROBES)
-    expect(text.startsWith('OpsMaxx diagnostics\n')).toBe(true)
+    expect(text.startsWith('PMF Ops diagnostics\n')).toBe(true)
     expect(text.length).toBeGreaterThan(200)
     // ~2 KB is the budget. A payload nobody reads is one nobody checks before
     // posting it in public.
@@ -162,7 +162,7 @@ describe('the diagnostics payload', () => {
 
   it('is parseable line by line', () => {
     const lines = diagnosticsText(PROBES, CRASH).split('\n').filter((l) => l !== '')
-    expect(lines[0]).toBe('OpsMaxx diagnostics')
+    expect(lines[0]).toBe('PMF Ops diagnostics')
 
     const fields = new Map<string, string>()
     for (const line of lines.slice(1)) {

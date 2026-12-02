@@ -695,11 +695,11 @@ export function PatchPanel({ servers }: { servers: Server[] }): React.JSX.Elemen
                           <tr key={u.name}>
                             {secScope === 'security' && (
                               <td>
-                                {u.severity === '' ? <span className="faint">—</span> : u.severity}
+                                {u.severity === '' ? <span className="faint">-</span> : u.severity}
                               </td>
                             )}
                             <td className="mono">{u.name}</td>
-                            <td className="mono faint">{u.current === '' ? '—' : u.current}</td>
+                            <td className="mono faint">{u.current === '' ? '-' : u.current}</td>
                             <td className="mono faint">{u.candidate}</td>
                             {secScope === 'security' && (
                               <td className="faint">{u.advisories.join(', ')}</td>

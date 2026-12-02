@@ -72,9 +72,10 @@ describe('the label does not replace the sentence', () => {
    */
   it('keeps the full sentence as the accessible name', () => {
     render(<ActivityBar />)
-    expect(screen.getByRole('button', { name: /^Report a bug/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Monitoring — reading the estate/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Operations — changing the estate/ })).toBeTruthy()
+    // Report a bug moved to the status bar; the sidebar toggle names its action.
+    expect(screen.getByRole('button', { name: /^(Hide|Show) the sidebar/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Monitoring, reading the estate/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Operations, changing the estate/ })).toBeTruthy()
   })
 
   it('keeps the tooltip, which is where the long form still lives', () => {

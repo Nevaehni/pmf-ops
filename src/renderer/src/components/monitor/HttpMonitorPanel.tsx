@@ -223,7 +223,7 @@ export function HttpMonitorPanel(): React.JSX.Element {
                     style={{ fontSize: 11, color: STATE_COLOR[s.state] }}
                   >
                     {t(STATE_LABEL[s.state])}
-                    {s.state === 'down' && s.lastError ? ` — ${s.lastError}` : ''}
+                    {s.state === 'down' && s.lastError ? ` · ${s.lastError}` : ''}
                   </span>
                   <span className="spacer" style={{ flex: 1 }} />
                   <button
@@ -280,7 +280,7 @@ export function HttpMonitorPanel(): React.JSX.Element {
                           borderRadius: 1,
                           opacity: r.state === 'unknown' ? 0.3 : 1
                         }}
-                        title={`${new Date(r.at).toLocaleTimeString()} — ${t(STATE_LABEL[r.state])}${
+                        title={`${new Date(r.at).toLocaleTimeString()}: ${t(STATE_LABEL[r.state])}${
                           r.status ? ` (${r.status})` : ''
                         }${r.durationMs !== undefined ? ` ${r.durationMs} ms` : ''}`}
                       />

@@ -125,7 +125,7 @@ describe('the approval modal', () => {
     // Order in the document, not merely presence: the old modal had the
     // command as the headline and no consequence at all.
     expect(consequence.compareDocumentPosition(command) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText(/What Claude Code asked OpsMaxx to run/)).toBeTruthy()
+    expect(screen.getByText(/What Claude Code asked PMF Ops to run/)).toBeTruthy()
   })
 
   it('says out loud that it cannot describe a command it does not recognise', async () => {
@@ -137,7 +137,7 @@ describe('the approval modal', () => {
   it('gives the risk word a scale and a reason instead of a fourth grey label', async () => {
     harness()
     render(<ApprovalWatcher />)
-    expect(await screen.findByText('HIGH — 3 of 3')).toBeTruthy()
+    expect(await screen.findByText('HIGH: 3 of 3')).toBeTruthy()
     expect(screen.getByText(/HIGH because: .*root/)).toBeTruthy()
   })
 
@@ -168,7 +168,7 @@ describe('the approval modal', () => {
   it('says what happens to the agent if you deny, so "no" is not an unknown cost', async () => {
     harness()
     render(<ApprovalWatcher />)
-    expect(await screen.findByText(/nothing runs on k3s-node-01/)).toBeTruthy()
+    expect(await screen.findByText(/Nothing runs on k3s-node-01/)).toBeTruthy()
   })
 
   it('reaches the kill switch from here rather than three screens away', async () => {
@@ -228,7 +228,7 @@ describe('putting the decision away', () => {
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
   })
 
-  it('leaves the request pending when deferred — deferring is not answering', async () => {
+  it('leaves the request pending when deferred. Deferring is not answering', async () => {
     const h = harness()
     render(<ApprovalWatcher />)
     await userEvent.click(await screen.findByRole('button', { name: /Decide later/ }))
@@ -262,12 +262,12 @@ describe('the facts main sends rather than the renderer re-deriving them', () =>
     harness({
       approvals: [
         request({
-          riskReason: 'OpsMaxx could not classify this statement as a read, so it is treated as one that changes data'
+          riskReason: 'PMF Ops could not classify this statement as a read, so it is treated as one that changes data'
         })
       ]
     })
     render(<ApprovalWatcher />)
-    expect(await screen.findByText(/HIGH because: OpsMaxx could not classify this statement as a read/)).toBeTruthy()
+    expect(await screen.findByText(/HIGH because: PMF Ops could not classify this statement as a read/)).toBeTruthy()
     // The local derivation's sentence for this same request. Seeing it would
     // mean the plumbing arrived and the modal ignored it.
     expect(screen.queryByText(/because: the command runs as root/)).toBeNull()
@@ -326,11 +326,11 @@ describe('the facts main sends rather than the renderer re-deriving them', () =>
 })
 
 describe('what the agent itself claims it is doing', () => {
-  it('shows the agent’s stated intent, attributed to the agent and not to OpsMaxx', async () => {
+  it('shows the agent’s stated intent, attributed to the agent and not to PMF Ops', async () => {
     harness({ approvals: [request({ intent: 'Restarting cron after the crontab edit you approved earlier' })] })
     render(<ApprovalWatcher />)
     expect(await screen.findByText(/Restarting cron after the crontab edit/)).toBeTruthy()
-    expect(screen.getByText(/Claude Code’s own words, not OpsMaxx’s/)).toBeTruthy()
+    expect(screen.getByText(/Claude Code’s own words, not PMF Ops’s/)).toBeTruthy()
     expect(screen.getByText(/Nothing checked whether they are true/)).toBeTruthy()
   })
 
@@ -468,7 +468,7 @@ describe('what write_file will write', () => {
     expect(frame.textContent).toContain('API_KEY=[REDACTED]')
     expect(frame.textContent).not.toContain('sk-live-abc123')
     expect(frame.textContent).not.toContain('hunter22')
-    expect(screen.getByText(/the agent’s content, not OpsMaxx’s/)).toBeTruthy()
+    expect(screen.getByText(/The agent’s content, not PMF Ops’s/)).toBeTruthy()
   })
 
   it('prints bidi overrides and zero-width characters as visible escapes', async () => {
@@ -600,9 +600,9 @@ describe('a request about a whole workspace', () => {
     harness({ approvals: [wide()] })
     render(<ApprovalWatcher />)
     expect(await screen.findByText(/Claude Code is asking to act on the Alpha workspace/)).toBeTruthy()
-    expect(screen.getByText('Workspace: Alpha — the whole workspace, no single server')).toBeTruthy()
+    expect(screen.getByText('Workspace: Alpha: the whole workspace, no single server')).toBeTruthy()
     expect(screen.getByText(/Returns every server in the Alpha workspace with its OS, pending updates/)).toBeTruthy()
-    expect(screen.getByText(/nothing is read from the Alpha workspace/)).toBeTruthy()
+    expect(screen.getByText(/Nothing is read from the Alpha workspace/i)).toBeTruthy()
     const grant = screen.getByRole('button', { name: 'Allow fleet_inventory this session' })
     expect(grant.getAttribute('title')).toBe('Allow fleet_inventory on the Alpha workspace for this session')
     expect(document.body.textContent).not.toMatch(/\bnull\b|undefined/)
@@ -622,7 +622,7 @@ describe('a request about a whole workspace', () => {
 
   it.each([
     ['fleet_drift', 'fleetRead', /whose watched configuration has changed/],
-    ['list_alerts', 'fleetRead', /alerts OpsMaxx has already raised for servers in the Alpha workspace/],
+    ['list_alerts', 'fleetRead', /alerts PMF Ops has already raised for servers in the Alpha workspace/],
     ['backup_status', 'backupRead', /every backup destination configured on this machine/],
     ['list_ci_connections', 'ciRead', /names and providers of the CI\/CD connections in the Alpha workspace/]
   ] as const)('describes %s by what it discloses', async (action, capability, says) => {

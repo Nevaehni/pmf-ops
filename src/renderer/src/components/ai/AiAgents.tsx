@@ -244,7 +244,7 @@ function CreateSessionForm({
               b: <b />,
               url: <code className="mono">url</code>,
               headers: <code className="mono">headers</code>,
-              codex: <code className="mono">opsmaxx codex</code>
+              codex: <code className="mono">pmf-ops codex</code>
             }}
           />
         </div>
@@ -478,7 +478,7 @@ export function AiAgents({ sessionsOnly = false }: { sessionsOnly?: boolean }): 
               </div>
               <div className="r-sub">
                 {t(ws.length > 1 ? 'ai.agents.workspacesLine' : 'ai.agents.workspaceLine', {
-                  names: ws.map((w) => liveWorkspaces.find((x) => x.id === w.id)?.name ?? w.name).join(', ') || '—',
+                  names: ws.map((w) => liveWorkspaces.find((x) => x.id === w.id)?.name ?? w.name).join(', ') || '-',
                   started: fmtTime(s.createdAt)
                 })}
                 {s.expiresAt ? t('ai.agents.expires', { time: fmtTime(s.expiresAt) }) : t('ai.agents.noExpiry')}

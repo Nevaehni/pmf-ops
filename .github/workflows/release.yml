@@ -20,6 +20,11 @@ concurrency:
 jobs:
   build:
     name: Build ${{ matrix.os }}
+    # Upstream's release, for upstream's repository only. A fork publishes from
+    # fork-release.yml; a tag pushed in a fork must not start this, which
+    # builds and names OpsMaxx artifacts and fails without upstream's secrets.
+    # `release` needs this job, so it is skipped with it.
+    if: github.repository == 'OpsMaxx/OpsMaxx'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

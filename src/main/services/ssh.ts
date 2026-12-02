@@ -8,6 +8,9 @@ import type { SshCloseInfo, SshConnectConfig, SshHop, SshStatus, SshStatusPhase 
 import type { CloudTarget } from '../../shared/cloud'
 import { LocalizedError } from '../../shared/i18n'
 import { agentForHop } from '../../shared/sshAgent'
+import type { ForwardSpec } from '../../shared/ssh'
+import { filteredSystemAgent, vaultForwardAgent } from './sshAgent/forward'
+import { sshAgent } from './sshAgent/service'
 import { debugRecord } from './debugLog'
 import { mt } from './locale'
 import { askedWithoutWindow, verifyHostKey } from './knownhosts'
@@ -222,6 +225,23 @@ function agentAuth(hop: SshHop): Partial<ConnectConfig> {
   return { agent }
 }
 
+/**
+ * The agent a forwarded session gets: the vault's keys, or this computer's
+ * agent, each limited to the keys chosen for the connection when any were.
+ * `forward` rides on the session config; see ForwardSpec in shared/ssh.ts.
+ */
+function forwardingAgent(hop: SshHop): Partial<ConnectConfig> {
+  const spec = (hop as SshHop & { forward?: ForwardSpec }).forward
+  if (spec?.source === 'vault') {
+    return { agent: vaultForwardAgent(sshAgent.forwardDeps(), spec.keys) as never }
+  }
+  const base = agentAuth(hop)
+  if (spec?.keys?.length && typeof base.agent === 'string' && base.agent !== 'pageant') {
+    return { agent: filteredSystemAgent(base.agent, spec.keys) as never }
+  }
+  return base
+}
+
 function authFor(hop: SshHop): Partial<ConnectConfig> {
   switch (hop.auth) {
     case 'password':
@@ -420,7 +440,7 @@ async function connectClient(
       // ssh2 otherwise adds the forwarding agent to its login methods.
       auth = {
         ...auth,
-        ...agentAuth(hop),
+        ...forwardingAgent(hop),
         authHandler: auth.authHandler ?? [
           'none',
           ...(auth.password !== undefined ? ['password' as const] : []),
@@ -626,11 +646,11 @@ async function connectClient(
         reject(
           new Error(
             noWindowToAsk
-              ? `OpsMaxx has no trusted host key for ${keyId} and no open window to ask in. ` +
-                'Open OpsMaxx and connect to this server once to confirm its fingerprint.'
+              ? `PMF Ops has no trusted host key for ${keyId} and no open window to ask in. ` +
+                'Open PMF Ops and connect to this server once to confirm its fingerprint.'
               : allowPrompt
                 ? `The host key for ${hop.hostKeyId ?? `${hop.host}:${hop.port || 22}`} was not accepted.`
-                : `OpsMaxx has no trusted host key for ${hop.hostKeyId ?? `${hop.host}:${hop.port || 22}`}, ` +
+                : `PMF Ops has no trusted host key for ${hop.hostKeyId ?? `${hop.host}:${hop.port || 22}`}, ` +
                   'and a background check is not allowed to ask for one. Open a terminal to this server ' +
                   'once and confirm its fingerprint; checks will run on their own after that.'
           )
@@ -1936,13 +1956,18 @@ export async function sshExec(
     // "30 second" exec could wait indefinitely on a host that accepted the
     // connection and then said nothing. The guarantee the signature offers is
     // now the one it gives.
+    // A saved server the person opted in to agent forwarding forwards for an
+    // agent's command too (the forward spec rides on the config; see
+    // mcpDataCache.serverToSshConfig). Each signature still goes through the
+    // forwarded agent's own policy.
+    const fwd = (cfg as { forwardAgent?: boolean }).forwardAgent === true
     conn = await withDeadline(
-      acquire(cfg, undefined, allowPrompt),
+      acquire(cfg, undefined, allowPrompt, fwd),
       timeoutMs,
       `Timed out after ${timeoutMs}ms connecting`,
       release
     )
-    const first = await execOn(conn.client, command, timeoutMs)
+    const first = await execOn(conn.client, command, timeoutMs, fwd)
     if (!isChannelOpenFailure(first.error)) return first
 
     /**
@@ -1965,12 +1990,12 @@ export async function sshExec(
     invalidate(stale)
     release(stale)
     conn = await withDeadline(
-      acquire(cfg, undefined, allowPrompt),
+      acquire(cfg, undefined, allowPrompt, fwd),
       timeoutMs,
       `Timed out after ${timeoutMs}ms connecting`,
       release
     )
-    const second = await execOn(conn.client, command, timeoutMs)
+    const second = await execOn(conn.client, command, timeoutMs, fwd)
     if (!isChannelOpenFailure(second.error)) return second
     // Twice on a connection that was new the second time is the server's
     // answer, not a stale socket. Say which, because "open failed" on its own
@@ -1978,7 +2003,7 @@ export async function sshExec(
     return {
       ...second,
       error:
-        `${second.error} — the server refused to open another session channel, twice, the second ` +
+        `${second.error}: the server refused to open another session channel, twice, the second ` +
         'time on a brand new connection. That usually means its MaxSessions limit is reached: ' +
         'other sessions on this host have to end, or sshd needs a higher MaxSessions.'
     }
@@ -2006,7 +2031,7 @@ export async function sshExec(
  * safety properties, and a second copy of them written for the verification
  * path would be a second thing to drift.
  */
-function execOn(client: Client, command: string, timeoutMs: number): Promise<ExecResult> {
+function execOn(client: Client, command: string, timeoutMs: number, agentForward = false): Promise<ExecResult> {
   return new Promise<ExecResult>((resolve) => {
     let settled = false
     const done = (result: ExecResult): void => {
@@ -2036,7 +2061,7 @@ function execOn(client: Client, command: string, timeoutMs: number): Promise<Exe
     // died mid-check: it has to read as a failed verification rather than as
     // an exception on the way to deciding whether a key change is permanent.
     const start = (): void => {
-      client.exec(command, (err, stream) => {
+      client.exec(command, (agentForward ? { agentForward: true } : {}) as never, (err, stream) => {
         if (err) {
           done({
             ok: false,

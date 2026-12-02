@@ -342,7 +342,7 @@ function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
                 value={rule.read ?? ''}
                 onChange={(e) => setRule(rule.id, { read: (e.target.value || undefined) as PermissionValue | undefined })}
               >
-                <option value="">read: —</option>
+                <option value="">read:</option>
                 {PERM_OPTIONS.map((p) => (
                   <option key={p} value={p}>
                     read: {p}
@@ -356,7 +356,7 @@ function GroupEditor({ group, summary, onChange, onSave, onDelete }: {
                 value={rule.write ?? ''}
                 onChange={(e) => setRule(rule.id, { write: (e.target.value || undefined) as PermissionValue | undefined })}
               >
-                <option value="">write: —</option>
+                <option value="">write:</option>
                 {PERM_OPTIONS.map((p) => (
                   <option key={p} value={p}>
                     write: {p}

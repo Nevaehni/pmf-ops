@@ -200,7 +200,7 @@ describe('the guided setup happens once', () => {
 
     // Said here, in full, once.
     expect(
-      await screen.findByText(/OpsMaxx does not serve public addresses/)
+      await screen.findByText(/PMF Ops does not serve public addresses/)
     ).toBeTruthy()
 
     await user.type(screen.getByPlaceholderText('frp.example.com'), 'frp.example.com')
@@ -220,7 +220,7 @@ describe('the guided setup happens once', () => {
     // carries on by itself.
     await waitFor(() =>
       expect(
-        screen.queryByText(/OpsMaxx does not serve public addresses/)
+        screen.queryByText(/PMF Ops does not serve public addresses/)
       ).toBe(null)
     )
     expect(
@@ -237,7 +237,7 @@ describe('the guided setup happens once', () => {
     await user.click(screen.getByRole('button', { name: /Your own frp server/ }))
     expect(await screen.findByRole('button', { name: /Publish/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Set up a tunnel server/ })).toBe(null)
-    expect(document.body.textContent).not.toContain('OpsMaxx does not serve public addresses')
+    expect(document.body.textContent).not.toContain('PMF Ops does not serve public addresses')
   })
 
   it('stores the domain on the profile, so it survives the dialog closing', async () => {

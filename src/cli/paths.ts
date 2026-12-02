@@ -1,20 +1,27 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { LEGACY_PRODUCT_NAME, PRODUCT_NAME, PRODUCT_SLUG, profileName } from '../shared/productIdentity.js'
 
-// Deliberately separate from OpsMaxx Desktop/Core's own userData directory:
+// Deliberately separate from PMF Ops Desktop/Core's own userData directory:
 // this is a small cache the CLI keeps for itself, keyed by agent, so it does
 // not need to re-pair on every launch. It holds only an already-scoped MCP
-// bearer token — the same kind of secret a user would otherwise paste into a
+// bearer token, the same kind of secret a user would otherwise paste into a
 // client's mcp.json by hand, nothing more sensitive than that.
+//
+// Under the OpsMaxx-era folder when that exists, so a renamed install does not
+// make every agent pair again; see shared/productIdentity.ts.
 function configDir(): string {
-  if (process.platform === 'win32') {
-    return join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'OpsMaxx', 'cli')
-  }
-  if (process.platform === 'darwin') {
-    return join(homedir(), 'Library', 'Application Support', 'OpsMaxx', 'cli')
-  }
-  return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'opsmaxx', 'cli')
+  const base =
+    process.platform === 'win32'
+      ? process.env.APPDATA || join(homedir(), 'AppData', 'Roaming')
+      : process.platform === 'darwin'
+        ? join(homedir(), 'Library', 'Application Support')
+        : process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
+  // Linux used the lowercase package name.
+  const legacy = process.platform === 'win32' || process.platform === 'darwin' ? LEGACY_PRODUCT_NAME : 'opsmaxx'
+  const current = process.platform === 'win32' || process.platform === 'darwin' ? PRODUCT_NAME : PRODUCT_SLUG
+  return join(base, profileName(base, existsSync, [legacy], join) === legacy ? legacy : current, 'cli')
 }
 
 export interface CachedSession {

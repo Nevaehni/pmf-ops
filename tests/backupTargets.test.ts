@@ -284,7 +284,7 @@ describe('planRetention', () => {
     expect(plan.refused).toBe('Only one backup is here, and the last one is never deleted.')
   })
 
-  it('deletes nothing when no limit is set — unset is not "keep none"', () => {
+  it('deletes nothing when no limit is set. Unset is not "keep none"', () => {
     const plan = planRetention([a, b, c], 0)
     expect(plan.remove).toEqual([])
     expect(plan.keep.map((g) => g.name)).toEqual([
@@ -718,12 +718,12 @@ describe('parseListObjects, against bodies recorded off a real MinIO', () => {
 
 const DOT_PROBLEM =
   'The key prefix “a/./b” has a “.” path segment. The request is signed over the path before ' +
-  'the URL is parsed, and the parser removes that segment afterwards — so the store would answer ' +
+  'the URL is parsed, and the parser removes that segment afterwards, so the store would answer ' +
   'SignatureDoesNotMatch and it would look like the access key was wrong.'
 
 const DOTDOT_PROBLEM =
   'The key prefix “a/../b” has a “..” path segment. The request is signed over the path before ' +
-  'the URL is parsed, and the parser removes that segment afterwards — so the store would answer ' +
+  'the URL is parsed, and the parser removes that segment afterwards, so the store would answer ' +
   'SignatureDoesNotMatch and it would look like the access key was wrong.'
 
 describe('s3PrefixProblem', () => {

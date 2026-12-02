@@ -8,6 +8,21 @@
 export const VAULT_MIN_PASSWORD = 12
 
 /**
+ * PIN unlock: a short code that opens the vault on this device instead of the
+ * master password. Digits only, so it can be typed on a number pad. The limits
+ * are checked in main as well as in the window, for the same reason as the
+ * password floor above.
+ */
+export const VAULT_PIN_MIN = 4
+export const VAULT_PIN_MAX = 12
+/** Wrong PINs in a row before PIN unlock turns itself off. */
+export const VAULT_PIN_ATTEMPTS = 5
+
+export function vaultPinValid(pin: string): boolean {
+  return pin.length >= VAULT_PIN_MIN && pin.length <= VAULT_PIN_MAX && /^[0-9]+$/.test(pin)
+}
+
+/**
  * The token that marks a failure as "the vault is shut" rather than anything
  * else, so a renderer can offer an unlock without matching an English sentence.
  *
@@ -138,11 +153,30 @@ export interface VaultStatus {
    * aside.
    */
   damaged?: boolean
+  /** PIN unlock on this device. Absent from an older main process. */
+  pin?: VaultPinStatus
+}
+
+export interface VaultPinStatus {
+  /** Whether this device can hold a PIN key: it needs the OS secure store. */
+  available: boolean
+  /** Why not, when it cannot. */
+  reason?: string
+  enabled: boolean
+  /** Wrong PINs left before PIN unlock turns itself off. */
+  attemptsLeft: number
 }
 
 export interface VaultResult {
   ok: boolean
   error?: string
+}
+
+export interface VaultPinUnlockResult extends VaultResult {
+  /** Set after a wrong PIN while tries remain. */
+  attemptsLeft?: number
+  /** PIN unlock was just turned off; only the master password opens the vault now. */
+  pinOff?: boolean
 }
 
 export interface VaultListResult extends VaultResult {

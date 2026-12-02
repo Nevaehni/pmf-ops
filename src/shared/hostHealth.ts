@@ -148,12 +148,36 @@ export interface FleetHealth {
   portBlind: number
 }
 
+/**
+ * Failed units a person chose to ignore, as `serverId|unit`, or `*|unit` for
+ * every server. An ignored unit still runs on the host as it did; it just stops
+ * counting as something that needs attention, and stops alerting.
+ */
+export const IGNORE_EVERYWHERE = '*'
+
+export function ignoreKey(serverId: string, unit: string): string {
+  return `${serverId}|${unit}`
+}
+
+export function parseIgnoreKey(key: string): { serverId: string; unit: string } | null {
+  const at = key.indexOf('|')
+  return at <= 0 || at === key.length - 1 ? null : { serverId: key.slice(0, at), unit: key.slice(at + 1) }
+}
+
+export function isUnitIgnored(ignored: readonly string[] | undefined, serverId: string, unit: string): boolean {
+  if (!ignored || ignored.length === 0) return false
+  return ignored.includes(ignoreKey(serverId, unit)) || ignored.includes(ignoreKey(IGNORE_EVERYWHERE, unit))
+}
+
 function isFailed(u: ServiceUnit): boolean {
   return u.active === 'failed' || u.sub === 'failed'
 }
 
-function toRow(server: ServerRef, host: HostMetrics): HostRow {
-  const failed = host.services === null ? null : host.services.filter(isFailed)
+function toRow(server: ServerRef, host: HostMetrics, ignored?: readonly string[]): HostRow {
+  const failed =
+    host.services === null
+      ? null
+      : host.services.filter((u) => isFailed(u) && !isUnitIgnored(ignored, server.id, u.name))
   const running = host.services === null ? null : host.services.filter((u) => u.sub === 'running').length
   // A host that reported no disk at all must not read as a disk that is
   // empty. This used to ask `diskTotal > 0`, which was the same question
@@ -193,7 +217,9 @@ function toRow(server: ServerRef, host: HostMetrics): HostRow {
 export function summariseFleetHealth(
   servers: ServerRef[],
   hosts: Record<string, HostMetrics>,
-  errors: Record<string, HostSampleError> = {}
+  errors: Record<string, HostSampleError> = {},
+  /** Units the person ignored; see isUnitIgnored. */
+  ignored?: readonly string[]
 ): FleetHealth {
   const attention: HostRow[] = []
   const rest: HostRow[] = []
@@ -215,7 +241,7 @@ export function summariseFleetHealth(
         status: server.status,
         error: failure.error,
         at: failure.at,
-        last: host ? toRow(server, host) : null
+        last: host ? toRow(server, host, ignored) : null
       })
       continue
     }
@@ -223,7 +249,7 @@ export function summariseFleetHealth(
       silent++
       continue
     }
-    const row = toRow(server, host)
+    const row = toRow(server, host, ignored)
     if (row.failed === null) blind++
     if (row.listeners === null) portBlind++
     if (row.failed && row.failed.length > 0) {

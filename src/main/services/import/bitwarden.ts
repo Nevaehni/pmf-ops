@@ -116,7 +116,7 @@ export async function previewBitwardenImport(source: BitwardenSource): Promise<I
     if (cipher.organizationId) {
       skipped.push({
         name: safeName(cipher, userKey),
-        reason: 'shared with an organisation; those are wrapped with a key OpsMaxx does not read yet'
+        reason: 'shared with an organisation; those are wrapped with a key PMF Ops does not read yet'
       })
       continue
     }

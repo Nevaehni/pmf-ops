@@ -275,14 +275,14 @@ export function inspectNotice(kind: LocalShellKind): string {
   if (kind === 'wsl') {
     return notice(
       'Traffic capture is on, but WSL does not inherit this environment and 127.0.0.1 inside ' +
-        'the distribution is not this machine — nothing you run here is captured.'
+        'the distribution is not this machine. Nothing you run here is captured.'
     )
   }
-  const routed = 'This terminal is routed through OpsMaxx traffic capture.'
+  const routed = 'This terminal is routed through PMF Ops traffic capture.'
   if (kind === 'powershell') {
     return notice(
       `${routed} Windows PowerShell's curl and wget are aliases for Invoke-WebRequest, which ` +
-        'ignores HTTP_PROXY — run curl.exe instead, or the request will not appear in Traffic.'
+        'ignores HTTP_PROXY, run curl.exe instead, or the request will not appear in Traffic.'
     )
   }
   return notice(routed)
@@ -293,7 +293,7 @@ export function inspectNotice(kind: LocalShellKind): string {
  *  input: it appears like any other program's output and cannot corrupt a
  *  half-typed command. */
 function notice(text: string): string {
-  return `\r\n\x1b[2m[OpsMaxx] ${text}\x1b[0m\r\n`
+  return `\r\n\x1b[2m[PMF Ops] ${text}\x1b[0m\r\n`
 }
 
 interface Session {
@@ -482,7 +482,8 @@ export async function localConnect(wc: WebContents, cfg: LocalConnectConfig): Pr
     }
     // One line per session start, to opsmaxx-local-sessions.jsonl — never the
     // AI audit log, which answers a different question. Nothing typed into the
-    // shell is recorded, here or anywhere.
+    // shell is recorded here; the History view's command record is separate,
+    // optional and sealed (services/commandHistory.ts).
     recordLocalSession({
       event: 'started',
       sessionId,

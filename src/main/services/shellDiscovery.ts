@@ -105,7 +105,7 @@ export function finaliseLabels(shells: LocalShell[]): LocalShell[] {
   for (const s of shells) {
     const name = basename(s.path)
     const ambiguous = (counts.get(shellName(s.path)) ?? 0) > 1
-    s.label = `${ambiguous ? `${name} — ${dirname(s.path)}` : name}${s.isDefault ? ' (default)' : ''}`
+    s.label = `${ambiguous ? `${name}: ${dirname(s.path)}` : name}${s.isDefault ? ' (default)' : ''}`
   }
   return shells
 }

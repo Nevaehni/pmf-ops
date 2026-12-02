@@ -453,6 +453,7 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
   // For the overview's KPI band: an unreachable host is a state the band has
   // to be able to show, and only the error map knows about it.
   const errors = useFleet((s) => s.errors)
+  const ignoredUnits = useApp((s) => s.settings.ignoredUnits)
   // The estate's own history, for the band's trend. See EstatePoint.
   const estateTrend = useFleet((s) => s.estate)
   const workspaceId = useApp((s) => s.activeWorkspaceId)
@@ -499,8 +500,8 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
    * list showing two is worse than either number alone.
    */
   const overviewHealth = useMemo(
-    () => summariseFleetHealth(servers, hosts, errors),
-    [servers, hosts, errors]
+    () => summariseFleetHealth(servers, hosts, errors, ignoredUnits),
+    [servers, hosts, errors, ignoredUnits]
   )
 
   const commit = (): void => {

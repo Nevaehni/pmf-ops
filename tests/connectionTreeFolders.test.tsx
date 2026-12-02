@@ -247,3 +247,25 @@ describe('tag chips on a narrow row', () => {
     expect([...row.querySelectorAll('.chip')].map((c) => c.textContent)).toEqual(['prod', 'contabo', '+1'])
   })
 })
+
+describe('a folder can be a favorite', () => {
+  it('is added from its menu and lists every server under it in Favorites', async () => {
+    const u = userEvent.setup()
+    const ws = useApp.getState().activeId()
+    useApp.setState((s) => ({
+      servers: [...s.servers, { ...base, id: 'srv-b', workspaceId: ws, folderId: 'f-eu', name: 'eu-web', host: '10.0.0.2' }]
+    }) as never)
+    render(<ConnectionTree />)
+
+    fireEvent.contextMenu(folderRow('Production'))
+    await u.click(screen.getByRole('menuitem', { name: /Add favorite/i }))
+
+    expect(useApp.getState().folders.find((f) => f.id === 'f-prod')?.favorite).toBe(true)
+    const fav = screen.getByRole('tree', { name: 'Favorites' })
+    const row = within(fav).getByText('Production')
+    await u.click(row)
+    // Servers in the folder and in its subfolders.
+    expect(within(fav).getByText('api')).toBeTruthy()
+    expect(within(fav).getByText('eu-web')).toBeTruthy()
+  })
+})

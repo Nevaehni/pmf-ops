@@ -490,7 +490,7 @@ function harness(host: FakeHost, over: Partial<Parameters<typeof detachedJobExec
     /** Release the next held wait and let everything it unblocks run. */
     tick: async (): Promise<void> => {
       const next = waits.shift()
-      expect(next, 'nothing was waiting — the poller is not where the test thinks it is').toBeDefined()
+      expect(next, 'nothing was waiting: the poller is not where the test thinks it is').toBeDefined()
       ;(next as () => void)()
       await flush()
     },
@@ -917,7 +917,7 @@ describe('reclaiming a marker', () => {
     await h.flush()
     expect(
       host.commands.find((c) => c.startsWith('SP_JOB_VERB=poll;')),
-      'nothing has been polled yet — the executor is holding its first wait'
+      'nothing has been polled yet. The executor is holding its first wait'
     ).toBeUndefined()
     host.kill(host.dir) // pid gone: the strong check answers no
     await h.tick()
@@ -1278,7 +1278,7 @@ describe('picking a job up after a restart', () => {
 
   async function store(): Promise<HistoryStore> {
     const s = await loadHistory(dir)
-    expect(s, 'node:sqlite did not open — every assertion below would be vacuous').not.toBeNull()
+    expect(s, 'node:sqlite did not open. Every assertion below would be vacuous').not.toBeNull()
     opened.push(s as HistoryStore)
     return s as HistoryStore
   }
@@ -1653,7 +1653,7 @@ describe('stopping a job this build cannot identify', () => {
     const r = await p
     expect(host.countVerb('signal'), 'their job, their decision').toBe(0)
     expect(host.dirs.has(dir), 'and their marker is left alone').toBe(true)
-    expect(r.error).toMatch(/different OpsMaxx instance/i)
+    expect(r.error).toMatch(/different PMF Ops instance/i)
     expect(r.finalOutcome).toBe('timeout')
   })
 
@@ -1760,8 +1760,8 @@ describe('the sweep and the server’s clock', () => {
     // one kills the command with SIGPIPE, which on an apt run is the dpkg
     // interruption this whole feature exists to prevent.
     expect(JOB_DETACHED_SETTING_NOTE).not.toContain('five small files')
-    expect(JOB_DETACHED_SETTING_NOTE).toMatch(/as large as the command makes it/i)
-    expect(JOB_DETACHED_SETTING_NOTE).toMatch(/swept seven days later/i)
+    expect(JOB_DETACHED_SETTING_NOTE).toMatch(/plus the step's output/i)
+    expect(JOB_DETACHED_SETTING_NOTE).toMatch(/after seven days/i)
   })
 })
 

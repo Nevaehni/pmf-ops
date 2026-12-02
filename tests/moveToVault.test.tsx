@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useVault } from '../src/renderer/src/store/vault'
+import { useVaultPrompt } from '../src/renderer/src/store/vaultPrompt'
 import { MoveToVaultDialog } from '../src/renderer/src/components/http/dialogs/MoveToVaultDialog'
 
 function vault(state: { exists: boolean; unlocked: boolean }): {
@@ -34,16 +35,29 @@ describe('Move to vault', () => {
     expect(onMoved).toHaveBeenCalledWith('vault:v_new#password')
   })
 
-  it('unlocks a closed vault in the same dialog', async () => {
+  it('unlocks a closed vault through the shared unlock prompt, where a PIN works too', async () => {
     const v = vault({ exists: true, unlocked: false })
+    const request = vi.fn(async () => {
+      useVault.setState({ unlocked: true, stage: 'open' })
+      return true
+    })
+    useVaultPrompt.setState({ request })
     const { onMoved } = open()
-    const go = screen.getByRole('button', { name: 'Unlock and move' })
-    expect((go as HTMLButtonElement).disabled).toBe(true)
-    await userEvent.type(screen.getByLabelText(/^Vault password/), 'master-pass')
-    await userEvent.click(go)
-    expect(v.unlock).toHaveBeenCalledWith('master-pass')
+    expect(screen.queryByLabelText(/password/i)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Unlock and move' }))
+    expect(request).toHaveBeenCalledOnce()
+    expect(v.unlock).not.toHaveBeenCalled()
     expect(v.createEntry).toHaveBeenCalledOnce()
     expect(onMoved).toHaveBeenCalledWith('vault:v_new#password')
+  })
+
+  it('moves nothing when the unlock is cancelled', async () => {
+    const v = vault({ exists: true, unlocked: false })
+    useVaultPrompt.setState({ request: vi.fn(async () => false) })
+    const { onMoved } = open()
+    await userEvent.click(screen.getByRole('button', { name: 'Unlock and move' }))
+    expect(v.createEntry).not.toHaveBeenCalled()
+    expect(onMoved).not.toHaveBeenCalled()
   })
 
   it('creates the vault when there is none, with a long enough password', async () => {

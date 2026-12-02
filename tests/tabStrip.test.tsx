@@ -270,3 +270,16 @@ describe('adopted by the database view as well', () => {
     )).not.toThrow()
   })
 })
+
+describe('double-click on the empty strip', () => {
+  it('opens a new tab from the bare strip, and not from a tab', async () => {
+    const onEmptyDoubleClick = vi.fn()
+    const onRename = vi.fn()
+    render(<TabStrip items={items} activeId="a" onSelect={() => {}} onRename={onRename} onEmptyDoubleClick={onEmptyDoubleClick} label="Session tabs" />)
+    const user = userEvent.setup()
+    await user.dblClick(screen.getByRole('tab', { name: /web/ }))
+    expect(onEmptyDoubleClick).not.toHaveBeenCalled()
+    await user.dblClick(screen.getByRole('tablist'))
+    expect(onEmptyDoubleClick).toHaveBeenCalledTimes(1)
+  })
+})

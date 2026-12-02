@@ -183,6 +183,8 @@ export interface Folder {
   // Connections and databases keep separate folder trees, so a "Staging"
   // folder for servers does not appear in the database sidebar.
   kind: FolderKind
+  /** Listed under Favorites in the sidebar, as a server can be. */
+  favorite?: boolean
 }
 
 // A section in the Fleet Monitor. Groups are a monitoring-only arrangement:
@@ -310,7 +312,7 @@ export interface DatabaseConn {
  * view is declared per kind, below, so the invalid combinations cannot be
  * written rather than being caught by guards someone has to remember.
  */
-export type PanelView = 'terminal' | 'monitor' | 'files'
+export type PanelView = 'terminal' | 'monitor' | 'files' | 'history'
 export type ActivityView =
   | 'connections'
   | 'databases'
@@ -411,7 +413,7 @@ export interface LocalTab extends TabBase {
    * instead of approximating one. See shared/localMetricsDarwin.ts and
    * shared/localMetricsWindows.ts.
    */
-  view: 'terminal' | 'files' | 'monitor'
+  view: 'terminal' | 'files' | 'monitor' | 'history'
 }
 
 /**

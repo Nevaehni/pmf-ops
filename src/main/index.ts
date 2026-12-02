@@ -13,8 +13,8 @@ import { installDemo } from './demo'
 import { parseAddyLink, ADDY_LINK_SCHEME, type AddyLink } from '../shared/addyLink'
 import { app, shell, BrowserWindow, clipboard, globalShortcut, ipcMain, nativeTheme, dialog, session, Menu, Notification, powerMonitor, webContents } from 'electron'
 import { join, resolve} from 'node:path'
-import { hostname } from 'node:os'
-import { readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { homedir, hostname } from 'node:os'
+import { readFileSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
@@ -71,7 +71,7 @@ import {
   syncLocalTerminalEnabled
 } from './services/localGate'
 import { mt, regionalEnglish } from './services/locale'
-import { LocalizedError } from '../shared/i18n'
+import { LocalizedError, englishT } from '../shared/i18n'
 import {
   sftpConnect,
   sftpList,
@@ -227,7 +227,7 @@ import {
 import type { PackageManager } from '../shared/hostFacts'
 import type { DbConnectConfig } from '../shared/db'
 import { notableDbEvents } from '../shared/dbOps'
-import { setSecret, getSecret, deleteSecret, secretsAvailable, listMachineGrants } from './services/secrets'
+import { setSecret, getSecret, deleteSecret, secretsWritable, listMachineGrants } from './services/secrets'
 import {
   vaultStatus,
   vaultCreate,
@@ -236,6 +236,7 @@ import {
   vaultSecure,
   vaultList,
   vaultEntriesForResolve,
+  vaultEntriesWithPassword,
   vaultSave,
   vaultMergeFrom,
   vaultChangePassword,
@@ -252,7 +253,7 @@ import {
   setVaultWindowsSession,
   vaultWindowsSessionStatus
 } from './services/vaultWindowsSession'
-import { VAULT_LOCKED } from '../shared/vault'
+import { VAULT_LOCKED, VAULT_PIN_MAX, VAULT_PIN_MIN, vaultPinValid } from '../shared/vault'
 import { wsLockIds, wsLockSet, wsLockVerify, wsLockRemove, wsLockDelete } from './services/wslock'
 import { tunnelStart, tunnelStop, tunnelList, tunnelDisposeAll } from './services/tunnel'
 import { rdpAdvisory, rdpLastError, rdpMintTicket, stopRdpRelay } from './services/rdpRelay'
@@ -345,6 +346,17 @@ import {
   pruneHistory,
   removeHistory
 } from './services/httpHistory'
+import {
+  appendCommand,
+  clearCommandHistory,
+  commandHistorySealed,
+  listCommands,
+  pruneCommandHistory,
+  setCommandOutput
+} from './services/commandHistory'
+import { draftBugReport, listModels, suggestCommand } from './services/aiCommand'
+import { redactOutput } from './services/secretRedaction'
+import { setTerminalBridgeSender, windowAnswered } from './services/terminalBridge'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
 import { ServiceCheckRunner } from './services/serviceChecks'
 import * as cicd from './services/cicd/wiring'
@@ -354,6 +366,8 @@ import {
   markQuitting,
   noteHiddenToTray,
   revealWindow,
+  hideMinimizedToTray,
+  backOnTaskbar,
   shouldHideOnClose,
   shouldHideOnMinimize,
   syncTray
@@ -551,7 +565,16 @@ import {
   armAllPendingApprovals
 } from './services/approvals'
 import { onCliPairingEvent, cancelCliPairing } from './services/cliPairing'
+import { HANDOFF_TTL_MINUTES, cleanHandoffDirs, handoffPrompt, prepareHandoffLaunch } from './services/agentHandoff'
+import { APP_ID, PRODUCT_NAME } from '../shared/productIdentity'
+import { generateSshKey, importSshKey, toPpk } from './services/vaultKeys'
+import { systemAgentIdentities } from './services/sshAgent/forward'
+import { agentForHop } from '../shared/sshAgent'
+import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
+import { sessionModeLabel } from '../shared/mcp'
 import {
+  bridgeInvocation,
+  retargetClientConfigs,
   claudeCodeCommand,
   claudeDesktopRunning,
   writeClaudeCodeConfig,
@@ -577,6 +600,13 @@ import {
   forgetSessionKey,
   biometricUnlock
 } from './services/biometrics'
+import {
+  clearVaultPinFailures,
+  disableVaultPin,
+  enableVaultPin,
+  vaultPinStatus,
+  vaultPinUnlock
+} from './services/vaultPin'
 import { listAudit, auditAppendFailure, verifyAuditLog } from './services/auditLog'
 import { recordJobApproval } from './services/approvalLog'
 import { planCronEditOnHost, writeCronEdit } from './services/cronEdit'
@@ -592,6 +622,8 @@ import {
   clearSessionElevations,
   clearAllSessionElevations
 } from './services/mcpServer'
+import { readAlerts } from './services/alertRead'
+import { driftHistory } from './services/driftHistory'
 import { forgetSession as forgetOAuthSession, listPendingConsents, approveConsent, denyConsent } from './services/mcpOAuth'
 
 // FIRST, before anything in this file registers a handler.
@@ -618,8 +650,11 @@ const isDev = !app.isPackaged
 // Windows shows the AppUserModelID as the heading on every notification, and
 // Electron's default is "electron.app.<name>". Setting it to the installer's
 // appId makes Windows resolve it to the Start-menu shortcut, so notifications
-// are headed "OpsMaxx". Must be set before any notification is shown.
-if (process.platform === 'win32') app.setAppUserModelId('com.opsmaxx.app')
+// are headed "PMF Ops". Must be set before any notification is shown.
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+// app.name can still be OpsMaxx (an upgraded profile keeps it; see
+// portable.ts), so the About panel is told the product's name outright.
+app.setAboutPanelOptions({ applicationName: PRODUCT_NAME })
 
 let mainWindow: BrowserWindow | null = null
 
@@ -772,8 +807,11 @@ function createWindow(): void {
     noteHiddenToTray()
   })
   mainWindow.on('minimize', () => {
-    if (!shouldHideOnMinimize(startupPrefs())) return
-    mainWindow?.hide()
+    if (!shouldHideOnMinimize(startupPrefs()) || !mainWindow) return
+    hideMinimizedToTray(mainWindow)
+  })
+  mainWindow.on('restore', () => {
+    if (mainWindow) backOnTaskbar(mainWindow)
   })
 
   // A right-click menu, because Electron ships none.
@@ -847,8 +885,45 @@ function createWindow(): void {
   // The other `shell.openExternal` in main (services/updater.ts) takes a module
   // constant rather than anything from the renderer, so it needs none of this.
   mainWindow.webContents.setWindowOpenHandler((details) => {
+    // A popped-out terminal: an empty same-origin window the renderer moves a
+    // terminal into (lib/popoutWindow.ts). Nothing is ever loaded in it, so it
+    // needs no preload and cannot navigate anywhere.
+    if (details.url === 'about:blank' && /^pmf-popout-[A-Za-z0-9_-]{1,80}$/.test(details.frameName)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 760,
+          height: 460,
+          minWidth: 360,
+          minHeight: 200,
+          backgroundColor: '#0d1720',
+          autoHideMenuBar: true,
+          icon: appIcon(),
+          webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+        }
+      }
+    }
     if (mayOpenExternally(details.url)) void shell.openExternal(details.url)
     return { action: 'deny' }
+  })
+  mainWindow.webContents.on('did-create-window', (child, details) => {
+    if (!/^pmf-popout-/.test(details.frameName)) return
+    child.setMenu(null)
+    guardNavigation(child.webContents)
+    // Nothing opened from a popped-out terminal opens inside the app.
+    child.webContents.setWindowOpenHandler((d) => {
+      if (mayOpenExternally(d.url)) void shell.openExternal(d.url)
+      return { action: 'deny' }
+    })
+    popouts.set(details.frameName, child)
+    // Output for a popped-out terminal is handled in the main window's page,
+    // which Chromium throttles once it is minimized; while any terminal is out,
+    // it must not be.
+    mainWindow?.webContents.setBackgroundThrottling(false)
+    child.on('closed', () => {
+      popouts.delete(details.frameName)
+      if (popouts.size === 0 && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.setBackgroundThrottling(true)
+    })
   })
 
   // And the window itself never leaves the app. See guardNavigation.
@@ -1585,6 +1660,40 @@ ipcMain.handle('httpHistory:remove', (_e, id: unknown) => removeHistory(id))
 ipcMain.handle('httpHistory:clear', () => clearHistory())
 ipcMain.handle('httpHistory:sealed', () => historySealed())
 
+// Terminal command history: sealed with the keyring, or memory-only without
+// one, and redacted in main; see services/commandHistory.ts.
+ipcMain.handle('commandHistory:add', (_e, entry: unknown) => appendCommand(entry))
+ipcMain.handle('commandHistory:list', (_e, opts: unknown) => listCommands(opts))
+ipcMain.handle('commandHistory:setOutput', (_e, id: unknown, output: unknown) => setCommandOutput(id, output))
+ipcMain.handle('commandHistory:clear', (_e, target: unknown) => clearCommandHistory(target))
+ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
+
+// The terminal's AI command helper: the user's own Claude Code or Codex, run
+// tool-less in an empty folder; see services/aiCommand.ts.
+ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
+ipcMain.handle('aiCommand:models', (_e, engine: unknown, fresh: unknown) => listModels(engine, fresh === true))
+
+// Popped-out terminal windows, by frame name. Keep on top is set from the
+// window's own toolbar.
+const popouts = new Map<string, BrowserWindow>()
+ipcMain.on('popout:onTop', (_e, frameName: unknown, onTop: unknown) => {
+  if (typeof frameName !== 'string') return
+  const w = popouts.get(frameName)
+  if (w && !w.isDestroyed()) w.setAlwaysOnTop(onTop === true)
+})
+
+// The MCP terminal tools ask the window about its terminals; see
+// services/terminalBridge.ts. Only the main window may answer.
+setTerminalBridgeSender((msg) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return false
+  mainWindow.webContents.send('terminalBridge:request', msg)
+  return true
+})
+ipcMain.on('terminalBridge:reply', (e, id: unknown, result: unknown) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return
+  windowAnswered(id, result)
+})
+
 /**
  * One monitor check: the same transport, a compact answer.
  *
@@ -1982,7 +2091,7 @@ function startHistory(): void {
     try {
       const adopted = jobRunner.adopt()
       if (adopted.length > 0) {
-        console.log(`[jobs] closed ${adopted.length} job(s) abandoned when OpsMaxx last stopped`)
+        console.log(`[jobs] closed ${adopted.length} job(s) abandoned when PMF Ops last stopped`)
       }
       // Then the ones that are STILL RUNNING. adopt() deliberately leaves any
       // job with a detached marker open, because there is a command in its own
@@ -2090,6 +2199,11 @@ function startHistory(): void {
         pruneHistory()
       } catch (err) {
         console.error('[httpHistory] retention pass failed:', err)
+      }
+      try {
+        pruneCommandHistory()
+      } catch (err) {
+        console.error('[commandHistory] retention pass failed:', err)
       }
     }
     pass()
@@ -2788,7 +2902,7 @@ function deriveAccessPlan(
         serverId: t.serverId,
         serverName: t.serverName,
         user: t.user,
-        reason: `${t.serverName} has no collected authorized_keys to edit. A change is always an edit to a file that was READ, never to one that was assumed — collect it first.`
+        reason: `${t.serverName} has no collected authorized_keys to edit. A change is always an edit to a file that was READ, never to one that was assumed. Collect it first.`
       })
       continue
     }
@@ -2825,7 +2939,7 @@ function deriveAccessPlan(
           serverId: t.serverId,
           serverName: t.serverName,
           user: t.user,
-          reason: `the change would run as ${held.access.collectedAs} on ${t.serverName} and can only edit that account's own authorized_keys, not ${t.user}'s. ${held.access.collectedAs} does not have the passwordless sudo needed to act as ${t.user} either — the key inventory for that account was read without escalating. Connect as ${t.user} to change ${t.user}'s keys.`
+          reason: `the change would run as ${held.access.collectedAs} on ${t.serverName} and can only edit that account's own authorized_keys, not ${t.user}'s. ${held.access.collectedAs} does not have the passwordless sudo needed to act as ${t.user} either: the key inventory for that account was read without escalating. Connect as ${t.user} to change ${t.user}'s keys.`
         })
         continue
       }
@@ -3949,6 +4063,10 @@ ipcMain.handle(
     ref: { vaultEntryId: string; slot: 'password' | 'privateKey' | 'username' | 'field'; fieldKey?: string },
     opts?: { sudo?: boolean }
   ): Promise<ComposeEnvWriteResult> => {
+    // A person's action, so it needs the vault OPEN, not merely secured: a
+    // window left alone long enough to secure the vault must not be able to
+    // write a vault secret to a server. Background resolution is unaffected.
+    if (vaultStatus().stage !== 'open') return { ok: false, reason: 'Unlock the vault before writing a value from it.' }
     let value: string | null
     try {
       value = resolveVaultField(ref)
@@ -4187,7 +4305,7 @@ ipcMain.handle('webhook:set-url', (_e, url: string) => {
     const u = new URL(String(url).trim())
     const loopback = ['localhost', '127.0.0.1', '::1'].includes(u.hostname)
     if (loopback && Number(u.port) === port) {
-      return { ok: false, error: `That is OpsMaxx's own MCP port (${port}). Pick another endpoint.` }
+      return { ok: false, error: `That is PMF Ops's own MCP port (${port}). Pick another endpoint.` }
     }
   } catch {
     // Not a URL — webhookSetUrl reports that properly.
@@ -4295,7 +4413,13 @@ if (credProxy.status().enabled) {
 ipcMain.handle('credproxy:status', (): CredProxyStatus => credProxy.status())
 ipcMain.handle('credproxy:rules', () => credProxy.rules())
 ipcMain.handle('credproxy:calls', (_e, limit?: number): CredProxyCall[] => credProxy.calls(limit))
-ipcMain.handle('credproxy:save-rule', (_e, draft: unknown) => credProxy.saveRule(draft))
+// A rule decides where a vault secret is sent, so creating or changing one
+// needs the vault open, not just secured (see compose:write-env-value).
+ipcMain.handle('credproxy:save-rule', (_e, draft: unknown) =>
+  vaultStatus().stage === 'open'
+    ? credProxy.saveRule(draft)
+    : { ok: false, error: 'Unlock the vault to add or change a rule.' }
+)
 ipcMain.handle('credproxy:remove-rule', (_e, id: string) => credProxy.removeRule(String(id)))
 ipcMain.handle('credproxy:start', async (_e, port?: number) => {
   const res = await credProxy.start(typeof port === 'number' ? port : undefined)
@@ -4330,7 +4454,7 @@ ipcMain.handle('credproxy:create-token', (_e, name: unknown, expiresAt: unknown)
     const label = String(name ?? '').trim()
     // A token nobody can account for is a token nobody will ever revoke, so
     // the name is required rather than defaulted to "token 3".
-    if (label === '') return { ok: false, error: 'Give the token a name — what is it for.' }
+    if (label === '') return { ok: false, error: 'Give the token a name. What is it for.' }
     const iso = expiresAt === null || expiresAt === undefined ? null : String(expiresAt)
     if (iso !== null && !Number.isFinite(Date.parse(iso))) {
       return { ok: false, error: 'That end date could not be read.' }
@@ -4427,7 +4551,14 @@ const processService = ((): ProcessService => {
 
 ipcMain.handle('processes:list', () => processService.list())
 ipcMain.handle('processes:status', (): ProcessStatus[] => processService.status())
-ipcMain.handle('processes:create', (_e, draft: ProcessDraft) => processService.create(draft))
+// A definition can name vault secrets for its environment, so it is created
+// only with the vault open; starting a saved one stays a background matter.
+ipcMain.handle('processes:create', (_e, draft: ProcessDraft) => {
+  if (vaultStatus().stage !== 'open' && JSON.stringify(draft ?? {}).includes('vaultEntryId')) {
+    throw new Error('Unlock the vault to save a process that uses vault secrets.')
+  }
+  return processService.create(draft)
+})
 ipcMain.handle('processes:remove', (_e, id: string) => processService.remove(String(id)))
 ipcMain.handle('processes:start', (_e, id: string) => processService.start(String(id)))
 ipcMain.handle('processes:stop', (_e, id: string) => processService.stop(String(id)))
@@ -4444,7 +4575,7 @@ function mintCredProxyToken(): { ok: boolean; token?: string; error?: string } {
   // anything and not shorter than the keys it stands in for.
   const token = `cpx_${randomBytes(32).toString('hex')}`
   if (!setSecret(CRED_PROXY_TOKEN_SECRET_ID, token)) {
-    return { ok: false, error: 'Could not store the token — OS encryption is unavailable.' }
+    return { ok: false, error: 'Could not store the token. OS encryption is unavailable.' }
   }
   return { ok: true, token }
 }
@@ -4719,34 +4850,30 @@ setCapacityReader(capacityReportFor)
 // would be starting work on every server in the workspace from a single call.
 setFleetReader({
   factsFor: (id) => fleetSampler.factsFor(id),
-  // One server at a time. There is no whole-fleet drift accessor on this
-  // interface, so no tool can be written against it that sorts the estate into
-  // the hosts that are behind and the hosts that are not.
-  driftFor: (id) => fleetSampler.driftFor(id)
+  // One server against its OWN history: the drift probe's hashes are stored as
+  // facts and every change is an event, so the store already holds each file's
+  // past. No other host is read to answer it.
+  driftHistoryFor: (id, from) => {
+    const store = historyStore
+    return {
+      recording: store !== null,
+      history: store ? driftHistory(store, id, from, driftWatchesForCollection()) : null,
+      error: fleetSampler.driftFor(id).error
+    }
+  }
 })
 // Health only. There is no run and no restore on the interface this satisfies,
 // so a later edit cannot reach one without widening the interface first.
 // Alerts already recorded. A read of history, filtered by the caller to the
 // servers a session can see — the store itself is machine-wide.
-setAlertReader((limit) => {
-  if (!historyStore) return []
-  const from = Date.now() - ALERT_HYDRATION_WINDOW_MS
-  const rows = historyStore.readEvents({ kind: ALERT_HISTORY_KIND, limit, from })
-  return rows.flatMap((row) => {
-    const p = row.payload as
-      | { serverId?: string; serverName?: string; event?: string; kind?: string; subject?: string }
-      | undefined
-    if (!p?.serverId || !p.serverName || !p.event || !p.kind) return []
-    return [
-      {
-        at: row.ts,
-        serverId: p.serverId,
-        serverName: p.serverName,
-        kind: String(p.kind),
-        event: String(p.event),
-        detail: p.subject ? String(p.subject) : undefined
-      }
-    ]
+setAlertReader((limit, accept) => {
+  const store = historyStore
+  if (!store) return []
+  return readAlerts((f) => store.readEvents(f), {
+    kind: ALERT_HISTORY_KIND,
+    from: Date.now() - ALERT_HYDRATION_WINDOW_MS,
+    limit,
+    accept
   })
 })
 setBackupReader(() => {
@@ -5016,7 +5143,19 @@ ipcMain.handle('notify:show', (_e, title: string, body: string) => {
 })
 
 // ---- Backup ----
-ipcMain.handle('backup:export', (_e, password: string) => backupExport(password))
+// A backup carries every stored credential, so with a vault it takes the
+// master password, as every other export does: a PIN, a fingerprint or an
+// unattended open window must not be enough to carry the estate away.
+async function masterPasswordOk(masterPassword: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!vaultStatus().exists) return { ok: true }
+  const r = await vaultEntriesWithPassword(typeof masterPassword === 'string' ? masterPassword : '')
+  return r.ok ? { ok: true } : { ok: false, error: r.error }
+}
+ipcMain.handle('backup:export', async (_e, password: string, masterPassword?: string) => {
+  const gate = await masterPasswordOk(masterPassword)
+  if (!gate.ok) return { ok: false, error: gate.error, needsMasterPassword: true }
+  return backupExport(password)
+})
 ipcMain.handle('backup:inspect', (_e, password: string, path?: string) => backupInspect(password, path))
 ipcMain.handle('backup:import', (_e, password: string, path: string) =>
   backupImport(password, path, closeHistoryNow)
@@ -5063,6 +5202,13 @@ ipcMain.handle('backup:relaunch', () => relaunchApp())
 // agent for a given host. This is the one other tools talk to.
 ipcMain.handle('sshAgent:status', () => sshAgent.status())
 ipcMain.handle('sshAgent:identities', () => sshAgent.identities())
+// This computer's agent, for choosing which of its keys a connection forwards.
+// Public keys and comments only. Pageant cannot be listed this way.
+ipcMain.handle('sshAgent:systemIdentities', async () => {
+  const { agent } = agentForHop(undefined, { env: process.env, home: homedir(), platform: process.platform })
+  if (typeof agent !== 'string' || agent === 'pageant') return []
+  return systemAgentIdentities(agent)
+})
 ipcMain.handle('sshAgent:configure', (_e, settings: SshAgentSettings) => sshAgent.configure(settings))
 ipcMain.handle('sshAgent:resolve', (_e, id: string, decision: AgentDecision) =>
   sshAgent.resolve(id, decision)
@@ -5551,9 +5697,22 @@ ipcMain.handle('backup:hasMachinePassphrase', (_e, id: string): boolean =>
 )
 
 ipcMain.handle('backup:destinations', () => readTargets())
-ipcMain.handle('backup:saveDestinations', (_e, destinations: BackupDestination[]) =>
-  saveDestinations(destinations)
-)
+// Adding or changing a destination decides where every future backup, and so
+// every stored credential, is sent. With a vault that takes the master
+// password; one check covers further edits for ten minutes, so a schedule
+// toggle does not ask each time. Removing a destination never needs it.
+let destinationsGrantUntil = 0
+ipcMain.handle('backup:saveDestinations', async (_e, destinations: BackupDestination[], masterPassword?: string) => {
+  const current = readTargets().destinations
+  const byId = new Map(current.map((d) => [d.id, JSON.stringify(d)]))
+  const widens = destinations.some((d) => byId.get(d.id) !== JSON.stringify(d))
+  if (widens && vaultStatus().exists && Date.now() > destinationsGrantUntil) {
+    const gate = await masterPasswordOk(masterPassword)
+    if (!gate.ok) return { needsMasterPassword: true, error: masterPassword ? gate.error : undefined }
+    destinationsGrantUntil = Date.now() + 10 * 60_000
+  }
+  return saveDestinations(destinations)
+})
 ipcMain.handle('backup:runDestination', async (_e, id: string, password: string) => {
   const dest = readTargets().destinations.find((d) => d.id === id)
   if (!dest) {
@@ -5857,14 +6016,33 @@ setVpnPrompter((req) => {
 })
 
 // ---- Vault ----
-ipcMain.handle('vault:status', () => ({ ...vaultStatus(), windowsSession: vaultWindowsSessionStatus() }))
-ipcMain.handle('vault:set-windows-session', (_e, enabled: boolean) => setVaultWindowsSession(enabled === true))
+ipcMain.handle('vault:status', () => ({
+  ...vaultStatus(),
+  windowsSession: vaultWindowsSessionStatus(),
+  pin: vaultPinStatus()
+}))
+// Turning it ON keeps the vault openable without any password for the rest of
+// the Windows session, so it takes the master password: a PIN unlock must not
+// be able to mint lasting unlock material (as vault:pin-set already refuses).
+ipcMain.handle('vault:set-windows-session', async (_e, enabled: boolean, masterPassword?: string) => {
+  if (enabled === true) {
+    const gate = await masterPasswordOk(masterPassword)
+    if (!gate.ok) return { ok: false, error: gate.error, needsMasterPassword: true }
+  }
+  return setVaultWindowsSession(enabled === true)
+})
 ipcMain.handle('vault:continue-windows-session', () => continueVaultWindowsSession())
 // What is configured that cannot run while the vault is shut, one phrase per
 // surface. For the launch prompt in docs/plans/vault-ux.md §5.1 — the point of
 // which is that nothing ever ASKED, so four subsystems sat dead from launch.
 ipcMain.handle('vault:waiting', () => vaultWaiting())
-ipcMain.handle('vault:create', (_e, password: string) => vaultCreate(password))
+ipcMain.handle('vault:create', async (_e, password: string) => {
+  const r = await vaultCreate(password)
+  // A PIN file can only be left over from a vault deleted outside the app, and
+  // it wraps that vault's key.
+  if (r.ok) disableVaultPin()
+  return r
+})
 // Every unlock path re-arms background checking.
 //
 // The sampler stops when the vault locks — correctly, it cannot resolve a
@@ -5908,7 +6086,10 @@ const resumeChecksAfterUnlock = (r: { ok: boolean }): { ok: boolean } => {
 
 ipcMain.handle('vault:unlock', async (_e, password: string) => {
   const r = await vaultUnlock(password)
-  if (r.ok) renewVaultWindowsSession()
+  if (r.ok) {
+    renewVaultWindowsSession()
+    clearVaultPinFailures()
+  }
   return resumeChecksAfterUnlock(r)
 })
 
@@ -5977,6 +6158,9 @@ ipcMain.handle('vault:change-password', async (_e, current: string, next: string
   const result = await vaultChangePassword(current, next)
   if (result.ok) {
     disableBiometricUnlock()
+    // Wraps the old key, and the PIN that would re-wrap the new one is not
+    // stored anywhere. The window says to set it again.
+    disableVaultPin()
     renewVaultWindowsSession()
   }
   return result
@@ -5985,6 +6169,7 @@ ipcMain.handle('vault:destroy', () => {
   // A stored biometric key opens a vault that no longer exists; leaving it
   // behind is dead material on disk.
   disableBiometricUnlock()
+  disableVaultPin()
   revokeVaultWindowsSession()
   const r = vaultDestroy()
   // Sync paused for this vault would otherwise wait for an unlock that can no
@@ -5996,13 +6181,120 @@ ipcMain.handle('vault:destroy', () => {
 // ---- Vault: biometric unlock ----
 ipcMain.handle('vault:bio-support', () => biometricSupport())
 ipcMain.handle('vault:bio-enabled', () => biometricEnabled())
-ipcMain.handle('vault:bio-enable', (_e, scope: 'session' | 'persistent' = 'session') =>
-  enableBiometricUnlock(scope)
-)
+// A persistent biometric key outlives a restart; same rule as the Windows
+// session above.
+ipcMain.handle('vault:bio-enable', async (_e, scope: 'session' | 'persistent' = 'session', masterPassword?: string) => {
+  if (scope === 'persistent') {
+    const gate = await masterPasswordOk(masterPassword)
+    if (!gate.ok) return { ok: false, error: gate.error, needsMasterPassword: true }
+  }
+  return enableBiometricUnlock(scope)
+})
 ipcMain.handle('vault:bio-scope', () => biometricScope())
 ipcMain.handle('vault:set-auto-lock', (_e, minutes: number) => setVaultAutoLock(minutes))
 ipcMain.handle('vault:bio-disable', () => disableBiometricUnlock())
 ipcMain.handle('vault:bio-unlock', async () => resumeChecksAfterUnlock(await biometricUnlock()))
+
+// ---- Vault: SSH keys ----
+// Generating and importing hand the renderer the key material for the entry
+// it is editing, which is where an open vault's entries already are. Export
+// reads the SAVED entry here, never key material from the window, and a
+// private key leaves only with the master password, as every other export
+// does: a PIN or a fingerprint opened the vault, and must not be enough to
+// carry a key off it.
+ipcMain.handle('vault:key-generate', (_e, type: unknown, comment: unknown) => {
+  if (type !== 'ed25519' && type !== 'rsa' && type !== 'ecdsa') return { ok: false, error: 'Unknown key type.' }
+  try {
+    return { ok: true, ...generateSshKey(type, typeof comment === 'string' ? comment : '') }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
+ipcMain.handle('vault:key-import', async (_e, chosenPath: unknown, passphrase: unknown) => {
+  let path = typeof chosenPath === 'string' && chosenPath ? chosenPath : null
+  if (!path) {
+    if (!mainWindow) return { ok: false, error: 'No window.' }
+    const pick = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import a private key',
+      defaultPath: join(app.getPath('home'), '.ssh'),
+      properties: ['openFile', 'showHiddenFiles']
+    })
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true }
+    path = pick.filePaths[0]
+  }
+  try {
+    if (statSync(path).size > 64 * 1024) return { ok: false, error: 'That file is too large to be a private key.' }
+    const result = importSshKey(readFileSync(path, 'utf8'), typeof passphrase === 'string' ? passphrase : undefined)
+    return { ...result, path }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
+ipcMain.handle('vault:key-export', async (_e, entryId: unknown, format: unknown, masterPassword: unknown) => {
+  if (typeof entryId !== 'string' || (format !== 'openssh' && format !== 'ppk' && format !== 'public')) {
+    return { ok: false, error: 'That request is not valid.' }
+  }
+  let entry: { name: string; privateKey?: string; publicKey?: string; password?: string } | undefined
+  if (format === 'public') {
+    entry = (vaultEntriesForResolve() ?? []).find((e) => e.id === entryId)
+  } else {
+    const opened = await vaultEntriesWithPassword(typeof masterPassword === 'string' ? masterPassword : '')
+    if (!opened.ok) return { ok: false, error: opened.error }
+    entry = opened.entries.find((e) => e.id === entryId)
+  }
+  if (!entry) return { ok: false, error: 'Save the entry first, then export it.' }
+  const base = (entry.name || 'key').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 60) || 'key'
+  let text: string
+  let name: string
+  try {
+    if (format === 'public') {
+      if (!entry.publicKey) return { ok: false, error: 'This entry has no public key.' }
+      text = entry.publicKey.trim() + '\n'
+      name = `${base}.pub`
+    } else {
+      if (!entry.privateKey) return { ok: false, error: 'This entry has no private key.' }
+      text = format === 'ppk' ? toPpk(entry.privateKey, entry.password || undefined) : entry.privateKey
+      name = format === 'ppk' ? `${base}.ppk` : base
+    }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+  if (!mainWindow) return { ok: false, error: 'No window.' }
+  const chosen = await dialog.showSaveDialog(mainWindow, { title: 'Export key', defaultPath: join(app.getPath('home'), name) })
+  if (chosen.canceled || !chosen.filePath) return { ok: false, canceled: true }
+  try {
+    // Private keys 0600, which ssh insists on; a public key is not secret.
+    atomicWriteFileSync(chosen.filePath, text, format === 'public' ? 0o644 : 0o600)
+    return { ok: true, path: chosen.filePath }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
+
+// ---- Vault: PIN unlock ----
+// Setting a PIN takes the master password even while the vault is open, so a
+// PIN (or someone at an open vault) can never mint a way back in for later.
+// Typing it opens the vault, as it would anywhere else.
+ipcMain.handle('vault:pin-set', async (_e, masterPassword: unknown, pin: unknown) => {
+  if (typeof masterPassword !== 'string' || masterPassword === '') {
+    return { ok: false, error: 'Enter the master password.' }
+  }
+  if (typeof pin !== 'string' || !vaultPinValid(pin)) {
+    return { ok: false, error: `A PIN is ${VAULT_PIN_MIN} to ${VAULT_PIN_MAX} digits.` }
+  }
+  const opened = await vaultUnlock(masterPassword)
+  if (!opened.ok) return opened
+  renewVaultWindowsSession()
+  resumeChecksAfterUnlock(opened)
+  return enableVaultPin(pin)
+})
+ipcMain.handle('vault:pin-disable', () => disableVaultPin())
+ipcMain.handle('vault:pin-unlock', async (_e, pin: unknown) => {
+  const r = await vaultPinUnlock(typeof pin === 'string' ? pin : '')
+  if (r.ok) renewVaultWindowsSession()
+  resumeChecksAfterUnlock(r)
+  return r
+})
 
 // ---- Workspace locks ----
 ipcMain.handle('wslock:ids', () => wsLockIds())
@@ -6025,7 +6317,9 @@ ipcMain.handle('wslock:delete', (_e, id: string) => wsLockDelete(id))
 
 // ---- Secrets ----
 
-ipcMain.handle('secrets:available', () => secretsAvailable())
+// Writable, not merely present: a Linux machine with no keyring has a store
+// that encrypts with a public key, and the UI should offer the vault instead.
+ipcMain.handle('secrets:available', () => secretsWritable())
 /**
  * What `secrets:set` does with a credential the window hands over. Also how an
  * imported transfer file's credentials are stored, so the two cannot drift.
@@ -6116,6 +6410,14 @@ ipcMain.handle('debug:save', (_e, text: unknown) =>
     : Promise.resolve({ ok: false as const, error: 'Nothing to save.' })
 )
 ipcMain.handle('debug:delete', () => deleteDebugLog())
+// A bug report drafted by the user's own Claude Code or Codex, tool-less,
+// from their description and the same bundle the dialog shows. Nothing is
+// written or sent here: the draft comes back for review like the bundle does.
+ipcMain.handle('debug:aiDraft', async (_e, req: unknown) => {
+  const bundle = await buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
+  const draft = await draftBugReport(req, bundle.text)
+  return draft.ok ? { ok: true as const, draft: redactOutput(draft.draft), bundle } : { ...draft, bundle }
+})
 // `on`, not `handle`, for two reasons: a renderer error report wants no reply,
 // and a handler here would be tapped by the wrapper in services/debugLog.ts and
 // so would record the act of recording. Shape-checked and capped rather than
@@ -6232,12 +6534,58 @@ ipcMain.handle('aiMcp:rememberProfile', (_e, mode: unknown) => rememberPickedPro
 // ---- AI & MCP: agent sessions ----
 ipcMain.handle('aiMcp:createSession', (_e, input: CreateSessionInput) => createSession(input))
 ipcMain.handle('aiMcp:listSessions', () => listSessions())
+// An alert handed to Claude Code or Codex. The window cannot pick the profile
+// beyond Read only and Ask first (parseHandoffRequest refuses anything else),
+// and the session reaches only the alert's workspace. That profile, not the
+// prompt, is what keeps the agent from changing anything unapproved.
+ipcMain.handle('aiMcp:startHandoff', async (_e, input: unknown): Promise<HandoffResult> => {
+  const req = parseHandoffRequest(input)
+  if (!req) return { ok: false, error: 'That request is not valid.' }
+  const ws = listCachedWorkspaces().find((w) => w.id === req.workspaceId)
+  if (!ws) return { ok: false, error: 'That workspace is not known.' }
+  if (wsLockIds().includes(ws.id) && !wsUnlockedThisRun.has(ws.id)) {
+    return { ok: false, error: 'Unlock the workspace first.' }
+  }
+  if (!getMcpConfig().enabled) setMcpConfig({ enabled: true })
+  if (!mcpServerStatus().running) {
+    const started = await startMcpServer()
+    if (!started.ok) return { ok: false, error: started.error ?? 'The MCP server did not start.' }
+  }
+  const port = mcpServerStatus().port
+  if (!port) return { ok: false, error: 'The MCP server did not start.' }
+  const { session, token } = createSession({
+    agentName: `${req.agent === 'claude' ? 'Claude Code' : 'Codex'} (alert: ${req.brief.server.slice(0, 60)})`,
+    workspaces: [{ id: ws.id, name: ws.name }],
+    groupId: null,
+    groupName: sessionModeLabel(req.mode, undefined, englishT),
+    ttlMinutes: HANDOFF_TTL_MINUTES,
+    mode: req.mode
+  })
+  try {
+    const bridge = bridgeInvocation(token, port)
+    const launch = prepareHandoffLaunch({
+      agent: req.agent,
+      shellKind: req.shellKind,
+      prompt: handoffPrompt(req.brief, req.mode),
+      token,
+      port,
+      bridgeCommand: bridge.command,
+      bridgeArgs: bridge.args,
+      sessionId: session.id
+    })
+    return { ok: true, sessionId: session.id, command: launch.command }
+  } catch (err) {
+    deleteSession(session.id)
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+})
 // Approvals carried within a session die with it. A revoked session cannot
 // authenticate, so a stale entry could never be consulted -- this is hygiene
 // rather than a guard, and it keeps the set from growing for the life of the
 // process.
 ipcMain.handle('aiMcp:revokeSession', (_e, id: string) => {
   clearSessionElevations(id)
+  cleanHandoffDirs(() => true, id)
   // A refresh token outlives its access token by design, so revoking without
   // this would leave a client able to mint a fresh one straight afterwards --
   // a revoke that does not revoke.
@@ -6246,6 +6594,7 @@ ipcMain.handle('aiMcp:revokeSession', (_e, id: string) => {
 })
 ipcMain.handle('aiMcp:deleteSession', (_e, id: string) => {
   clearSessionElevations(id)
+  cleanHandoffDirs(() => true, id)
   forgetOAuthSession(id)
   return deleteSession(id)
 })
@@ -6347,7 +6696,7 @@ ipcMain.on('aiMcp:create-server-reply', (_e, id: string, result: AgentServerResu
 setAgentServerCreator((req: AgentServerRequest) => {
   const target = mainWindow
   if (!target || target.isDestroyed()) {
-    return Promise.resolve({ ok: false, error: 'The OpsMaxx window is closed.' })
+    return Promise.resolve({ ok: false, error: 'The PMF Ops window is closed.' })
   }
   const id = `mkserver-${createSeq++}`
   return new Promise<AgentServerResult>((resolve) => {
@@ -6379,7 +6728,7 @@ ipcMain.on('aiMcp:config-write-reply', (_e, id: string, result: AgentConfigResul
 setAgentConfigWriter((req: AgentConfigRequest) => {
   const target = mainWindow
   if (!target || target.isDestroyed()) {
-    return Promise.resolve({ ok: false, error: 'The OpsMaxx window is closed.' })
+    return Promise.resolve({ ok: false, error: 'The PMF Ops window is closed.' })
   }
   const id = `cfgwrite-${configWriteSeq++}`
   return new Promise<AgentConfigResult>((resolve) => {
@@ -6387,7 +6736,7 @@ setAgentConfigWriter((req: AgentConfigRequest) => {
     target.webContents.send('aiMcp:config-write', { id, request: req })
     setTimeout(() => {
       if (pendingConfigWrites.delete(id))
-        resolve({ ok: false, error: 'Timed out changing the OpsMaxx configuration.' })
+        resolve({ ok: false, error: 'Timed out changing the PMF Ops configuration.' })
     }, 30000)
   })
 })
@@ -6567,7 +6916,24 @@ function quitTeardown(): void {
 function installMenu(): void {
   const isMac = process.platform === 'darwin'
   const menu = Menu.buildFromTemplate([
-    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    // Spelled out rather than role: 'appMenu', whose labels use app.name, which
+    // is OpsMaxx on an upgraded profile.
+    ...(isMac
+      ? [
+          {
+            label: PRODUCT_NAME,
+            submenu: [
+              { role: 'about' as const, label: `About ${PRODUCT_NAME}` },
+              { type: 'separator' as const },
+              { role: 'hide' as const, label: `Hide ${PRODUCT_NAME}` },
+              { role: 'hideOthers' as const },
+              { role: 'unhide' as const },
+              { type: 'separator' as const },
+              { role: 'quit' as const, label: `Quit ${PRODUCT_NAME}` }
+            ]
+          }
+        ]
+      : []),
     {
       label: mt('menu.edit'),
       submenu: [
@@ -6703,6 +7069,23 @@ app.whenReady().then(() => {
   }
   installCsp()
   restoreVaultWindowsSession()
+  // Alert-handoff folders for sessions that have since ended.
+  cleanHandoffDirs((sid) => {
+    const sess = getSession(sid)
+    return !!sess && !sess.revoked && !(sess.expiresAt && new Date(sess.expiresAt).getTime() <= Date.now())
+  })
+  // Agents connected before an upgrade renamed the executable still name the
+  // old path in their stdio config. Repointed only when that path is gone,
+  // and only in a packaged build: a development run would point them at
+  // Electron's own binary. See retargetClientConfigs.
+  if (app.isPackaged) {
+    try {
+      const result = retargetClientConfigs()
+      if (Object.values(result).includes('updated')) console.log('[mcp] repointed client configs:', result)
+    } catch (err) {
+      console.error('[mcp] could not check client configs:', (err as Error).message)
+    }
+  }
   // Only the instance that won the single-instance lock gets here, which is the
   // whole reason the store is opened from inside whenReady rather than at
   // module scope. See startHistory.

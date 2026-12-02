@@ -43,6 +43,7 @@ import { FolderSharesSection } from '../panel/LocalMounts'
 import { serverIdentity, sharesProblem, type LocalShare } from '../../../../shared/localMounts'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
+import { ForwardKeysPicker } from './ForwardKeysPicker'
 import type { MessageKey, Translate } from '../../../../shared/i18n'
 
 // `unavailable` says why rather than hiding the option.
@@ -253,6 +254,11 @@ export function AddServerModal(): React.JSX.Element {
   const [sftpOnly, setSftpOnly] = useState(existing?.sftpOnly === true)
   const [forwardAgentFor, setForwardAgentFor] = useState(
     () => (existing && useApp.getState().settings.sshAgentForwarding?.[existing.id]) ?? null
+  )
+  const forwardSource = useApp((s) => (s.settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'))
+  // Per source, so switching the source in Settings keeps each list.
+  const [forwardKeys, setForwardKeys] = useState<{ system?: string[]; vault?: string[] }>(
+    () => (existing && useApp.getState().settings.sshAgentForwardKeys?.[existing.id]) ?? {}
   )
   // Folder shares. NOT part of `fields`: they are per-machine and live in
   // main's own file, never on the server record, which syncs and is backed up
@@ -690,7 +696,13 @@ export function AddServerModal(): React.JSX.Element {
           }
         : undefined
     }
-    const id = editId ? (updateServer(editId, fields), editId) : addServer(fields)
+    // An edit is applied only AFTER its credential is stored (see the end of
+    // this function). updateServer bumps `rev`, which retires every connection
+    // to the server, and open tabs redial at once: applied first, that redial
+    // raced the write below and could sign in with the credential being
+    // replaced, so a server switched to a vault entry failed its first login
+    // and worked on the next.
+    const id = editId ?? addServer(fields)
     const store = useApp.getState()
     const forwarding = store.settings.sshAgentForwarding
     if (speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity) {
@@ -699,6 +711,16 @@ export function AddServerModal(): React.JSX.Element {
       const next = { ...forwarding }
       delete next[id]
       store.setSettings({ sshAgentForwarding: next })
+    }
+    {
+      const all = store.settings.sshAgentForwardKeys ?? {}
+      const chosen = Object.fromEntries(Object.entries(forwardKeys).filter(([, v]) => v && v.length > 0))
+      if (Object.keys(chosen).length > 0) store.setSettings({ sshAgentForwardKeys: { ...all, [id]: chosen } })
+      else if (Object.hasOwn(all, id)) {
+        const next = { ...all }
+        delete next[id]
+        store.setSettings({ sshAgentForwardKeys: next })
+      }
     }
     if (sharesLoaded && (shares.length || editId)) {
       // Stamped with who the server is as saved, so a later change of address
@@ -725,6 +747,7 @@ export function AddServerModal(): React.JSX.Element {
      * the SSH fields, producing a stored secret that nothing ever reads.
      */
     if (isCloud) {
+      if (editId) updateServer(editId, fields)
       setModal(null)
       if (!editId) openServer(id, 'terminal')
       return
@@ -863,6 +886,8 @@ export function AddServerModal(): React.JSX.Element {
       await storeSecret(rdpSecretId(id), { password: rdpPassword }, `${fields.name} (RDP)`)
     }
 
+    if (editId) updateServer(editId, fields)
+
     toast(
       t(editId ? 'connections.addServer.savedUpdated' : 'connections.addServer.savedAdded', { name: fields.name }),
       'ok'
@@ -888,6 +913,7 @@ export function AddServerModal(): React.JSX.Element {
             t('connections.addServer.subtitleAdd')
       }
       onClose={() => setModal(null)}
+      size="lg"
       // The footer is Modal's, not this dialog's.
       //
       // Reported from the running app: the Edit Server dialog showed TWO
@@ -941,6 +967,50 @@ export function AddServerModal(): React.JSX.Element {
         disabled: !valid
       }}
     >
+      {/* Two columns: what the machine is and where it is on the left, how
+          to sign in on the right. One column of all of it scrolled on every
+          screen, and still overflowed sideways once Port and Username were
+          squeezed into half of it. */}
+      {/* SHOWN WHILE EDITING TOO. Hiding it meant opening a Windows connection
+          and being shown no indication of what it was — and the type is now the
+          single control that decides which half of this form applies.
+
+          WHAT STAYS LOCKED IS THE CLOUD HALF. The row was hidden for a real
+          reason: moving an existing server to a cloud provider keeps its name,
+          its id and everything pointing at it while sending it somewhere else
+          entirely. SSH and RDP are not that. They are the same host on a
+          different port, and a machine saved as one when it is the other is a
+          correction somebody has to be able to make — the alternative is
+          deleting the connection and typing it in again. */}
+      <div className="field">
+        <label className="field-label">{t('connections.addServer.typeLabel')}</label>
+        <div className="radio-cards compact">
+          {CONNECTION_TYPES.map((ct) => {
+            const locked = !!editId && (existing?.cloud !== undefined || (ct.id !== 'ssh' && ct.id !== 'rdp'))
+            return (
+            <button
+              key={ct.id}
+              className={clsx('radio-card', connectionType === ct.id && 'active')}
+              disabled={locked}
+              title={locked ? t('connections.addServer.typeLocked') : undefined}
+              onClick={() => setConnectionType(ct.id)}
+            >
+              {ct.icon}
+              {ct.label}
+            </button>
+            )
+          })}
+        </div>
+        {speaks === 'rdp' && (
+          <span className="field-hint">{t('connections.addServer.rdpOnlyHint')}</span>
+        )}
+        {legacyBoth && speaks !== 'rdp' && (
+          <span className="field-hint">{t('connections.addServer.legacyBothHint')}</span>
+        )}
+      </div>
+
+      <div className="form-cols">
+      <div className="form-col">
       <div className="field">
         <label className="field-label">{t('connections.addServer.nameLabel')}</label>
         <input
@@ -1001,43 +1071,6 @@ export function AddServerModal(): React.JSX.Element {
        * while sending it somewhere else entirely - the same "quietest dangerous
        * thing" the update_server tool refuses to do silently.
        */}
-      {/* SHOWN WHILE EDITING TOO. Hiding it meant opening a Windows connection
-          and being shown no indication of what it was — and the type is now the
-          single control that decides which half of this form applies.
-
-          WHAT STAYS LOCKED IS THE CLOUD HALF. The row was hidden for a real
-          reason: moving an existing server to a cloud provider keeps its name,
-          its id and everything pointing at it while sending it somewhere else
-          entirely. SSH and RDP are not that. They are the same host on a
-          different port, and a machine saved as one when it is the other is a
-          correction somebody has to be able to make — the alternative is
-          deleting the connection and typing it in again. */}
-      <div className="field">
-        <label className="field-label">{t('connections.addServer.typeLabel')}</label>
-        <div className="radio-cards">
-          {CONNECTION_TYPES.map((ct) => {
-            const locked = !!editId && (existing?.cloud !== undefined || (ct.id !== 'ssh' && ct.id !== 'rdp'))
-            return (
-            <button
-              key={ct.id}
-              className={clsx('radio-card', connectionType === ct.id && 'active')}
-              disabled={locked}
-              title={locked ? t('connections.addServer.typeLocked') : undefined}
-              onClick={() => setConnectionType(ct.id)}
-            >
-              {ct.icon}
-              {ct.label}
-            </button>
-            )
-          })}
-        </div>
-        {speaks === 'rdp' && (
-          <span className="field-hint">{t('connections.addServer.rdpOnlyHint')}</span>
-        )}
-        {legacyBoth && speaks !== 'rdp' && (
-          <span className="field-hint">{t('connections.addServer.legacyBothHint')}</span>
-        )}
-      </div>
 
       {isCloud && cloudProvider && (
         <CloudTargetFields
@@ -1048,12 +1081,12 @@ export function AddServerModal(): React.JSX.Element {
       )}
 
       {!isCloud && (
-      <div className="field-row">
-        <div className="field" style={{ gridColumn: 'span 1' }}>
+      <div className="field-row host-row">
+        <div className="field">
           <label className="field-label">{t('connections.addServer.hostLabel')}</label>
           <input className="input" placeholder="10.20.0.10" value={host} onChange={(e) => setHost(e.target.value)} />
         </div>
-        <div className="field-row" style={{ gridColumn: 'span 1' }}>
+        <>
           {/* SSH's port, which an RDP-only machine does not have. Its own port
               is set in the RDP section below, and showing both would be two
               fields called Port meaning different things. */}
@@ -1075,10 +1108,43 @@ export function AddServerModal(): React.JSX.Element {
               <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} />
             </div>
           )}
-        </div>
+        </>
       </div>
       )}
 
+      {/**
+       * Neither applies to a cloud server, and both were worse than useless
+       * here: the connection layer checks the cloud target BEFORE the VPN, so a
+       * profile chosen here would have been silently ignored, and a jump chain
+       * cannot carry a provider's local tunnel at all — the dial refuses it.
+       * A control that is ignored is a lie about what the app will do.
+       */}
+      {!isCloud && (
+        <>
+          <VpnTransportSelect
+            value={vpnProfileId}
+            onChange={setVpnProfileId}
+            hint={t('connections.addServer.vpnHint')}
+          />
+
+          <RouteHops hops={hops} onChange={setHops} excludeServerId={editId} />
+        </>
+      )}
+      {speaks !== 'rdp' && (
+        <FolderSharesSection
+          ref={sharesRef}
+          shares={shares}
+          onChange={setShares}
+          username={username.trim() || 'root'}
+          unavailable={
+            sftpOnly
+              ? t('connections.addServer.sharesUnavailable')
+              : undefined
+          }
+        />
+      )}
+      </div>
+      <div className="form-col">
       {/**
        * SSH authentication, hidden for a machine that does not speak SSH.
        *
@@ -1125,7 +1191,7 @@ export function AddServerModal(): React.JSX.Element {
             {usableEntries.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
-                {e.sub ? ` — ${e.sub}` : ''}
+                {e.sub ? ` · ${e.sub}` : ''}
               </option>
             ))}
           </select>
@@ -1380,12 +1446,28 @@ export function AddServerModal(): React.JSX.Element {
             style={{ marginTop: 3 }}
           />
           <span className="col" style={{ gap: 2 }}>
-            <span id="ssh-agent-forwarding-label">{t('connections.addServer.forwardAgentLabel')}</span>
+            <span
+              id="ssh-agent-forwarding-label"
+              title={t('connections.addServer.forwardAgentSource', {
+                source:
+                  forwardSource === 'vault'
+                    ? t('connections.addServer.forwardSourceVault')
+                    : t('connections.addServer.forwardSourceSystem')
+              })}
+            >
+              {t('connections.addServer.forwardAgentLabel')}
+            </span>
             <span className="field-hint" id="ssh-agent-forwarding-hint">
               {t('connections.addServer.forwardAgentHint')}
             </span>
           </span>
         </label>
+      )}
+      {speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity && (
+        <ForwardKeysPicker
+          value={forwardKeys[forwardSource] ?? []}
+          onChange={(next) => setForwardKeys((k) => ({ ...k, [forwardSource]: next }))}
+        />
       )}
 
       {/* No longer indented: it was a sub-block of the "This machine speaks"
@@ -1468,38 +1550,10 @@ export function AddServerModal(): React.JSX.Element {
         </div>
       )}
 
-      {/**
-       * Neither applies to a cloud server, and both were worse than useless
-       * here: the connection layer checks the cloud target BEFORE the VPN, so a
-       * profile chosen here would have been silently ignored, and a jump chain
-       * cannot carry a provider's local tunnel at all — the dial refuses it.
-       * A control that is ignored is a lie about what the app will do.
-       */}
-      {!isCloud && (
-        <>
-          <VpnTransportSelect
-            value={vpnProfileId}
-            onChange={setVpnProfileId}
-            hint={t('connections.addServer.vpnHint')}
-          />
+      </div>
+      </div>
 
-          <RouteHops hops={hops} onChange={setHops} excludeServerId={editId} />
-        </>
-      )}
 
-      {speaks !== 'rdp' && (
-        <FolderSharesSection
-          ref={sharesRef}
-          shares={shares}
-          onChange={setShares}
-          username={username.trim() || 'root'}
-          unavailable={
-            sftpOnly
-              ? t('connections.addServer.sharesUnavailable')
-              : undefined
-          }
-        />
-      )}
 
       <div className="disclosure">
         <button className="disclosure-head" onClick={() => setAdvanced((v) => !v)}>

@@ -305,7 +305,7 @@ export function whyFetchFailed(err: unknown): string {
   }
   // Never empty. "the connection failed with no reason given" is still a
   // sentence somebody can report; a bare colon is not.
-  return parts.length > 0 ? parts.join(' — ') : 'the connection failed with no reason given'
+  return parts.length > 0 ? parts.join(' · ') : 'the connection failed with no reason given'
 }
 
 export class RelayClient {

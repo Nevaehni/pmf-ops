@@ -120,7 +120,7 @@ export interface Diagnostics {
 }
 
 /** First line of the text, and how a reader knows what they pasted. */
-export const DIAGNOSTICS_HEADING = 'OpsMaxx diagnostics'
+export const DIAGNOSTICS_HEADING = 'PMF Ops diagnostics'
 
 /** How many lines of a stack are worth having. Past this it is framework
  *  internals, and the point of the block is to stay readable. */

@@ -5,23 +5,28 @@ import { join } from 'node:path'
 import { dialog } from 'electron'
 
 // A connection transfer moves part of an estate between machines. Credentials
-// may only travel sealed, a sealed file opens only with its passphrase, a
-// vault entry leaves only an OPEN vault, and an imported credential lands
-// under the record it was imported as.
+// may only travel sealed, a sealed file opens only with its passphrase, they
+// leave only with the vault's master password (a PIN is not enough), and an
+// imported credential lands under the record it was imported as.
 
-vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true }))
+vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true, secretsWritable: () => true }))
 
 const vault = vi.hoisted(() => ({
   exists: true,
   stage: 'open' as 'open' | 'secured' | 'locked',
-  entries: [] as Record<string, unknown>[]
+  entries: [] as Record<string, unknown>[],
+  master: 'the vault master password'
 }))
 vi.mock('../src/main/services/vault', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/main/services/vault')>()
   return {
     ...real,
     vaultStatus: () => ({ exists: vault.exists, unlocked: vault.stage !== 'locked', stage: vault.stage }),
-    vaultEntriesForResolve: () => (vault.stage === 'locked' ? null : vault.entries)
+    vaultEntriesForResolve: () => (vault.stage === 'locked' ? null : vault.entries),
+    vaultEntriesWithPassword: async (password: string) =>
+      password === vault.master
+        ? { ok: true as const, entries: vault.entries as never }
+        : { ok: false as const, error: password ? 'Incorrect master password.' : 'Enter the master password.' }
   }
 })
 
@@ -39,6 +44,7 @@ const { remapCredential, vaultRefsOf } = await import('../src/shared/transfer')
 
 const dir = mkdtempSync(join(tmpdir(), 'opsmaxx-transfer-'))
 const PASS = 'correct horse battery staple'
+const MASTER = 'the vault master password'
 
 const records = {
   workspaces: [{ id: 'w1', name: 'Prod' }],
@@ -76,7 +82,7 @@ beforeEach(() => {
 
 describe('exporting', () => {
   it('seals credentials with the passphrase, so the file shows none of them', async () => {
-    const { path, result } = await exportTo({ records, withCredentials: true, passphrase: PASS })
+    const { path, result } = await exportTo({ records, withCredentials: true, passphrase: PASS, masterPassword: MASTER })
     expect(result).toMatchObject({ ok: true, credentials: 4, vaultEntries: 1, encrypted: true })
     const raw = readFileSync(path, 'utf8')
     for (const secret of ['root-pw', 'desktop-pw', 'key-pass', 'pg-secret', '10.0.0.1']) expect(raw).not.toContain(secret)
@@ -95,12 +101,31 @@ describe('exporting', () => {
     expect(raw).not.toContain('root-pw')
   })
 
-  it('will not take vault entries out of a vault that is only secured', async () => {
-    // Exporting a secret is looking at it, which a secured vault asks the
-    // master password for.
-    vault.stage = 'secured'
+  it('asks for the master password even while the vault is open', async () => {
+    // A PIN opens the vault on this device; it must not be enough to carry the
+    // credentials off it.
+    const missing = await exportTo({ records, withCredentials: true, passphrase: PASS })
+    expect(missing.result).toMatchObject({ ok: false, code: 'master-password' })
+    const wrong = await exportTo({ records, withCredentials: true, passphrase: PASS, masterPassword: 'a guess' })
+    expect(wrong.result).toMatchObject({ ok: false, code: 'master-password', error: 'Incorrect master password.' })
+  })
+
+  it('reads the entries with the master password, so a locked vault exports too', async () => {
+    vault.stage = 'locked'
+    const { result } = await exportTo({ records, withCredentials: true, passphrase: PASS, masterPassword: MASTER })
+    expect(result).toMatchObject({ ok: true, credentials: 4, vaultEntries: 1 })
+  })
+
+  it('needs no master password where there is no vault', async () => {
+    vault.exists = false
     const { result } = await exportTo({ records, withCredentials: true, passphrase: PASS })
-    expect(result).toMatchObject({ ok: false, code: 'vault-not-open' })
+    // The keychain credentials go; the one pointing into a vault points at nothing.
+    expect(result).toMatchObject({ ok: true, credentials: 4, vaultEntries: 0 })
+  })
+
+  it('does not ask for it without credentials', async () => {
+    const { result } = await exportTo({ records, withCredentials: false, passphrase: '' })
+    expect(result).toMatchObject({ ok: true })
   })
 
   it('never carries a machine-only secret', () => {
@@ -118,13 +143,13 @@ describe('exporting', () => {
 
 describe('opening', () => {
   it('asks for the passphrase of a sealed file, and refuses a wrong one', async () => {
-    const { path } = await exportTo({ records, withCredentials: true, passphrase: PASS })
+    const { path } = await exportTo({ records, withCredentials: true, passphrase: PASS, masterPassword: MASTER })
     expect(await openTransfer({ path })).toEqual({ ok: false, path, needsPassphrase: true })
     expect(await openTransfer({ path, passphrase: 'not the passphrase' })).toMatchObject({ ok: false, code: 'passphrase' })
   })
 
   it('hands the window the records and which credentials exist, never their values', async () => {
-    const { path } = await exportTo({ records, withCredentials: true, passphrase: PASS })
+    const { path } = await exportTo({ records, withCredentials: true, passphrase: PASS, masterPassword: MASTER })
     const r = await openTransfer({ path, passphrase: PASS })
     if (!r.ok) throw new Error('did not open')
     expect(r.token).toBeTruthy()
@@ -161,7 +186,7 @@ describe('opening', () => {
 
 describe('storing an import', () => {
   async function opened(): Promise<string> {
-    const { path } = await exportTo({ records, withCredentials: true, passphrase: PASS })
+    const { path } = await exportTo({ records, withCredentials: true, passphrase: PASS, masterPassword: MASTER })
     const r = await openTransfer({ path, passphrase: PASS })
     if (!r.ok || !r.token) throw new Error('did not open')
     return r.token

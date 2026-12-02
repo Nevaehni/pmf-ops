@@ -147,7 +147,7 @@ describe('test_connection', () => {
     try {
       const out = await call(c, { serverName: 'Scanner01' })
       expect(out).toContain('host key')
-      expect(out).toContain('open this server in OpsMaxx')
+      expect(out).toContain('Open this server in PMF Ops')
     } finally {
       await c.close()
     }
@@ -173,6 +173,32 @@ describe('test_connection', () => {
       const out = await call(c, { serverName: 'Not A Server' })
       expect(out).toContain('No server matching')
       expect(dialled).toHaveLength(0)
+    } finally {
+      await c.close()
+    }
+  })
+
+  it('audits a failed test as an error, not a success', async () => {
+    const { listAudit } = await import('../src/main/services/auditLog')
+    testResult = { ok: false, error: `connect ECONNREFUSED ${HOST}:22` }
+    const c = await clientFor('grp-read-only')
+    try {
+      await call(c, { serverName: 'Scanner01' })
+      // Newest first, so the first match is this call's row.
+      const row = listAudit().find((r) => r.action.startsWith('Test the connection'))
+      expect(row?.result).toBe('error')
+      expect(row?.error ?? '').not.toContain(HOST)
+    } finally {
+      await c.close()
+    }
+  })
+
+  it('audits a passing test as a success', async () => {
+    const { listAudit } = await import('../src/main/services/auditLog')
+    const c = await clientFor('grp-read-only')
+    try {
+      await call(c, { serverName: 'Scanner01' })
+      expect(listAudit().find((r) => r.action.startsWith('Test the connection'))?.result).toBe('success')
     } finally {
       await c.close()
     }

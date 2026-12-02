@@ -41,12 +41,14 @@ export interface TransferExportRequest {
   withCredentials: boolean
   /** Required with credentials. Optional without, and the file is sealed when one is given. */
   passphrase: string
+  /** The vault's master password. Required with credentials when a vault exists. */
+  masterPassword?: string
 }
 
 export type TransferExportResult =
   | { ok: true; path: string; credentials: number; vaultEntries: number; encrypted: boolean }
   | { ok: false; cancelled: true }
-  | { ok: false; error: string; code?: 'vault-not-open' | 'passphrase' | 'invalid' }
+  | { ok: false; error: string; code?: 'master-password' | 'passphrase' | 'invalid' }
 
 /**
  * A transfer file as the importer sees it. The credential VALUES stay in main

@@ -9,7 +9,7 @@ import {
   type SshAgentSettings
 } from '../../../shared/sshAgentHost'
 import { vaultEntriesForResolve, vaultStatus } from '../vault'
-import { loadKeys } from './agent'
+import { loadKeys, type AgentDeps } from './agent'
 import { DefaultSigningPolicy, type ApprovalRequester, type SigningPolicy } from './policy'
 import { listen, type RunningListener } from './listener'
 
@@ -114,6 +114,23 @@ export class SshAgentService {
     const status = vaultStatus()
     if (!status.unlocked) return false
     return this.settings.requireOpenVault ? status.stage === 'open' : true
+  }
+
+  /**
+   * What a forwarded session's vault agent answers with: the same keys,
+   * signing policy and vault check as the socket, whether or not the socket
+   * itself is switched on. See forward.ts.
+   */
+  forwardDeps(): AgentDeps {
+    return {
+      keys: () => {
+        const entries = vaultEntriesForResolve()
+        return entries ? loadKeys(entries) : []
+      },
+      policy: () => this.policy,
+      canSign: () => this.canSign(),
+      log: (m) => console.log('[sshAgent:forward]', m)
+    }
   }
 
   async start(settings: SshAgentSettings): Promise<AgentStatus> {

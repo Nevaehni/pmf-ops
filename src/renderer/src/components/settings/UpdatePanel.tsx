@@ -135,7 +135,7 @@ export function UpdatePanel(): React.JSX.Element {
       <div className="setting-row">
         <div className="s-info">
           <div className="s-title">
-            OpsMaxx {caps ? `v${caps.currentVersion}` : ''}
+            PMF Ops {caps ? `v${caps.currentVersion}` : ''}
             {caps?.runningChannel === 'beta' && (
               <span className="build-tag">{t('settings.updatePanel.betaTag')}</span>
             )}

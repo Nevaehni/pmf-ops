@@ -17,7 +17,7 @@ another MCP client. For the short pitch and the security summary, see the
 - [Approvals](#approvals)
 - [Audit Log](#audit-log)
 - [Credential isolation](#credential-isolation)
-- [The `opsmaxx` CLI and pairing](#the-opsmaxx-cli-and-pairing)
+- [The `pmf-ops` CLI and pairing](#the-opsmaxx-cli-and-pairing)
 - [Connecting Claude Code](#connecting-claude-code)
 - [Connecting Codex, Gemini CLI and other HTTP clients](#connecting-codex-gemini-cli-and-other-http-clients)
 - [Connecting Claude Desktop](#connecting-claude-desktop)
@@ -28,7 +28,7 @@ another MCP client. For the short pitch and the security summary, see the
 ![Architecture: AI agent to MCP to OpsMaxx policy to approval to SSH/SFTP/database to servers](images/ai-mcp-architecture.svg)
 
 1. An MCP client (Claude Code, Claude Desktop, Codex, Gemini CLI, ...) sends a tool call over
-   MCP — either **stdio** (via the `opsmaxx` CLI's `bridge` subcommand) or **Streamable HTTP**
+   MCP — either **stdio** (via the `pmf-ops` CLI's `bridge` subcommand) or **Streamable HTTP**
    with an `Authorization: Bearer <token>` header, directly to OpsMaxx.
 2. OpsMaxx's MCP server (`src/main/services/mcpServer.ts`) is an HTTP server bound to
    **`127.0.0.1` only** (`startMcpServer`, `mcpServer.ts`). Nothing outside the machine can reach
@@ -61,10 +61,16 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 |---|---|---|
 | `list_workspaces` | — | The workspace(s) this session is scoped to. With `includeFolders: true`, each one's server-folder paths (`Prod/EU`), the values the `folder` parameters take. Only folders a path actually resolves to are listed; the rest (a `/` in the name, a broken or cross-workspace parent) are counted, not named. A workspace that may not list its servers does not show its folders |
 | `list_servers` | `viewServer` | Friendly names only, filtered to what the session can see |
-| `get_server_details` | `viewServer` | Name, OS, session profile, access group, effective ALLOW/ASK/DENY per capability — **never hostname/IP/username** |
+| `get_server_details` | `viewServer`; where that is Ask, it asks | Name, OS, session profile, access group, effective ALLOW/ASK/DENY per capability. **Never hostname/IP/username** |
 | `execute_command` | `terminal` (+ `sudo` if the command is sudo/doas, + file path rules for any absolute path it names); a destructive, elevated or run-time-computed command is **risky** | stdout/stderr/exit code, redacted |
+| `list_terminals` | `viewServer`, per terminal | The terminals open in the PMF Ops window **on servers this session can see**: an id, the server's name, whether it is connected, the one the user is looking at, whether a command is running. **Local shells are never listed** |
+| `read_terminal` | `terminal` | The last lines of one terminal's screen and scrollback, redacted |
+| `get_terminal_history` | `terminal` | The commands the user ran on one server (the History tab), newest first. Credentials typed as flags were redacted when they were recorded |
+| `run_in_terminal` | Exactly as `execute_command`: one gate serves both | Types one command line into the user's terminal and presses Enter, where the user sees it, then returns its output, redacted. Refused while a command runs there or a full-screen program is open |
+| `open_terminal` | `viewServer` | Opens a terminal tab on a server, running nothing |
+| `arrange_terminal` | `viewServer` to focus, split, pop out or put back; **closing** is `terminal` and **asks even at allow** (only Bypass skips it) | Rearranges the user's terminals. A terminal an agent is working in shows a pulsing agent icon on its tab |
 | `read_file` | `readFiles` + `sftpDownload` (+ file path rules) | File contents, redacted |
-| `write_file` | `writeFiles` + `sftpUpload` (+ file path rules) | Bytes written |
+| `write_file` | `writeFiles` + `sftpUpload` (+ file path rules) | How many bytes were written, counted as UTF-8 |
 | `list_files` | `readFiles` + `sftpDownload` (+ file path rules) | Directory listing |
 | `rename_file` | `writeFiles` + `sftpUpload` (+ write path rules on **both** paths, and the read rules on the source); a session grant covers only further renames under the same rule | That it moved. **Files only** — a directory is refused, because the rules see the two paths named and not the subtree that would move with them. Whether an existing target is replaced is the SFTP server's call — OpenSSH refuses |
 | `delete_file` | `writeFiles` + `sftpUpload` (+ write path rules), **never cached** | That it is gone. One file, or with `directory: true` one **empty** directory — SFTP `rmdir` refuses a non-empty one, and nothing here recurses |
@@ -74,13 +80,13 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `get_host_facts` | `hostFacts` | Distribution, architecture, CPU model, virtualisation, package manager, pending updates and how many are security updates, and whether a reboot is owed. Its own capability rather than a widening of metrics, because it is a patch-status report. It never refreshes a package cache. A count reported as NOT AVAILABLE is not zero |
 | `list_databases` | `databaseAccess`, resolved per **workspace** | Friendly names and engines, never a hostname or credential. A workspace whose group denies `databaseAccess` is left out |
 | `query_database` | `databaseAccess` for reads; `+ writeFiles` for anything that writes, which is **risky** | Rows, capped |
-| `add_database` | `manageServers`, resolved on the **workspace**, **never cached**; capped at ask when the SSH server it rides on is Protected | The name it was saved under. A password or connection string goes to the vault when it is open, otherwise the keychain; a connection string is never written to the record or the audit log. **No VPN can be chosen** |
+| `add_database` | `manageServers`, resolved on the **workspace**, **never cached**; capped at ask when the SSH server it rides on is Protected | The name it was saved under. A password or connection string goes to the vault when it is open, otherwise the keychain; a connection string is never written to the record or the audit log. **No VPN can be chosen**. The name is checked again when it is written |
 | `update_database` | `manageServers`, **risky**; a session grant covers only further changes to that one database | Which fields changed. The stored credential is kept unless a new one is sent |
 | `remove_database` | `manageServers`, **risky**, **never cached** | That the connection and its stored credential are gone |
 | `test_database` | `databaseAccess` | Whether the connection came up, and the *category* of failure if not — never the driver's text |
 | `list_tunnels` | `sshTunnel` | Configured tunnels and whether each is running |
 | `set_tunnel` | `sshTunnel`; starting is **risky** | Confirmation, with the bound port |
-| `create_tunnel` | `sshTunnel`, **risky**, **never cached** | A saved tunnel — **not a running one**. Starting it is `set_tunnel` and a second approval. A `remote` forward binding a non-loopback address is graded higher, and the prompt says it publishes that port on the server's network |
+| `create_tunnel` | `sshTunnel`, **risky**, **never cached** | A saved tunnel, **not a running one**. Starting it is `set_tunnel` and a second approval. A `remote` forward binding a non-loopback address is graded higher, and the prompt says it publishes that port on the server's network. The name is checked before the approval and again when the tunnel is written, since an approval can wait minutes |
 | `delete_tunnel` | `sshTunnel`, **risky**, **never cached** | That the tunnel is gone; it is stopped first if running |
 | `list_vpns` | `vpnControl`, resolved per **workspace** as a read | Names, engine, mode and state — **never an endpoint, key or listener address** |
 | `set_vpn` | `vpnControl`; starting, or stopping with live sessions depending on it, is **risky**; **frp refused outside Bypass** | Confirmation, with a listener count |
@@ -92,7 +98,7 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `create_folder` | `manageServers` in that workspace; not risky, so ALLOW is silent; a session grant covers only further creates in that workspace | A server folder at the root or under `parentFolder` (a path such as `Prod/EU`, case-insensitive per segment). A same-named sibling, or a path segment matching two folders, is refused rather than guessed. A session that may not manage servers there, or may not view its servers, is refused before any lookup — and the second refusal also covers the `folder` parameter of `add_server` and `update_server`. Folders grant and restrict nothing |
 | `rename_folder` | As `create_folder` | The folder's old and new path. The same sibling rule |
 | `create_vault_entry` | `manageServers` not denied in that workspace; **asks every time, even at allow** (only Bypass skips it; Read-only refuses it), **never cached**. Refused before anyone is asked when there is no vault or it is not fully open, and it never asks for the master password | That the entry was saved. It **only adds**: nothing lists, reads, changes or deletes an entry, no tool attaches one to a server, and the answer never depends on what the vault already holds, not even whether a name is taken. `kind` is `login`, `key`, `sshkey` or `note`, and a value in a field that kind does not show is refused rather than saved out of sight. The secret appears in neither the approval nor the audit row, and the entry is tagged `ai-agent` |
-| `test_connection` | `viewServer` | Whether the connection came up, and the *category* of failure if not — never a hostname, port or username, and never the driver's own text, which contains the address |
+| `test_connection` | `viewServer` | Whether the connection came up, and the *category* of failure if not. Never a hostname, port or username, and never the driver's own text, which contains the address. A failed test is an `error` row in the audit log |
 | `list_containers` | `containers` | Containers on one server: image, state, the runtime's own status line, published ports and compose project. It says when it fell back to root, and distinguishes "not in a project" from "the runtime could not say" |
 | `container_logs` | `containers`, weighed higher at the prompt than the list | The last lines a container wrote. **It never follows** — a stream would outlive the approval that authorised it, and the stop-all-AI-access switch works by resolving requests still pending |
 | `fleet_inventory` | `fleetRead`, resolved on the **workspace** | One row per server from what the sampler already collected, each stamped with when. Drift is deliberately absent from it |
@@ -112,19 +118,19 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `list_cron` | `readFiles`, with the path rules for `/etc/crontab`, `/etc/cron.d`, and the crontab spool; entries from a single file a stricter rule covers are withheld | Every crontab source and systemd timer, what each entry runs and as whom, and which sources could actually be read. Retries unreadable sources with `sudo -n` unless the session's `sudo` is deny. Commands are redacted. **There is no tool that edits a crontab**: a scheduled line outlives the session that wrote it, where the stop-all-AI-access switch cannot reach it |
 | `backup_status` | `backupRead`, resolved on the **workspace** | Every backup destination and how late each is against its own schedule. Destinations and kinds, never their credentials. It cannot run a backup or restore one at any setting |
 | `describe_capabilities` | — **the one tool that is not gated** | What this session may do on a server, with the sentence the user was shown when they granted it, plus what is absent by design. Gating "what am I allowed to do" is how an agent discovers the boundary by tripping over it |
-| `list_alerts` | `fleetRead`, resolved on the **workspace** | Alerts already raised, newest first. It says what *happened*; it does not rank hosts by exposure |
+| `list_alerts` | `fleetRead`, resolved on the **workspace** | Alerts already raised in the last 30 days for the servers this session can see, newest first. The store is read page by page until enough of those match, so other workspaces' alerts cannot crowd them out. It says what *happened*; it does not rank hosts by exposure |
 | `compose_status` | `containers` | The same container read, grouped by compose project and service. A container the runtime could not attribute is listed as ungrouped, never guessed at |
 | `list_images` | `containers` | Images present, with dangling layers marked as dangling rather than named `<none>`. What exists, not what it costs — there is no disk-usage tool here at any setting |
-| `get_config_drift` | `fleetRead`, checked per server | Whether **one** named server's watched files still match their baseline. Secret-shaped text is redacted before the comparison, so a changed password is reported as a change without disclosing either value |
-| `fleet_drift` | `fleetRead`, resolved on the **workspace**, graded **high** | The fleet-wide form, and a heavier disclosure: read as an attacker would, "which hosts have fallen behind" is a ranked list of the weakest machines. An unsampled host is reported as unknown, never as clean |
+| `get_config_drift` | `fleetRead`, checked per server | Which of **one** named server's watched files changed in the last `days` (default 7, at most 90), and when, compared with **that server's own earlier reads**. The baseline is the history store: the probe keeps two hashes and a read status per file as facts, and every change is an event. Secret-shaped text is redacted before hashing, so a changed password shows as a change without either value. A file that could not be read is *not compared*, never *unchanged* |
+| `fleet_drift` | `fleetRead`, resolved on the **workspace**, graded **high** | The workspace form: every server with watched files that changed in the last `days`, each against its own history. Servers are never compared with each other. A server whose files were never read is reported as not compared, never as clean |
 | `list_ci_connections` | `ciRead`, resolved on the **workspace** | Connection names and providers — **never a base URL or API token** |
 | `list_pipelines` | `ciRead` | Pipelines on one connection, with their opaque `ref` and whether each can be started. Capped |
 | `list_runs` | `ciRead` | Recent runs of one pipeline, newest first, capped. Fenced as untrusted |
 | `get_run` | `ciRead` | One run: status, timing, per-step outcomes. Fenced as untrusted |
-| `get_run_logs` | `ciRead` | Build output, redacted, tailed, and fenced as untrusted |
-| `trigger_run` | `ciTrigger`, **risky**, **never cached** | What the provider returned — a run, a queue item, or an honest "requested" |
+| `get_run_logs` | `ciRead` | Build output, redacted, tailed, and fenced as untrusted. Without `stepName` it is the whole run: on GitHub and GitLab the tail of **every job** (up to 30), the line budget shared between them |
+| `trigger_run` | `ciTrigger`, **risky**, **never cached** | What the provider returned: a run, a queue item, or an honest "requested". On GitHub and GitLab `ref` is **required** and named in the approval; a call without one is refused before anyone is asked |
 | `cancel_run` | `ciTrigger`, **risky**, **never cached** | That the provider accepted the request, not that the run stopped |
-| `rerun_run` | `ciTrigger`, **risky**, **never cached** | A new attempt of the same run — **GitHub only**; Jenkins and GitLab refuse and say to start a new run |
+| `rerun_run` | `ciTrigger`, **risky**, **never cached** | A new attempt of the same run. **GitHub only**: on Jenkins and GitLab it is refused before anyone is asked, and says to start a new run |
 
 **Risky** means an ALLOW on that capability still asks under the **Auto** profile, and under
 **Custom** while the access group's **Confirm risky actions** switch is on — the default on every
@@ -248,6 +254,12 @@ directions, so every run that asks is its own approval. On a Custom group with t
 off (Full Access as shipped), or on the Bypass profile, a run starts without asking. One pipeline per call, so a mistake costs
 one pipeline rather than a fleet.
 
+**A call the provider cannot carry out is refused before the gate.** `trigger_run` on GitHub or
+GitLab needs a `ref` (it used to default to `main` silently, so a repository whose default branch is
+anything else ran a branch nobody asked for), and the approval names it. `rerun_run` is GitHub
+only. Both refusals happen before anyone is asked: an approval for something that cannot happen is
+a question with no right answer.
+
 `trigger_run`, `cancel_run` and `rerun_run` call `cicd/wiring` — the same functions the panel's
 own buttons call. The difference between the two callers is entirely the gate: a second copy of the
 provider switch inside the bridge would be a second place for Jenkins' queue semantics to be wrong.
@@ -261,7 +273,11 @@ the block without that nonce is part of the data. `hostReportedBlock` is not use
 unfenced prose, sound only for the single 200-character lines its other callers hand it, and a
 10,000-line log can forge it.
 
-`get_run_logs` returns the **tail** by default, capped, and says how much it withheld. That bounds
+`get_run_logs` returns the **tail** by default, capped, and says how much it withheld. GitHub and
+GitLab publish a log per **job**, so without `stepName` it fetches every job (`getRunLogs` on the
+adapter, at most 30 jobs and 256 KB each) and shares the line budget between them, at least 20 lines
+each: a failure sits at the end of *its* job, which need not be the last one. It used to return one
+job (GitHub the first, GitLab the last) as if it were the run. That bounds
 context cost, not risk — the last lines of a failing build are exactly what an attacker's step
 prints before exiting non-zero. The body goes through `redactOutput` with the connection's own API
 token as a known secret, which is close to free and worth very little: that token never reaches a
@@ -441,7 +457,7 @@ workspace" — which matters once a session spans more than one, since two serve
 multi-workspace session can carry different restrictions. The same is true of Protected: a server
 is capped if it, or the workspace it lives in, is marked.
 
-CLI-paired sessions (`opsmaxx claude`/`codex`/`run`) are a special case: there's no workspace
+CLI-paired sessions (`pmf-ops claude`/`codex`/`run`) are a special case: there's no workspace
 picker at pairing time, so a paired session is granted every workspace that exists at the moment
 of pairing (`confirmCliPairing`, `cliPairing.ts`). A session scoped to specific workspaces still
 has to be created by hand under **AI & MCP → AI Agents**.
@@ -858,18 +874,18 @@ Jump hosts resolve independently: every hop in a chain gets its own credential l
 (`resolveChainSecrets`), so a multi-hop path to a bastion doesn't skip this for the intermediate
 servers.
 
-## The `opsmaxx` CLI and pairing
+## The `pmf-ops` CLI and pairing
 
 `src/cli/index.ts` is a small Node launcher, built to `out/cli/index.js` and wrapped by
 `bin/opsmaxx.cmd` / `bin/opsmaxx.sh`:
 
 ```
-opsmaxx claude            Registers OpsMaxx with Claude Code, then launches `claude`
-opsmaxx codex             Registers OpsMaxx with Codex, then launches `codex`
-opsmaxx run -- <command>  Sets OPSMAXX_MCP_COMMAND/ARGS, then launches <command>
+pmf-ops claude            Registers OpsMaxx with Claude Code, then launches `claude`
+pmf-ops codex             Registers OpsMaxx with Codex, then launches `codex`
+pmf-ops run -- <command>  Sets OPSMAXX_MCP_COMMAND/ARGS, then launches <command>
 ```
 
-`opsmaxx bridge --port <port>`, with the token in `OPSMAXX_MCP_TOKEN`, is the fourth, internal subcommand these three
+`pmf-ops bridge --port <port>`, with the token in `OPSMAXX_MCP_TOKEN`, is the fourth, internal subcommand these three
 configure their target client to run — a pure stdio↔HTTP relay (`src/cli/bridge.ts`) with no
 tool/session/policy logic of its own. Whatever client spawns it gets the exact same
 authenticated, audited, policy-gated path an HTTP client talking to OpsMaxx directly would.
@@ -912,7 +928,7 @@ claude mcp add --transport http opsmaxx http://127.0.0.1:<port>/mcp --header "Au
 Or skip the manual token entirely:
 
 ```bash
-opsmaxx claude
+pmf-ops claude
 ```
 
 First run shows a one-time 6-digit code in OpsMaxx; type it into the terminal. Every later run
@@ -948,7 +964,7 @@ Desktop reads `command`/`args`/`env` there and ignores `url` and `headers` entir
 remote-MCP support is a separate, account-level Connectors feature that expects a publicly
 reachable server with OAuth, and offers no field for a bearer token against `127.0.0.1`.
 
-Use the stdio bridge instead. `opsmaxx bridge --port <port>`, token in `OPSMAXX_MCP_TOKEN`,
+Use the stdio bridge instead. `pmf-ops bridge --port <port>`, token in `OPSMAXX_MCP_TOKEN`,
 (`src/cli/bridge.ts`) is a pure protocol relay: stdio in, Streamable HTTP out, `Authorization`
 header attached on the way. No tool, session or policy logic lives in it, so a stdio client is
 subject to exactly the same Access Group checks, approval prompts and audit entries as an HTTP
@@ -1007,12 +1023,12 @@ it does.
 If you lose the token before pasting it, there's nothing to recover — revoke that session under
 **Active Sessions** and create a new one.
 
-Codex specifically can also be wired up with `opsmaxx codex`, which splices a
+Codex specifically can also be wired up with `pmf-ops codex`, which splices a
 `[mcp_servers.opsmaxx]` block into `~/.codex/config.toml` (`registerCodexMcp`,
-`src/cli/agents.ts`) inside a marked, safely-removable region, the same way `opsmaxx claude`
+`src/cli/agents.ts`) inside a marked, safely-removable region, the same way `pmf-ops claude`
 calls `claude mcp add`.
 
-`opsmaxx run -- <command>` works for anything else that reads
+`pmf-ops run -- <command>` works for anything else that reads
 `OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` environment variables to find an MCP server to
 launch.
 
@@ -1020,11 +1036,11 @@ launch.
 
 **"Could not reach OpsMaxx on 127.0.0.1:`<port>`."** — OpsMaxx Desktop isn't running, or
 **AI & MCP → Security → Enable AI & MCP access** is off. If it's on a non-default port, set
-`OPSMAXX_PORT` before running `opsmaxx claude`/`codex`/`run`.
+`OPSMAXX_PORT` before running `pmf-ops claude`/`codex`/`run`.
 
 **"This token is not recognized" / "revoked" / "expired."** — The session behind that token was
 deleted, revoked (individually or via Stop all AI access), or its expiry passed. Create a new
-session, or re-run `opsmaxx claude`/`codex` to re-pair.
+session, or re-run `pmf-ops claude`/`codex` to re-pair.
 
 **"This AI session has no access group."** — The session is on the Custom profile and was created
 without a group, or the group it named has since been deleted. This is also what a CLI-paired session

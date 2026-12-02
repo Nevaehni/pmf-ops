@@ -180,9 +180,9 @@ describe('the change log switch', () => {
     // A switch over a VIEW of four records nobody else stops writing. Somebody
     // who turns this off has not stopped the recording, and is entitled to
     // read that here rather than infer it.
-    expect(CHANGELOG_SWITCH_OFF).toContain('does NOT stop anything being recorded')
-    expect(CHANGELOG_SWITCH_OFF).toContain('the agent audit log, the local session log')
-    expect(CHANGELOG_SWITCH_OFF).toContain('Switching this off removes the timeline, not the records behind it.')
+    expect(CHANGELOG_SWITCH_OFF).toContain('Recording continues')
+    expect(CHANGELOG_SWITCH_OFF).toContain('the agent audit log, session log')
+    expect(CHANGELOG_SWITCH_OFF).toContain('Turning this off only hides the timeline.')
   })
 })
 
@@ -198,7 +198,7 @@ describe('coverage: a source that is not there is named, not skipped', () => {
     expect(coverageFor(page, 'local-shell').state).toBe('read')
     expect(coverageFor(page, 'agent-audit').state).toBe('absent')
     expect(changeLogCoverageText(coverageFor(page, 'agent-audit'))).toContain(
-      'this record does not exist on this machine'
+      'This record does not exist on this machine'
     )
   })
 
@@ -433,7 +433,7 @@ describe('metadata, never content', () => {
   it('carries the command and the target, because that is the question being asked', () => {
     writeJsonl(APPROVAL_FILE, [approvalRow()])
     const page = readChangeLog(deps())
-    expect(page.entries[0].summary).toBe('Job granted — Restart nginx')
+    expect(page.entries[0].summary).toBe('Job granted: Restart nginx')
     expect(page.entries[0].detail).toContain('systemctl restart nginx')
     expect(page.entries[0].hosts).toEqual(['web-01'])
   })

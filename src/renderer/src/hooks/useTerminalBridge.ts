@@ -1,0 +1,126 @@
+import { useEffect } from 'react'
+import { useApp } from '../store/app'
+import { usePopout } from '../store/popout'
+import { useAgentActivity } from '../store/agentActivity'
+import { liveTerminal, runVisibly, screenText } from '../lib/terminalRegistry'
+
+/**
+ * Answers main's questions about terminals, for the MCP terminal tools.
+ *
+ * Main has already checked the session, the scope and the policy, and has the
+ * approval if one was needed. This only does what was asked, on SSH terminals
+ * only: local shells are never listed or touched from here.
+ */
+type Request =
+  | { kind: 'list' }
+  | { kind: 'read'; terminal: string; lines: number }
+  | { kind: 'run'; terminal: string; command: string; waitMs: number; agent: string }
+  | { kind: 'open'; serverId: string; agent: string }
+  | { kind: 'arrange'; action: string; terminal: string; agent: string }
+
+/** The SSH pane with this id, and the tab holding it. */
+function findPane(paneId: string): { tabId: string; serverId: string } | null {
+  const s = useApp.getState()
+  for (const [tabId, tp] of Object.entries(s.panes)) {
+    const pane = tp.panes.find((p) => p.id === paneId)
+    if (pane) return pane.target.kind === 'ssh' ? { tabId, serverId: pane.target.serverId } : null
+  }
+  return null
+}
+
+export async function handleBridgeRequest(req: Request): Promise<unknown> {
+  const s = useApp.getState()
+  const activity = useAgentActivity.getState()
+  switch (req.kind) {
+    case 'list': {
+      const out: unknown[] = []
+      for (const tab of s.tabs) {
+        if (tab.kind !== 'ssh') continue
+        const tp = s.panes[tab.id]
+        for (const pane of tp?.panes ?? []) {
+          if (pane.target.kind !== 'ssh') continue
+          const t = liveTerminal(pane.id)
+          out.push({
+            terminal: pane.id,
+            tab: tab.title,
+            serverId: pane.target.serverId,
+            live: !!t,
+            active: s.activeTabId === tab.id && (tp?.activePaneId ?? tab.id) === pane.id,
+            busy: t?.prompt().running ?? false
+          })
+        }
+      }
+      return out
+    }
+    case 'read': {
+      if (!findPane(req.terminal)) return { ok: false, error: 'No such terminal.' }
+      const t = liveTerminal(req.terminal)
+      if (!t) return { ok: false, error: 'That terminal is not connected.' }
+      return { ok: true, text: screenText(t.term, req.lines) }
+    }
+    case 'run': {
+      const where = findPane(req.terminal)
+      if (!where) return { ok: false, error: 'No such terminal.' }
+      const t = liveTerminal(req.terminal)
+      if (!t) return { ok: false, error: 'That terminal is not connected.' }
+      activity.mark(where.tabId, req.agent)
+      const r = await runVisibly(t, req.command, req.waitMs)
+      activity.mark(where.tabId, req.agent)
+      return r
+    }
+    case 'open': {
+      const before = new Set(s.tabs.map((t) => t.id))
+      s.newSession(req.serverId)
+      const after = useApp.getState()
+      const tab = after.tabs.find((t) => !before.has(t.id))
+      if (!tab) return { ok: false, error: 'A terminal could not be opened on that server.' }
+      activity.mark(tab.id, req.agent)
+      return { ok: true, terminal: after.panes[tab.id]?.panes[0]?.id ?? tab.id }
+    }
+    case 'arrange': {
+      const where = findPane(req.terminal)
+      if (!where) return { ok: false, error: 'No such terminal.' }
+      activity.mark(where.tabId, req.agent)
+      const tp = s.panes[where.tabId]
+      switch (req.action) {
+        case 'focus':
+          s.setActiveTab(where.tabId)
+          s.setActivePane(where.tabId, req.terminal)
+          s.setTabView(where.tabId, 'terminal')
+          return { ok: true }
+        case 'split-right':
+        case 'split-down': {
+          const before = new Set(tp?.panes.map((p) => p.id))
+          s.setTabView(where.tabId, 'terminal')
+          s.splitPane(where.tabId, req.action === 'split-right' ? 'v' : 'h', { kind: 'ssh', serverId: where.serverId })
+          const added = useApp.getState().panes[where.tabId]?.panes.find((p) => !before.has(p.id))
+          return added ? { ok: true, terminal: added.id } : { ok: false, error: 'That tab cannot take another pane.' }
+        }
+        case 'close':
+          if ((tp?.panes.length ?? 1) > 1) s.closePane(where.tabId, req.terminal)
+          else s.closeTab(where.tabId)
+          return { ok: true }
+        case 'pop-out':
+          s.setTabView(where.tabId, 'terminal')
+          usePopout.getState().popOut(where.tabId)
+          return { ok: true }
+        case 'put-back':
+          if (usePopout.getState().tabId === where.tabId) usePopout.getState().popIn()
+          return { ok: true }
+      }
+      return { ok: false, error: 'Unknown arrangement.' }
+    }
+  }
+}
+
+export function useTerminalBridge(): void {
+  useEffect(() => {
+    const bridge = window.opsmaxx?.terminalBridge
+    if (!bridge) return
+    return bridge.onRequest(({ id, request }) => {
+      void handleBridgeRequest(request as Request)
+        .catch((err: unknown) => ({ ok: false, error: err instanceof Error ? err.message : String(err) }))
+        .then((result) => bridge.reply(id, result))
+    })
+  }, [])
+}

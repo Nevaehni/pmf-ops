@@ -204,7 +204,7 @@ describe('the recovery phrase', () => {
     const words = PHRASE.split(' ')
     const asked = useAddyUi.getState().checkWords
     expect(asked).toHaveLength(3)
-    const done = screen.getByRole('button', { name: /Done — I have them/ }) as HTMLButtonElement
+    const done = screen.getByRole('button', { name: /Done, I have them/ }) as HTMLButtonElement
     // The list is hidden while they type.
     expect(screen.queryByText('twelve')).toBeNull()
     for (const i of asked) {
@@ -250,7 +250,7 @@ describe('finishing a join', () => {
       }
     })
     render(<AddySetup />)
-    fireEvent.click(await screen.findByRole('button', { name: /already use OpsMaxx/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /already use PMF Ops/ }))
     fireEvent.change(screen.getByPlaceholderText('https://relay.example'), {
       target: { value: 'https://relay.example' }
     })
@@ -332,7 +332,7 @@ describe('the panel', () => {
 
   it('names the collection a sync failure was about, and keeps the code out of the sentence', async () => {
     expect(syncErrorText('knownHosts: the relay refused (500)')).toBe(
-      'could not carry your trusted SSH host keys — the relay refused (500)'
+      'could not carry your trusted SSH host keys: the relay refused (500)'
     )
     expect(syncErrorText('something else entirely')).toBe('something else entirely')
     const status: AddyStatus = {
@@ -361,7 +361,8 @@ describe('the panel', () => {
     }
     const settings = readFileSync(join(ROOT, 'src/renderer/src/components/settings/Settings.tsx'), 'utf8')
     expect(settings).not.toContain('<h3>addy</h3>')
-    expect(settings).toContain("<h3>{t('settingsPage.sync.heading')}</h3>")
+    // The Backup & Sync page puts it on a card, titled with the feature's name.
+    expect(settings).toMatch(/<BackupCard\s+title=\{t\('settingsPage\.sync\.heading'\)\}/)
     const en = JSON.parse(readFileSync(join(ROOT, 'src/shared/locales/en.json'), 'utf8'))
     expect(en['settingsPage.sync.heading']).toBe('Sync & devices')
     // The words themselves live in the catalog now, so the same rule is held

@@ -17,12 +17,19 @@ Open the switcher in the title bar, or **Manage Workspaces** (<kbd>Ctrl</kbd>+<k
 
 **What a workspace gives you**
 
-- **Isolation** — the sidebar, tabs and databases only ever show the active workspace
+- **Isolation** — tabs and databases only ever show the active workspace; the Connections tree shows it too, unless you add others to the view
+- **Several at once** — tick other workspaces in the switcher to list their connections in the same tree, grouped under each workspace's name
 - **Colour coding** — pick a colour so production never looks like staging
 - **Fast switching** — <kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>Ctrl</kbd>+<kbd>9</kbd> jump straight to a workspace
 - **Hiding** — clutter you rarely touch can be hidden from the switcher
 - **Password protection** — lock a workspace behind a password
 - **Live sessions survive** — switching workspaces never disconnects a running session
+
+**Several workspaces in one view**
+
+In the switcher, tick the box beside a workspace to show its connections with the active one. The Connections tree then groups servers and folders under each workspace's name, and Favorites and Recent cover all of them. Opening, editing or adding to a row makes its workspace the active one, so tabs and dialogs land where the row lives; the other workspaces stay in view. Picking a workspace outside the view shows that one alone again.
+
+Hidden workspaces cannot join the view, and neither can a locked one. Locking a workspace removes it from the view, and it does not come back on its own when it is unlocked. Servers cannot be dragged from one workspace's group to another's.
 
 **Password-protected workspaces**
 
@@ -71,7 +78,7 @@ Click the import icon to read your existing SSH config. OpsMaxx parses `Host`, `
 
 ### Export and import connections
 
-Settings → Backup & Restore → **Export connections…** writes the servers, databases, tunnels and folders of the workspaces you tick to one file, optionally with your settings and the credentials those connections log in with. A locked workspace can be exported once you unlock it. **Import connections…** merges such a file into what is already here, and never removes or changes anything that is:
+Settings → Backup & Sync → **Export connections…** writes the servers, databases, tunnels and folders of the workspaces you tick to one file, optionally with your settings and the credentials those connections log in with. A locked workspace can be exported once you unlock it. **Import connections…** merges such a file into what is already here, and never removes or changes anything that is:
 
 - Each workspace in the file goes into the one here with the same name, or into a new one. The preview lets you pick another.
 - Folders merge by path, so a file's `EU/DE` lands inside your own `EU` folder.
@@ -79,7 +86,7 @@ Settings → Backup & Restore → **Export connections…** writes the servers, 
 - A database or tunnel whose server is neither in the file nor here is not imported, and neither is a database of a kind this version does not support.
 - VPN profiles do not travel. An imported server or database connects directly until you choose one.
 
-Credentials only travel in a file sealed with a passphrase, using the same scrypt and AES-256-GCM envelope as a backup. A file without a passphrase is plain JSON: it holds no password or key, but it names every host, port and username in it, and an import ignores any credential found in one. Exporting a credential kept in the [Vault](vault.md) needs the vault fully unlocked; importing one needs a vault on this machine that is unlocked, and without it everything else imports and those credentials are left out. An imported credential is stored only for a connection the import adds. A connection that was already here keeps its own.
+Credentials only travel in a file sealed with a passphrase, using the same scrypt and AES-256-GCM envelope as a backup. A file without a passphrase is plain JSON: it holds no password or key, but it names every host, port and username in it, and an import ignores any credential found in one. Exporting credentials asks for the [Vault](vault.md)'s master password whenever this machine has a vault, even while it is open, because a PIN must not be enough to take them off the machine. Importing one needs a vault on this machine that is unlocked, and without it everything else imports and those credentials are left out. An imported credential is stored only for a connection the import adds. A connection that was already here keeps its own.
 
 **Apply the file's settings** is off by default. It replaces terminal, display, sidebar, monitoring and keyboard shortcut preferences. Nothing tied to one machine, and no security setting, is ever written to the file.
 

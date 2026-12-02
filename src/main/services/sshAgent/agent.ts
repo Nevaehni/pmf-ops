@@ -34,7 +34,7 @@ import type { SigningPolicy } from './policy'
  * a Buffer, so every case below is a unit test with no file system in it.
  */
 
-interface LoadedKey {
+export interface LoadedKey {
   identity: AgentIdentity
   /** ssh2's parsed key. `null` when the entry could not be parsed, in which
    *  case `identity.problem` says why and the key is offered but unusable. */

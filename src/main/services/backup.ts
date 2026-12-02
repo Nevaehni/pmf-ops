@@ -24,6 +24,7 @@ import {
 } from './secrets'
 import { removeHistoryFiles } from './history'
 import { clearHistory as clearHttpHistory } from './httpHistory'
+import { clearCommandHistory } from './commandHistory'
 import { CRED_PROXY_AUDIT_FILE } from './credProxy'
 import { RULES_FILE } from '../../shared/rules'
 import { openTarget, sha256, type BackupTarget, type TargetDeps } from './backupTargets'
@@ -344,7 +345,7 @@ export async function backupInspect(password: string, path?: string): Promise<Ba
     return {
       ok: false,
       path: file,
-      error: message.includes('OpsMaxx backup') ? shown(err) : mt('main.backup.decryptFailed')
+      error: message.includes('PMF Ops backup') ? shown(err) : mt('main.backup.decryptFailed')
     }
   }
 }
@@ -368,7 +369,7 @@ export async function backupImport(
     const message = err instanceof Error ? err.message : String(err)
     return {
       ok: false,
-      error: message.includes('OpsMaxx backup') ? shown(err) : mt('main.backup.decryptFailed')
+      error: message.includes('PMF Ops backup') ? shown(err) : mt('main.backup.decryptFailed')
     }
   }
 
@@ -534,6 +535,9 @@ export const ALL_DATA_FILES = [
   // names and route ids, keyring-sealed and redacted, and still a record of
   // what this person called.
   'opsmaxx-http-history.jsonl',
+  // Terminal command history (services/commandHistory.ts): sealed, redacted,
+  // device-local, and a record of what this person typed.
+  'opsmaxx-command-history.jsonl',
   // FOUND BY DERIVING THE LIST RATHER THAN READING IT. Both of these were
   // written to userData and in neither list, so "delete everything" left them
   // on disk — the same failure the eleven named below were found in, and found
@@ -569,6 +573,8 @@ export const ALL_DATA_FILES = [
   // single worst omission on this list: deleting opsmaxx-vault.json and leaving
   // this behind leaves an on-disk key for a vault the user was told was gone.
   'opsmaxx-vault-bio.json',
+  // The same key again, sealed under the PIN.
+  'opsmaxx-vault-pin.json',
   'opsmaxx-vault-windows-session.json',
   // Trusted RDP host certificates — hostnames and fingerprints, the same kind
   // of thing as opsmaxx-known-hosts.json two lines up.
@@ -720,6 +726,7 @@ export function deleteAllData(closeHistory?: () => void): BackupResult {
   // 50th append's prune would write it straight back before the relaunch (or
   // after one that failed). This empties both, and every file beside it.
   step('the HTTP request history', () => clearHttpHistory())
+  step('the terminal command history', () => clearCommandHistory())
 
   if (failed.length > 0) {
     return { ok: false, error: mt('main.backup.deletePartial', { detail: failed.join('; ') }) }
@@ -894,9 +901,9 @@ export async function verifyBundle(bytes: Buffer, password: string): Promise<Bac
     return {
       ok: false,
       bytes: 0,
-      error: message.includes('OpsMaxx backup')
+      error: message.includes('PMF Ops backup')
         ? message
-        : `The bundle at the destination did not decrypt — ${message}`
+        : `The bundle at the destination did not decrypt: ${message}`
     }
   }
 }

@@ -2846,7 +2846,7 @@ export function planK8sExec(target: K8sExecTarget): K8sExecPlan {
     'exec is its own RBAC subresource: what this can do inside the container is whatever the container’s own service account and user allow, not what this app can read'
   ]
   const caveats = [
-    'one command, no TTY and no stdin — this is not a shell session, and a program that waits for input will hang until the timeout rather than prompt',
+    'one command, no TTY and no stdin. This is not a shell session, and a program that waits for input will hang until the timeout rather than prompt',
     ...(target.container === ''
       ? [
           // kubectl prints `Defaulted container "x" out of: x, y` onto stderr,
@@ -2855,7 +2855,7 @@ export function planK8sExec(target: K8sExecTarget): K8sExecPlan {
           // reading a command's output and wondering why it found nothing: on a
           // pod with a sidecar, the first container is very often the one you
           // did not mean.
-          'no container was named, so kubectl runs this in the pod’s default container and says which one in its output — on a pod with a sidecar that is often not the one you meant'
+          'no container was named, so kubectl runs this in the pod’s default container and says which one in its output, on a pod with a sidecar that is often not the one you meant'
         ]
       : []),
     'anything written to a path that is not a mounted volume is lost when the container restarts, and a crashlooping container may restart mid-command',
@@ -3159,7 +3159,7 @@ export const K8S_DEPRECATED_APIS: readonly K8sDeprecatedApi[] = [
   { groupVersion: 'certificates.k8s.io/v1beta1', removedIn: '1.22', replacement: 'certificates.k8s.io/v1' },
   { groupVersion: 'coordination.k8s.io/v1beta1', removedIn: '1.22', replacement: 'coordination.k8s.io/v1' },
   { groupVersion: 'storage.k8s.io/v1beta1', removedIn: '1.22', replacement: 'storage.k8s.io/v1' },
-  { groupVersion: 'policy/v1beta1', removedIn: '1.25', replacement: 'policy/v1 (and PodSecurityPolicy has no replacement — see Pod Security Admission)' },
+  { groupVersion: 'policy/v1beta1', removedIn: '1.25', replacement: 'policy/v1 (and PodSecurityPolicy has no replacement. See Pod Security Admission)' },
   { groupVersion: 'batch/v1beta1', removedIn: '1.25', replacement: 'batch/v1' },
   { groupVersion: 'discovery.k8s.io/v1beta1', removedIn: '1.25', replacement: 'discovery.k8s.io/v1' },
   { groupVersion: 'events.k8s.io/v1beta1', removedIn: '1.25', replacement: 'events.k8s.io/v1' },
@@ -3230,7 +3230,7 @@ export const K8S_API_SCAN_BLIND_SPOTS: readonly string[] = [
   'what your manifests and Helm charts DECLARE. An object written as policy/v1beta1 is stored once and served back under policy/v1, so nothing readable from the API says which version a chart still sends. This scan reads the server, not your repository.',
   'CustomResourceDefinitions and aggregated APIs. Their versions are the operator author’s to deprecate and are not in the table below.',
   'controllers and webhooks that CALL a removed API. Those break at the client, and nothing on the server records that they were going to.',
-  'anything the table has not caught up with. It is a snapshot taken at Kubernetes 1.33 and it will go stale — a scan that reports nothing from a table three releases old looks exactly like a cluster with nothing wrong.'
+  'anything the table has not caught up with. It is a snapshot taken at Kubernetes 1.33 and it will go stale. A scan that reports nothing from a table three releases old looks exactly like a cluster with nothing wrong.'
 ]
 
 export function parseK8sApiScan(output: string, exitCode: number | null): K8sApiScan {
@@ -3333,7 +3333,7 @@ export function parseK8sHelmList(output: string, exitCode: number | null): K8sHe
       ok: false,
       reason: 'not-installed',
       detail:
-        'No helm on this server. That is not a statement about the cluster — releases installed from somewhere else are still there, this server just cannot list them.'
+        'No helm on this server. That is not a statement about the cluster. Releases installed from somewhere else are still there, this server just cannot list them.'
     }
   }
   try {

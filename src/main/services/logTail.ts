@@ -183,7 +183,7 @@ export class LogTailer {
       // silent gap this counter exists to avoid.
       const flushDrops = (): void => {
         if (dropped === 0) return
-        notice(`— ${dropped} lines dropped, this server is logging faster than the pane can show —`, this.now)
+        notice(` · ${dropped} lines dropped, this server is logging faster than the pane can show`, this.now)
         dropped = 0
       }
 
@@ -198,7 +198,7 @@ export class LogTailer {
         if (heldDropped > 0) {
           const n = heldDropped
           heldDropped = 0
-          notice(`— ${n} lines dropped while paused, the pane holds ${LOG_PAUSE_BUFFER} —`, this.now)
+          notice(` · ${n} lines dropped while paused, the pane holds ${LOG_PAUSE_BUFFER} · `, this.now)
         }
       }
 

@@ -125,7 +125,7 @@ const AGENT_SENTENCE: Record<ConnectionFault, string> = {
   // Admits it cannot explain, rather than picking the nearest plausible cause.
   // An agent that is told "authentication failed" when the truth is unknown
   // will go and rewrite a credential that was never wrong.
-  unknown: 'OpsMaxx could not tell what went wrong from what the server said'
+  unknown: 'PMF Ops could not tell what went wrong from what the server said'
 }
 
 /**

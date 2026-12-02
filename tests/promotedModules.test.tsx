@@ -133,11 +133,11 @@ describe('the rail buttons', () => {
   it('shows a button for a promoted module that is on', () => {
     // docker, kubernetes and addy ship on; cicd and processes ship off.
     render(<ActivityBar />)
-    expect(screen.getByTitle(/^Docker —/)).toBeTruthy()
-    expect(screen.getByTitle(/^Kubernetes —/)).toBeTruthy()
+    expect(screen.getByTitle(/^Docker/)).toBeTruthy()
+    expect(screen.getByTitle(/^Kubernetes/)).toBeTruthy()
     // The whole point of shipping it on: the feature had no nav entry at all,
     // so a fresh install must arrive with this button already there.
-    expect(screen.getByTitle(/^Sync & devices —/)).toBeTruthy()
+    expect(screen.getByTitle(/^Sync & devices/)).toBeTruthy()
   })
 
   it('shows no button for a promoted module that is off', () => {
@@ -145,27 +145,27 @@ describe('the rail buttons', () => {
     // processes are off by default, and a button for either would open a tab
     // FleetMonitor is not rendering.
     render(<ActivityBar />)
-    expect(screen.queryByTitle(/^CI\/CD —/)).toBeNull()
-    expect(screen.queryByTitle(/^Local processes —/)).toBeNull()
+    expect(screen.queryByTitle(/^CI\/CD/)).toBeNull()
+    expect(screen.queryByTitle(/^Local processes/)).toBeNull()
   })
 
   it('makes the button appear when the module is switched on', () => {
     // What gives a first-run answer visible consequence: ticking the CI/CD
     // question makes an icon show up.
     const { rerender } = render(<ActivityBar />)
-    expect(screen.queryByTitle(/^CI\/CD —/)).toBeNull()
+    expect(screen.queryByTitle(/^CI\/CD/)).toBeNull()
     useApp.setState((st) => ({
       settings: { ...st.settings, modules: { ...st.settings.modules, cicd: true } }
     }))
     rerender(<ActivityBar />)
-    expect(screen.getByTitle(/^CI\/CD —/)).toBeTruthy()
+    expect(screen.getByTitle(/^CI\/CD/)).toBeTruthy()
   })
 
   it('opens the module on the monitoring rail without changing activity away', async () => {
     // Point 1. `openMonitor` keeps `activity === 'monitor'`, so FleetMonitor is
     // never unmounted and a running log tail survives the crossing.
     render(<ActivityBar />)
-    await userEvent.click(screen.getByTitle(/^Docker —/))
+    await userEvent.click(screen.getByTitle(/^Docker/))
     expect(useNav.getState().monitorTab).toBe('docker')
     expect(useNav.getState().fleetRail).toBe('monitor')
     expect(useApp.getState().activity).toBe('monitor')
@@ -176,7 +176,7 @@ describe('the rail buttons', () => {
     // the `!onPromotedTab` guard the rail claimed both.
     useNav.setState({ monitorTab: 'docker', fleetRail: 'monitor' })
     render(<ActivityBar />)
-    expect(screen.getByTitle(/^Docker —/).className).toContain('active')
+    expect(screen.getByTitle(/^Docker/).className).toContain('active')
     expect(screen.getByTitle(/^Monitoring/).className).not.toContain('active')
   })
 
@@ -184,7 +184,7 @@ describe('the rail buttons', () => {
     useNav.setState({ monitorTab: 'overview', fleetRail: 'monitor' })
     render(<ActivityBar />)
     expect(screen.getByTitle(/^Monitoring/).className).toContain('active')
-    expect(screen.getByTitle(/^Docker —/).className).not.toContain('active')
+    expect(screen.getByTitle(/^Docker/).className).not.toContain('active')
   })
 
   it('leaves a promoted tab rather than sitting dead when Monitoring is pressed', async () => {
@@ -229,11 +229,13 @@ describe('the rail buttons', () => {
     // All the promoted icons are inside it, so a cramped window scrolls them.
     expect(scroll!.querySelectorAll('button').length).toBeGreaterThanOrEqual(12)
 
-    // And the two that must never scroll away are outside it.
+    // And the ones that must never scroll away are outside it. Report a bug
+    // moved to the status bar, which does not scroll at all; the sidebar
+    // toggle is the other fixed control on the rail.
     const settings = screen.getByTitle(/^Settings/)
-    const bug = screen.getByTitle(/^Report a bug/)
+    const toggle = screen.getByTitle(/the sidebar/)
     expect(scroll!.contains(settings), 'Settings can scroll out of reach').toBe(false)
-    expect(scroll!.contains(bug), 'Report a bug can scroll out of reach').toBe(false)
+    expect(scroll!.contains(toggle), 'The sidebar toggle can scroll out of reach').toBe(false)
   })
 
   it('does not let the rail squash its buttons instead of scrolling', () => {

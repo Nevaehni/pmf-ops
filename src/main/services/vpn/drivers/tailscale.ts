@@ -155,7 +155,7 @@ export async function writeDeviceHostname(
   if (!isTailscaleHostname(trimmed)) {
     throw new VpnError(
       'config-invalid',
-      'Use letters, digits and dashes — this becomes the device name on your tailnet.'
+      'Use letters, digits and dashes. This becomes the device name on your tailnet.'
     )
   }
   // Through createStateDir so the 0700 parent exists and is hardened the same
@@ -272,7 +272,7 @@ export const tailscaleDriver: VpnDriver<TailscaleSpec> = {
         path: 'hostname',
         severity: 'error',
         code: 'hostname-invalid',
-        message: 'Use letters, digits and dashes — this becomes the device name on your tailnet.'
+        message: 'Use letters, digits and dashes. This becomes the device name on your tailnet.'
       })
     }
     return { ok: issues.every((i) => i.severity !== 'error'), issues }
@@ -293,7 +293,7 @@ export const tailscaleDriver: VpnDriver<TailscaleSpec> = {
         reason:
           e instanceof VpnError
             ? e.message
-            : 'The bundled network sidecar could not be found. Reinstalling OpsMaxx restores it.'
+            : 'The bundled network sidecar could not be found. Reinstalling PMF Ops restores it.'
       }
     }
     return engine

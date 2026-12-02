@@ -567,7 +567,7 @@ export function verifyApproval(
       ok: false,
       reason:
         'no usable approval record came with this run. Nothing runs on a confirmation that was ' +
-        'never written down — re-open the panel and confirm it again.'
+        'never written down: re-open the panel and confirm it again.'
     }
   }
 

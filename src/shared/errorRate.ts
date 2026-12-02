@@ -115,7 +115,7 @@ export function errorRateReport(
   }
   const rounded = Math.round(perMinute * 10) / 10
   const lines = Math.round(perMinute * windowMinutes)
-  const body = `${lines} line${lines === 1 ? '' : 's'} at error or worse in ${windowMinutes} minutes — ${rounded} a minute`
+  const body = `${lines} line${lines === 1 ? '' : 's'} at error or worse in ${windowMinutes} minutes: ${rounded} a minute`
   return perMinute > threshold
     ? { verdict: 'high', perMinute, detail: `${body}, against a threshold of ${threshold}.` }
     : { verdict: 'ok', perMinute, detail: `${body}.` }

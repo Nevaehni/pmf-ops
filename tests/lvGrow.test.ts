@@ -85,7 +85,7 @@ describe('the preflight, off the real stack', () => {
   })
 })
 
-describe('the command it builds — verified by running it', () => {
+describe('the command it builds. Verified by running it', () => {
   const plan = (): ReturnType<typeof planLvGrow> =>
     planLvGrow(pre(), '/dev/spvg/lvext', 268_435_456)
 

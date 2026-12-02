@@ -149,7 +149,7 @@ describe('a MongoDB member that is not reachable', () => {
   const value = parseMongoReplication(DOWN.replSetGetStatus.result)
   const dead = value.members.find((m) => m.state === 8)
 
-  it('is in the fixture as state 8 with health 0 — not as an absence', () => {
+  it('is in the fixture as state 8 with health 0, not as an absence', () => {
     expect(DOWN.replSetGetStatus.ok).toBe(true)
     expect(dead).toBeDefined()
     expect(dead?.health).toBe(0)
@@ -239,7 +239,7 @@ describe('a standalone mongod', () => {
     expect(SOLO.replSetGetStatus.message).toBe('not running with --replSet')
   })
 
-  it('classifies code 76 as not-applicable — not as an error and not as healthy', () => {
+  it('classifies code 76 as not-applicable, not as an error and not as healthy', () => {
     // FAILS FIRST, against a classifier that only knew 13/26/59, as:
     //   expected 'error' to be 'not-applicable' // Object.is equality
     // Reported as `error` the page shows a red box on a server behaving exactly
@@ -286,7 +286,7 @@ describe('a standalone mongod', () => {
 describe('an oplog window that is small', () => {
   const ts = (cap: MongoCapture | undefined): number | null => mongoTimestampSeconds(batch(cap)[0]?.ts)
 
-  it('is 472 seconds on a member up for 493 — and 30 on one up for 478', () => {
+  it('is 472 seconds on a member up for 493, and 30 on one up for 478', () => {
     // The two numbers this question exists to tell apart. Both are "small".
     const freshWindow = (ts(PRIMARY.oplogLast) ?? 0) - (ts(PRIMARY.oplogFirst) ?? 0)
     const rolledWindow = (ts(SATURATED.oplogLast) ?? 0) - (ts(SATURATED.oplogFirst) ?? 0)
@@ -419,7 +419,7 @@ describe('MongoDB running operations', () => {
     const verdict = judgeMongoCurrentOp(own)
     expect(verdict.level).toBe('unknown')
     expect(verdict.because).toMatch(/refused with allUsers: true/)
-    expect(verdict.because).toMatch(/never treat it as the whole server/)
+    expect(verdict.because).toMatch(/never treat it as the whole server/i)
   })
 
   it('alarms on a client operation that has run too long', () => {
@@ -465,7 +465,7 @@ describe('MongoDB index usage', () => {
     // Two, not three: _id_ is excluded from both sides of the ratio because it
     // cannot be dropped, so counting it is a sentence nobody can act on.
     expect(verdict.headline).toMatch(/^2 of the 3 droppable indexes have had no reads/)
-    expect(verdict.because).toMatch(/a counter is not a query plan/)
+    expect(verdict.because).toMatch(/a counter is not a query plan/i)
     // _id_ is never reported: it cannot be dropped.
     expect(verdict.because).not.toContain('orders._id_')
   })
@@ -715,7 +715,7 @@ describe('Redis replication', () => {
     const verdict = judgeRedisReplication(v)
     expect(verdict.level).toBe('alarm')
     expect(verdict.headline).toMatch(/^This replica has LOST its master/)
-    expect(verdict.because).toMatch(/it is not "zero seconds ago"/)
+    expect(verdict.because).toMatch(/it is not "zero seconds ago"/i)
   })
 
   it('a healthy replica reports its link and says what it cannot measure', () => {
@@ -844,7 +844,7 @@ describe('Redis keyspace', () => {
     expect(empty.totalKeys).toBe(0)
     const verdict = judgeRedisKeyspace(empty, 'noeviction')
     expect(verdict.level).toBe('ok')
-    expect(verdict.because).toMatch(/unlike an absent field anywhere else on this page/)
+    expect(verdict.because).toMatch(/unlike an absent field anywhere else on this page/i)
   })
 
   it('reads the db0 line’s own key=value grammar', () => {
@@ -904,7 +904,7 @@ describe('Redis cluster', () => {
     expect(verdict.because).toMatch(/a fact rather than a failure/)
   })
 
-  it('alarms on an incomplete slot map — UNPROVEN, no real cluster was available', () => {
+  it('alarms on an incomplete slot map. UNPROVEN, no real cluster was available', () => {
     // Stated rather than implied: every captured instance has
     // cluster_enabled: 0, so this arithmetic has never met a real cluster. See
     // tests/fixtures/dbops/README.md.

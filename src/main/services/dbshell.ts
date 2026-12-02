@@ -172,7 +172,7 @@ async function runCursor(cursor: any, rest: ChainCall[], countFallback: () => Pr
   return {
     ok: true,
     json: docs.map((d: unknown) => plain(d)),
-    note: `${docs.length} document(s)${capped ? ` — capped at ${DEFAULT_DOC_LIMIT}, add .limit(n) for more` : ''}`
+    note: `${docs.length} document(s)${capped ? `capped at ${DEFAULT_DOC_LIMIT}, add .limit(n) for more` : ''}`
   }
 }
 
@@ -459,7 +459,7 @@ async function sqlShell(cfg: DbConnectConfig, text: string): Promise<DbShellResu
     const m = /^\\(\w+)\s*(.*)$/s.exec(body)
     if (!m) throw new Error(`Invalid command: ${body}`)
     const sql = metaSql(cfg.kind, m[1].toLowerCase(), m[2])
-    if (!sql) throw new Error(`\\${m[1]}${m[2] ? '' : ' (without an argument)'} is not supported here — type "help" for the list`)
+    if (!sql) throw new Error(`\\${m[1]}${m[2] ? '' : ' (without an argument)'} is not supported here. Type "help" for the list`)
     return runSql(cfg, sql)
   }
 
@@ -492,7 +492,7 @@ export async function dbShell(cfg: DbConnectConfig, line: string): Promise<DbShe
     return { ok: true, text: HELP[cfg.kind] }
   }
   if (lower === 'exit' || lower === 'quit' || lower === '\\q') {
-    return { ok: true, text: 'Switch to the Query tab to leave the shell — the connection stays open.' }
+    return { ok: true, text: 'Switch to the Query tab to leave the shell. The connection stays open.' }
   }
 
   const started = Date.now()

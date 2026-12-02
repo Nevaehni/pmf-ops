@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
   Menu: { buildFromTemplate: vi.fn(() => ({})) },
@@ -11,6 +11,8 @@ import {
   markQuitting,
   resetTrayForTests,
   revealWindow,
+  hideMinimizedToTray,
+  backOnTaskbar,
   shouldHideOnClose,
   shouldHideOnMinimize
 } from '../src/main/services/tray'
@@ -67,6 +69,65 @@ describe('bringing the window back', () => {
     revealWindow(w as never)
     expect(w.restore).toHaveBeenCalled()
     expect(w.focus).toHaveBeenCalled()
+  })
+
+  it('restores a window minimized to the tray even though, hidden, it no longer reports minimized', async () => {
+    vi.useFakeTimers()
+    const state = { minimized: true, visible: true }
+    const w = { ...fakeWindow(state), hide: vi.fn(() => ((state.visible = false), (state.minimized = false))) }
+    hideMinimizedToTray(w as never)
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(w.hide).toHaveBeenCalled()
+    revealWindow(w as never)
+    expect(w.show).toHaveBeenCalled()
+    expect(w.restore).toHaveBeenCalled()
+    expect(w.focus).toHaveBeenCalled()
+  })
+
+  describe('on Windows', () => {
+    const platform = process.platform
+    beforeEach(() => Object.defineProperty(process, 'platform', { value: 'win32' }))
+    afterEach(() => Object.defineProperty(process, 'platform', { value: platform }))
+
+    const winWindow = () => {
+      const state = { minimized: true, visible: true, skip: false }
+      return {
+        state,
+        ...fakeWindow(state),
+        hide: vi.fn(),
+        setSkipTaskbar: vi.fn((v: boolean) => (state.skip = v)),
+        setAlwaysOnTop: vi.fn()
+      }
+    }
+
+    it('keeps a window minimized to the tray minimized, never hidden, only off the taskbar', () => {
+      vi.useFakeTimers()
+      const w = winWindow()
+      hideMinimizedToTray(w as never)
+      vi.runAllTimers()
+      vi.useRealTimers()
+      // Hiding a frameless window that was minimized is what left it unclickable.
+      expect(w.hide).not.toHaveBeenCalled()
+      expect(w.state.skip).toBe(true)
+      revealWindow(w as never)
+      expect(w.state.skip).toBe(false)
+      expect(w.restore).toHaveBeenCalled()
+      expect(w.show).not.toHaveBeenCalled()
+      expect(w.setAlwaysOnTop).toHaveBeenCalledWith(true)
+      expect(w.focus).toHaveBeenCalled()
+    })
+
+    it('puts it back on the taskbar when it is restored some other way', () => {
+      const w = winWindow()
+      hideMinimizedToTray(w as never)
+      backOnTaskbar(w as never)
+      expect(w.state.skip).toBe(false)
+      // A window that never went to the tray is left alone.
+      const other = winWindow()
+      backOnTaskbar(other as never)
+      expect(other.setSkipTaskbar).not.toHaveBeenCalled()
+    })
   })
 
   it('does nothing without a window', () => {

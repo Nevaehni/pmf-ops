@@ -786,7 +786,7 @@ export function databaseDumpTarget(
   if (db.sshServerId || db.vpnProfileId) {
     return {
       error:
-        'This database is reached through a bastion or a VPN, and a dump runs from this machine directly — so it would be pointed at an address it cannot reach.'
+        'This database is reached through a bastion or a VPN, and a dump runs from this machine directly, so it would be pointed at an address it cannot reach.'
     }
   }
   if (db.uri) {

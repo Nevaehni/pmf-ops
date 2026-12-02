@@ -480,6 +480,9 @@ export function AddDatabaseModal(): React.JSX.Element {
         </div>
       </div>
 
+      {/* The two ways to reach the database, side by side: one row
+          rather than two stacked fields with a paragraph under each. */}
+      <div className="field-row">
       <div className="field">
         <label className="field-label">{t('databases.add.sshTunnel')}</label>
         <select className="input" value={sshServerId} onChange={(e) => {
@@ -500,6 +503,12 @@ export function AddDatabaseModal(): React.JSX.Element {
         <span className="field-hint">
           {kind === 'mongodb' ? t('databases.add.sshHintMongo') : t('databases.add.sshHint')}
         </span>
+      </div>
+        <VpnTransportSelect
+          value={vpnProfileId}
+          onChange={setVpnProfileId}
+          hint={sshServerId ? t('databases.add.vpnHintBoth') : t('databases.add.vpnHint')}
+        />
       </div>
 
       {!useUri && (
@@ -641,7 +650,7 @@ export function AddDatabaseModal(): React.JSX.Element {
                   {options.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name}
-                      {e.sub ? ` — ${e.sub}` : ''}
+                      {e.sub ? ` · ${e.sub}` : ''}
                     </option>
                   ))}
                 </select>
@@ -717,14 +726,6 @@ export function AddDatabaseModal(): React.JSX.Element {
           {verifyField}
         </>
       )}
-
-      <VpnTransportSelect
-        value={vpnProfileId}
-        onChange={setVpnProfileId}
-        hint={
-          sshServerId ? t('databases.add.vpnHintBoth') : t('databases.add.vpnHint')
-        }
-      />
 
       <span className="field-hint">{t('databases.add.storageNote')}</span>
     </Modal>

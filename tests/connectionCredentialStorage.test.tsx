@@ -44,3 +44,27 @@ it('honours the keychain preference in the database editor even with an existing
   await waitFor(() => expect(set).toHaveBeenCalledWith(expect.any(String), JSON.stringify({ password })))
   expect(request).not.toHaveBeenCalled()
 })
+
+// Reported: switching a saved server to a vault credential sometimes failed its
+// first login. Saving bumped the server's `rev` (which retires its connections,
+// so open tabs redial at once) BEFORE the new credential was written, and the
+// redial could sign in with the credential being replaced.
+it('stores an edited credential before it retires the server’s connections', async () => {
+  const revAtWrite: (number | undefined)[] = []
+  const set = vi.fn(async (id: string) => {
+    revAtWrite.push(useApp.getState().servers.find((s) => s.id === id)?.rev)
+    return true
+  })
+  stubBridge({ secrets: { set, get: async () => null }, ssh: { defaultKeys: async () => [] } })
+  useVault.setState({ exists: false })
+  const id = useApp.getState().addServer({ name: 'web', host: 'web.example', auth: 'password' })
+  const before = useApp.getState().servers.find((s) => s.id === id)?.rev
+  useApp.setState({ editServerId: id, modal: 'add-server' })
+  const user = userEvent.setup()
+  render(<AddServerModal />)
+  await user.type(document.querySelector<HTMLInputElement>('input[type="password"]')!, 'new password')
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(set).toHaveBeenCalled())
+  await waitFor(() => expect(useApp.getState().servers.find((s) => s.id === id)?.rev).toBe((before ?? 0) + 1))
+  expect(revAtWrite[0]).toBe(before)
+})

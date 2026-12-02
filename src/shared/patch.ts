@@ -370,9 +370,9 @@ export function verifyReboot(
       kind: 'unverifiable',
       ok: false,
       reason:
-        'The server is answering again, but it does not expose a boot id, so OpsMaxx cannot ' +
+        'The server is answering again, but it does not expose a boot id, so PMF Ops cannot ' +
         'prove it actually restarted rather than merely dropping the connection' +
-        (up === null ? '.' : ` — its uptime is ${up}s, which is the only evidence available.`)
+        (up === null ? '.' : `its uptime is ${up}s, which is the only evidence available.`)
     }
   }
   if (before === after.bootId) {
@@ -414,7 +414,7 @@ export function verifyReboot(
 /** What a host's row says when its reboot step is still waiting for it. */
 export const JOB_REBOOTING_NOTE =
   'The reboot has been issued and the server has stopped answering, which is what was expected. ' +
-  'OpsMaxx is polling until it comes back and will then check that it really restarted and ' +
+  'PMF Ops is polling until it comes back and will then check that it really restarted and ' +
   'that nothing failed on the way up. This is not "unreachable": nothing is wrong yet.'
 
 // ---------------------------------------------------------------------------
@@ -1083,7 +1083,7 @@ export function evaluateGate(
   const unverified = hosts.filter((h) => h.failedUnits === null).map((h) => h.serverName)
   const nodeNote =
     nodes.pressure.length > 0
-      ? ` ${nodes.pressure.join('; ')} — reported rather than blocked, because pressure is usually a condition the node already had.`
+      ? ` ${nodes.pressure.join('; ')}: reported rather than blocked, because pressure is usually a condition the node already had.`
       : ''
   return {
     ok: true,

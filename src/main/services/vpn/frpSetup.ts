@@ -65,7 +65,7 @@ export async function storeFrpToken(req: StoreFrpTokenRequest): Promise<FrpToken
     if (isVaultLockedError(e)) {
       return {
         ok: false,
-        error: 'Unlock the vault before saving this token — this is where it will be stored.',
+        error: 'Unlock the vault before saving this token. This is where it will be stored.',
         errorCode: 'vault-locked'
       }
     }

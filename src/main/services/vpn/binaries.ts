@@ -330,7 +330,7 @@ async function openVpnClientSentence(name: string): Promise<string> {
   return (
     `${others.join(' and ')} ${others.length > 1 ? 'are' : 'is'} installed, but ${
       others.length > 1 ? 'their' : 'its'
-    } copy of OpenVPN belongs to that app and OpsMaxx does not run it.`
+    } copy of OpenVPN belongs to that app and PMF Ops does not run it.`
   )
 }
 
@@ -766,7 +766,7 @@ export async function resolveSystem(
   const where = candidates.map((c) => c.path).join(', ')
   const parts = [
     win32
-      ? `${where ? `Looked in ${where}. ` : ''}OpsMaxx does not search PATH on Windows.`
+      ? `${where ? `Looked in ${where}. ` : ''}PMF Ops does not search PATH on Windows.`
       : `Looked in ${where || 'the standard install locations'} and on PATH.`
   ]
   if (outdated.length && outdated.length === refused.length) throw await outdatedError(name, outdated)
@@ -839,7 +839,7 @@ async function outdatedError(name: string, found: Outdated[]): Promise<VpnError>
   return new VpnError(
     'binary-outdated',
     [
-      `${base} ${found[0].version} is too old; OpsMaxx needs ${want} or newer.`,
+      `${base} ${found[0].version} is too old; PMF Ops needs ${want} or newer.`,
       `Found ${found.map((f) => `${f.path} (${f.version})`).join(', ')}.`,
       await installAdvice(name)
     ]
@@ -873,13 +873,13 @@ export function tooOld(
   const have = parseVersion(version)
   if (!have) {
     return probeProblem
-      ? `${probeProblem} OpsMaxx checks that it is ${name} ${want} or newer before running it.`
-      : `did not report a version OpsMaxx could read, and OpsMaxx needs ${name} ${want} or newer.`
+      ? `${probeProblem} PMF Ops checks that it is ${name} ${want} or newer before running it.`
+      : `did not report a version PMF Ops could read, and PMF Ops needs ${name} ${want} or newer.`
   }
   for (let i = 0; i < 3; i++) {
     if (have[i] > min[i]) return null
     if (have[i] < min[i]) {
-      return `is ${name} ${have.join('.')}, and OpsMaxx needs ${want} or newer.`
+      return `is ${name} ${have.join('.')}, and PMF Ops needs ${want} or newer.`
     }
   }
   return null
@@ -928,7 +928,7 @@ function loginPathCaveat(name: string): string {
   // would contradict the sentence next to it.
   if (!(name in SYSTEM_CANDIDATES) || process.platform === 'win32') return ''
   return (
-    'OpsMaxx searched the PATH it was started with, which is not your login shell’s — ' +
+    'PMF Ops searched the PATH it was started with, which is not your login shell’s: ' +
     `a desktop launcher hands the app the session’s PATH, so a ${name} installed by nix, ` +
     `asdf or into a custom prefix answers \`which ${name}\` in a terminal and is not found ` +
     'here. Use “Set the path” to point at it.'
@@ -956,8 +956,8 @@ function frpcInstallAdvice(): string {
   }
   if (process.platform === 'win32') {
     return (
-      `Download frpc.exe from ${FRP_RELEASES} and use “Set the path” to point at it — ` +
-      `OpsMaxx does not look for frpc anywhere on Windows by itself. ${av}`
+      `Download frpc.exe from ${FRP_RELEASES} and use “Set the path” to point at it` +
+      `PMF Ops does not look for frpc anywhere on Windows by itself. ${av}`
     )
   }
   return (
@@ -1114,14 +1114,14 @@ export async function coexistenceAdvisories(): Promise<string[]> {
   if (others.length) {
     out.push(
       `${others.join(', ')} ${others.length > 1 ? 'are' : 'is'} also installed. ` +
-        'Running the same profile in both at once will not work — stop one before starting the other.'
+        'Running the same profile in both at once will not work. Stop one before starting the other.'
     )
   }
   const up = await activeTunnelInterfaces()
   if (up.length) {
     out.push(
       `${up.join(', ')} already ${up.length > 1 ? 'carry' : 'carries'} traffic, ` +
-        'so something on this machine has a tunnel up. OpsMaxx cannot tell what owns it; ' +
+        'so something on this machine has a tunnel up. PMF Ops cannot tell what owns it; ' +
         'if both claim the default route, the last one to start wins. ' +
         // Said out loud because the reader is about to draw the wrong
         // conclusion from a short list. This used to say that a VPN macOS runs
@@ -1187,13 +1187,13 @@ async function checkExecutable(candidate: string, allowedRoots: string[]): Promi
     // user with nothing, while on macOS and Linux it is the answer.
     const instead =
       process.platform === 'win32'
-        ? 'Point this at the community `openvpn.exe` — usually ' +
-          'C:\\Program Files\\OpenVPN\\bin\\openvpn.exe — or clear the field to use an ' +
+        ? 'Point this at the community `openvpn.exe`: usually ' +
+          'C:\\Program Files\\OpenVPN\\bin\\openvpn.exe, or clear the field to use an ' +
           'allowlisted system install.'
-        : 'Clear the field to use the copy OpsMaxx ships, or point this at a community ' +
+        : 'Clear the field to use the copy PMF Ops ships, or point this at a community ' +
           '`openvpn` such as the one `brew install openvpn` installs.'
     return (
-      `is ${named}, which cannot run tunnels for OpsMaxx. It does not accept openvpn's ` +
+      `is ${named}, which cannot run tunnels for PMF Ops. It does not accept openvpn's ` +
       'command line and has no management interface, so credentials could not be handed to it ' +
       `and a connection would simply time out. ${instead}`
     )

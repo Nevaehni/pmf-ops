@@ -132,8 +132,8 @@ describe('shell labels', () => {
     // Distinct ids made the Homebrew zsh selectable; this is what makes it
     // tellable-apart from /bin/zsh in the picker.
     const [brew, sys] = finaliseLabels([shell('/opt/homebrew/bin/zsh', true), shell('/bin/zsh')])
-    expect(brew.label).toBe('zsh — /opt/homebrew/bin (default)')
-    expect(sys.label).toBe('zsh — /bin')
+    expect(brew.label).toBe('zsh: /opt/homebrew/bin (default)')
+    expect(sys.label).toBe('zsh: /bin')
   })
 
   it('leaves an unambiguous name alone', () => {

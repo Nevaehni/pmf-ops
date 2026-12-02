@@ -490,7 +490,7 @@ export function clickhouseUrl(raw: string): URL {
   const native = /^(clickhouse|tcp):\/\//i.exec(s)
   if (native) {
     throw new Error(
-      `${native[1]}:// is ClickHouse's native protocol (port 9000), which OpsMaxx does not speak. Use the HTTP interface: http://host:8123, or https://host:8443 with TLS.`
+      `${native[1]}:// is ClickHouse's native protocol (port 9000), which PMF Ops does not speak. Use the HTTP interface: http://host:8123, or https://host:8443 with TLS.`
     )
   }
   const jdbc = /^jdbc:(?:clickhouse|ch):(?:(https?):)?\/\//i.exec(s)

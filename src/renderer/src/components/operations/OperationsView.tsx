@@ -243,7 +243,7 @@ export function OperationsView({
           <div className="s-title">{t('operations.empty.title')}</div>
           {off.map((m) => (
             <div key={m.id} className="s-desc" style={{ marginTop: 8 }}>
-              <b>{t(m.labelKey)}</b> — {t(m.detailKey)}
+              <b>{t(m.labelKey)}</b>  · {t(m.detailKey)}
             </div>
           ))}
           <div style={{ marginTop: 12 }}>

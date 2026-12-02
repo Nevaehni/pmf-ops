@@ -23,11 +23,17 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true }))
+vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true, secretsWritable: () => true }))
 
 // Both files this module writes, kept in memory and keyed by basename. The
 // grants sidecar is a second file, so a mock that only knew about the first
 // would have reported "no date recorded" for everything and passed.
+// secrets.ts writes through atomicWrite; route it to the stubbed writeFileSync.
+vi.mock('../src/main/services/atomicWrite', async () => {
+  const fs = await import('node:fs')
+  return { atomicWriteFileSync: (p: string, d: string) => fs.writeFileSync(p, d) }
+})
+
 vi.mock('node:fs', async (orig) => {
   const real = await orig<typeof import('node:fs')>()
   const key = (p: unknown): string | null => {

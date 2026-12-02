@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { KeychainOnly } from './KeychainOnly'
+import { SshKeyTools } from './SshKeyTools'
+import { MasterPasswordPrompt } from '../settings/MasterPasswordPrompt'
 import {
   Check,
   Circle,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useVault, newField, bioBlockedReason } from '../../store/vault'
 import { VaultReset } from './VaultReset'
+import { PinInput } from './PinInput'
 import { useBioRecheck } from '../../hooks/useBioRecheck'
 import { toast } from '../../store/toast'
 import { clsx } from '../../lib/format'
@@ -24,6 +27,7 @@ import { t as translate, useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import {
   VAULT_MIN_PASSWORD,
+  vaultPinValid,
   VAULT_KIND_LABEL,
   VAULT_KIND_FIELDS,
   VAULT_SECRET_LABEL,
@@ -135,6 +139,14 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
+  const [pinValue, setPinValue] = useState('')
+  const [preferPassword, setPreferPassword] = useState(false)
+  // Which way the last failed try went, so a PIN error is not followed by the
+  // hint about master passwords.
+  const [pinTried, setPinTried] = useState(false)
+  const pinOn = useVault((s) => s.pin?.enabled === true && s.pin.available)
+  const unlockWithPin = useVault((s) => s.unlockWithPin)
+  const pinMode = mode === 'unlock' && pinOn && !preferPassword
 
   const bioAvailable = useVault((s) => s.bioAvailable)
   const bioEnabled = useVault((s) => s.bioEnabled)
@@ -184,13 +196,24 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
   // kind of wrong that sends them looking for a fault.
   const secured = !creating && stage === 'secured'
   const mismatch = creating && confirm.length > 0 && password !== confirm
-  const canSubmit =
-    password.length >= (creating ? MIN_PASSWORD : 1) && !mismatch && (!creating || confirm.length > 0)
+  const canSubmit = pinMode
+    ? vaultPinValid(pinValue)
+    : password.length >= (creating ? MIN_PASSWORD : 1) && !mismatch && (!creating || confirm.length > 0)
 
   const passwordRef = useRef<HTMLInputElement>(null)
+  const pinRef = useRef<HTMLInputElement>(null)
 
   const submit = async (): Promise<void> => {
     if (!canSubmit || busy) return
+    if (pinMode) {
+      setPinTried(true)
+      const ok = await unlockWithPin(pinValue)
+      setPinValue('')
+      if (ok) toast(t('vault.gate.unlocked'))
+      else pinRef.current?.focus()
+      return
+    }
+    setPinTried(false)
     const ok = creating ? await create(password) : await unlock(password)
     if (!ok) {
       // The only place this can be fixed is the field the user just typed in,
@@ -254,6 +277,20 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
           </div>
         )}
 
+        {pinMode ? (
+          <div className="row" style={{ gap: 6, marginTop: 4 }}>
+            <PinInput
+              ref={pinRef}
+              autoFocus
+              value={pinValue}
+              onChange={(v) => {
+                clearError()
+                setPinValue(v)
+              }}
+              onEnter={() => void submit()}
+            />
+          </div>
+        ) : (
         <div className="row" style={{ gap: 6, marginTop: 4 }}>
           <input
             className="input"
@@ -281,6 +318,20 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
             {show ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
+        )}
+
+        {mode === 'unlock' && pinOn && (
+          <button
+            className="btn sm ghost"
+            style={{ marginTop: 6 }}
+            onClick={() => {
+              clearError()
+              setPreferPassword((v) => !v)
+            }}
+          >
+            {pinMode ? t('vault.pin.usePassword') : t('vault.pin.usePin')}
+          </button>
+        )}
 
         {/**
          * The requirement, while it is being typed against.
@@ -356,7 +407,7 @@ function VaultGate({ mode }: { mode: 'create' | 'unlock' }): React.JSX.Element {
         {error && <div className="vault-error">{error}</div>}
         {/* There is no reset link to offer, so say that plainly instead of
             leaving someone hunting for one. Caps lock is the usual culprit. */}
-        {error && !creating && (
+        {error && !creating && !pinMode && !pinTried && (
           <div className="s-desc" style={{ marginTop: 6 }}>
             {canUseBio
               ? t('vault.gate.wrongPasswordHintBio', { method: BIO_LABEL[bioKind] ?? t('vault.gate.biometrics') })
@@ -481,8 +532,11 @@ function VaultBrowser(): React.JSX.Element {
   const addEntry = useVault((s) => s.addEntry)
   const error = useVault((s) => s.error)
   const [changing, setChanging] = useState(false)
+  const [askKeep, setAskKeep] = useState(false)
 
-  const entry = entries.find((e) => e.id === selectedId) ?? null
+  const draftNew = useVault((s) => s.draftNew)
+  const isNew = !!draftNew && draftNew.id === selectedId
+  const entry = isNew ? draftNew : (entries.find((e) => e.id === selectedId) ?? null)
 
   return (
     <div className="main">
@@ -520,11 +574,8 @@ function VaultBrowser(): React.JSX.Element {
           <button
             className="btn sm"
             title={t('vault.browser.keepTitle', { method: BIO_LABEL[bioKind] ?? t('vault.gate.biometrics') })}
-            onClick={() =>
-              void setBiometrics(true, 'persistent').then(
-                (ok) => ok && toast(t('vault.browser.keySaved'), 'ok')
-              )
-            }
+            // Keeping the key across restarts takes the master password.
+            onClick={() => setAskKeep(true)}
           >
             {t('vault.browser.keep')}
           </button>
@@ -540,6 +591,20 @@ function VaultBrowser(): React.JSX.Element {
         </button>
       </div>
 
+      {askKeep && (
+        <MasterPasswordPrompt
+          title={t('vault.browser.keep')}
+          subtitle={t('settings.masterPrompt.lastingWhy')}
+          onSubmit={(pw) =>
+            void setBiometrics(true, 'persistent', pw).then((ok) => {
+              if (!ok) return
+              setAskKeep(false)
+              toast(t('vault.browser.keySaved'), 'ok')
+            })
+          }
+          onClose={() => setAskKeep(false)}
+        />
+      )}
       <BiometricOffer />
       <KeychainOnly />
 
@@ -550,7 +615,7 @@ function VaultBrowser(): React.JSX.Element {
       {changing && <ChangePassword onDone={() => setChanging(false)} />}
 
       {entry ? (
-        <EntryEditor key={entry.id} entry={entry} />
+        <EntryEditor key={entry.id} entry={entry} isNew={isNew} />
       ) : (
         <div className="faint" style={{ padding: 24, fontSize: 13 }}>
           <Trans i18nKey="vault.browser.empty" components={{ b: <b /> }} />
@@ -568,6 +633,7 @@ function ChangePassword({ onDone }: { onDone: () => void }): React.JSX.Element {
   const busy = useVault((s) => s.busy)
   const bioEnabled = useVault((s) => s.bioEnabled)
   const bioKind = useVault((s) => s.bioKind)
+  const pinOn = useVault((s) => s.pin?.enabled === true)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const currentRef = useRef<HTMLInputElement>(null)
@@ -582,7 +648,9 @@ function ChangePassword({ onDone }: { onDone: () => void }): React.JSX.Element {
   const save = async (): Promise<void> => {
     if (!ready) return
     if (await changePassword(current, next)) {
-      toast(t('vault.changePassword.changed'), 'ok')
+      // Main turned PIN unlock off: the key it held was for the old password.
+      toast(pinOn ? t('vault.changePassword.changedPinOff') : t('vault.changePassword.changed'), 'ok')
+      void useVault.getState().refresh()
       close()
       return
     }
@@ -638,17 +706,60 @@ function ChangePassword({ onDone }: { onDone: () => void }): React.JSX.Element {
   )
 }
 
-function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
+/**
+ * One entry, edited as a draft.
+ *
+ * Every keystroke used to save, so a typo in a password was the stored
+ * password the moment it was typed. Now nothing is written until Save, and
+ * Cancel puts the entry back as it was. A new entry exists only here until it
+ * is saved, and its secrets are shown while they are being typed.
+ */
+function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolean }): React.JSX.Element {
   const t = useT()
   const update = useVault((s) => s.updateEntry)
+  const create = useVault((s) => s.createEntry)
   const remove = useVault((s) => s.deleteEntry)
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
+  const discardNew = useVault((s) => s.discardNewEntry)
+  const [entry, setEntry] = useState<VaultEntry>(saved)
+  const [saving, setSaving] = useState(false)
+  const dirty = isNew || JSON.stringify(entry) !== JSON.stringify(saved)
+  // Shown while creating; hidden by default on a saved entry.
+  const [revealed, setRevealed] = useState<Record<string, boolean>>(isNew ? { __privkey: true, __pw: true } : {})
   // What is typed, kept apart from the parsed list. Showing the list back
   // re-joined it on every keystroke, so "prod," became "prod" and a second tag
   // could never be started. Per entry because the editor is keyed by id.
   const [tagsDraft, setTagsDraft] = useState<string | null>(null)
 
-  const set = (patch: Partial<VaultEntry>): void => void update(entry.id, patch)
+  const set = (patch: Partial<VaultEntry>): void => setEntry((e) => ({ ...e, ...patch }))
+  const cancel = (): void => {
+    if (isNew) discardNew()
+    else {
+      setEntry(saved)
+      setTagsDraft(null)
+    }
+  }
+  const save = async (): Promise<void> => {
+    setSaving(true)
+    try {
+      if (isNew) {
+        const { id: _draftId, createdAt: _c, updatedAt: _u, ...rest } = entry
+        void _draftId
+        void _c
+        void _u
+        const id = await create(entry.kind, rest)
+        if (id) {
+          discardNew()
+          useVault.getState().select(id)
+          toast(t('vault.editor.saved', { name: entry.name || t('vault.editor.untitled') }), 'ok')
+        }
+      } else {
+        await update(saved.id, entry)
+        toast(t('vault.editor.saved', { name: entry.name || t('vault.editor.untitled') }), 'ok')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
   const toggle = (id: string): void => setRevealed((r) => ({ ...r, [id]: !r[id] }))
 
   const setField = (id: string, patch: Partial<(typeof entry.fields)[number]>): void =>
@@ -679,6 +790,7 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
             </option>
           ))}
         </select>
+        {!isNew && (
         <button
           className="btn sm danger"
           title={t('vault.editor.deleteTitle')}
@@ -696,6 +808,7 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
         >
           <Trash2 size={13} />
         </button>
+        )}
       </div>
 
       {shown.url && (
@@ -706,6 +819,15 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
       )}
       {shown.keys && (
         <>
+          <SshKeyTools
+            entryId={saved.id}
+            canExport={!isNew && !dirty}
+            hasPrivateKey={!!entry.privateKey}
+            onKey={(k) => {
+              set({ privateKey: k.privateKey, publicKey: k.publicKey, ...(k.passphrase !== undefined ? { password: k.passphrase } : {}) })
+              setRevealed((r) => ({ ...r, __privkey: isNew }))
+            }}
+          />
           <Multiline
             label={t('vault.editor.privateKey')}
             value={entry.privateKey ?? ''}
@@ -733,11 +855,10 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
           onReveal={() => toggle('__pw')}
         />
       )}
-      <div className="row" style={{ gap: 6 }}>
+      <div className="vault-field">
         <span className="vault-label">{t('vault.editor.workspace')}</span>
         <select
           className="input"
-          style={{ flex: 1 }}
           value={entry.workspaceId ?? ''}
           onChange={(e) => set({ workspaceId: e.target.value || undefined })}
         >
@@ -831,8 +952,21 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
         onChange={(e) => set({ notes: e.target.value })}
       />
 
-      <div className="faint" style={{ fontSize: 11 }}>
-        {t('vault.editor.updated', { when: new Date(entry.updatedAt).toLocaleString() })}
+      {!isNew && (
+        <div className="faint" style={{ fontSize: 11 }}>
+          {t('vault.editor.updated', { when: new Date(saved.updatedAt).toLocaleString() })}
+        </div>
+      )}
+
+      <div className="vault-editor-actions">
+        {dirty && !isNew && <span className="faint">{t('vault.editor.unsaved')}</span>}
+        <span className="spacer" />
+        <button className="btn sm" disabled={!dirty || saving} onClick={cancel}>
+          {t('common.cancel')}
+        </button>
+        <button className="btn sm primary" disabled={!dirty || saving} onClick={() => void save()}>
+          {isNew ? t('vault.editor.create') : t('common.save')}
+        </button>
       </div>
     </div>
   )
@@ -860,13 +994,12 @@ function Multiline({
   const t = useT()
   const masked = secret && !revealed && value.length > 0
   return (
-    <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
-      <span className="vault-label" style={{ paddingTop: 8 }}>
-        {label}
-      </span>
+    <div className="vault-field">
+      <span className="vault-label">{label}</span>
+      <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
       <textarea
         className="input mono"
-        style={{ flex: 1, minHeight: 96, resize: 'vertical', lineHeight: 1.4 }}
+        style={{ flex: 1, minWidth: 0, minHeight: 96, resize: 'vertical', lineHeight: 1.4 }}
         spellCheck={false}
         placeholder={placeholder}
         // A revealed key is shown verbatim; a hidden one shows its shape, so
@@ -884,6 +1017,7 @@ function Multiline({
         <button className="icon-btn sm" title={t('vault.editor.copyLabel', { label: label.toLowerCase() })} onClick={() => copy(label, value)}>
           <Copy size={14} />
         </button>
+      </div>
       </div>
     </div>
   )
@@ -908,11 +1042,12 @@ function Row({
 }): React.JSX.Element {
   const t = useT()
   return (
-    <div className="row" style={{ gap: 6 }}>
+    <div className="vault-field">
       <span className="vault-label">{label}</span>
+      <div className="row" style={{ gap: 6 }}>
       <input
         className="input"
-        style={{ flex: 1 }}
+        style={{ flex: 1, minWidth: 0 }}
         type={secret && !revealed ? 'password' : 'text'}
         placeholder={placeholder}
         value={value}
@@ -926,6 +1061,7 @@ function Row({
       <button className="icon-btn sm" title={t('vault.editor.copyLabel', { label: label.toLowerCase() })} onClick={() => copy(label, value)}>
         <Copy size={14} />
       </button>
+      </div>
     </div>
   )
 }

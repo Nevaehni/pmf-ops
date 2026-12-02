@@ -197,7 +197,7 @@ export function NgrokSetup({
                 {usable.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}
-                    {e.username ? ` — ${e.username}` : ''}
+                    {e.username ? ` · ${e.username}` : ''}
                   </option>
                 ))}
               </select>

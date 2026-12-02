@@ -75,10 +75,10 @@ describe('the sweep indicator', () => {
     emit({ done: 0, total: 2, serverId: 's1', phase: 'sweeping' })
     // The name is the point. "1 of 2" on an estate stuck for forty seconds says
     // nothing about why; the host that is timing out is usually the answer.
-    expect(screen.getByText('Asking Scanner01 — 1 of 2')).toBeTruthy()
+    expect(screen.getByText('Asking Scanner01: 1 of 2')).toBeTruthy()
 
     emit({ done: 1, total: 2, serverId: 's2', phase: 'sweeping' })
-    expect(screen.getByText('Asking Bastion — 2 of 2')).toBeTruthy()
+    expect(screen.getByText('Asking Bastion: 2 of 2')).toBeTruthy()
   })
 
   it('becomes a real progressbar once the sweep starts', () => {

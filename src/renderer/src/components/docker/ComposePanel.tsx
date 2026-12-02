@@ -589,7 +589,7 @@ export function ComposePanel({
                       <span className="mono cron-when">{s.declared.name}</span>
                       <span className={clsx('chip', STATE_TONE[s.state])}>{t(STATE_WORD[s.state])}</span>
                       <span className="faint cron-desc mono">
-                        {s.declared.image ?? (s.declared.build ? t('docker.compose.builtFromSource') : '—')}
+                        {s.declared.image ?? (s.declared.build ? t('docker.compose.builtFromSource') : '-')}
                       </span>
                       <span className="grow" />
                       {s.containers.length > 0 && (

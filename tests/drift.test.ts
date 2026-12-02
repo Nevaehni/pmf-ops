@@ -622,7 +622,7 @@ describe('comparing a watched file across the fleet', () => {
     })
     expect(c.coverage.redacted).toEqual(['web-01', 'web-02'])
     expect(driftCoverageSentence(c.coverage)).toBe(
-      'Compared on 2 servers — secret-shaped text was replaced before comparing on web-01, web-02, so a ' +
+      'Compared on 2 servers: secret-shaped text was replaced before comparing on web-01, web-02, so a ' +
         'difference inside it is invisible here.'
     )
   })
@@ -651,7 +651,7 @@ describe('the coverage sentence', () => {
       ]
     })
     expect(driftCoverageSentence(c.coverage)).toBe(
-      'Compared on 1 server — web-02 would not let this account read it — that is not the same as matching.'
+      'Compared on 1 server: web-02 would not let this account read it. That is not the same as matching.'
     )
   })
 })
@@ -677,7 +677,7 @@ describe('what this will not do', () => {
     // The shape src/shared/docker.ts uses for `docker system prune`: the
     // refusal is a string in the module, not a comment, so the UI can say it
     // and this test can check it is still said.
-    expect(DRIFT_NO_PUSH).toContain('never writes a file to a server')
+    expect(DRIFT_NO_PUSH).toContain('never writes a file to fix a server')
     expect(DRIFT_NO_PUSH).toContain('that is a job')
   })
 

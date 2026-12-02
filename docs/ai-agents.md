@@ -97,6 +97,17 @@ does not lift.
 
 ![Audit Log showing agent, session, workspace/server, action and outcome](images/ai-audit-log.png)
 
+**Git and other SSH from the server.** When **Forward SSH agent** is on for a connection, an
+agent's commands there get the same forwarded agent as your terminal, with the same keys. A vault
+key still asks you before each signature, so a `git push` the agent starts shows a prompt naming
+the key. The agent never receives the key itself.
+
+**Working in your terminal.** When you are stuck, an agent can work in your own terminal with
+you: it lists the terminals you have open on servers, reads the screen and that server's command
+history, and types commands that you see typed and run. Those commands follow the same rules and
+approvals as any other command it runs. A tab with an agent in it shows a pulsing agent icon;
+hover it for who. Your local shells are never offered to an agent.
+
 ### Connecting an agent
 
 The quickest route is **AI & MCP → Overview → Connect an agent**. One click turns on the bridge,
@@ -127,9 +138,11 @@ There is also a CLI, if you would rather not click:
 
 | Command | What it does |
 |---|---|
-| `opsmaxx claude` | Registers OpsMaxx with Claude Code (`claude mcp add`) and launches it — a one-time pairing code appears in OpsMaxx instead of copying a token by hand |
-| `opsmaxx codex` | Same, for Codex — writes a managed block into `~/.codex/config.toml` |
-| `opsmaxx run -- <command>` | Same pairing flow for any other MCP-aware CLI, via `OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` |
+| `pmf-ops claude` | Registers OpsMaxx with Claude Code (`claude mcp add`) and launches it — a one-time pairing code appears in OpsMaxx instead of copying a token by hand |
+| `pmf-ops codex` | Same, for Codex — writes a managed block into `~/.codex/config.toml` |
+| `pmf-ops run -- <command>` | Same pairing flow for any other MCP-aware CLI, via `OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` |
+
+The CLI was called `opsmaxx` before the rename to PMF Ops; that name still runs the same program.
 
 > On macOS the `opsmaxx` command is not added to your `PATH` by the installer — only the Windows
 > installer does that. Use the Connect buttons, or call the launcher inside the app bundle directly.
@@ -197,7 +210,7 @@ The short way is the npm package, which is the same relay without the absolute p
 }
 ```
 
-If you have run `opsmaxx claude` at least once, the `env` block can be dropped: the package
+If you have run `pmf-ops claude` at least once, the `env` block can be dropped: the package
 reads the session the CLI already cached. Source and detail:
 [`@opsmaxx/mcp`](https://github.com/OpsMaxx/opsmaxx-mcp).
 
@@ -245,3 +258,33 @@ under **Active Sessions** and create a new one rather than hunting for it:
 ---
 
 [← Back to the README](../README.md)
+
+## Handing an alert to an agent
+
+**Ask AI**, on a failed unit or full disk in Fleet health and on an alert card in the Alerts
+inbox, starts Claude Code or Codex in a new local terminal to diagnose the problem and propose
+a fix. You pick the agent and one of two profiles:
+
+| Profile | What the agent can do through OpsMaxx |
+|---|---|
+| **Ask first** (default) | Read anything the session can reach. Every change is held for your approval. |
+| **Read only** | Read anything the session can reach. Every change is refused. |
+
+What enforces this is the OpsMaxx MCP session, not the prompt. Each handoff creates a new
+session in that profile, scoped to the alert's workspace only, that expires after 24 hours.
+Main refuses a handoff in any other profile. The agent is pointed at that session and no other:
+
+- **Claude Code** starts with `--strict-mcp-config`, so MCP servers from your own config,
+  including an OpsMaxx entry with a broader session, are not loaded.
+- **Codex** gets its `opsmaxx` entry overridden for that run: the bridge reads the handoff
+  session's token from a file and the entry's environment is replaced, so a token in your
+  `~/.codex/config.toml` is not used. Codex also runs with `--sandbox read-only`.
+
+The token is written to a `0600` file in a new private temporary directory; the line typed
+into the terminal names only a launcher script there. A protected workspace has to be
+unlocked first, and the MCP server is switched on if it was off.
+
+The profile governs what the agent does **through OpsMaxx**. Commands the agent runs on your
+own computer are governed by the agent's own permission settings. The session appears under
+**AI & MCP → Agents**, where you can revoke it.
+

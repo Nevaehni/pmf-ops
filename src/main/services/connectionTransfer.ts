@@ -4,7 +4,7 @@ import { join, basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { getSecret, isMachineOnlySecret } from './secrets'
 import { storedCredential } from './credentialLink'
-import { vaultEntriesForResolve, vaultStatus } from './vault'
+import { vaultEntriesWithPassword, vaultStatus } from './vault'
 import { BACKUP_MAGIC, isSealedEnvelope, openSealed, sealWithPassphrase } from './backup'
 import { mt } from './locale'
 import { MIN_PASSPHRASE } from '../../shared/backup'
@@ -81,14 +81,15 @@ export function parseRecords(v: unknown): TransferRecords | null {
  * that logs in through a synced vault link and keeps no blob of its own, the
  * link IS the credential, and exporting without it would lose it.
  *
- * Vault entries need the vault OPEN, not just secured: an export puts their
- * secrets in a file, which is looking at them, and looking at them is what a
- * secured vault asks the master password for.
+ * `vault` is the vault as the master password opened it for this export, or
+ * null when there is no vault, in which case a reference into one points at
+ * nothing here and the importer drops it.
  */
 export function collectCredentials(
   serverIds: string[],
-  databaseIds: string[]
-): { credentials: Record<string, string>; vaultEntries: VaultEntry[] } | { error: 'vault-not-open'; count: number } {
+  databaseIds: string[],
+  vault: VaultEntry[] | null = null
+): { credentials: Record<string, string>; vaultEntries: VaultEntry[] } {
   const credentials: Record<string, string> = {}
   const refs = new Set<string>()
   const add = (key: string, blob: string | null): void => {
@@ -106,16 +107,7 @@ export function collectCredentials(
   }
   for (const id of databaseIds) add(id, storedCredential(id))
 
-  let vaultEntries: VaultEntry[] = []
-  if (refs.size > 0) {
-    const status = vaultStatus()
-    // No vault at all: those references already point at nothing here, and
-    // the importer drops a credential whose entry it was not given.
-    if (status.exists) {
-      if (status.stage !== 'open') return { error: 'vault-not-open', count: refs.size }
-      vaultEntries = (vaultEntriesForResolve() ?? []).filter((e) => refs.has(e.id))
-    }
-  }
+  const vaultEntries = refs.size > 0 && vault ? vault.filter((e) => refs.has(e.id)) : []
   return { credentials, vaultEntries }
 }
 
@@ -129,6 +121,7 @@ export async function exportTransfer(request: unknown): Promise<TransferExportRe
   if (!records) return { ok: false, code: 'invalid', error: mt('main.transfer.invalidRequest') }
   const withCredentials = req.withCredentials === true
   const passphrase = typeof req.passphrase === 'string' ? req.passphrase : ''
+  const masterPassword = typeof req.masterPassword === 'string' ? req.masterPassword : ''
   if ((withCredentials || passphrase !== '') && passphrase.length < MIN_PASSPHRASE) {
     return { ok: false, code: 'passphrase', error: mt('main.backup.passphraseTooShort', { min: MIN_PASSPHRASE }) }
   }
@@ -136,13 +129,21 @@ export async function exportTransfer(request: unknown): Promise<TransferExportRe
   let credentials: Record<string, string> | null = null
   let vaultEntries: VaultEntry[] | null = null
   if (withCredentials) {
+    // Credentials leave this machine in the file, so the vault's master
+    // password is asked for here even while the vault is open. A PIN or a
+    // fingerprint opens the vault on this device; it is not meant to be enough
+    // to carry it away. With no vault there is no master password to ask for.
+    let vault: VaultEntry[] | null = null
+    if (vaultStatus().exists) {
+      const opened = await vaultEntriesWithPassword(masterPassword)
+      if (!opened.ok) return { ok: false, code: 'master-password', error: opened.error }
+      vault = opened.entries
+    }
     const got = collectCredentials(
       records.servers.map((s) => s.id),
-      records.databases.map((d) => d.id)
+      records.databases.map((d) => d.id),
+      vault
     )
-    if ('error' in got) {
-      return { ok: false, code: 'vault-not-open', error: mt('main.transfer.vaultNotOpen', { count: got.count }) }
-    }
     credentials = got.credentials
     vaultEntries = got.vaultEntries
   }

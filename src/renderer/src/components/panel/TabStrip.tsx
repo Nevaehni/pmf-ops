@@ -32,6 +32,9 @@ export interface TabStripItem {
   /** Overrides the hover tooltip, which is otherwise the title. Use it when
    *  the title is truncated and the full thing is worth reading. */
   tooltip?: string
+  /** Drawn after the title: something happening in the tab, such as an
+   *  agent at work. Carries its own tooltip. */
+  indicator?: React.ReactNode
 }
 
 interface TabStripProps {
@@ -51,6 +54,20 @@ interface TabStripProps {
    *  rather than draggable into a reorder nothing listens for.
    *  `toIndex` is a position among `items`. */
   onReorder?: (id: string, toIndex: number) => void
+  /** Optional: told when one of these tabs starts and stops being dragged, so
+   *  something outside the strip can take the drop. */
+  onDragStart?: (id: string) => void
+  onDragEnd?: () => void
+  /**
+   * Optional: a drag held over a tab for a moment selects it, so its panel can
+   * take the drop. A reorder still ends on the tab that was dragged.
+   */
+  onDragHover?: (id: string) => void
+  /**
+   * Optional: something dragged from outside the strip that can land in a gap,
+   * such as a pane leaving its tab. Null while nothing like that is dragged.
+   */
+  externalDrop?: ((gap: number) => void) | null
   /** Optional: a strip with no per-tab menu simply does not offer one. */
   onContextMenu?: (id: string, x: number, y: number) => void
   /**
@@ -68,11 +85,19 @@ interface TabStripProps {
    * first and be swallowed.
    */
   renameRequest?: { id: string; nonce: number }
+  /**
+   * Optional: double-click on the strip's empty space, past the tabs. A
+   * double-click on a tab is rename and never reaches this.
+   */
+  onEmptyDoubleClick?: () => void
   /** Named for a screen reader: "Session tabs", "Database tabs". */
   label: string
   /** Trailing controls — the new-tab button and anything beside it. */
   children?: React.ReactNode
 }
+
+/** How long a drag rests on a tab before that tab is selected. */
+export const DRAG_HOVER_SELECT_MS = 400
 
 export function TabStrip({
   items,
@@ -80,9 +105,14 @@ export function TabStrip({
   onSelect,
   onClose,
   onReorder,
+  onDragStart,
+  onDragEnd,
+  onDragHover,
+  externalDrop,
   onContextMenu,
   onRename,
   renameRequest,
+  onEmptyDoubleClick,
   label,
   children
 }: TabStripProps): React.JSX.Element {
@@ -205,13 +235,57 @@ export function TabStrip({
     [items]
   )
 
+  // The tab a drag is resting on, and the timer that will select it.
+  const hover = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const clearHover = useCallback((): void => {
+    if (hover.current) clearTimeout(hover.current.timer)
+    hover.current = null
+  }, [])
+  useEffect(() => clearHover, [clearHover])
+
+  /** Start, keep or drop the timer for the tab under a drag. */
+  const hoverOver = (target: EventTarget): void => {
+    if (!onDragHover) return
+    const id = (target as HTMLElement).closest<HTMLElement>('[data-tab-id]')?.dataset.tabId ?? null
+    if (id === (hover.current?.id ?? null)) return
+    clearHover()
+    if (!id || id === dragId || id === activeId) return
+    hover.current = {
+      id,
+      timer: setTimeout(() => {
+        hover.current = null
+        onDragHover(id)
+      }, DRAG_HOVER_SELECT_MS)
+    }
+  }
+
   const finishDrag = useCallback((): void => {
     setDragId(null)
     setDropGap(null)
-  }, [])
+    clearHover()
+    onDragEnd?.()
+  }, [clearHover, onDragEnd])
+
+  // An outside drag ends wherever it is dropped, usually not here.
+  useEffect(() => {
+    if (!externalDrop && !dragId) setDropGap(null)
+  }, [externalDrop, dragId])
+
+  // A dragged tab can leave mid-drag, merged into another. Its dragend then
+  // never arrives, so the drag is over once the tab is gone.
+  useEffect(() => {
+    if (dragId && !items.some((t) => t.id === dragId)) finishDrag()
+  }, [items, dragId, finishDrag])
 
   return (
-    <div className="tabbar">
+    <div
+      className="tabbar"
+      onDoubleClick={(e) => {
+        // Only the bare strip: a tab, the close mark, the rename editor and
+        // the trailing buttons all sit on top of it as their own targets.
+        if (onEmptyDoubleClick && (e.target === e.currentTarget || e.target === listRef.current)) onEmptyDoubleClick()
+      }}
+    >
       <div
         className="tabbar-list"
         ref={listRef}
@@ -220,11 +294,27 @@ export function TabStrip({
         aria-orientation="horizontal"
         onKeyDown={onKeyDown}
         onDragOver={(e) => {
-          if (!dragId || !onReorder) return
+          const internal = !!dragId && !!onReorder
+          const external = !dragId && !!externalDrop
+          if (!internal && !external) return
           e.preventDefault()
+          hoverOver(e.target)
           setDropGap(gapFor(e.clientX))
         }}
+        onDragLeave={(e) => {
+          // Moving between tabs fires this too; only leaving the strip counts.
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+          setDropGap(null)
+          clearHover()
+        }}
         onDrop={(e) => {
+          if (!dragId && externalDrop) {
+            e.preventDefault()
+            clearHover()
+            setDropGap(null)
+            externalDrop(gapFor(e.clientX))
+            return
+          }
           if (!dragId || !onReorder) return
           e.preventDefault()
           const gap = gapFor(e.clientX)
@@ -235,6 +325,9 @@ export function TabStrip({
           if (from !== -1 && gap !== from && gap !== from + 1) {
             onReorder(dragId, gap > from ? gap - 1 : gap)
           }
+          // Resting on other tabs on the way selected them; a reorder is about
+          // the dragged tab, so it ends selected.
+          if (onDragHover) onSelect(dragId)
           finishDrag()
         }}
         onDragEnd={finishDrag}
@@ -252,6 +345,7 @@ export function TabStrip({
                 type="button"
                 role="tab"
                 id={`tab-${t.id}`}
+                data-tab-id={t.id}
                 aria-selected={active}
                 aria-controls={`tabpanel-${t.id}`}
                 // Roving tabindex: one stop for the strip, arrows within it.
@@ -263,6 +357,7 @@ export function TabStrip({
                   onReorder &&
                   ((e) => {
                     setDragId(t.id)
+                    onDragStart?.(t.id)
                     e.dataTransfer.effectAllowed = 'move'
                     // Firefox refuses to start a drag without payload. The value
                     // is never read — `dragId` is the source of truth, because
@@ -343,6 +438,7 @@ export function TabStrip({
                 ) : (
                   <span className="title">{t.title}</span>
                 )}
+                {t.indicator}
                 {onClose && (
                   <span
                     // A span, not a button: a button inside a button is invalid

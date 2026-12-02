@@ -151,7 +151,7 @@ describe('the nag points somewhere useful', () => {
   it('mentions the schedule as the way out', () => {
     const en = JSON.parse(SRC('src/shared/locales/en.json')) as Record<string, string>
     expect(en['settings.backupPanel.status.dirtyDesc']).toMatch(
-      /set up a destination below to have one written on a schedule/
+      /add a destination below to back up on a schedule/
     )
     expect(SRC('src/renderer/src/components/settings/BackupPanel.tsx')).toContain(
       "t('settings.backupPanel.status.dirtyDesc')"

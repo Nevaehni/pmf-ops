@@ -54,6 +54,7 @@ exclusion.
 | SSH passwords, key paths, key passphrases; credential-proxy token values; **the traffic inspector's CA private key** | `opsmaxx-secrets.json` | Electron `safeStorage` — DPAPI / Keychain / libsecret. Machine and user bound, with one Linux exception: the backend is whichever password store the desktop session offers, and `basic_text` is Electron's name for *no system keyring was recognised*. There `safeStorage` reports no encryption available, and the app refuses to persist rather than store in the clear — so on such a desktop a credential does not survive a restart and has to be entered again; the diagnostics payload names the store as `secretStoreBackend`, beside `secretStore.available`. This is the only file of `safeStorage`-sealed **credentials** — not the only thing the app seals, because the biometric unlock key two rows down is the vault's derived key under the same `safeStorage`, and not everything it persists is sealed at all, because the MCP client configs further down this table hold a live bearer token in plaintext. What is in here includes the root CA the traffic inspector mints: that key can impersonate any site to a machine that trusts the certificate, and it is only ever written sealed — if the OS store is unavailable it is kept in memory for the session and a new authority is minted next launch rather than written in plaintext. **New credentials default to the vault instead**: a server or database password, an SSH key's *material* rather than a path to it, and a whole database connection string. This file remains the fallback — for anything the user chooses not to put in the vault, and for what cannot be vault-backed because it is needed before a master password has been typed. Records written before that keep working untouched. |
 | Vault entries | `opsmaxx-vault.json` | AES-256-GCM, key from the master password via scrypt (N=32768). Password never stored. Decrypted entries are sent to the renderer while the vault is **open**, so they live in the renderer's memory too — not only in the main process. The idle timer moves the vault to **secured**, which drops that renderer copy and keeps the key and entries in main so unattended work can still resolve a credential; **locked** is the state where the key is zeroed and nothing resolves. *Why the vault has two shut stages* below is the argument for that split. |
 | Biometric unlock key (opt-in, off by default) | main-process memory, or `opsmaxx-vault-bio.json` | The vault's **derived key**, wrapped with Electron `safeStorage`. By default this is held in memory only and dies with the process, so nothing is written to disk. The file exists only if you explicitly choose to keep biometric unlock across restarts. |
+| PIN unlock key (opt-in, off by default) | `opsmaxx-vault-pin.json` | The vault's **derived key**, encrypted with AES-256-GCM under a key scrypt derives from a 4 to 12 digit PIN, then wrapped with Electron `safeStorage`. Beside it, a count of wrong PINs, written before each try is checked; the fifth in a row deletes the file. Neither the PIN nor the master password is stored. |
 | Workspace passwords | `opsmaxx-wslocks.json` | scrypt verifier with a random salt, compared with `timingSafeEqual`. Not reversible. |
 | Trusted SSH host keys | `opsmaxx-known-hosts.json` | SHA-256 fingerprints, plaintext (not secret). |
 | Trusted RDP server certificates | `opsmaxx-rdp-certs.json` | SHA-256 fingerprints, plaintext (not secret). Trust-on-first-use, and a changed pin is refused — the same policy as SSH host keys, because RDP servers are self-signed by default. |
@@ -78,6 +79,7 @@ exclusion.
 | The bridge entry written into an agent's own MCP config, and the `.opsmaxx-backup` copy taken before each write | `claude_desktop_config.json` under `~/Library/Application Support/Claude`, `~/.config/Claude` or `%APPDATA%\Claude`; `~/.codex/config.toml` | **A live bearer token, in plaintext**, `0600` — the backup copy too. Plaintext because the agent that launches the bridge has to read the token to present it; it is a session token, minted for named workspaces and a single permission profile, and not a credential for any host. These are the only files the app writes **outside its own data directory**, so the `0700` on that directory does not cover them and the mode is set on each file instead. The entry is merged into what was already there, and a config that cannot be parsed is left untouched rather than replaced. |
 | Remote files opened in your own editor | `external-edit/` | **Plaintext file contents** pulled down from hosts in the estate, under a hash of the remote path. Whatever you opened is on local disk until it is cleaned up. |
 | HTTP client request history | `opsmaxx-http-history.jsonl` | One line per request, each sealed with `safeStorage`, and **written only when the OS offers a real keyring** — with none, or with Linux's `basic_text`, history is kept in memory for the session and never touches disk. Redacted structurally before it is stored, in the window and again in the main process: credential-named headers, query and form values and JSON keys (including a `value` beside a credential-named `name`), GraphQL literals under a credential-named argument, WebSocket subprotocols that carry a credential (anything but a plain protocol name, such as Kubernetes' `…authorization.k8s.io.<token>`), and the whole URL userinfo are masked unless they are `{{variables}}` or vault references, and response bodies, cookies and WebSocket frames are never stored. `0600`, appended through the same symlink- and owner-checked writer as the audit logs. Kept for 30 days or 2,000 entries, whichever comes first; a line that fails to decrypt is dropped. Never synced and never in a backup; *Clear history* and *Delete all data* remove it. |
+| Terminal command history | `opsmaxx-command-history.jsonl` | Commands typed at a terminal prompt, and unless **Keep command output** is off what each printed (read from the screen, capped at 2,000 lines, redacted like the AI tools' output), for the History tab, while **Settings → Terminal → Command history** is on (it is on by default). Read from the screen when Enter is pressed at a prompt; nothing is recorded in a full-screen program, while a running program is reading input (where passwords are typed, when the shell reports it), at a password prompt, or for a command starting with a space. Redacted in the main process before it is kept (credential flags such as `--password=`, `sshpass -p`, `curl -u user:pass`, plus the patterns every log gets). Each line sealed with `safeStorage` and **written only when the OS offers a real keyring**, otherwise kept in memory for the session. Kept for 90 days or 5,000 commands. Never synced and never in a backup; *Clear* on the History tab, *Clear command history* in Settings and *Delete all data* remove it. |
 | Captured HTTP bodies | `inspect-capture/` | Plaintext request and response bodies spilled to disk by the traffic inspector. Cleared on every inspector start, so usually empty — but a session that was interrupted leaves its bodies, and bodies routinely carry bearer tokens and session cookies. |
 | The traffic inspector's CA **certificate** and the system proxy settings it replaced | `inspect/` | The certificate is written `0644` **deliberately** — it is the half meant to be handed out, and it is the one you install into your OS trust store, so confirm its fingerprint before you do. The private key is **not** here; it is sealed into `opsmaxx-secrets.json` (above). `system-proxy-backup.json`, `0600`, records your proxy settings as they were before capture so they can be put back. |
 | VPN engine state | `vpn-state/` | Durable, `0700`. Holds engine **key material** — a tsnet node's private key is what makes it the same device on the tailnet next launch, so unlike the run directories this one is meant to outlive the process and nothing sweeps it. |
@@ -123,7 +125,9 @@ user — it is a boundary against that code using a key *without you seeing a
 prompt*. A prompt you approve without reading is a key used. If you forward
 this agent to a remote host, anyone with root there can ask it to sign; the
 per-request prompt is what limits that, and it is the reason forwarding is
-asked about every time.
+asked about every time. A connection can also forward only some keys: the agent
+that answers the server lists only those and refuses to sign with any other,
+whether the keys come from the vault or from this computer's own agent.
 
 **Prompts refuse on their own** after two minutes, and refuse immediately if no
 window is open. A command that waits forever on a dialog nobody saw is worse
@@ -278,6 +282,48 @@ Two consequences worth being concrete about:
 It remains a real barrier against someone who picks up an unlocked laptop, and it
 is why the feature exists. It is not a barrier against code running as you.
 
+### What PIN unlock protects
+
+The same trade as keeping biometric unlock across restarts, with a PIN in place of
+the prompt. The key on disk is encrypted under the PIN and then wrapped by
+`safeStorage`, so the file is useless on another machine or OS account, and someone
+at the keyboard gets five tries before the file deletes itself. Each try is counted
+on disk before it is checked, so quitting in the middle of one still spends it.
+
+Code running as you can unwrap the `safeStorage` layer and try every PIN offline,
+where no counter applies, and 4 to 12 digits do not survive that. So the PIN opens
+the vault on this device and does nothing more: setting or changing it, and every
+export that carries credentials, still asks for the master password.
+
+### What needs the master password, whatever opened the vault
+
+A PIN, a fingerprint or a vault left open in an unattended window can use the vault on this
+device. None of them can carry a credential off it, or create a way back in for later. These need
+the master password even while the vault is open:
+
+- exporting a backup, and adding or changing a backup destination (one check covers further
+  destination edits for ten minutes; removing one never asks);
+- exporting connections with their credentials, and exporting an SSH private key from the vault;
+- setting a PIN, keeping the vault unlocked for the Windows session, and keeping a biometric key
+  across restarts.
+
+While the vault is **secured** (closed on screen after idle or a screen lock), background work keeps
+using its credentials, but nothing new can be bound to a vault secret: no credential-proxy rule, no
+`.env` value written to a server, and no local process definition that names a vault secret.
+
+### Where a secret may not go
+
+- On Linux with no keyring, Electron falls back to `basic_text`, which encrypts with a key every copy
+  of Chromium shares. PMF Ops writes no new credential there; it offers the vault instead, and what
+  was stored before is still read.
+- An AI agent that points a saved database somewhere else (host, port, engine, SSH carrier, or TLS
+  off) without giving a new credential clears the stored one, so the old password is never sent to
+  the new destination. The same address fence as for servers applies.
+- An OAuth-connected agent can refresh its access for 30 days from the moment you approved it; after
+  that it has to be connected again.
+- The temporary folder holding an alert handoff's session token is removed when that session is
+  revoked, deleted or found expired.
+
 ### Local terminal
 
 OpsMaxx can open a shell on the machine it is running on — your own zsh or
@@ -303,6 +349,8 @@ read — with no prompt, no elevation and no OpsMaxx involvement:
   restarts. It holds the vault's **derived key**, and `safeStorage` unwraps it
   for anything running as you. (This is the same point the section above makes;
   it is repeated here because the terminal is where it becomes convenient.)
+- `opsmaxx-vault-pin.json`, if you set a PIN. Once `safeStorage` unwraps it, the
+  vault's derived key is protected only by the PIN, and every PIN can be tried.
 - `opsmaxx-secrets.json` — SSH passwords, key paths and key passphrases. On
   Windows (DPAPI) and Linux (libsecret) `safeStorage` is scoped to the user, not
   to the application, so any process running as you decrypts it.

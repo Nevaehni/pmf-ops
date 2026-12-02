@@ -222,7 +222,7 @@ async function collectPostgres(client: any): Promise<DbAnswer<unknown>[]> {
       value: overview,
       verdict: {
         level: 'ok',
-        headline: `PostgreSQL ${overview?.serverVersion ?? '?'} — ${overview?.inRecovery ? 'STANDBY (in recovery)' : 'primary'}.`,
+        headline: `PostgreSQL ${overview?.serverVersion ?? '?'}: ${overview?.inRecovery ? 'STANDBY (in recovery)' : 'primary'}.`,
         because: overview
           ? `Connected as ${overview.username} to ${overview.database}. wal_level=${overview.walLevel}, archive_mode=${overview.archiveMode}, up ${Math.round((overview.uptimeSeconds ?? 0) / 60)} minutes.`
           : undefined
@@ -340,7 +340,7 @@ async function collectPostgres(client: any): Promise<DbAnswer<unknown>[]> {
             level: 'unknown' as const,
             headline: 'pg_stat_statements is not installed in this database.',
             because:
-              'It is an extension, not a built-in view, and it is absent far more often than not. Without it Postgres keeps no per-statement history at all, so there is nothing to show — which is different from there being no slow statements. CREATE EXTENSION pg_stat_statements (it also needs to be in shared_preload_libraries and a restart).'
+              'It is an extension, not a built-in view, and it is absent far more often than not. Without it Postgres keeps no per-statement history at all, so there is nothing to show, which is different from there being no slow statements. CREATE EXTENSION pg_stat_statements (it also needs to be in shared_preload_libraries and a restart).'
           }
         }
       }
@@ -418,7 +418,7 @@ async function collectMysql(client: any): Promise<DbAnswer<unknown>[]> {
       value: overview,
       verdict: {
         level: 'ok',
-        headline: `${overview?.flavour === 'mariadb' ? 'MariaDB' : 'MySQL'} ${overview?.version ?? '?'} — ${overview?.readOnly ? 'READ ONLY' : 'writable'}.`,
+        headline: `${overview?.flavour === 'mariadb' ? 'MariaDB' : 'MySQL'} ${overview?.version ?? '?'}: ${overview?.readOnly ? 'READ ONLY' : 'writable'}.`,
         because: `server_id ${overview?.serverId ?? '?'}, max_connections ${overview?.maxConnections ?? '?'}${
           overview?.uptimeSeconds ? `, up ${Math.round(overview.uptimeSeconds / 60)} minutes` : ''
         }.`
@@ -552,7 +552,7 @@ async function collectMysql(client: any): Promise<DbAnswer<unknown>[]> {
               level: 'unknown' as const,
               headline: 'performance_schema is not readable on this server.',
               because:
-                'It can be compiled out, switched off with performance_schema=0, or readable only by an account with SELECT on it. Without it MySQL keeps no per-statement history, so there is nothing to show — which is different from no statement scanning a table.'
+                'It can be compiled out, switched off with performance_schema=0, or readable only by an account with SELECT on it. Without it MySQL keeps no per-statement history, so there is nothing to show, which is different from no statement scanning a table.'
             }
           }
         }
@@ -583,7 +583,7 @@ async function collectMysql(client: any): Promise<DbAnswer<unknown>[]> {
             : {
                 level: 'watch' as const,
                 headline: `${findings.length} statement(s) read a table without an index.`,
-                because: `${findings[0].digest} — ${findings[0].because}.`
+                because: `${findings[0].digest}: ${findings[0].because}.`
               }
       }
     }, mysqlFailure)
@@ -724,8 +724,8 @@ async function collectMongo(client: any, dbName: string): Promise<DbAnswer<unkno
     verdict: {
       level: overview?.isRouter ? 'unknown' : 'ok',
       headline: overview?.isRouter
-        ? `This is a mongos router, not a mongod — MongoDB ${overview.version}.`
-        : `MongoDB ${overview?.version ?? '?'} — ${overview?.setName ? `${overview.role} of set ${overview.setName}` : (overview?.role ?? 'unknown role')}.`,
+        ? `This is a mongos router, not a mongod: MongoDB ${overview.version}.`
+        : `MongoDB ${overview?.version ?? '?'}: ${overview?.setName ? `${overview.role} of set ${overview.setName}` : (overview?.role ?? 'unknown role')}.`,
       because: overview?.isRouter
         ? 'Every question below is aimed at a single mongod. Against a router they answer for the router process or for whichever shard it forwarded to, which is not the same fact, so treat this page as out of scope here.'
         : serverStatusFailure
@@ -842,7 +842,7 @@ async function collectMongo(client: any, dbName: string): Promise<DbAnswer<unkno
           status: 'partial' as const,
           verdict: {
             ...verdict,
-            because: `${verdict.because ?? ''} Only ${names.used.length} of ${names.used.length + names.skipped} collections in ${dbName} were measured — this page reads them one at a time and stops at ${COLLECTION_LIMIT}.`.trim()
+            because: `${verdict.because ?? ''} Only ${names.used.length} of ${names.used.length + names.skipped} collections in ${dbName} were measured: this page reads them one at a time and stops at ${COLLECTION_LIMIT}.`.trim()
           }
         }
       }
@@ -953,7 +953,7 @@ async function collectRedis(client: any): Promise<DbAnswer<unknown>[]> {
       value: overview,
       verdict: {
         level: 'ok',
-        headline: `Redis ${overview.version} — ${overview.role ?? 'unknown role'}, mode ${overview.mode ?? 'unknown'}.`,
+        headline: `Redis ${overview.version}: ${overview.role ?? 'unknown role'}, mode ${overview.mode ?? 'unknown'}.`,
         because: `Up ${Math.round((overview.uptimeSeconds ?? 0) / 60)} minutes on ${overview.os ?? 'an unreported platform'}.`
       }
     })
@@ -1080,7 +1080,7 @@ async function collectRedis(client: any): Promise<DbAnswer<unknown>[]> {
 
 function redisDeniedHeadline(failure: DbFailure): string | undefined {
   if (failure.status !== 'denied') return undefined
-  return 'Redis refused INFO, so every question on this page is unanswered. Reading it needs an ACL with +info (and +slowlog, +config|get, +dbsize for the rest) — this is NOT "the server has nothing to report".'
+  return 'Redis refused INFO, so every question on this page is unanswered. Reading it needs an ACL with +info (and +slowlog, +config|get, +dbsize for the rest). This is NOT "the server has nothing to report".'
 }
 
 // ---------------------------------------------------------------------------
@@ -1128,7 +1128,7 @@ function deniedHeadline(id: DbQuestionId, failure: DbFailure): string | undefine
   const label = DB_QUESTION_LABEL[id]
   switch (id) {
     case 'replication':
-      return `${label}: not permitted. Reading it needs pg_monitor on PostgreSQL, or REPLICATION CLIENT on MySQL — this is NOT "replication is fine".`
+      return `${label}: not permitted. Reading it needs pg_monitor on PostgreSQL, or REPLICATION CLIENT on MySQL. This is NOT "replication is fine".`
     case 'binlogs':
       return `${label}: not permitted. Listing binary logs needs REPLICATION CLIENT.`
     case 'statements':
@@ -1161,7 +1161,7 @@ async function collectMssql(client: unknown): Promise<DbAnswer<unknown>[]> {
       value: row,
       verdict: {
         level: 'ok',
-        headline: `SQL Server ${String(row.version ?? '?')} — ${String(row.edition ?? 'unknown edition')}`,
+        headline: `SQL Server ${String(row.version ?? '?')}: ${String(row.edition ?? 'unknown edition')}`,
         because: `Up for ${Math.floor(Number(row.uptime_seconds ?? 0) / 3600)}h.`
       }
     })

@@ -6,7 +6,8 @@
 // renderer calls data:save. Nothing here writes to the file — that stays
 // store.ts's job.
 import { loadData } from './store'
-import type { SshAuth, SshHop } from '../../shared/ssh'
+import type { ForwardSpec, SshAuth, SshHop } from '../../shared/ssh'
+import { serverIdentity } from '../../shared/localMounts'
 import type { DbKind } from '../../shared/db'
 import type { TunnelKind } from '../../shared/tunnel'
 import type { VpnKind, VpnMode } from '../../shared/vpn'
@@ -38,6 +39,12 @@ export interface CachedServer {
    * server ends up holding two separately authenticated sessions.
    */
   rev?: number
+  /**
+   * Agent forwarding, when the person turned it on for this server (and it
+   * still points where it did then: the opt-in is bound to serverIdentity).
+   * Main-internal: never in a tool response.
+   */
+  forward?: ForwardSpec
   os: string
   route: CachedHop[]
   // Reached through this VPN profile when set, which is why the VPN has to be
@@ -168,6 +175,22 @@ interface DataShape {
   tunnels?: unknown
   vpns?: unknown
   cicdConnections?: unknown
+  settings?: unknown
+}
+
+/** The opted-in servers' forward specs, from the saved settings. */
+function forwardSpecs(settings: unknown, list: CachedServer[]): Map<string, ForwardSpec> {
+  const out = new Map<string, ForwardSpec>()
+  if (!isRecord(settings) || !isRecord(settings.sshAgentForwarding)) return out
+  const source = settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+  const keysBy = isRecord(settings.sshAgentForwardKeys) ? settings.sshAgentForwardKeys : {}
+  for (const s of list) {
+    if (settings.sshAgentForwarding[s.id] !== serverIdentity(s)) continue
+    const per = keysBy[s.id]
+    const keys = isRecord(per) && Array.isArray(per[source]) ? (per[source] as unknown[]).filter((k): k is string => typeof k === 'string') : undefined
+    out.set(s.id, { source, ...(keys && keys.length ? { keys } : {}) })
+  }
+  return out
 }
 
 // Every member of SshAuth. 'certificate' was missing, so a server saved with
@@ -399,6 +422,7 @@ export function serverToSshConfig(
     // the app's, but without this they would go on answering from a
     // connection to the host the record used to name. See CachedServer.rev.
     rev: server.rev,
+    ...(server.forward ? { forwardAgent: true, forward: server.forward } : {}),
     hops: server.route,
     sessionId: `mcp:${server.id}`,
     cols: 80,
@@ -419,6 +443,8 @@ export function refreshMcpDataCache(data?: unknown): void {
   workspaces = parseWorkspaces(raw?.workspaces)
   folders = parseFolders(raw?.folders)
   servers = parseServers(raw?.servers)
+  const specs = forwardSpecs(raw?.settings, servers)
+  servers = servers.map((s) => (specs.has(s.id) ? { ...s, forward: specs.get(s.id) } : s))
   databases = parseDatabases(raw?.databases)
   tunnels = parseTunnels(raw?.tunnels)
   vpns = parseVpns(raw?.vpns)

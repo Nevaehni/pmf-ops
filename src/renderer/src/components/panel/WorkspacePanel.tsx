@@ -13,12 +13,18 @@ import {
   SplitSquareHorizontal,
   SplitSquareVertical,
   Columns3,
+  LayoutGrid,
   Search,
   Server as ServerIcon,
   Monitor as MonitorIcon,
   HardDrive,
   Box,
-  Download
+  Download,
+  History,
+  PanelTopClose,
+  PictureInPicture2,
+  Sparkles,
+  Bot
 } from 'lucide-react'
 import {
   MAX_PANES,
@@ -27,7 +33,8 @@ import {
   useWorkspaceServers,
   useWorkspaceTabs
 } from '../../store/app'
-import type { TabPanes } from '../../store/app'
+import type { SplitDirection, TabPanes } from '../../store/app'
+import { usePaneDrag } from '../../store/paneDrag'
 import { ContextMenu, MenuEntry } from '../connections/ContextMenu'
 import { clsx } from '../../lib/format'
 import { EmptyState } from '../common/EmptyState'
@@ -36,10 +43,18 @@ import { containerTransport, localTransport, sshTransport } from '../../lib/tran
 import { LocalShellMenu } from '../terminal/LocalShellMenu'
 import { TabStrip } from './TabStrip'
 import { PaneGrid } from './PaneGrid'
+import { PaneLayer } from './PaneLayer'
+import { SnapOverlay } from './SnapOverlay'
 import { MonitorView } from './MonitorView'
 import { LOCAL_ID, LOCAL_NAME } from '../../../../shared/execTarget'
 import { MonitorStrip } from './MonitorStrip'
 import { SftpView } from './SftpView'
+import { HistoryView } from './HistoryView'
+import { PopoutBar } from './PopoutBar'
+import { AiCommandBar } from '../terminal/AiCommandBar'
+import { useAiCommand } from '../../store/aiCommand'
+import { useAgentActivity } from '../../store/agentActivity'
+import { usePopout } from '../../store/popout'
 import { RdpView } from '../rdp/RdpView'
 import type { PanelView, Server, Tab, TabView } from '../../types'
 import { useT } from '../../lib/i18n'
@@ -48,7 +63,8 @@ import type { MessageKey } from '../../../../shared/i18n'
 const VIEWS: { id: PanelView; labelKey: MessageKey; icon: React.ReactNode }[] = [
   { id: 'terminal', labelKey: 'panel.view.terminal', icon: <TerminalIcon size={14} /> },
   { id: 'monitor', labelKey: 'panel.view.monitor', icon: <Activity size={14} /> },
-  { id: 'files', labelKey: 'panel.view.files', icon: <FolderOpen size={14} /> }
+  { id: 'files', labelKey: 'panel.view.files', icon: <FolderOpen size={14} /> },
+  { id: 'history', labelKey: 'panel.view.history', icon: <History size={14} /> }
 ]
 
 // A single tab pane. Every view the user has opened (Terminal / Monitor /
@@ -115,6 +131,11 @@ function TabPane({
             <SftpView tabId={tab.id} />
           </div>
         )}
+        {visited.has('history') && (
+          <div style={paneStyle('history')}>
+            <HistoryView tabId={tab.id} target={`local:${tab.shellId}`} local visible={active && tab.view === 'history'} />
+          </div>
+        )}
       </>
     )
   }
@@ -157,6 +178,11 @@ function TabPane({
       {visited.has('files') && (
         <div style={paneStyle('files')}>
           <SftpView server={server} tabId={tab.id} />
+        </div>
+      )}
+      {server.sftpOnly !== true && visited.has('history') && (
+        <div style={paneStyle('history')}>
+          <HistoryView tabId={tab.id} target={`server:${server.id}`} local={false} visible={active && tab.view === 'history'} />
         </div>
       )}
     </>
@@ -385,6 +411,27 @@ export function WorkspacePanel(): React.JSX.Element {
   const moveTab = useApp((s) => s.moveTab)
   const requestTerminalFind = useApp((s) => s.requestTerminalFind)
   const setTabView = useApp((s) => s.setTabView)
+  const poppedTabId = usePopout((s) => s.tabId)
+  const aiOpen = useAiCommand((s) => s.open)
+  const agentAt = useAgentActivity((s) => s.byTab)
+  const toggleAi = useAiCommand((s) => s.toggle)
+  const popWin = usePopout((s) => s.win)
+  const popOut = usePopout((s) => s.popOut)
+  const popIn = usePopout((s) => s.popIn)
+  // A closed tab cannot stay popped out.
+  useEffect(() => {
+    if (poppedTabId && !allTabs.some((t) => t.id === poppedTabId)) popIn()
+  }, [poppedTabId, allTabs, popIn])
+  const canPopOut = (tabId: string): boolean => {
+    const tab = tabs.find((t) => t.id === tabId)
+    if (!tab || tab.kind === 'rdp') return false
+    if (tab.kind === 'ssh') return servers.find((sv) => sv.id === tab.serverId)?.sftpOnly !== true
+    return true
+  }
+  const popOutTab = (tabId: string): void => {
+    setTabView(tabId, 'terminal')
+    popOut(tabId)
+  }
   const setModal = useApp((s) => s.setModal)
   const newSession = useApp((s) => s.newSession)
   const openLocalById = useApp((s) => s.openLocalById)
@@ -400,6 +447,11 @@ export function WorkspacePanel(): React.JSX.Element {
   const panes = useApp((s) => s.panes)
   const toggleSplit = useApp((s) => s.toggleSplit)
   const splitPane = useApp((s) => s.splitPane)
+  const setPaneLayout = useApp((s) => s.setPaneLayout)
+  const detachPane = useApp((s) => s.detachPane)
+  const drag = usePaneDrag((s) => s.drag)
+  const startDrag = usePaneDrag((s) => s.start)
+  const endDrag = usePaneDrag((s) => s.end)
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number; tabId: string } | null>(null)
   // Which tab the context menu asked to rename. The strip owns the editor.
   const [renaming, setRenaming] = useState<{ id: string; nonce: number } | null>(null)
@@ -412,6 +464,45 @@ export function WorkspacePanel(): React.JSX.Element {
   const activeSplit = splitDirectionOf(panes, active?.id)
   const activePaneCount = active ? panes[active.id]?.panes.length ?? 1 : 1
   const atPaneCap = activePaneCount >= MAX_PANES
+  // Two panes tiled are two panes side by side, and the buttons say so.
+  const shownSplit = activeSplit === 'tiles' && activePaneCount < 3 ? 'v' : activeSplit
+
+  // A drag whose source left the page mid-drag (a tab merged away under it)
+  // never hears its own dragend. The first plain pointer move after a drag is
+  // its end, whatever ended it.
+  useEffect(() => {
+    if (!drag) return
+    const onMove = (e: PointerEvent): void => {
+      if (e.buttons === 0) endDrag()
+    }
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [drag, endDrag])
+
+  // A pane dropped on the strip leaves its tab for one of its own, there.
+  const paneOut =
+    drag?.kind === 'pane' && (panes[drag.tabId]?.panes.length ?? 0) > 1
+      ? (gap: number): void => {
+          endDrag()
+          detachPane(drag.tabId, drag.paneId, gap)
+        }
+      : null
+
+  // Another session on the same connection, inside the tab rather than beside it.
+  const canSplit = (tabId: string): boolean => {
+    const tab = tabs.find((t) => t.id === tabId)
+    if (!tab || tab.kind === 'rdp') return false
+    if (tab.kind === 'ssh') {
+      const srv = servers.find((sv) => sv.id === tab.serverId)
+      if (!srv || srv.sftpOnly === true) return false
+    }
+    return (panes[tabId]?.panes.length ?? MAX_PANES) < MAX_PANES
+  }
+  const splitFromMenu = (tabId: string, dir: SplitDirection): void => {
+    setActiveTab(tabId)
+    setTabView(tabId, 'terminal')
+    splitPane(tabId, dir)
+  }
   // What the viewbar says the tab is talking to. An SSH tab names the account;
   // a local one names the shell it started, which is the only comparable fact
   // and the one the dead-session overlay shows too.
@@ -428,6 +519,17 @@ export function WorkspacePanel(): React.JSX.Element {
     else setModal('add-server')
   }
 
+  /** Double-click past the last tab: a new terminal on the last tab's
+   *  connection, or this computer's default shell when there is none. */
+  const openAfterLast = (): void => {
+    const last = tabs[tabs.length - 1]
+    if (last?.kind === 'ssh') return newSession(last.serverId)
+    if (last?.kind === 'local') return openLocalById(last.shellId, last.cwd)
+    const st = useApp.getState()
+    const shell = st.localShells.find((sh) => sh.isDefault) ?? st.localShells[0]
+    if (shell) st.openLocal(shell)
+  }
+
   const tabMenuEntries = (tabId: string): MenuEntry[] => {
     const idx = tabs.findIndex((t) => t.id === tabId)
     return [
@@ -439,6 +541,26 @@ export function WorkspacePanel(): React.JSX.Element {
         onClick: () => setRenaming({ id: tabId, nonce: Date.now() })
       },
       { label: tr('panel.tabMenu.duplicate'), icon: <Copy size={14} />, onClick: () => duplicateTab(tabId) },
+      poppedTabId === tabId
+        ? { label: tr('panel.popout.putBack'), icon: <PanelTopClose size={14} />, onClick: popIn }
+        : {
+            label: tr('panel.popout.popOut'),
+            icon: <PictureInPicture2 size={14} />,
+            disabled: !canPopOut(tabId),
+            onClick: () => popOutTab(tabId)
+          },
+      {
+        label: tr('panel.tabMenu.splitVertical'),
+        icon: <SplitSquareHorizontal size={14} />,
+        disabled: !canSplit(tabId),
+        onClick: () => splitFromMenu(tabId, 'v')
+      },
+      {
+        label: tr('panel.tabMenu.splitHorizontal'),
+        icon: <SplitSquareVertical size={14} />,
+        disabled: !canSplit(tabId),
+        onClick: () => splitFromMenu(tabId, 'h')
+      },
       { separator: true, label: '' },
       { label: tr('common.close'), icon: <X size={14} />, onClick: () => closeTab(tabId) },
       {
@@ -482,16 +604,30 @@ export function WorkspacePanel(): React.JSX.Element {
             // The full name plus what it is connected to, because the title
             // itself is ellipsised at 220px and a truncated hostname is the
             // one thing a user hovers a tab to find out.
-            tooltip: srv ? tr('panel.tabs.tooltip', { title: t.title, server: srv.name }) : t.title
+            tooltip: srv ? tr('panel.tabs.tooltip', { title: t.title, server: srv.name }) : t.title,
+            indicator: agentAt[t.id] ? (
+              <span
+                className="tab-agent"
+                title={tr('panel.tabs.agentWorking', { agent: agentAt[t.id].agent })}
+                aria-label={tr('panel.tabs.agentWorking', { agent: agentAt[t.id].agent })}
+              >
+                <Bot size={12} />
+              </span>
+            ) : undefined
           }
         })}
         activeId={activeTabId}
         onSelect={setActiveTab}
         onClose={closeTab}
         onReorder={moveTab}
+        onDragStart={(id) => startDrag({ kind: 'tab', tabId: id })}
+        onDragEnd={endDrag}
+        onDragHover={setActiveTab}
+        externalDrop={paneOut}
         onContextMenu={(tabId, x, y) => setTabMenu({ x, y, tabId })}
         onRename={renameTab}
         renameRequest={renaming ?? undefined}
+        onEmptyDoubleClick={openAfterLast}
       >
         {/* A split button: the plus repeats whatever the current tab is, the
             caret opens the list of shells on this machine. */}
@@ -558,18 +694,37 @@ export function WorkspacePanel(): React.JSX.Element {
                 <Search size={15} />
               </button>
               <button
-                className={clsx('icon-btn', activeSplit === 'v' && 'active')}
+                className={clsx('icon-btn', aiOpen && 'active')}
+                title={tr('terminal.aiCommand.buttonTitle')}
+                aria-label={tr('terminal.aiCommand.label')}
+                onClick={() => {
+                  if (active.view !== 'terminal') setTabView(active.id, 'terminal')
+                  toggleAi()
+                }}
+              >
+                <Sparkles size={15} />
+              </button>
+              <button
+                className={clsx('icon-btn', shownSplit === 'v' && 'active')}
                 title={tr('panel.toolbar.splitVertical')}
                 onClick={() => toggleSplit(active.id, 'v')}
               >
                 <SplitSquareHorizontal size={15} />
               </button>
               <button
-                className={clsx('icon-btn', activeSplit === 'h' && 'active')}
+                className={clsx('icon-btn', shownSplit === 'h' && 'active')}
                 title={tr('panel.toolbar.splitHorizontal')}
                 onClick={() => toggleSplit(active.id, 'h')}
               >
                 <SplitSquareVertical size={15} />
+              </button>
+              <button
+                className={clsx('icon-btn', shownSplit === 'tiles' && 'active')}
+                disabled={activePaneCount < 3}
+                title={tr('panel.toolbar.tiles')}
+                onClick={() => setPaneLayout(active.id, 'tiles')}
+              >
+                <LayoutGrid size={15} />
               </button>
               {/* The two buttons above are toggles — they take a tab between
                   one pane and two, which is the contract they have always had.
@@ -587,6 +742,15 @@ export function WorkspacePanel(): React.JSX.Element {
                 onClick={() => splitPane(active.id, activeSplit ?? 'v')}
               >
                 <Columns3 size={15} />
+              </button>
+              <button
+                className={clsx('icon-btn', poppedTabId === active.id && 'active')}
+                title={poppedTabId === active.id ? tr('panel.popout.putBack') : tr('panel.popout.popOutTitle')}
+                aria-label={poppedTabId === active.id ? tr('panel.popout.putBack') : tr('panel.popout.popOut')}
+                disabled={!canPopOut(active.id)}
+                onClick={() => (poppedTabId === active.id ? popIn() : popOutTab(active.id))}
+              >
+                <PictureInPicture2 size={15} />
               </button>
             </div>
           )}
@@ -617,6 +781,27 @@ export function WorkspacePanel(): React.JSX.Element {
             />
           </div>
         ))}
+        {poppedTabId && poppedTabId === activeTabId && (
+          <div className="popout-placeholder">
+          <EmptyState
+            icon={<PictureInPicture2 size={26} />}
+            title={tr('panel.popout.outTitle')}
+            message={tr('panel.popout.outBody')}
+            action={
+              <button className="btn primary" onClick={popIn}>
+                {tr('panel.popout.putBack')}
+              </button>
+            }
+          />
+          </div>
+        )}
+        {popWin && <PopoutBar win={popWin} />}
+        {active && active.view === 'terminal' && poppedTabId !== active.id && (
+          <AiCommandBar tab={active} server={server} />
+        )}
+        {/* Every terminal, rendered once whichever tab holds it. See PaneLayer. */}
+        <PaneLayer />
+        {active && <SnapOverlay targetTabId={active.id} />}
       </div>
     </div>
   )

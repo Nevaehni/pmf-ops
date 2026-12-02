@@ -1015,7 +1015,7 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
             {eligible.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
-                {s.note ? ` — ${s.note}` : ''}
+                {s.note ? ` · ${s.note}` : ''}
               </option>
             ))}
           </select>
@@ -1204,7 +1204,7 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
                   <span className="grow" />
                   <span className="mono">{r.size}</span>
                   <span className={clsx('chip', (r.reclaimablePercent ?? 0) >= 50 && 'warn')}>
-                    {r.reclaimable === '' ? '—' : t('docker.disk.reclaimable', { size: r.reclaimable })}
+                    {r.reclaimable === '' ? '-' : t('docker.disk.reclaimable', { size: r.reclaimable })}
                   </span>
                 </div>
               ))}
@@ -1468,8 +1468,8 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
                           title={t('docker.stats.rowTitle', { mem: stat.memUsage, net: stat.netIo })}
                         >
                           {t('docker.stats.row', {
-                            cpu: stat.cpuPercent === null ? '—' : `${stat.cpuPercent.toFixed(1)}%`,
-                            mem: stat.memPercent === null ? '—' : `${stat.memPercent.toFixed(1)}%`
+                            cpu: stat.cpuPercent === null ? '-' : `${stat.cpuPercent.toFixed(1)}%`,
+                            mem: stat.memPercent === null ? '-' : `${stat.memPercent.toFixed(1)}%`
                           })}
                         </span>
                       )}

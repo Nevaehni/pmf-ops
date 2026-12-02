@@ -29,7 +29,13 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true }))
+vi.mock('../src/main/services/secretsBackend', () => ({ secretsAvailable: () => true, secretsWritable: () => true }))
+
+// secrets.ts writes through atomicWrite; route it to the stubbed writeFileSync.
+vi.mock('../src/main/services/atomicWrite', async () => {
+  const fs = await import('node:fs')
+  return { atomicWriteFileSync: (p: string, d: string) => fs.writeFileSync(p, d) }
+})
 
 vi.mock('node:fs', async (orig) => {
   const real = await orig<typeof import('node:fs')>()

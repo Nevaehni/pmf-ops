@@ -18,7 +18,7 @@ function warnOnce(name: string): void {
   warned = true
   console.warn(
     `[opsmaxx] preload bridge is missing "${name}". The renderer is newer than the preload ` +
-      'script — restart the dev server (or the app) to rebuild it. Live updates for this feature ' +
+      'script: restart the dev server (or the app) to rebuild it. Live updates for this feature ' +
       'are disabled until then.'
   )
 }

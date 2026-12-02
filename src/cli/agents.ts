@@ -51,7 +51,7 @@ export function registerClaudeMcp(execPath: string, selfScript: string, token: s
     { stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' }
   )
   if (res.error || res.status !== 0) {
-    throw new Error('Could not register OpsMaxx with Claude Code. Is the `claude` CLI installed and on PATH?')
+    throw new Error('Could not register PMF Ops with Claude Code. Is the `claude` CLI installed and on PATH?')
   }
 }
 

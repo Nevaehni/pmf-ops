@@ -83,10 +83,11 @@ describe('the destination list', () => {
     stubBridge(bridge({ destinations: vi.fn(async () => targets({ destinations: [] })) }))
     render(<BackupDestinations />)
 
-    await screen.findByText('A backup is your whole vault, wherever you send it')
-    expect(
-      screen.getByText(/contains your stored credentials, your vault and your trusted host keys/)
-    ).toBeTruthy()
+    // The warning is on the page as one line; what it means is its tooltip.
+    const note = await screen.findByText('A backup is your whole vault, wherever you send it')
+    expect(note.closest('[title]')?.getAttribute('title')).toMatch(
+      /holds your stored credentials, vault and trusted host keys/
+    )
   })
 
   it('reports a failed run by naming the stage and the reason', async () => {
@@ -97,7 +98,7 @@ describe('the destination list', () => {
     // And nowhere does it claim the file was read back and matched. The
     // panel's own description of what a run does mentions reading back; the
     // card's verdict must not.
-    expect(screen.queryByText(/— read back off the destination and/)).toBe(null)
+    expect(screen.queryByText(/read back off the destination and/)).toBe(null)
     expect(screen.queryByText(/test-restored/)).toBe(null)
   })
 
@@ -106,7 +107,7 @@ describe('the destination list', () => {
     render(<BackupDestinations />)
 
     await screen.findByText(
-      'opsmaxx-20240506T070809Z.spbackup — read back off the destination and test-restored, 1 older removed'
+      'opsmaxx-20240506T070809Z.spbackup: read back off the destination and test-restored, 1 older removed'
     )
   })
 
@@ -203,7 +204,7 @@ describe('the destination list', () => {
       bridge({
         inspectRemote: vi.fn(async () => ({
           ok: false,
-          error: 'The bundle at the destination did not decrypt — Unsupported state or unable to authenticate data'
+          error: 'The bundle at the destination did not decrypt. Unsupported state or unable to authenticate data'
         })),
         listRemote: vi.fn(async () => ({
           ok: true,
@@ -269,7 +270,7 @@ describe('choosing a destination', () => {
     expect((save as HTMLButtonElement).disabled).toBe(true)
     expect(
       screen.getByText(
-        'Choose the vault entry holding the access key — the secret key cannot be stored in settings, because settings travel inside every backup written here.'
+        'Choose the vault entry holding the access key. The secret key cannot be stored in settings, because settings travel inside every backup written here.'
       )
     ).toBeTruthy()
   })
@@ -345,7 +346,7 @@ describe('choosing a destination', () => {
     // does: the resolve path keeps working while the vault is merely secured,
     // so an idle screen does not stop a backup. A restart does, until somebody
     // unlocks — and that is the sentence worth printing.
-    expect(screen.getByText(/not a restart, until somebody unlocks/)).toBeTruthy()
+    expect(screen.getByText(/not after a restart until someone unlocks it/)).toBeTruthy()
   })
 
   /**
@@ -368,9 +369,9 @@ describe('choosing a destination', () => {
 
     // The two consequences an operator cannot discover later by looking at the
     // panel, so they are printed where the choice is made.
-    expect(screen.getByText(/restoring onto another machine does not bring it back/i)).toBeTruthy()
+    expect(screen.getByText(/restoring on another machine does not bring it back/i)).toBeTruthy()
     expect(
-      screen.getByText(/Anyone with this machine can open every generation/)
+      screen.getByText(/Anyone with this machine can open every backup/)
     ).toBeTruthy()
     // And the vault picker is gone, because it is not what this destination
     // will read.
@@ -394,7 +395,7 @@ describe('database dumps', () => {
     await screen.findByRole('button', { name: /Dump now/ })
     expect(
       screen.getByText(
-        /A dump is plain SQL, written alongside the backups and encrypted by nothing/
+        /A dump is plain, unencrypted SQL/
       )
     ).toBeTruthy()
   })

@@ -244,7 +244,7 @@ describe('what the panel refuses', () => {
     expect(screen.queryByTestId('drift-no-push')).toBeNull()
     await userEvent.click(await screen.findByRole('button', { name: /about configuration drift/i }))
     const refusal = await screen.findByTestId('drift-no-push')
-    expect(refusal.textContent).toContain('never writes a file to a server')
+    expect(refusal.textContent).toContain('never writes a file to fix a server')
     expect(refusal.textContent).toContain('that is a job')
   })
 

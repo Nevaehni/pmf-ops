@@ -149,7 +149,7 @@ export async function wsOpen(
   if (reserved.size >= MAX_SOCKETS) {
     return {
       ok: false,
-      error: `That is ${MAX_SOCKETS} open sockets, which is as many as OpsMaxx will hold. Close one first.`
+      error: `That is ${MAX_SOCKETS} open sockets, which is as many as PMF Ops will hold. Close one first.`
     }
   }
 
@@ -300,7 +300,7 @@ export function wsSend(id: string, data: string | ArrayBuffer, ownerId?: number)
   if (session.socket.bufferedAmount > HIGH_WATER_BYTES) {
     return {
       ok: false,
-      error: 'The connection is not keeping up — that frame was not sent.',
+      error: 'The connection is not keeping up. That frame was not sent.',
       reason: 'backpressure'
     }
   }

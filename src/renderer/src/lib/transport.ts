@@ -47,6 +47,9 @@ export interface TerminalTransport {
   // offer that would be meaningless for a local shell. Absent means "there is
   // nothing to edit", not "we did not look".
   serverId?: string
+  // Where typed commands are recorded for the History view
+  // (shared/commandHistory.ts). Absent means none are, as for a container.
+  historyTarget?: string
   connect(sessionId: string, cols: number, rows: number): Promise<void>
   write(sessionId: string, data: string): void
   resize(sessionId: string, cols: number, rows: number): void
@@ -102,7 +105,7 @@ function sshCloseReason(info: SshCloseInfo): string {
     // A server-side idle timeout is by far the most common HUP, and it is
     // worth naming rather than leaving as a bare signal.
     return info.signal === 'HUP'
-      ? 'closed by server (SIGHUP — often an idle timeout)'
+      ? 'closed by server (SIGHUP. Often an idle timeout)'
       : `signal ${info.signal}`
   }
   if (info.code === 0) return 'shell exited'
@@ -144,6 +147,7 @@ export function sshTransport(
     subtitle: `${server.username}@${server.host}:${server.port}`,
     endpoint: `${server.host}:${server.port}`,
     serverId: server.id,
+    historyTarget: `server:${server.id}`,
     connect: (sessionId, cols, rows) =>
       // A credential kept in the vault is unreadable while the vault is
       // locked. Rather than failing with instructions to go and unlock it and
@@ -164,7 +168,7 @@ export function sshTransport(
             rev: server.rev,
             cols,
             rows,
-            ...(forwardAgent ? { forwardAgent: true } : {}),
+            ...(forwardAgent ? { forwardAgent: true, forward: forwardSpecFor(server.id) } : {}),
             // Jump hops need their own credentials: either the secrets stored
             // against the saved server they point at, or a key path set
             // directly on the hop.
@@ -236,16 +240,16 @@ function containerCloseReason(info: SshCloseInfo, ref: string): string {
     case 0:
       return 'shell exited'
     case 125:
-      return `docker could not run the command — the daemon refused it, or ${ref} is no longer running`
+      return `docker could not run the command: the daemon refused it, or ${ref} is no longer running`
     case 126:
       return `${ref} has a shell that could not be executed (permissions, or a broken interpreter)`
     case 127:
-      return `${ref} has neither /bin/bash nor /bin/sh — a distroless or scratch image has no shell to open`
+      return `${ref} has neither /bin/bash nor /bin/sh. A distroless or scratch image has no shell to open`
     case 1:
       // The most common real cause here, and it is a permission story rather
       // than a container story: the account could list containers because the
       // panel escalated, and this exec did not inherit that.
-      return `could not exec into ${ref} — usually the docker socket refusing this account`
+      return `could not exec into ${ref}: usually the docker socket refusing this account`
     default:
       return sshCloseReason(info)
   }
@@ -323,6 +327,7 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
     title: shell.label,
     subtitle: shell.path,
     endpoint: shell.path,
+    historyTarget: `local:${shell.id}`,
     connect: (sessionId, cols, rows) =>
       Promise.resolve(api()?.connect({ sessionId, shellId: shell.id, cwd, cols, rows })),
     write: (id, d) => api()?.write(id, d),
@@ -341,4 +346,12 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
       }) ?? ((): void => {}),
     onClose: (id, cb) => api()?.onClose(id, (info) => cb(localCloseReason(info))) ?? ((): void => {})
   }
+}
+
+/** Where this server's forwarded keys come from, and which; see ForwardSpec. */
+export function forwardSpecFor(serverId: string): { source: 'system' | 'vault'; keys?: string[] } {
+  const settings = useApp.getState().settings
+  const source = settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+  const keys = settings.sshAgentForwardKeys?.[serverId]?.[source]
+  return { source, ...(keys && keys.length ? { keys } : {}) }
 }

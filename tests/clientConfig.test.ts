@@ -221,7 +221,7 @@ describe('writing the claude code config', () => {
     expect(Object.keys(readCc().mcpServers)).toEqual(['opsmaxx'])
   })
 
-  it('never replaces a file it cannot parse — it holds all of Claude Code’s state', () => {
+  it('never replaces a file it cannot parse. It holds all of Claude Code’s state', () => {
     writeFileSync(cc(), '{ not json')
     const result = writeClaudeCodeConfigTo(cc(), 'tok', 5177)
     expect(result.ok).toBe(false)
@@ -242,7 +242,7 @@ describe('writing the claude desktop config while Desktop is open', () => {
   it('refuses, and says why, rather than writing an entry Desktop will erase', () => {
     const result = writeClaudeDesktopConfig('tok', 5177, true)
     expect(result).toMatchObject({ ok: false, reason: 'desktop-running' })
-    expect(result.error).toContain('quit it completely')
+    expect(result.error).toContain('Quit it completely')
   })
 
   it('answers whether Desktop is running without throwing, on any platform', () => {

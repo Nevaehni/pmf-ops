@@ -498,7 +498,7 @@ function ScopeHelp({ def, baseUrl }: { def: ProviderDef; baseUrl: string }): Rea
           <ul className="cicd-scope-list">
             {def.scopes.map((s) => (
               <li key={s.name}>
-                <span className="mono">{s.name}</span> — {t(s.whyKey)}
+                <span className="mono">{s.name}</span>  · {t(s.whyKey)}
               </li>
             ))}
           </ul>

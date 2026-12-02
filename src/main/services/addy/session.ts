@@ -316,7 +316,7 @@ class AddySession {
     await this.detach()
     if (!enrolled) return
     this.lockedOut = true
-    this.lastProblem = 'Sync is paused while the vault is locked — unlock to resume.'
+    this.lastProblem = 'Sync is paused while the vault is locked. Unlock to resume.'
     this.announce()
   }
 
@@ -811,7 +811,7 @@ class AddySession {
     const { token, spki } = signedIn
     if (repinned.from !== '') {
       recordAudit({
-        agentName: 'OpsMaxx',
+        agentName: 'PMF Ops',
         sessionId: 'addy',
         workspaceId: null,
         workspaceName: null,
@@ -971,7 +971,7 @@ class AddySession {
       this.lastProblem =
         'This machine is enrolled on a relay, but its keys cannot be read from the keychain. ' +
         'On macOS an update can change which signature the keychain trusts; unlocking the ' +
-        'login keychain and restarting OpsMaxx is the usual fix.'
+        'login keychain and restarting PMF Ops is the usual fix.'
       return { resumed: false, problem: this.lastProblem }
     }
 
@@ -2670,7 +2670,7 @@ class AddySession {
         ).sealed
       if (ahead && !sealedByAccount) {
         recordAudit({
-          agentName: 'OpsMaxx',
+          agentName: 'PMF Ops',
           sessionId: 'addy',
           workspaceId: null,
           workspaceName: null,

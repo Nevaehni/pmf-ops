@@ -78,7 +78,13 @@ export function AgentApprovalWatcher(): React.JSX.Element | null {
           <dd>
             {request.destination ? (
               <>
-                <span className="agent-approval-fp">{request.destination.hostKeyFingerprint}</span>
+                {request.destination.hostKeyFingerprint ? (
+                  <span className="agent-approval-fp">{request.destination.hostKeyFingerprint}</span>
+                ) : (
+                  <span className="agent-approval-warn">
+                    <ShieldAlert size={13} aria-hidden /> {t('sshAgent.approval.unknownDestination')}
+                  </span>
+                )}
                 {request.destination.forwarded && (
                   <span className="agent-approval-warn">
                     <Network size={13} aria-hidden /> {t('sshAgent.approval.forwarded')}

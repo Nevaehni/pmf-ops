@@ -83,7 +83,7 @@ function Overview(): React.JSX.Element {
       <div className="s-desc">
         <Trans
           i18nKey="ai.overview.connectHint"
-          values={{ command: 'opsmaxx codex' }}
+          values={{ command: 'pmf-ops codex' }}
           components={{ b: <b />, code: <code className="mono" /> }}
         />
       </div>

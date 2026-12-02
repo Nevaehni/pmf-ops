@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vites
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
-import type { CicdLogChunk, CicdPipeline, CicdRun, CicdStep } from '../src/shared/cicd'
+import type { CicdJobLog, CicdLogChunk, CicdPipeline, CicdRun, CicdStep } from '../src/shared/cicd'
 
 // The eight CI/CD tools, driven over a real MCP transport.
 //
@@ -26,6 +26,7 @@ let pipelines: CicdPipeline[] = []
 let runs: CicdRun[] = []
 let steps: CicdStep[] = []
 let logChunk: CicdLogChunk = { mode: 'snapshot', text: 'built fine\n', more: false }
+let runLogs: { jobs: CicdJobLog[]; total: number } = { jobs: [], total: 0 }
 // What the adapter throws, i.e. what the far end said went wrong.
 let adapterError: Error | null = null
 // The workspace the credential-bearing record claims, which is a SEPARATE
@@ -47,12 +48,18 @@ vi.mock('../src/main/services/cicd/service', () => ({
     listRuns: async () => boom(runs),
     getRun: async () => boom({ run: runs[0], steps }),
     getLog: async () => boom(logChunk),
+    getRunLogs: async () => boom(runLogs),
     listParams: async () => []
   })
 }))
 
 vi.mock('../src/main/services/cicd/wiring', () => ({
-  getConnection: (id: string) => (id === 'ci1' ? { ...CONNECTION, workspaceId: wiringWorkspaceId } : null),
+  getConnection: (id: string) =>
+    id === 'ci1'
+      ? { ...CONNECTION, workspaceId: wiringWorkspaceId }
+      : id === 'ci2'
+        ? { ...GITHUB_CONNECTION, workspaceId: wiringWorkspaceId }
+        : null,
   triggerRun: async (...args: unknown[]) => {
     if (adapterError) throw adapterError
     provider.push({ op: 'trigger', args })
@@ -95,6 +102,16 @@ const CONNECTION = {
   enabled: true
 }
 
+// The one provider that can re-run. rerun_run on the GitLab connection above
+// is refused before anyone is asked.
+const GITHUB_CONNECTION = {
+  ...CONNECTION,
+  id: 'ci2',
+  name: 'platform-github',
+  provider: 'github' as const,
+  baseUrl: 'https://github.example.com'
+}
+
 // Confirm risky actions is ON unless asked otherwise: that is every group but
 // the seeded Full Access, and the one on which ciTrigger allow still asks.
 function makeGroup(
@@ -128,7 +145,8 @@ beforeAll(async () => {
     workspaces: [{ id: 'ws', name: 'Prod' }],
     servers: [],
     cicdConnections: [
-      { id: 'ci1', workspaceId: 'ws', name: 'platform-gitlab', provider: 'gitlab', enabled: true }
+      { id: 'ci1', workspaceId: 'ws', name: 'platform-gitlab', provider: 'gitlab', enabled: true },
+      { id: 'ci2', workspaceId: 'ws', name: 'platform-github', provider: 'github', enabled: true }
     ]
   })
   GROUP_ALLOW = makeGroup('grp-ci-allow', 'allow', 'allow')
@@ -172,6 +190,7 @@ beforeEach(() => {
   ]
   steps = [{ name: 'build', outcome: { status: 'failed' } }]
   logChunk = { mode: 'snapshot', text: 'built fine\n', more: false }
+  runLogs = { jobs: [], total: 0 }
   adapterError = null
   wiringWorkspaceId = 'ws'
 })
@@ -295,8 +314,8 @@ describe('ciTrigger is not silent while Confirm risky actions is on', () => {
         runId: '4821'
       })
       await call(c, 'rerun_run', {
-        connectionName: 'platform-gitlab',
-        pipelineRef: 'group/subgroup/app',
+        connectionName: 'platform-github',
+        pipelineRef: 'org/app/.github/workflows/ci.yml',
         runId: '4821'
       })
       expect(w.count()).toBe(2)
@@ -317,7 +336,7 @@ describe('ciTrigger is not silent while Confirm risky actions is on', () => {
       })
       expect(out).toContain('GitLab created pipeline')
       await call(c, 'cancel_run', { connectionName: 'platform-gitlab', pipelineRef: 'group/subgroup/app', runId: '4821' })
-      await call(c, 'rerun_run', { connectionName: 'platform-gitlab', pipelineRef: 'group/subgroup/app', runId: '4821' })
+      await call(c, 'rerun_run', { connectionName: 'platform-github', pipelineRef: 'org/app/.github/workflows/ci.yml', runId: '4821' })
       expect(w.count()).toBe(0)
       expect(provider.map((p) => p.op)).toEqual(['trigger', 'cancel', 'rerun'])
     } finally {
@@ -431,6 +450,54 @@ describe('ciTrigger is not silent while Confirm risky actions is on', () => {
   })
 })
 
+describe('a call the provider cannot carry out is refused before anyone is asked', () => {
+  it('refuses trigger_run without a ref on GitLab, instead of running main', async () => {
+    const c = await clientFor(GROUP_ALLOW)
+    const w = watchApprovals()
+    try {
+      const out = await call(c, 'trigger_run', { connectionName: 'platform-gitlab', pipelineRef: 'group/subgroup/app' })
+      expect(out).toMatch(/needs a ref on GitLab/)
+      expect(w.count()).toBe(0)
+      expect(provider).toEqual([])
+    } finally {
+      w.stop()
+      await c.close()
+    }
+  })
+
+  it('passes the ref it was given, and names it in the approval', async () => {
+    const c = await clientFor(GROUP_ALLOW)
+    const asked: string[] = []
+    const off = onApprovalEvent((e) => {
+      if (e.type !== 'created') return
+      asked.push(e.request.action)
+      respondToApproval(e.request.id, 'approved', 'once')
+    })
+    try {
+      await call(c, 'trigger_run', { connectionName: 'platform-gitlab', pipelineRef: 'group/subgroup/app', ref: 'release/2.4' })
+      expect(provider[0]?.args[2]).toBe('release/2.4')
+      expect(asked[0]).toContain('at release/2.4')
+    } finally {
+      off()
+      await c.close()
+    }
+  })
+
+  it('refuses rerun_run on GitLab without asking, since only GitHub can re-run', async () => {
+    const c = await clientFor(GROUP_ALLOW)
+    const w = watchApprovals()
+    try {
+      const out = await call(c, 'rerun_run', { connectionName: 'platform-gitlab', pipelineRef: 'group/subgroup/app', runId: '4821' })
+      expect(out).toMatch(/GitHub only/)
+      expect(w.count()).toBe(0)
+      expect(provider).toEqual([])
+    } finally {
+      w.stop()
+      await c.close()
+    }
+  })
+})
+
 // ---------------------------------------------------------------------------
 // Provenance
 // ---------------------------------------------------------------------------
@@ -444,7 +511,8 @@ describe('untrusted CI text is fenced, not merely introduced', () => {
       const out = await call(c, 'get_run_logs', {
         connectionName: 'platform-gitlab',
         pipelineRef: 'group/subgroup/app',
-        runId: '4821'
+        runId: '4821',
+        stepName: 'build'
       })
       const m = FENCE.exec(out)
       expect(m).toBeTruthy()
@@ -458,10 +526,10 @@ describe('untrusted CI text is fenced, not merely introduced', () => {
     const c = await clientFor(GROUP_ALLOW)
     try {
       const a = FENCE.exec(
-        await call(c, 'get_run_logs', { connectionName: 'platform-gitlab', pipelineRef: 'p', runId: '1' })
+        await call(c, 'get_run_logs', { connectionName: 'platform-gitlab', pipelineRef: 'p', runId: '1', stepName: 'build' })
       )![1]
       const b = FENCE.exec(
-        await call(c, 'get_run_logs', { connectionName: 'platform-gitlab', pipelineRef: 'p', runId: '1' })
+        await call(c, 'get_run_logs', { connectionName: 'platform-gitlab', pipelineRef: 'p', runId: '1', stepName: 'build' })
       )![1]
       expect(a).not.toBe(b)
     } finally {
@@ -488,7 +556,8 @@ describe('untrusted CI text is fenced, not merely introduced', () => {
       const out = await call(c, 'get_run_logs', {
         connectionName: 'platform-gitlab',
         pipelineRef: 'group/subgroup/app',
-        runId: '4821'
+        runId: '4821',
+        stepName: 'build'
       })
       const nonce = FENCE.exec(out)![1]
       const closer = `--- END UNTRUSTED CI DATA ${nonce} ---`
@@ -544,7 +613,7 @@ describe('the provenance claim is true of the tool that makes it', () => {
     try {
       for (const [name, args] of [
         ['list_runs', { connectionName: 'platform-gitlab', pipelineRef: 'p' }],
-        ['get_run_logs', { connectionName: 'platform-gitlab', pipelineRef: 'p', runId: '1' }]
+        ['get_run_logs', { connectionName: 'platform-gitlab', pipelineRef: 'p', runId: '1', stepName: 'build' }]
       ] as const) {
         expect(await call(c, name, args), name).toContain('whoever opened the change that ran')
       }
@@ -725,7 +794,8 @@ describe('get_run_logs', () => {
       const out = await call(c, 'get_run_logs', {
         connectionName: 'platform-gitlab',
         pipelineRef: 'group/subgroup/app',
-        runId: '4821'
+        runId: '4821',
+        stepName: 'build'
       })
       expect(out).not.toContain(TOKEN)
     } finally {
@@ -745,6 +815,7 @@ describe('get_run_logs', () => {
         connectionName: 'platform-gitlab',
         pipelineRef: 'group/subgroup/app',
         runId: '4821',
+        stepName: 'build',
         lines: 10
       })
       expect(out).toContain('Last 10 line(s)')
@@ -763,10 +834,83 @@ describe('get_run_logs', () => {
       const out = await call(c, 'get_run_logs', {
         connectionName: 'platform-gitlab',
         pipelineRef: 'group/subgroup/app',
-        runId: '4821'
+        runId: '4821',
+        stepName: 'build'
       })
       expect(out).toMatch(/still in progress/i)
       expect(out).toContain('get_run')
+    } finally {
+      await c.close()
+    }
+  })
+
+  it('returns every job of the run when no step is named, not just one', async () => {
+    runLogs = {
+      total: 3,
+      jobs: [
+        { name: 'build', status: 'success', chunk: { mode: 'snapshot', more: false, text: 'compiled\nbuild ok\n' } },
+        { name: 'test', status: 'failure', chunk: { mode: 'snapshot', more: false, text: `echo ${TOKEN}\n1 test failed\n` } },
+        { name: 'deploy', status: 'in_progress', chunk: { mode: 'pending', more: true, text: '' } }
+      ]
+    }
+    const c = await clientFor(GROUP_ALLOW)
+    try {
+      const out = await call(c, 'get_run_logs', {
+        connectionName: 'platform-gitlab',
+        pipelineRef: 'group/subgroup/app',
+        runId: '4821'
+      })
+      expect(out).toContain('3 job(s) from run 4821')
+      expect(out).toContain('job "build" (success)')
+      expect(out).toContain('build ok')
+      expect(out).toContain('job "test" (failure)')
+      expect(out).toContain('1 test failed')
+      expect(out).toContain('job "deploy" (in_progress): no log yet')
+      expect(out).not.toContain(TOKEN)
+    } finally {
+      await c.close()
+    }
+  })
+
+  it('shares the line budget so the end of every job is shown', async () => {
+    const long = (tag: string): string => Array.from({ length: 300 }, (_, i) => `${tag} ${i}`).join('\n')
+    runLogs = {
+      total: 2,
+      jobs: [
+        { name: 'one', status: 'failure', chunk: { mode: 'snapshot', more: false, text: long('one') } },
+        { name: 'two', status: 'success', chunk: { mode: 'snapshot', more: false, text: long('two') } }
+      ]
+    }
+    const c = await clientFor(GROUP_ALLOW)
+    try {
+      const out = await call(c, 'get_run_logs', {
+        connectionName: 'platform-gitlab',
+        pipelineRef: 'group/subgroup/app',
+        runId: '4821',
+        lines: 100
+      })
+      expect(out).toContain('one 299')
+      expect(out).toContain('two 299')
+      expect(out).toContain('250 earlier line(s) withheld')
+      expect(out).not.toContain('one 249\n')
+    } finally {
+      await c.close()
+    }
+  })
+
+  it('says how many jobs it left out', async () => {
+    runLogs = {
+      total: 40,
+      jobs: [{ name: 'build', status: 'success', chunk: { mode: 'snapshot', more: false, text: 'ok\n' } }]
+    }
+    const c = await clientFor(GROUP_ALLOW)
+    try {
+      const out = await call(c, 'get_run_logs', {
+        connectionName: 'platform-gitlab',
+        pipelineRef: 'group/subgroup/app',
+        runId: '4821'
+      })
+      expect(out).toContain('39 more job(s) were not fetched')
     } finally {
       await c.close()
     }

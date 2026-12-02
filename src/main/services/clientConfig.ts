@@ -7,6 +7,7 @@ import { atomicWriteFileSync } from './atomicWrite'
 import {
   BRIDGE_TOKEN_ENV,
   CODEX_BLOCK_END,
+  CODEX_BLOCK_PREFIX,
   CODEX_BLOCK_START,
   LEGACY_MCP_SERVER_KEYS,
   MCP_SERVER_KEY,
@@ -202,7 +203,7 @@ export async function writeClaudeCodeConfig(token: string, port: number): Promis
     await new Promise((r) => setTimeout(r, 1_000))
     if (hasEntry(file, token)) return result
   }
-  return { ok: false, path: file, error: `${file} kept being rewritten while OpsMaxx wrote to it.` }
+  return { ok: false, path: file, error: `${file} kept being rewritten while PMF Ops wrote to it.` }
 }
 
 export function claudeDesktopConfigPath(): string {
@@ -273,7 +274,7 @@ export function writeClaudeDesktopConfig(token: string, port: number, running = 
       ok: false,
       path: file,
       reason: 'desktop-running',
-      error: 'Claude Desktop is open. It rewrites its config file from memory and would drop OpsMaxx again — quit it completely first, then connect.'
+      error: 'Claude Desktop is open. It rewrites its config file from memory and would drop PMF Ops again. Quit it completely first, then connect.'
     }
   }
   return writeClaudeDesktopConfigTo(file, token, port)
@@ -308,7 +309,7 @@ export function writeClaudeDesktopConfigTo(file: string, token: string, port: nu
           path: file,
           error:
             `${file} is not valid JSON (${(err as Error).message}), so it was left untouched. ` +
-            `Fix or move the file and try again, or add the entry by hand — see docs/AI-MCP.md.`
+            `Fix or move the file and try again, or add the entry by hand, see docs/AI-MCP.md.`
         }
       }
     }
@@ -428,4 +429,113 @@ export function writeCodexConfigTo(file: string, token: string, port: number): W
   }
 
   return { ok: true, path: file, backedUpTo }
+}
+
+// ---------------------------------------------------------------------------
+// Repointing entries an upgrade left behind
+// ---------------------------------------------------------------------------
+//
+// A stdio entry names this app's executable and its bridge script by absolute
+// path: Claude Desktop's and Codex's entries, and Claude Code's when the CLI
+// registered it. The rename to PMF Ops renamed the executable (OpsMaxx.exe
+// became "PMF Ops.exe"), so after an upgrade those entries named a file that
+// was gone, and the agent lost its connection with nothing to say why.
+//
+// Only OUR entry is touched (the MCP_SERVER_KEY one that carries the bridge
+// token), only when the path it names no longer exists, and only the command
+// and script are rewritten: the token and port are the entry's own. An entry
+// that still points at a working copy is left alone, so two installed copies
+// cannot take turns rewriting each other's.
+
+export type RetargetResult = 'updated' | 'unchanged' | 'absent' | 'error'
+
+export interface BridgeTarget {
+  command: string
+  script: string
+}
+
+function stale(entry: { command: string; script: string }, target: BridgeTarget, exists: (p: string) => boolean): boolean {
+  if (entry.command === target.command && entry.script === target.script) return false
+  return !exists(entry.command) || !exists(entry.script)
+}
+
+/** Claude Desktop's or Claude Code's JSON config. */
+export function retargetJsonConfig(file: string, target: BridgeTarget, exists: (p: string) => boolean = existsSync): RetargetResult {
+  if (!exists(file)) return 'absent'
+  let raw: string
+  let parsed: { mcpServers?: Record<string, unknown> }
+  try {
+    raw = readFileSync(file, 'utf8')
+    parsed = JSON.parse(raw) as typeof parsed
+  } catch {
+    return 'error'
+  }
+  const entry = parsed?.mcpServers?.[SERVER_KEY] as
+    | { command?: unknown; args?: unknown; env?: Record<string, unknown> }
+    | undefined
+  if (!entry || typeof entry.command !== 'string' || !Array.isArray(entry.args) || typeof entry.args[0] !== 'string') {
+    return 'absent'
+  }
+  if (typeof entry.env?.[BRIDGE_TOKEN_ENV] !== 'string') return 'absent'
+  if (!stale({ command: entry.command, script: entry.args[0] }, target, exists)) return 'unchanged'
+  entry.command = target.command
+  entry.args = [target.script, ...entry.args.slice(1)]
+  try {
+    atomicWriteFileSync(`${file}.opsmaxx-backup`, raw, 0o600, `${file}.opsmaxx-backup.opsmaxx-tmp`)
+    atomicWriteFileSync(file, JSON.stringify(parsed, null, 2) + '\n', 0o600, `${file}.opsmaxx-tmp`)
+  } catch {
+    return 'error'
+  }
+  return 'updated'
+}
+
+/** Codex's config.toml: only inside the block this app wrote. */
+export function retargetCodexConfig(file: string, target: BridgeTarget, exists: (p: string) => boolean = existsSync): RetargetResult {
+  if (!exists(file)) return 'absent'
+  let raw: string
+  try {
+    raw = readFileSync(file, 'utf8')
+  } catch {
+    return 'error'
+  }
+  const s = raw.indexOf(CODEX_BLOCK_PREFIX)
+  const e = raw.indexOf(CODEX_BLOCK_END)
+  if (s === -1 || e <= s) return 'absent'
+  const block = raw.slice(s, e)
+  const cmd = /^command = (".*")$/m.exec(block)
+  const args = /^args = \[(".*?")((?:, ".*?")*)\]$/m.exec(block)
+  if (!cmd || !args) return 'absent'
+  let command: string
+  let script: string
+  try {
+    command = JSON.parse(cmd[1]) as string
+    script = JSON.parse(args[1]) as string
+  } catch {
+    return 'error'
+  }
+  if (!stale({ command, script }, target, exists)) return 'unchanged'
+  const next = block
+    .replace(cmd[0], `command = ${JSON.stringify(target.command)}`)
+    .replace(args[0], `args = [${JSON.stringify(target.script)}${args[2]}]`)
+  try {
+    atomicWriteFileSync(`${file}.opsmaxx-backup`, raw, 0o600, `${file}.opsmaxx-backup.opsmaxx-tmp`)
+    atomicWriteFileSync(file, raw.slice(0, s) + next + raw.slice(e), 0o600, `${file}.opsmaxx-tmp`)
+  } catch {
+    return 'error'
+  }
+  return 'updated'
+}
+
+/**
+ * Run once at launch by a packaged build. Claude Desktop is skipped while it
+ * is open (it would write its in-memory copy back over the fix) and tried
+ * again next launch.
+ */
+export function retargetClientConfigs(): Record<string, RetargetResult | 'skipped'> {
+  const target: BridgeTarget = { command: process.execPath, script: bridgeScript() }
+  return {
+    claudeDesktop: claudeDesktopRunning() ? 'skipped' : retargetJsonConfig(claudeDesktopConfigPath(), target),
+    claudeCode: retargetJsonConfig(claudeCodeConfigPath(), target),
+    codex: retargetCodexConfig(codexConfigPath(), target)
+  }
 }

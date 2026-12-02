@@ -204,7 +204,7 @@ describe('what the search admits it could not see', () => {
     expect(r.coverage.noPortView).toEqual([])
     const sentence = coverageSentence(r.coverage)
     expect(sentence).toBe(
-      'Units and ports searched on 0 servers, server facts on 1 — neither systemd nor a port probe on web-01.'
+      'Units and ports searched on 0 servers, server facts on 1: neither systemd nor a port probe on web-01.'
     )
   })
 

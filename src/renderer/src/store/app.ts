@@ -67,6 +67,16 @@ export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number]
 // taken, so the shortcuts and the viewbar buttons keep their contract.
 export type SplitDirection = 'h' | 'v'
 
+/**
+ * How a tab's panes are arranged: along one axis, or 'tiles', a two-column
+ * grid. Tiles only differs from side by side from three panes up, and with
+ * three the first pane takes the whole left column.
+ */
+export type PaneLayout = SplitDirection | 'tiles'
+
+/** Where a dragged pane lands on another pane. 'center' swaps the two. */
+export type PaneEdge = 'left' | 'right' | 'top' | 'bottom' | 'center'
+
 // What a pane is connected to. A pane, not a tab, is what owns a session, so a
 // tab can hold a remote shell beside a local one — which is the whole reason to
 // split rather than open a second tab.
@@ -104,9 +114,9 @@ export interface Pane {
 }
 
 export interface TabPanes {
-  // A flat, ordered list laid out along one axis. Not a tree: tmux's nested
-  // splits are a much larger surface and nothing in the brief needs them.
-  direction: SplitDirection
+  // A flat, ordered list laid out along one axis, or in a grid. Not a tree:
+  // tmux's nested splits are a much larger surface and nothing needs them.
+  direction: PaneLayout
   panes: Pane[]
   // Always one of `panes`. The active pane is what SFTP follows and what a new
   // split clones, so it is maintained rather than derived.
@@ -145,6 +155,22 @@ export interface AppSettings {
   sshMasterIdleMinutes: number
   /** Local opt-ins, keyed by server ID and bound to the approved SSH destination. */
   sshAgentForwarding?: Record<string, string>
+  /** Where forwarded keys come from: this computer's agent (default) or the
+   *  vault's SSH keys. */
+  /** Which local CLI the terminal's AI command helper runs. Claude Code unless 'codex'. */
+  aiCommandEngine?: 'claude' | 'codex'
+  /** The model and reasoning effort asked of each CLI; absent means its default. */
+  aiCommandChoice?: { claude?: { model?: string; effort?: string }; codex?: { model?: string; effort?: string } }
+  /** Record commands typed at a terminal prompt for the History view. On unless false. */
+  commandHistory?: boolean
+  /** Monitor sections folded on this device, by id. */
+  monitorCollapsed?: string[]
+  /** Keep each recorded command's output with it. On unless false. */
+  commandHistoryOutput?: boolean
+  sshAgentForwardSource?: 'system' | 'vault'
+  /** Per server, the keys to forward for each source: fingerprints for
+   *  `system`, vault entry ids for `vault`. Absent or empty forwards all. */
+  sshAgentForwardKeys?: Record<string, { system?: string[]; vault?: string[] }>
   /**
    * The SSH agent OpsMaxx SERVES, for other tools to use.
    *
@@ -347,6 +373,15 @@ export interface AppSettings {
    * folder, so a large estate had to be folded up again each time.
    */
   collapsedFolders?: string[]
+  /**
+   * Workspaces shown together with the active one in the Connections tree, by
+   * id. Hidden and locked ones are dropped when read (see `viewIds`), so a
+   * stale id here shows nothing. Absent shows only the active workspace.
+   */
+  workspaceView?: string[]
+  /** Failed systemd units the person chose to ignore, as `serverId|unit` or
+   *  `*|unit` (see shared/hostHealth.ts). Absent ignores nothing. */
+  ignoredUnits?: string[]
   /**
    * Connection sidebar sections the user switched off in Settings. Absent
    * shows them all, for the reason `shellIntegration` gives: a default that
@@ -660,6 +695,13 @@ interface AppState {
   // The active workspace id, resolved against the workspaces that exist.
   activeId: () => string
   activeWorkspace: () => Workspace
+  /** The workspaces whose connections the tree shows: the active one, plus any
+   *  chosen to show with it that are neither hidden nor locked. In list order. */
+  viewIds: () => string[]
+  /** Add or remove a workspace from the ones shown with the active one. */
+  toggleWorkspaceInView: (id: string) => void
+  viewServers: () => Server[]
+  viewFolders: (kind?: FolderKind) => Folder[]
   workspaceDatabases: () => DatabaseConn[]
   workspaceServers: () => Server[]
   workspaceFolders: (kind?: FolderKind) => Folder[]
@@ -757,7 +799,7 @@ interface AppState {
   setTabCwd: (paneId: string, path: string) => void
   // Adds a pane to a tab, defaulting to the same target the active pane has.
   // A no-op at MAX_PANES, and a no-op for a tab that does not exist.
-  splitPane: (tabId: string, dir: SplitDirection, target?: PaneTarget) => void
+  splitPane: (tabId: string, dir: PaneLayout, target?: PaneTarget) => void
   // Removes one pane and its session/cwd entries. A no-op on the last pane of a
   // tab: a tab with no panes is not representable, and making a pane-level
   // action close the tab means the small × inside a pane can take the whole tab
@@ -770,6 +812,27 @@ interface AppState {
   // The pre-pane split contract, kept so the two viewbar buttons and Ctrl+\ need
   // no new concepts. See the implementation for the full truth table.
   toggleSplit: (tabId: string, dir: SplitDirection) => void
+  /** Arrange a tab's panes. A no-op with fewer than two, and for a remote desktop. */
+  setPaneLayout: (tabId: string, layout: PaneLayout) => void
+  /**
+   * Move panes into another tab: a whole tab (no `paneId`), or one pane of it.
+   * They keep their ids, so their sessions keep running. A tab left with no
+   * panes goes, and does not count as closed: nothing in it was. False when
+   * `paneMoveRoom` refuses.
+   */
+  movePanes: (
+    from: { tabId: string; paneId?: string },
+    toTabId: string,
+    layout: PaneLayout,
+    at: 'start' | 'end'
+  ) => boolean
+  /** Rearrange a tab: put `paneId` against `edge` of `targetPaneId`. */
+  dropPaneOnPane: (tabId: string, paneId: string, targetPaneId: string, edge: PaneEdge) => void
+  /**
+   * One pane of a split tab, out into a tab of its own, with its session.
+   * `toIndex` is a position among the visible tabs; after its tab when omitted.
+   */
+  detachPane: (tabId: string, paneId: string, toIndex?: number) => void
   setModal: (m: ModalKind) => void
   openRouteEditor: (serverId: string) => void
   openServerEditor: (serverId: string, section?: 'shares') => void
@@ -792,6 +855,7 @@ interface AppState {
   renameWorkspace: (id: string, name: string) => void
   deleteWorkspace: (id: string) => void
   toggleFavorite: (serverId: string) => void
+  toggleFolderFavorite: (folderId: string) => void
   addServer: (input: Partial<Server> & { name: string; host: string }) => string
   setServerStatus: (serverId: string, status: Server['status']) => void
   updateServer: (id: string, patch: Partial<Omit<Server, 'id' | 'workspaceId'>>) => void
@@ -973,6 +1037,143 @@ function initialPanes(tab: Tab): TabPanes {
   return { direction: 'v', panes: [pane], activePaneId: pane.id }
 }
 
+/** A tab whose panes are terminals: not a desktop, not a files-only account. */
+function holdsTerminals(servers: Server[], tab: Tab): boolean {
+  if (tab.kind === 'local') return true
+  if (tab.kind === 'rdp') return false
+  const server = servers.find((sv) => sv.id === tab.serverId)
+  return !!server && server.sftpOnly !== true && server.rdpOnly !== true
+}
+
+/**
+ * Whether `toTabId` can take the panes `from` names, and how many it would
+ * then hold. One rule for the store and the drop overlay, so the overlay never
+ * offers a drop the store would refuse.
+ */
+export function paneMoveRoom(
+  s: Pick<AppState, 'tabs' | 'servers' | 'panes'>,
+  from: { tabId: string; paneId?: string },
+  toTabId: string
+): { ok: true; total: number } | { ok: false; reason: 'full' | 'unsupported' } {
+  const src = s.tabs.find((t) => t.id === from.tabId)
+  const dst = s.tabs.find((t) => t.id === toTabId)
+  const srcPanes = s.panes[from.tabId]
+  const dstPanes = s.panes[toTabId]
+  if (!src || !dst || !srcPanes || !dstPanes || src.id === dst.id) return { ok: false, reason: 'unsupported' }
+  // The strip shows one workspace, so a drop can only ever name two tabs of
+  // the same one; this keeps a tab from leaving its workspace by another route.
+  if (src.workspaceId !== dst.workspaceId) return { ok: false, reason: 'unsupported' }
+  if (!holdsTerminals(s.servers, src) || !holdsTerminals(s.servers, dst)) {
+    return { ok: false, reason: 'unsupported' }
+  }
+  if (from.paneId && !srcPanes.panes.some((p) => p.id === from.paneId)) {
+    return { ok: false, reason: 'unsupported' }
+  }
+  const total = dstPanes.panes.length + (from.paneId ? 1 : srcPanes.panes.length)
+  return total > MAX_PANES ? { ok: false, reason: 'full' } : { ok: true, total }
+}
+
+function movedPanes(
+  s: AppState,
+  from: { tabId: string; paneId?: string },
+  toTabId: string,
+  layout: PaneLayout,
+  at: 'start' | 'end'
+): Partial<AppState> {
+  if (!paneMoveRoom(s, from, toTabId).ok) return {}
+  const src = s.panes[from.tabId]
+  const dst = s.panes[toTabId]
+  const fromTab = s.tabs.find((t) => t.id === from.tabId)
+  const moving = from.paneId ? src.panes.filter((p) => p.id === from.paneId) : src.panes
+  const staying = src.panes.filter((p) => !moving.includes(p))
+  const focus = moving.find((p) => p.id === src.activePaneId) ?? moving[0]
+  const panes: Record<string, TabPanes> = {
+    ...s.panes,
+    [toTabId]: {
+      direction: layout,
+      panes: at === 'start' ? [...moving, ...dst.panes] : [...dst.panes, ...moving],
+      activePaneId: focus.id
+    }
+  }
+  let tabs = s.tabs
+  if (staying.length === 0) {
+    // Emptied, not closed: its sessions run on in the target, so nothing is
+    // pruned from tabSession/tabCwd and nothing goes into closedTabs, where a
+    // reopen would start a second copy of sessions that are still open.
+    delete panes[from.tabId]
+    tabs = tabs.filter((t) => t.id !== from.tabId)
+  } else {
+    panes[from.tabId] = {
+      ...src,
+      panes: staying,
+      activePaneId: staying.some((p) => p.id === src.activePaneId) ? src.activePaneId : staying[0].id
+    }
+  }
+  // Shown on its terminals, which is where the dropped panes are. Awake if
+  // either side was: a pane that is connected must not be treated as one that
+  // is waiting to be.
+  tabs = tabs.map((t) =>
+    t.id !== toTabId || t.kind === 'rdp'
+      ? t
+      : { ...t, view: 'terminal' as const, dormant: t.dormant && fromTab?.dormant ? true : undefined }
+  )
+  return { tabs, panes, activeTabId: toTabId }
+}
+
+/** The tab a pane becomes when it is dragged out on its own. */
+function tabForPane(s: AppState, src: Tab, target: PaneTarget): Tab | null {
+  const id = uid('tab')
+  const dormant = src.dormant ? true : undefined
+  if (target.kind === 'local') {
+    const shell = s.localShells.find((sh) => sh.id === target.shellId)
+    return {
+      id,
+      kind: 'local',
+      workspaceId: src.workspaceId,
+      shellId: target.shellId,
+      cwd: target.cwd,
+      title: sessionTitle(
+        s.tabs,
+        src.workspaceId,
+        (t) => t.kind === 'local' && t.shellId === target.shellId,
+        shell?.label ?? src.title.replace(/ \(\d+\)$/, '')
+      ),
+      view: 'terminal',
+      dormant
+    }
+  }
+  if (target.kind === 'rdp') return null
+  const server = s.servers.find((sv) => sv.id === target.serverId)
+  if (!server) return null
+  if (target.kind === 'container') {
+    return {
+      id,
+      kind: 'ssh',
+      workspaceId: src.workspaceId,
+      serverId: target.serverId,
+      containerRef: target.containerRef,
+      containerSudo: target.sudo || undefined,
+      title: target.containerRef,
+      view: 'terminal',
+      dormant
+    }
+  }
+  return {
+    id,
+    kind: 'ssh',
+    workspaceId: src.workspaceId,
+    serverId: target.serverId,
+    title: sessionTitle(
+      s.tabs,
+      src.workspaceId,
+      (t) => t.kind === 'ssh' && t.serverId === target.serverId,
+      server.name
+    ),
+    view: 'terminal',
+    dormant
+  }
+}
+
 // The direction the tab is *currently* split in, or null when it holds a single
 // pane. This is what the viewbar's two toggle buttons highlight on, and it
 // replaces reading `tabSplit[id]`: with one pane there is no split to show, even
@@ -980,7 +1181,7 @@ function initialPanes(tab: Tab): TabPanes {
 export function splitDirectionOf(
   panes: Record<string, TabPanes>,
   tabId: string | null | undefined
-): SplitDirection | null {
+): PaneLayout | null {
   const tp = tabId ? panes[tabId] : undefined
   return tp && tp.panes.length > 1 ? tp.direction : null
 }
@@ -1376,6 +1577,34 @@ export const useApp = create<AppState>((set, get) => ({
 
   activeWorkspace: () =>
     get().workspaces.find((w) => w.id === get().activeId()) ?? get().workspaces[0],
+  viewIds: () => {
+    const s = get()
+    const active = s.activeId()
+    const extra = new Set(s.settings.workspaceView ?? [])
+    return s.workspaces
+      .filter((w) => w.id === active || (extra.has(w.id) && !w.hidden && s.isWorkspaceAccessible(w.id)))
+      .map((w) => w.id)
+  },
+  toggleWorkspaceInView: (id) => {
+    const s = get()
+    const w = s.workspaces.find((x) => x.id === id)
+    if (!w || id === s.activeId()) return
+    const current = s.viewIds()
+    const next = current.includes(id)
+      ? current.filter((x) => x !== id)
+      : w.hidden || !s.isWorkspaceAccessible(id)
+        ? current
+        : [...current, id]
+    s.setSettings({ workspaceView: next })
+  },
+  viewServers: () => {
+    const ids = new Set(get().viewIds())
+    return get().servers.filter((s) => ids.has(s.workspaceId))
+  },
+  viewFolders: (kind: FolderKind = 'server') => {
+    const ids = new Set(get().viewIds())
+    return get().folders.filter((f) => ids.has(f.workspaceId) && (f.kind ?? 'server') === kind)
+  },
   workspaceDatabases: () => get().databases.filter((d) => d.workspaceId === get().activeId()),
   workspaceServers: () => get().servers.filter((s) => s.workspaceId === get().activeId()),
   workspaceFolders: (kind: FolderKind = 'server') =>
@@ -1399,6 +1628,12 @@ export const useApp = create<AppState>((set, get) => ({
       return
     }
     const mine = get().tabs.filter((t) => t.workspaceId === id)
+    // Switching to a workspace already on screen keeps the others with it;
+    // switching anywhere else shows that one alone.
+    const view = get().viewIds()
+    if (!view.includes(id) && (get().settings.workspaceView ?? []).length > 0) {
+      get().setSettings({ workspaceView: [] })
+    }
     set({
       activeWorkspaceId: id,
       pendingWorkspaceId: null,
@@ -1430,15 +1665,19 @@ export const useApp = create<AppState>((set, get) => ({
   lockWorkspace: (id) =>
     set((s) => {
       const unlockedWorkspaces = s.unlockedWorkspaces.filter((x) => x !== id)
-      if (s.activeWorkspaceId !== id) return { unlockedWorkspaces }
+      // A locked workspace leaves the shared view, and does not come back by
+      // itself when it is unlocked again.
+      const view = s.settings.workspaceView ?? []
+      const settings = view.includes(id) ? { ...s.settings, workspaceView: view.filter((x) => x !== id) } : s.settings
+      if (s.activeWorkspaceId !== id) return { unlockedWorkspaces, settings }
       // Locking the workspace you are standing in: move to the first one that
       // is still reachable, else force the unlock prompt.
       const fallback = s.workspaces.find(
         (w) => w.id !== id && (!w.hasPassword || unlockedWorkspaces.includes(w.id))
       )
       return fallback
-        ? { unlockedWorkspaces, activeWorkspaceId: fallback.id }
-        : { unlockedWorkspaces, pendingWorkspaceId: id }
+        ? { unlockedWorkspaces, settings, activeWorkspaceId: fallback.id }
+        : { unlockedWorkspaces, settings, pendingWorkspaceId: id }
     }),
 
   setWorkspaceProtected: (id, hasPassword) =>
@@ -2080,6 +2319,85 @@ export const useApp = create<AppState>((set, get) => ({
     })
   },
 
+  setPaneLayout: (tabId, layout) =>
+    set((s) => {
+      const tp = s.panes[tabId]
+      if (!tp || tp.panes.length < 2 || tp.direction === layout) return {}
+      if (s.tabs.find((t) => t.id === tabId)?.kind === 'rdp') return {}
+      return { panes: { ...s.panes, [tabId]: { ...tp, direction: layout } } }
+    }),
+
+  movePanes: (from, toTabId, layout, at) => {
+    if (!paneMoveRoom(get(), from, toTabId).ok) return false
+    set((s) => movedPanes(s, from, toTabId, layout, at))
+    return true
+  },
+
+  dropPaneOnPane: (tabId, paneId, targetPaneId, edge) =>
+    set((s) => {
+      const tp = s.panes[tabId]
+      if (!tp || paneId === targetPaneId) return {}
+      const moving = tp.panes.find((p) => p.id === paneId)
+      const target = tp.panes.find((p) => p.id === targetPaneId)
+      if (!moving || !target) return {}
+      // A grid has no edge to insert against: the two trade places.
+      if (edge === 'center' || tp.direction === 'tiles') {
+        const swapped = tp.panes.map((p) => (p.id === paneId ? target : p.id === targetPaneId ? moving : p))
+        return { panes: { ...s.panes, [tabId]: { ...tp, panes: swapped, activePaneId: paneId } } }
+      }
+      // An edge also picks the axis, for every pane: the layout is one list.
+      const rest = tp.panes.filter((p) => p.id !== paneId)
+      const at = rest.findIndex((p) => p.id === targetPaneId) + (edge === 'right' || edge === 'bottom' ? 1 : 0)
+      return {
+        panes: {
+          ...s.panes,
+          [tabId]: {
+            direction: edge === 'left' || edge === 'right' ? 'v' : 'h',
+            panes: [...rest.slice(0, at), moving, ...rest.slice(at)],
+            activePaneId: paneId
+          }
+        }
+      }
+    }),
+
+  detachPane: (tabId, paneId, toIndex) =>
+    set((s) => {
+      const src = s.tabs.find((t) => t.id === tabId)
+      const tp = s.panes[tabId]
+      // The last pane of a tab is the tab: dragging it out would be a reorder.
+      if (!src || !tp || tp.panes.length < 2) return {}
+      const pane = tp.panes.find((p) => p.id === paneId)
+      if (!pane) return {}
+      const tab = tabForPane(s, src, pane.target)
+      if (!tab) return {}
+      const staying = tp.panes.filter((p) => p.id !== paneId)
+      const idx = s.tabs.findIndex((t) => t.id === tabId)
+      let tabs = [...s.tabs.slice(0, idx + 1), tab, ...s.tabs.slice(idx + 1)]
+      if (toIndex !== undefined) {
+        // The same translation moveTab makes: an index among the visible tabs.
+        const queue = moveTabIn(
+          tabs.filter((t) => t.workspaceId === tab.workspaceId),
+          tab.id,
+          toIndex
+        )
+        tabs = tabs.map((t) => (t.workspaceId === tab.workspaceId ? queue.shift()! : t))
+      }
+      return {
+        tabs,
+        activeTabId: tab.id,
+        panes: {
+          ...s.panes,
+          [tabId]: {
+            ...tp,
+            panes: staying,
+            activePaneId: staying.some((p) => p.id === tp.activePaneId) ? tp.activePaneId : staying[0].id
+          },
+          // The same pane, so the same session: only its tab changed.
+          [tab.id]: { direction: 'v', panes: [pane], activePaneId: pane.id }
+        }
+      }
+    }),
+
   setModal: (m) => set({ modal: m, editServerId: null, editServerSection: null, newServerFolderId: null }),
   openAddServer: (folderId) =>
     set({ modal: 'add-server', editServerId: null, editServerSection: null, newServerFolderId: folderId }),
@@ -2199,6 +2517,11 @@ export const useApp = create<AppState>((set, get) => ({
       servers: s.servers.map((sv) =>
         sv.id === serverId ? { ...sv, favorite: !sv.favorite } : sv
       )
+    })),
+
+  toggleFolderFavorite: (folderId) =>
+    set((s) => ({
+      folders: s.folders.map((f) => (f.id === folderId ? { ...f, favorite: !f.favorite } : f))
     })),
 
   addServer: (input) => {
@@ -2841,6 +3164,9 @@ export const useWorkspaceFolders = (kind: FolderKind = 'server') =>
 export const useWorkspaceVpns = () => useApp(useShallow((s) => s.workspaceVpns()))
 export const useWorkspaceTunnels = () => useApp(useShallow((s) => s.workspaceTunnels()))
 export const useWorkspaceDatabases = () => useApp(useShallow((s) => s.workspaceDatabases()))
+export const useViewServers = () => useApp(useShallow((s) => s.viewServers()))
+export const useViewFolders = (kind: FolderKind = 'server') => useApp(useShallow((s) => s.viewFolders(kind)))
+export const useViewIds = () => useApp(useShallow((s) => s.viewIds()))
 export const useWorkspaceTabs = () => useApp(useShallow((s) => s.workspaceTabs()))
 export const useWorkspaceMonitorGroups = () =>
   useApp(useShallow((s) => s.workspaceMonitorGroups()))

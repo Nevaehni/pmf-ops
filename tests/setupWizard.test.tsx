@@ -200,8 +200,7 @@ describe('preferences nobody opened', () => {
     const user = userEvent.setup()
     const before = useApp.getState().settings.fleetSamplingEnabled
     render(<SetupCard />)
-    expect(screen.getByRole('button', { name: /Skip/ })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: /Skip/ }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
     pressEnter(SCREENS - 1)
     expect(useApp.getState().settings.fleetSamplingEnabled).toBe(before)
   })
@@ -221,5 +220,30 @@ describe('personas', () => {
     const modules = useApp.getState().settings.modules
     expect(moduleEnabled(modules, 'inventory')).toBe(true)
     expect(useApp.getState().settings.fleetSamplingEnabled).toBe(true)
+  })
+})
+
+describe('Skip setup', () => {
+  it('is on every screen, and leaves with the read-only defaults and no walkthrough', async () => {
+    const user = userEvent.setup()
+    render(<SetupCard />)
+    for (let i = 0; i < SCREENS - 1; i++) {
+      expect(screen.getByRole('button', { name: 'Skip setup' })).toBeTruthy()
+      pressEnter(1)
+    }
+    expect(screen.getByRole('button', { name: 'Skip setup' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Skip setup' }))
+    expect(useOnboarding.getState().setupOpen).toBe(false)
+    expect(useOnboarding.getState().open).toBe(false)
+    expectReadOnlyDefaults()
+    expect(localStorage.getItem('opsmaxx.onboarding.setup')).toBe('1')
+    expect(localStorage.getItem('opsmaxx.onboarding.seen')).toBe('1')
+  })
+
+  it('says what each question adds and what to keep in mind', () => {
+    render(<SetupCard />)
+    pressEnter(1)
+    expect(screen.getByText('Adds:')).toBeTruthy()
+    expect(screen.getByText('Keep in mind:')).toBeTruthy()
   })
 })

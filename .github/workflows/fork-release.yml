@@ -25,9 +25,9 @@ name: Fork release
 # never updated. Porting release.yml's signing steps, with the secrets they
 # name, is what it would take.
 #
-# VERSION: scripts/fork-version.mjs. package.json keeps upstream's number, so
-# syncing from upstream never conflicts on it. Each release is one patch above
-# the previous one, or upstream's number once an upstream bump moves past that.
+# VERSION: scripts/fork-version.mjs. PMF Ops numbers its own releases from
+# 0.1.0, each one patch above the previous one. package.json keeps upstream's
+# number, so syncing from upstream never conflicts on it.
 
 on:
   workflow_run:
@@ -230,6 +230,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       # gh resolves the repository from the checkout, and the notes read the log.
+      # Node is on the runner already; the notes script needs no packages.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -257,27 +258,17 @@ jobs:
             *) echo "::warning::ClamAV exited $code" ;;
           esac
 
+      # Grouped from the commits since the previous release: new features
+      # with what their commit says about them, fixes, improvements, the rest
+      # folded. See scripts/release-notes.mjs.
       - name: Write the release notes
         run: |
           set -euo pipefail
-          {
-            echo "Built from \`${SHA:0:12}\` on this fork's \`main\`. Windows only."
-            echo
-            if [ -n "$PREVIOUS" ]; then
-              echo "### Changes since $PREVIOUS"
-              echo
-              git log -n 100 --no-merges --format='- %s' "$PREVIOUS..$SHA"
-              echo
-            fi
-            echo "### SHA-256"
-            echo
-            echo "| File | SHA-256 |"
-            echo "|---|---|"
-            for f in artifacts/*; do
-              [ -f "$f" ] || continue
-              echo "| \`$(basename "$f")\` | \`$(sha256sum "$f" | cut -d' ' -f1)\` |"
-            done
-          } > notes.md
+          # The first release has no previous one; it is compared with the
+          # upstream release PMF Ops started from (scripts/fork-version.mjs).
+          from="${PREVIOUS:-$(git describe --tags --abbrev=0 --match 'opsmaxx-v*' "$SHA" 2>/dev/null || true)}"
+          node scripts/release-notes.mjs --version "$VERSION" --previous "$from" \
+            --sha "$SHA" --repo "$GITHUB_REPOSITORY" --artifacts artifacts > notes.md
           cat notes.md
 
       # A draft first, made public only once every file is attached. A release
@@ -287,7 +278,7 @@ jobs:
         with:
           tag_name: v${{ needs.plan.outputs.version }}
           target_commitish: ${{ needs.plan.outputs.sha }}
-          name: OpsMaxx ${{ needs.plan.outputs.version }}
+          name: PMF Ops ${{ needs.plan.outputs.version }}
           body_path: notes.md
           files: artifacts/**
           draft: true

@@ -11,10 +11,13 @@
 
 import { remoteText } from '../../../shared/remoteText'
 import {
+  CICD_RUN_LOG_JOB_BYTES,
+  CICD_RUN_LOG_MAX_JOBS,
   gitlabOutcome,
   type CicdAdapter,
   type CicdCapabilities,
   type CicdHttp,
+  type CicdJobLog,
   type CicdLogChunk,
   type CicdParam,
   type CicdPathSegment,
@@ -227,6 +230,9 @@ const spanMs = (
 
 const TERMINAL = new Set(['success', 'failed', 'canceled', 'skipped'])
 
+/** Statuses a job only reaches after it started, so it can have a trace. */
+const TRACED = new Set(['running', 'success', 'failed', 'canceled'])
+
 // ---------------------------------------------------------------------------
 // Adapter
 // ---------------------------------------------------------------------------
@@ -318,6 +324,32 @@ export function createGitlabAdapter(http: CicdHttp, opts: GitlabAdapterOptions):
 
   const jobsOf = async (pipelineRef: string, runId: string): Promise<GlJob[]> =>
     paged<GlJob>(`/projects/${enc(pipelineRef)}/pipelines/${enc(runId)}/jobs`, {})
+
+  async function traceOf(pipelineRef: string, job: GlJob, cap: number, cursor?: string): Promise<CicdLogChunk> {
+    const more = !TERMINAL.has(job.status ?? '')
+
+    const res = await get(`/projects/${enc(pipelineRef)}/jobs/${enc(String(job.id))}/trace`, {
+      Accept: 'text/plain'
+    })
+    // 404 is "nothing has been written yet", not a failure. Treating it as an
+    // error would make the poller back off on exactly the jobs being watched.
+    if (res.status === 404) return { mode: 'reread', text: '', cursor: cursor ?? '0', more }
+    expectOk(res, `GET job ${job.id} trace`)
+
+    const whole = Buffer.from(res.body, 'utf8')
+    const seen = Number(cursor ?? 0)
+    // A retried job can shorten the trace; a stale cursor then means "start over".
+    const from = Number.isFinite(seen) && seen >= 0 && seen <= whole.length ? seen : 0
+    const fresh = whole.subarray(from)
+    const withheld = Math.max(fresh.length - cap, 0)
+    return {
+      mode: 'reread',
+      text: fresh.subarray(withheld).toString('utf8'),
+      cursor: String(whole.length),
+      more,
+      ...(withheld > 0 ? { withheldBytes: withheld } : {})
+    }
+  }
 
   return {
     provider: 'gitlab',
@@ -439,29 +471,25 @@ export function createGitlabAdapter(http: CicdHttp, opts: GitlabAdapterOptions):
           404
         )
       }
-      const more = !TERMINAL.has(job.status ?? '')
+      return traceOf(pipelineRef, job, MAX_TRACE_BYTES, cursor)
+    },
 
-      const res = await get(`/projects/${enc(pipelineRef)}/jobs/${enc(String(job.id))}/trace`, {
-        Accept: 'text/plain'
-      })
-      // 404 is "nothing has been written yet", not a failure. Treating it as an
-      // error would make the poller back off on exactly the jobs being watched.
-      if (res.status === 404) return { mode: 'reread', text: '', cursor: cursor ?? '0', more }
-      expectOk(res, `GET job ${job.id} trace`)
-
-      const whole = Buffer.from(res.body, 'utf8')
-      const seen = Number(cursor ?? 0)
-      // A retried job can shorten the trace; a stale cursor then means "start over".
-      const from = Number.isFinite(seen) && seen >= 0 && seen <= whole.length ? seen : 0
-      const fresh = whole.subarray(from)
-      const withheld = Math.max(fresh.length - MAX_TRACE_BYTES, 0)
-      return {
-        mode: 'reread',
-        text: fresh.subarray(withheld).toString('utf8'),
-        cursor: String(whole.length),
-        more,
-        ...(withheld > 0 ? { withheldBytes: withheld } : {})
+    async getRunLogs(pipelineRef: string, runId: string): Promise<{ jobs: CicdJobLog[]; total: number }> {
+      // The list comes back newest job first; a run reads in the order it ran.
+      const all = [...(await jobsOf(pipelineRef, runId))].sort((a, b) => Number(a.id) - Number(b.id))
+      const jobs: CicdJobLog[] = []
+      for (const job of all.slice(0, CICD_RUN_LOG_MAX_JOBS)) {
+        jobs.push({
+          name: job.name || 'job',
+          status: job.status,
+          // created, pending, manual and skipped jobs never started, so there
+          // is no trace to ask for.
+          chunk: TRACED.has(job.status ?? '')
+            ? await traceOf(pipelineRef, job, CICD_RUN_LOG_JOB_BYTES)
+            : { mode: 'reread', text: '', more: !TERMINAL.has(job.status ?? '') }
+        })
       }
+      return { jobs, total: all.length }
     },
 
     listParams: (pipelineRef: string): Promise<CicdParam[]> => listGitlabParams(http, pipelineRef)
@@ -492,7 +520,7 @@ export interface GitlabTriggerInput {
  * budgets was spent and how long it takes to refill.
  */
 const PIPELINE_LIMIT_NOTE =
-  'GitLab caps pipeline creation at 25 per minute, counted per project, per user and per commit — separate from the 2,000/min overall limit.'
+  'GitLab caps pipeline creation at 25 per minute, counted per project, per user and per commit. Separate from the 2,000/min overall limit.'
 
 const throttleError = (res: CicdResponse, lead: string): GitlabApiError => {
   const wait = retryAfterMs(res)

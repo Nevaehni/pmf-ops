@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Terminal } from '@xterm/xterm'
+import { Terminal, type IBuffer, type IMarker } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
@@ -15,10 +15,13 @@ import { resolveScheme, type TerminalScheme } from '../../../shared/terminalThem
 import { parseOsc133, parseOsc7 } from '../../../shared/shellIntegration'
 import { parseOsc52 } from '../../../shared/osc52'
 import { NO_PROMPT, applyMark, movementFor, isClickNotDrag, type PromptState } from '../lib/clickToMove'
+import { commandAtCursor, isBarePrompt, recordCommand, recordOutput, type ScreenRows } from '../lib/commandCapture'
+import { registerTerminal, rowsText } from '../lib/terminalRegistry'
 import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
 import { t } from '../lib/i18n'
+import { takeTerminalInput } from '../lib/terminalInput'
 // `dead` is read by classifyConnectionError, which matches English, and sits beside main's
 // own English messages; it stays English and the card shows the translated classification.
 import { englishT } from '../../../shared/i18n'
@@ -53,9 +56,9 @@ import { englishT } from '../../../shared/i18n'
 export function brandBanner(): string {
   const hex = getComputedStyle(document.documentElement).getPropertyValue('--accent-ink').trim()
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
-  if (!m) return '\x1b[1mOpsMaxx\x1b[0m'
+  if (!m) return '\x1b[1mPMF Ops\x1b[0m'
   const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16))
-  return `\x1b[1;38;2;${r};${g};${b}mOpsMaxx\x1b[0m`
+  return `\x1b[1;38;2;${r};${g};${b}mPMF Ops\x1b[0m`
 }
 
 /**
@@ -328,7 +331,7 @@ export function setupTerminalUX(
     // even inside a terminal — resolves through the user's shortcut map.
     // The 'terminal' context is what leaves shell control keys (Ctrl+K,
     // Ctrl+W, Ctrl+L …) untouched, so they still reach the remote host.
-    if (runShortcut(e, 'terminal', { copy: copySel, paste, find: onFind })) {
+    if (runShortcut(e, 'terminal', { copy: copySel, paste, find: onFind, clear: () => term.clear() })) {
       e.preventDefault()
       return false
     }
@@ -667,6 +670,10 @@ export function useTerminalSession(
         transport.onLifecycle?.('online', sessionId)
         setOnline(true)
         if (tabId) setTabSession(tabId, sessionId)
+        // A command queued for this pane when it was opened (an alert handed
+        // to an agent). Typed once the shell is up, and only once.
+        const queued = tabId ? takeTerminalInput(tabId) : null
+        if (queued) setTimeout(() => transport.write(sessionId, queued), 300)
       } else {
         term.writeln(
           `\r\n\x1b[31m${t('hooks.terminalSession.connectionFailedWith', { error: s.message ?? 'unknown error' })}\x1b[0m`
@@ -699,10 +706,152 @@ export function useTerminalSession(
       setDead(englishT('hooks.terminalSession.closedWhy', { why: err instanceof Error ? err.message : String(err) }))
     })
 
-    const onInput = term.onData((d) => transport.write(sessionId, d))
+    /**
+     * Enter at a prompt: the line is recorded once the shell has echoed it.
+     *
+     * Read at the moment Enter is pressed, the screen can still be behind the
+     * typing: the echo of the last few keys is in flight, and on a slow link
+     * "ls -la" pressed quickly was recorded as "ls". So Enter only marks the
+     * row (a marker, which follows the row when scrollback is trimmed) and
+     * snapshots the prompt state; the line is read when the cursor has moved
+     * past it, which the shell does only after echoing everything before the
+     * Enter, or after two seconds whatever happened. See lib/commandCapture.ts
+     * for what is never recorded.
+     */
+    let capture: { marker: IMarker; prompt: PromptState; cols: number; timer: ReturnType<typeof setTimeout> } | null =
+      null
+    const rowsOf = (buf: IBuffer): ScreenRows => ({
+      row: (n) => {
+        const line = buf.getLine(n)
+        return line ? { text: line.translateToString(false), wrapped: line.isWrapped } : null
+      }
+    })
+    const finishCapture = (): void => {
+      const c = capture
+      capture = null
+      if (!c) return
+      clearTimeout(c.timer)
+      const row = c.marker.line
+      c.marker.dispose()
+      if (row < 0 || !transport.historyTarget) return
+      const command = commandAtCursor(rowsOf(term.buffer.normal), row, c.prompt, c.cols, false)
+      if (!command) return
+      const id = recordCommand(transport.historyTarget, command, tabId ? useApp.getState().tabCwd[tabId] : undefined)
+      // Its output starts on the row after the command's last (wrapped) row.
+      const buf = term.buffer.normal
+      if (useApp.getState().settings.commandHistoryOutput === false || term.buffer.active.type === 'alternate') return
+      let last = row
+      while (buf.getLine(last + 1)?.isWrapped) last++
+      const start = term.registerMarker(last + 1 - (buf.baseY + buf.cursorY))
+      if (start) {
+        output = { id, target: transport.historyTarget, start, sawRunning: false, idle: null, limit: setTimeout(() => finishOutput(), 10 * 60_000) }
+        // A quick command can print and show the next prompt in the same
+        // write that ended the capture, after which nothing else arrives.
+        watchOutput()
+      }
+    }
+
+    /**
+     * The output of the command just recorded, kept with it in History.
+     *
+     * Read off the screen like the command, between the row after it and the
+     * row before the next prompt. It ends when the shell says the command
+     * finished (OSC 133), when Enter is pressed at the next prompt, or when
+     * output has gone quiet with a bare prompt on the cursor's line. A
+     * full-screen program's screen is not output, and nothing is kept for it.
+     */
+    let output: {
+      id: string
+      target: string
+      start: IMarker
+      sawRunning: boolean
+      idle: ReturnType<typeof setTimeout> | null
+      limit: ReturnType<typeof setTimeout>
+    } | null = null
+    const dropOutput = (): void => {
+      const o = output
+      output = null
+      if (!o) return
+      if (o.idle) clearTimeout(o.idle)
+      clearTimeout(o.limit)
+      o.start.dispose()
+    }
+    const finishOutput = (): void => {
+      const o = output
+      if (!o) return
+      const start = o.start.line
+      const buf = term.buffer.normal
+      // The cursor is on the next prompt's row; the output ends above it.
+      const end = buf.baseY + buf.cursorY - 1
+      dropOutput()
+      if (start < 0 || end < start) return
+      const text = rowsText(term, start, end)
+      if (text.trim()) recordOutput(o.target, o.id, text)
+    }
+    const watchOutput = (): void => {
+      const o = output
+      if (!o) return
+      if (term.buffer.active.type === 'alternate') return dropOutput()
+      if (promptRef.current.running) o.sawRunning = true
+      else if (o.sawRunning) return finishOutput()
+      if (o.idle) clearTimeout(o.idle)
+      o.idle = setTimeout(() => {
+        const buf = term.buffer.normal
+        const line = buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? ''
+        if (output === o && !promptRef.current.running && isBarePrompt(line)) finishOutput()
+      }, 1200)
+    }
+    const onParsed = term.onWriteParsed(() => {
+      watchOutput()
+      if (!capture) return
+      const buf = term.buffer.active
+      if (buf.type === 'alternate') return finishCapture()
+      // Past the command's last row, counting rows it wrapped onto.
+      let last = capture.marker.line
+      while (buf.getLine(last + 1)?.isWrapped) last++
+      if (buf.baseY + buf.cursorY > last) finishCapture()
+    })
+
+    // For acting on this terminal from outside it (the MCP terminal tools).
+    const unregister = tabId
+      ? registerTerminal(tabId, {
+          term,
+          write: (d) => transport.write(sessionId, d),
+          prompt: () => promptRef.current,
+          fit: () => {
+            const f = fitRef.current
+            const h = hostRef.current
+            if (f && h) safeFit(f, h)
+          }
+        })
+      : () => {}
+
+    const onInput = term.onData((d) => {
+      if (d === '\r' && transport.historyTarget && useApp.getState().settings.commandHistory !== false) {
+        // Enter at the next prompt: the previous command's output is complete.
+        if (output && !promptRef.current.running && term.buffer.active.type !== 'alternate') finishOutput()
+        finishCapture()
+        const buf = term.buffer.active
+        if (buf.type !== 'alternate' && !promptRef.current.running) {
+          const marker = term.registerMarker(0)
+          if (marker) {
+            capture = { marker, prompt: promptRef.current, cols: term.cols, timer: setTimeout(finishCapture, 2000) }
+          }
+        }
+      }
+      transport.write(sessionId, d)
+    })
 
     return () => {
+      unregister()
       onInput.dispose()
+      onParsed.dispose()
+      if (capture) {
+        clearTimeout(capture.timer)
+        capture.marker.dispose()
+        capture = null
+      }
+      dropOutput()
       offData()
       offStatus()
       offClose()

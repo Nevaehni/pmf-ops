@@ -225,7 +225,7 @@ describe('the three outcomes read as three different things', () => {
       "Reverted on web-1: the check failed. the server said no. The server's rollback was armed and confirmed running before anything was replaced, and was left armed, so ops's previous authorized_keys should be back within 300s of the change. It is restored from /b.bak; if you can still reach the server, that is where to look."
     )
     expect(unconfirmed).toBe(
-      "Reverted on web-1: nothing confirmed it in time. nobody was there. That is the dead-man's switch doing its job rather than the change failing — ops's previous authorized_keys is back, the server is exactly as it was, and it can be staged again."
+      "Reverted on web-1: nothing confirmed it in time. nobody was there. That is the dead-man's switch doing its job rather than the change failing: ops's previous authorized_keys is back, the server is exactly as it was, and it can be staged again."
     )
     expect(new Set([committed, failed, unconfirmed]).size).toBe(3)
   })

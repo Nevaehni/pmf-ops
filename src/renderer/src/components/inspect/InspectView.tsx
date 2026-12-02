@@ -439,10 +439,10 @@ function FlowTable({
                 {f.request.query ? <span className="sub">?{f.request.query}</span> : null}
               </td>
               <td style={{ textAlign: 'right' }} className="mono">
-                {f.state === 'pending' ? '—' : formatBytes(f.responseBytes ?? 0)}
+                {f.state === 'pending' ? '-' : formatBytes(f.responseBytes ?? 0)}
               </td>
               <td style={{ textAlign: 'right' }} className="mono sub">
-                {f.endedAt ? `${f.endedAt - f.startedAt} ms` : '—'}
+                {f.endedAt ? `${f.endedAt - f.startedAt} ms` : '-'}
               </td>
             </tr>
           ))}

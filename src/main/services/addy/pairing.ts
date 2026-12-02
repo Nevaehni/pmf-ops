@@ -67,7 +67,7 @@ async function gone(resp: Response): Promise<AddyError> {
   return new AddyError(
     'pairing-expired',
     detail ||
-      'this pairing is no longer open on the relay — it finished, expired, or the relay restarted. Start again on the device showing the code.'
+      'this pairing is no longer open on the relay. It finished, expired, or the relay restarted. Start again on the device showing the code.'
   )
 }
 

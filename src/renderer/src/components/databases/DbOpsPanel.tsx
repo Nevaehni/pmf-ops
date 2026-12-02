@@ -158,7 +158,7 @@ function Table({ columns, rows }: { columns: string[]; rows: (string | number | 
             <tr key={i}>
               {r.map((cell, j) => (
                 <td key={j} className={j === 0 ? 'mono' : undefined} style={{ padding: '2px 8px 2px 0' }}>
-                  {cell === null ? <span className="faint">—</span> : cell}
+                  {cell === null ? <span className="faint">-</span> : cell}
                 </td>
               ))}
             </tr>
@@ -207,7 +207,7 @@ function Detail({ answer, engine }: { answer: DbAnswer<unknown>; engine: DbOpsEn
           formatSeconds(v.uptimeSeconds),
           // The distinction the question exists for, in the table as well as in
           // the sentence.
-          v.neverRolled === null ? null : v.neverRolled ? 'not yet — the window is still growing' : 'yes — this is the real window',
+          v.neverRolled === null ? null : v.neverRolled ? 'not yet: the window is still growing' : 'yes: this is the real window',
           formatCount(v.count),
           formatBytes(v.maxSizeBytes)
         ]]}
@@ -288,7 +288,7 @@ function Detail({ answer, engine }: { answer: DbAnswer<unknown>; engine: DbOpsEn
           formatBytes(v.usedBytes),
           // Three different cells for three different facts, and none of them
           // is a blank a reader would fill in as zero.
-          !v.maxmemoryReported ? 'not reported' : v.maxmemoryBytes === 0 ? 'none — unlimited' : formatBytes(v.maxmemoryBytes),
+          !v.maxmemoryReported ? 'not reported' : v.maxmemoryBytes === 0 ? 'none, unlimited' : formatBytes(v.maxmemoryBytes),
           v.policy,
           v.fragmentationRatio === null ? null : v.fragmentationRatio.toFixed(2)
         ]]}
@@ -397,7 +397,7 @@ function Detail({ answer, engine }: { answer: DbAnswer<unknown>; engine: DbOpsEn
           c.sqlRunning,
           // The one cell in this app that must never say 0 when the server said
           // NULL. It says so in words rather than leaving an empty box.
-          c.secondsBehind === null ? 'NULL — broken' : formatSeconds(c.secondsBehind)
+          c.secondsBehind === null ? 'NULL, broken' : formatSeconds(c.secondsBehind)
         ])}
       />
     )

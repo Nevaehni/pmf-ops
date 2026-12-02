@@ -121,7 +121,7 @@ describe('storing an frp server token', () => {
     expect(result.ok).toBe(false)
     expect(result.errorCode).toBe('vault-locked')
     expect(result.error).toBe(
-      'Unlock the vault before saving this token — this is where it will be stored.'
+      'Unlock the vault before saving this token. This is where it will be stored.'
     )
   })
 

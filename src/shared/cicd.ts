@@ -343,6 +343,21 @@ export interface CicdLogChunk {
   withheldBytes?: number
 }
 
+/** One job's log, as part of a whole run. */
+export interface CicdJobLog {
+  /** The job's name as the provider reports it. Remote text. */
+  name: string
+  /** The provider's own word for where the job is: `success`, `failed`, `in_progress`. */
+  status?: string
+  chunk: CicdLogChunk
+}
+
+/** Jobs fetched for one whole-run log. A run with more says how many were left out. */
+export const CICD_RUN_LOG_MAX_JOBS = 30
+
+/** Per-job byte cap on the whole-run path. A tail is all anyone reads of it. */
+export const CICD_RUN_LOG_JOB_BYTES = 256 * 1024
+
 // ---------------------------------------------------------------------------
 // The read interface
 // ---------------------------------------------------------------------------
@@ -409,6 +424,16 @@ export interface CicdAdapter {
     stepName: string | undefined,
     cursor?: string
   ): Promise<CicdLogChunk>
+  /**
+   * Every job's log for one run, in the provider's order, capped at
+   * CICD_RUN_LOG_MAX_JOBS jobs. `total` is how many jobs the run has.
+   *
+   * Optional because Jenkins publishes one console log per build, so getLog
+   * with no step is already the whole run there. GitHub and GitLab publish a
+   * log per JOB, and getLog with no step used to return one of them (GitHub
+   * the first, GitLab the last) as if it were the run.
+   */
+  getRunLogs?(pipelineRef: string, runId: string): Promise<{ jobs: CicdJobLog[]; total: number }>
   /**
    * Parameters this pipeline accepts, for the trigger form.
    *

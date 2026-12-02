@@ -217,8 +217,8 @@ Those are fine, and the reasons they are fine are exactly the properties a shell
   ASK, and on any group whose Confirm risky actions switch is on, starting a VPN asks even at ALLOW.
   Full Access sets it to ALLOW with the switch off, so a Custom session on it can start one unasked
   — see the section below.
-- **The two `src/cli` spawns are not agent-driven at all.** They are what `opsmaxx claude`,
-  `opsmaxx codex` and `opsmaxx run -- …` do when a human types them in their own terminal:
+- **The two `src/cli` spawns are not agent-driven at all.** They are what `pmf-ops claude`,
+  `pmf-ops codex` and `pmf-ops run -- …` do when a human types them in their own terminal:
   launch that agent's CLI as a child of the CLI process, before any MCP session exists. No tool call
   reaches them.
 

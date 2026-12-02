@@ -11,6 +11,7 @@ import {
   consentRedirectUrl,
   exchangeCode,
   refresh,
+  REFRESH_GRANT_DAYS,
   revoke,
   forgetSession,
   authorizationServerMetadata,
@@ -379,6 +380,24 @@ describe('MCP OAuth', () => {
         ok: false,
         error: 'invalid_grant'
       })
+    })
+
+    // Audit finding: refresh tokens never expired, so one lifted from a
+    // client's config gave access forever. A grant now ends with its age, and
+    // rotation carries the original consent time rather than resetting it.
+    it('ends a grant REFRESH_GRANT_DAYS after consent, however often it is refreshed', () => {
+      const realNow = Date.now
+      try {
+        const { clientId, token } = authorized()
+        const t0 = realNow()
+        Date.now = () => t0 + 20 * 86_400_000
+        const first = refresh({ refreshToken: token.refresh_token, clientId })
+        if (!first.ok) throw new Error(first.description)
+        Date.now = () => t0 + (REFRESH_GRANT_DAYS + 1) * 86_400_000
+        expect(refresh({ refreshToken: first.token.refresh_token, clientId })).toMatchObject({ ok: false, error: 'invalid_grant' })
+      } finally {
+        Date.now = realNow
+      }
     })
 
     it('refuses a refresh token presented by another client', () => {

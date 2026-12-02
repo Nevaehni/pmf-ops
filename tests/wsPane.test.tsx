@@ -153,14 +153,14 @@ describe('connect and disconnect', () => {
   })
 
   it('names the socket cap rather than showing main’s sentence', async () => {
-    openResult = { ok: false, error: 'That is 16 open sockets, which is as many as OpsMaxx will hold. Close one first.' }
+    openResult = { ok: false, error: 'That is 16 open sockets, which is as many as PMF Ops will hold. Close one first.' }
     const id = newWsTab()
     render(<WsRequestPane tabId={id} />)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^Connect$/ }))
     })
     expect(useWsSessions.getState().sessions[id].failure?.class).toBe('socket-cap')
-    expect(screen.getAllByText('16 WebSockets are open, the most OpsMaxx allows').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('16 WebSockets are open, the most PMF Ops allows').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Disconnect idle sockets…' })).toBeTruthy()
   })
 
@@ -170,7 +170,7 @@ describe('connect and disconnect', () => {
     render(<WsRequestPane tabId={id} />)
     act(() => useWsSessions.getState().fail(id, { errorClass: 'prod-declined', message: 'Not connected.' }))
     expect(useWsSessions.getState().sessions[id].state).toBe('idle')
-    const status = screen.getAllByText('Not connected — production confirm declined')[0]
+    const status = screen.getAllByText('Not connected, production confirm declined')[0]
     expect(status.className).not.toContain('is-failure')
     expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull()
     expect(rows().some((r) => r.className.includes('is-error'))).toBe(false)
@@ -235,7 +235,7 @@ describe('fix buttons', () => {
     const id = newWsTab()
     render(<WsRequestPane tabId={id} />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Connect$/ })))
-    fireEvent.click(screen.getByRole('button', { name: 'Restart OpsMaxx…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restart PMF Ops…' }))
     expect(fixes).toEqual(['restart'])
   })
 

@@ -105,12 +105,12 @@ const LOGIN_REDIRECT = /commenceLogin|securityRealm|\/login\b|oauth|saml|openid|
 function expectOk(res: CicdResponse, what: string): CicdResponse {
   if (res.status >= 200 && res.status < 300) return res
   if (res.status === 403) throw new Error(`${what}: ${FORBIDDEN}`)
-  if (res.status === 404) throw new Error(`${what}: Jenkins returned 404 — nothing at that path.`)
+  if (res.status === 404) throw new Error(`${what}: Jenkins returned 404. Nothing at that path.`)
   if (res.status >= 300 && res.status < 400) {
     const to = header(res, 'location') ?? ''
     if (LOGIN_REDIRECT.test(to)) {
       throw new Error(
-        `${what}: Jenkins redirected to a login page, so it did not accept the API token for this request. That is what an instance behind SSO does instead of answering 401 — the realm has to be configured to accept API tokens, or the token belongs to an account the realm does not know.`
+        `${what}: Jenkins redirected to a login page, so it did not accept the API token for this request. That is what an instance behind SSO does instead of answering 401. The realm has to be configured to accept API tokens, or the token belongs to an account the realm does not know.`
       )
     }
     // Still worth distinguishing from a 4xx: a redirect means Jenkins is there
@@ -132,7 +132,7 @@ function asJson(res: CicdResponse, what: string): any {
     return JSON.parse(res.body) as any
   } catch {
     throw new Error(
-      `${what}: Jenkins answered ${res.status} but the body was not JSON — something in front of it (an SSO proxy?) replied instead.`
+      `${what}: Jenkins answered ${res.status} but the body was not JSON. Something in front of it (an SSO proxy?) replied instead.`
     )
   }
 }
@@ -200,7 +200,7 @@ export function createJenkinsAdapter(http: CicdHttp, opts: JenkinsAdapterOptions
       const identity = typeof me?.name === 'string' ? me.name : ''
       if (me?.authenticated !== true || !identity || identity === 'anonymous') {
         throw new Error(
-          'Jenkins answered as `anonymous`. The credential did not reach it — a reverse proxy in front of Jenkins may be stripping the Authorization header for SSO.'
+          'Jenkins answered as `anonymous`. The credential did not reach it. A reverse proxy in front of Jenkins may be stripping the Authorization header for SSO.'
         )
       }
       // Harmless: whoAmI is read-only, and a POST to it changes nothing. It
@@ -510,17 +510,17 @@ const shortClass = (kind: string): string => kind.replace(/^.*[.$]/, '')
  */
 const UNSUPPORTED_PARAM: Record<string, string> = {
   FileParameterDefinition:
-    'Jenkins expects a file upload here. OpsMaxx sends form fields, not a multipart body, so whatever is typed arrives as text and the build will not see a file. Start this one in Jenkins.',
+    'Jenkins expects a file upload here. PMF Ops sends form fields, not a multipart body, so whatever is typed arrives as text and the build will not see a file. Start this one in Jenkins.',
   RunParameterDefinition:
-    'Jenkins offers a picker over another job\u2019s builds here. OpsMaxx does not read that list, so this has to be the build reference itself.',
+    'Jenkins offers a picker over another job\u2019s builds here. PMF Ops does not read that list, so this has to be the build reference itself.',
   CredentialsParameterDefinition:
-    'This names an entry in Jenkins\u2019 own credential store. OpsMaxx does not read that store and will not choose one \u2014 type the credential id exactly as Jenkins knows it, or start this build in Jenkins.',
+    'This names an entry in Jenkins\u2019 own credential store. PMF Ops does not read that store and will not choose one. Type the credential id exactly as Jenkins knows it, or start this build in Jenkins.',
   ChoiceParameter:
-    'This is an Active Choices parameter: Jenkins computes its options with a Groovy script at render time. OpsMaxx does not run that script, so there is no list to offer and the value has to be typed.',
+    'This is an Active Choices parameter: Jenkins computes its options with a Groovy script at render time. PMF Ops does not run that script, so there is no list to offer and the value has to be typed.',
   CascadeChoiceParameter:
-    'This is an Active Choices parameter whose options depend on another field. OpsMaxx does not run the script that computes them, so the value has to be typed.',
+    'This is an Active Choices parameter whose options depend on another field. PMF Ops does not run the script that computes them, so the value has to be typed.',
   DynamicReferenceParameter:
-    'This is an Active Choices reference parameter, rendered by a Groovy script OpsMaxx does not run.'
+    'This is an Active Choices reference parameter, rendered by a Groovy script PMF Ops does not run.'
 }
 
 /**

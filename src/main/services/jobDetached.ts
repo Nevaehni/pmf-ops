@@ -337,7 +337,7 @@ export function detachedJobExecutor(deps: DetachedDeps): DetachedExecutor {
         code: null,
         error:
           `This job’s recorded marker directory (${JSON.stringify(handle.dir)}) is not one ` +
-          'OpsMaxx creates, so nothing was read from the server and nothing was removed from it.',
+          'PMF Ops creates, so nothing was read from the server and nothing was removed from it.',
         finalState: 'orphaned',
         finalOutcome: 'orphaned',
         detachedHandle: null
@@ -449,7 +449,7 @@ export function detachedJobExecutor(deps: DetachedDeps): DetachedExecutor {
          */
         say(
           'detached',
-          `${VAULT_LOCKED}: Paused — this server's credential is in the vault, and the vault ` +
+          `${VAULT_LOCKED}: Paused: this server's credential is in the vault, and the vault ` +
             'is locked, so it cannot be polled. The job is still running on it and polling ' +
             'resumes when the vault is unlocked.'
         )
@@ -691,7 +691,7 @@ export function detachedJobExecutor(deps: DetachedDeps): DetachedExecutor {
             code: null,
             error:
               'The marker directory for this job is no longer on the server, so its exit status ' +
-              'cannot be read. Another OpsMaxx may have reaped it, or the state directory was ' +
+              'cannot be read. Another PMF Ops may have reaped it, or the state directory was ' +
               'cleared underneath it.',
             finalState: 'orphaned',
             finalOutcome: 'orphaned',
@@ -729,7 +729,7 @@ export function detachedJobExecutor(deps: DetachedDeps): DetachedExecutor {
                 code: null,
                 error:
                   `Command timed out after ${req.timeoutMs}ms. Nothing was signalled: this job ` +
-                  'was launched by a different OpsMaxx instance, and an automatic timeout is ' +
+                  'was launched by a different PMF Ops instance, and an automatic timeout is ' +
                   'not a reason to stop somebody else’s run. It may still be going; its marker ' +
                   `directory is at ${handle.dir}.`,
                 finalOutcome: 'timeout',

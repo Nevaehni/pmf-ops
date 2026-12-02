@@ -1,12 +1,17 @@
-# Working on OpsMaxx
+# Working on PMF Ops
 
-The app and the GitHub repo are both `OpsMaxx` — the slug is `OpsMaxx/OpsMaxx`.
-The product's former name is retired everywhere, including in URLs, and
+This fork ships as **PMF Ops**, PM Factory's build of OpsMaxx, from
+`Nevaehni/pmf-ops` (formerly `Nevaehni/OpsMaxx`). Upstream is OpsMaxx: the app and
+the GitHub repo are both `OpsMaxx`, slug `OpsMaxx/OpsMaxx`, and its attribution,
+LICENSE and notices stay. Everything below about upstream's release surfaces
+describes upstream; the fork's own rules are under "This fork".
+
+Upstream's former product name (the one before OpsMaxx) is retired everywhere, including in URLs, and
 `tests/branding.test.ts` fails the build if any spelling of it reappears. That test
 is the authority; this file deliberately does not repeat the word, so that the
 check can run with no exemptions at all.
 
-**Never create a repository at this project's previous name.** GitHub left a 301
+**Never create a repository at upstream's previous name.** GitHub left a 301
 there when it was renamed, and that redirect is what keeps every already-published
 release-asset URL working. A repository at the old name replaces the redirect and
 breaks all of them permanently. Nothing needs the old name for any other reason —
@@ -38,7 +43,24 @@ version bump can. Do not write or validate a manifest, do not open or update a P
 there, and do not offer it as a next step after a tag. If it is ever revived, the
 manifest traps are still in `packaging/winget/README.md`.
 
-### This fork (`Nevaehni/OpsMaxx`)
+### This fork (`Nevaehni/pmf-ops`)
+
+**Never create a repository at `Nevaehni/OpsMaxx`.** The fork was renamed from it,
+and GitHub's redirect from the old name is how OpsMaxx-era builds of the fork find
+their updates. A repository there would take the redirect away from them.
+
+**Identity.** The product is PMF Ops, app id `nl.pmfactory.ops`, package and CLI
+`pmf-ops`. An existing install must keep its data, so three things stay pinned
+(`src/shared/productIdentity.ts`, checked by `tests/productIdentity.test.ts`):
+the app runs under the name `OpsMaxx` when an OpsMaxx profile exists, which keeps
+userData and the safeStorage key (macOS Keychain, Linux secret service) the same;
+`nsis.guid` in `electron-builder.yml` is the OpsMaxx installer's GUID, so the
+installer upgrades in place; and stdio MCP client entries naming the old executable
+are repointed at launch (`retargetClientConfigs`). Machine identifiers that other
+systems hold keep their names on purpose: the MCP server key `opsmaxx`, the
+`opsmaxx://` link scheme, `OPSMAXX_*` environment variables, the webhook
+`source`, the `opsmaxx` theme ids, data file names, and the `opsmaxx` CLI alias.
+Do not "finish the rename" on any of these without a migration.
 
 The fork publishes its own releases and its builds update from them, not from
 upstream. `src/shared/releaseSource.ts`, the `publish` block of
@@ -49,12 +71,20 @@ while resolving a sync conflict.
 A release here is **a green push to `main`, and nothing else**.
 `.github/workflows/fork-release.yml` runs after CI passes, builds Windows and
 Linux, and publishes `v<version>`, where `scripts/fork-version.mjs` chooses the
-version: one patch past the newest fork release, or upstream's `package.json`
-version once a sync moves past that, skipping any tag that already exists
-(the fork carries upstream's tags). `package.json` keeps upstream's number on
+version: PMF Ops numbers its own releases, 0.1.0 first and then one patch past
+the newest release, skipping any tag that already exists. Upstream's `v*` tags
+are not pushed here, since they name upstream commits on those same numbers;
+the one kept is `opsmaxx-v0.65.0`, where PMF Ops started, which the first
+release's notes compare against. `package.json` keeps upstream's number on
 purpose. Do not bump it, and do not push tags: a tag push here starts
 upstream's `release.yml`, which fails without the macOS signing secrets. The
 fork has no signing identity, so it ships no macOS build.
+
+Release notes are written from the commits since the previous fork release by
+`scripts/release-notes.mjs`: `feat` commits become the New features list (with
+the first paragraph or list of the commit body), then fixes, improvements and
+the rest, with maintenance folded. So a commit's subject and first paragraph are
+what users read: write them for a user, not for a reviewer.
 
 ### What the release workflow does
 

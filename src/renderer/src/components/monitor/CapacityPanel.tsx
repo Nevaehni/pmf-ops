@@ -692,7 +692,7 @@ function ForecastRows({ rows }: { rows: FleetForecastRow[] }): React.JSX.Element
                 {r.band === 'over'
                   ? t('monitor.capacity.fleet.now')
                   : r.days === null
-                    ? '—'
+                    ? '-'
                     : t('monitor.capacity.fleet.days', { days: dayCount(r.days) })}
               </span>
               <span className="cap-fleet-host mono">{r.hostName}</span>
@@ -1125,7 +1125,7 @@ export function CapacityPanel({ servers }: { servers: Server[] }): React.JSX.Ele
                       <td className="num">{m.sizeKb === null ? '?' : bytes(m.sizeKb * 1024)}</td>
                       <td className="num">{m.usePct === null ? '?' : `${m.usePct}%`}</td>
                       {/* `-` from vfat is unknown, not zero. */}
-                      <td className="num">{m.inodePct === null ? '—' : `${m.inodePct}%`}</td>
+                      <td className="num">{m.inodePct === null ? '-' : `${m.inodePct}%`}</td>
                     </tr>
                   ))}
                 </tbody>

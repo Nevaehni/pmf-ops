@@ -11,6 +11,7 @@ import { deferredView } from './lib/deferredView'
 import { initPersistence } from './store/persist'
 import { startVaultLockWatch } from './store/vault'
 import { useHotkeys } from './hooks/useHotkeys'
+import { useTerminalBridge } from './hooks/useTerminalBridge'
 import { TitleBar } from './components/layout/TitleBar'
 import { ActivityBar } from './components/layout/ActivityBar'
 import { Sidebar } from './components/layout/Sidebar'
@@ -133,6 +134,7 @@ function MainArea(): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   useHotkeys()
+  useTerminalBridge()
   /**
    * Resolved before anything else renders.
    *

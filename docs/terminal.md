@@ -20,12 +20,49 @@ The terminal, the shell on this machine, the command palette and every keyboard 
 | Close tab | <kbd>Ctrl</kbd>+<kbd>W</kbd> |
 | Command palette | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
 
+Double-click the empty space after the last tab to open another terminal on that tab's
+connection (this computer's default shell when no tab is open).
+
+**History.** The **History** tab, beside Terminal, Monitor and Files, lists the commands you
+ran on that connection, newest first, with when. Hover a row to copy it or run it again in the
+tab's terminal. A command with a redacted part is typed without Enter so you can fill it in.
+Each command keeps what it printed: one or two lines show under it, longer output folds
+behind its line count and opens in place up to 25 lines, or in a dialog beyond that, with a
+copy button. Output is highlighted (errors, warnings, paths, addresses, numbers), and JSON,
+YAML and XML open in the dialog with the editor's highlighting. Output from full-screen
+programs such as `vim` or `top` is not kept. Turn recording, or just the output, off, or
+clear it, in **Settings → Terminal**. What is and is not recorded is in
+[SECURITY.md](../SECURITY.md).
+
+**AI command helper.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in a terminal, or
+the sparkle button in the toolbar, describe what you want, and press Enter. You get one command
+back: **Insert** types it into the terminal without running it, **Copy** copies it. It runs your
+own Claude Code (or Codex, chosen in **Settings → Terminal**) on this computer, so the server
+needs neither. **Model and reasoning**, beside it, lists the models your CLI offers (read from the
+CLI, so new models appear without an update) and the reasoning levels the chosen one takes;
+leave either on its default to use the CLI's own. The CLI gets no tools, no MCP servers and an empty folder: it only answers. The
+request includes the target's OS, the shell and the current folder, nothing else.
+
+**Pop out.** The pop-out button at the right of the toolbar (or **Pop out** on a tab's
+right-click menu, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) opens that terminal in its own
+window. It has the usual minimize, maximize and close buttons and stays open when you minimize the
+app. The pin keeps it above other windows. **Put back**, or closing that window, returns it to its
+tab. The session and scrollback carry on throughout.
+
 **SSH agent forwarding.** Edit a connection and select **Forward SSH agent** to let programs
 in its terminal use your local SSH agent. You can keep **Password** as the login method.
 Load your key into your local agent, then run `ssh-add -l` remotely to check which identities
 are available. The server must allow forwarding. Your private keys stay local, but a
 privileged user on the server can use the forwarded agent while the SSH connection is open.
 The setting is off by default and saved in this device's settings.
+
+Keys come from this computer's SSH agent unless you choose **the PMF Ops vault** in
+**Settings → SSH → Forwarded keys come from** (hover the checkbox to see the current
+source). Vault keys need the vault unlocked, and every signature they make is asked about.
+Under the checkbox, pick **All keys** or **Only these**: a key you leave out is not listed
+to the server and cannot be used to sign. Commands an AI agent runs on that server
+forward the same keys, so `git push` over SSH works from an agent without a key on the
+server.
 
 **Open files in your own editor.** In the Files view, right-click a remote file
 and choose **Open in code** to edit it in VS Code (or whatever you configure in
@@ -106,6 +143,10 @@ immediately. The swatches are a radio group: <kbd>Tab</kbd> to it, then the
 arrow keys move the selection.
 
 Control keys such as <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>A</kbd> and <kbd>Ctrl</kbd>+<kbd>W</kbd> pass through to the remote shell, so `vim`, `nano` and bash line editing behave normally.
+
+The **Monitor** view of a tab opens on the live status and the machine's system information.
+Below them, **Usage**, **Filesystems**, **Network** and **Listening ports** fold with a click
+on their title, and stay folded until you open them again.
 
 **Monitoring** is docked under the terminal rather than hidden in a separate tab. Expand it for live CPU, memory, disk and network. The strip samples only the tab you are looking at, and shares that session's SSH connection. Watching the servers you are *not* looking at is a separate feature — see [Checking servers in the background](#checking-servers-in-the-background).
 
@@ -365,6 +406,12 @@ and it shows whatever you have rebound them to.
 | <kbd>Ctrl</kbd>+<kbd>\</kbd> | Split right | Outside terminals |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>\</kbd> | Split down | Outside terminals |
 | Double-click a server | Open an additional session in a new tab | |
+| Right-click a tab → **Split Vertically** / **Split Horizontally** | Another session on the same connection, inside that tab | |
+| Drag a tab onto another tab | Rest on it to open it, then drop on a layout: side by side, stacked or tiles | |
+| Drag a pane by its grip | Onto another pane to rearrange, or onto the tab bar to give it a tab of its own | |
+
+A tab holds up to four sessions. A session moved to another tab keeps running:
+nothing reconnects, and the scrollback stays.
 
 ### Workspaces
 
@@ -411,7 +458,15 @@ Settings → Keyboard Shortcuts.
 - **Clear** — press <kbd>Backspace</kbd> while recording to leave a command with
   no key at all. <kbd>Esc</kbd> cancels without changing anything.
 - **Restore one** — a ↺ button appears next to any shortcut you have changed.
-- **Reset all** — the Reset button puts every shortcut back to its default.
+- **Find** — the search box matches a command's name or its keys.
+  **Changed**, **Conflicts** and **Unbound** narrow the list.
+- **Keymap** — start from **VS Code**, **JetBrains (PhpStorm)** or **Vim**
+  instead of the PMF Ops defaults. A keymap only changes the commands it names;
+  your own changes on top show it as **Custom**. Keymaps use single key
+  combinations, so Vim's `gt` becomes <kbd>Alt</kbd>+<kbd>L</kbd> and its window
+  moves <kbd>Alt</kbd>+<kbd>H</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd>.
+- **Reset all** — in the **⋯** menu, with Export and Import; puts every shortcut
+  back to its default.
 - **Conflicts** — two commands sharing a combo are flagged, but only when their
   contexts actually overlap. A terminal binding and an outside-terminal binding
   can safely share keys, because they never see the same key press.

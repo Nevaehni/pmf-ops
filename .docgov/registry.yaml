@@ -90,6 +90,15 @@ documents:
     title: Fleet panel UX audit
     hash: 7a3f8a23d6ed2283
     lines: 288
+  docs-design-pmf-ops-design:
+    path: docs/design/pmf-ops-design.md
+    type: unknown
+    authority: requirements
+    visibility: internal
+    title: PMF Ops design system
+    status: draft
+    hash: 96d36efea6b04283
+    lines: 337
   docs-faq:
     path: docs/faq.md
     type: unknown
