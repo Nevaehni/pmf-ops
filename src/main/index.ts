@@ -71,7 +71,7 @@ import {
   syncLocalTerminalEnabled
 } from './services/localGate'
 import { mt, regionalEnglish } from './services/locale'
-import { LocalizedError } from '../shared/i18n'
+import { LocalizedError, englishT } from '../shared/i18n'
 import {
   sftpConnect,
   sftpList,
@@ -551,7 +551,11 @@ import {
   armAllPendingApprovals
 } from './services/approvals'
 import { onCliPairingEvent, cancelCliPairing } from './services/cliPairing'
+import { HANDOFF_TTL_MINUTES, handoffPrompt, prepareHandoffLaunch } from './services/agentHandoff'
+import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
+import { sessionModeLabel } from '../shared/mcp'
 import {
+  bridgeInvocation,
   claudeCodeCommand,
   claudeDesktopRunning,
   writeClaudeCodeConfig,
@@ -6279,6 +6283,50 @@ ipcMain.handle('aiMcp:rememberProfile', (_e, mode: unknown) => rememberPickedPro
 // ---- AI & MCP: agent sessions ----
 ipcMain.handle('aiMcp:createSession', (_e, input: CreateSessionInput) => createSession(input))
 ipcMain.handle('aiMcp:listSessions', () => listSessions())
+// An alert handed to Claude Code or Codex. The window cannot pick the profile
+// beyond Read only and Ask first (parseHandoffRequest refuses anything else),
+// and the session reaches only the alert's workspace. That profile, not the
+// prompt, is what keeps the agent from changing anything unapproved.
+ipcMain.handle('aiMcp:startHandoff', async (_e, input: unknown): Promise<HandoffResult> => {
+  const req = parseHandoffRequest(input)
+  if (!req) return { ok: false, error: 'That request is not valid.' }
+  const ws = listCachedWorkspaces().find((w) => w.id === req.workspaceId)
+  if (!ws) return { ok: false, error: 'That workspace is not known.' }
+  if (wsLockIds().includes(ws.id) && !wsUnlockedThisRun.has(ws.id)) {
+    return { ok: false, error: 'Unlock the workspace first.' }
+  }
+  if (!getMcpConfig().enabled) setMcpConfig({ enabled: true })
+  if (!mcpServerStatus().running) {
+    const started = await startMcpServer()
+    if (!started.ok) return { ok: false, error: started.error ?? 'The MCP server did not start.' }
+  }
+  const port = mcpServerStatus().port
+  if (!port) return { ok: false, error: 'The MCP server did not start.' }
+  const { session, token } = createSession({
+    agentName: `${req.agent === 'claude' ? 'Claude Code' : 'Codex'} (alert: ${req.brief.server.slice(0, 60)})`,
+    workspaces: [{ id: ws.id, name: ws.name }],
+    groupId: null,
+    groupName: sessionModeLabel(req.mode, undefined, englishT),
+    ttlMinutes: HANDOFF_TTL_MINUTES,
+    mode: req.mode
+  })
+  try {
+    const bridge = bridgeInvocation(token, port)
+    const launch = prepareHandoffLaunch({
+      agent: req.agent,
+      shellKind: req.shellKind,
+      prompt: handoffPrompt(req.brief, req.mode),
+      token,
+      port,
+      bridgeCommand: bridge.command,
+      bridgeArgs: bridge.args
+    })
+    return { ok: true, sessionId: session.id, command: launch.command }
+  } catch (err) {
+    deleteSession(session.id)
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+})
 // Approvals carried within a session die with it. A revoked session cannot
 // authenticate, so a stale entry could never be consulted -- this is hygiene
 // rather than a guard, and it keeps the set from growing for the life of the

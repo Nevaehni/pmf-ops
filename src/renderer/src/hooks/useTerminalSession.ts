@@ -19,6 +19,7 @@ import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
 import { t } from '../lib/i18n'
+import { takeTerminalInput } from '../lib/terminalInput'
 // `dead` is read by classifyConnectionError, which matches English, and sits beside main's
 // own English messages; it stays English and the card shows the translated classification.
 import { englishT } from '../../../shared/i18n'
@@ -667,6 +668,10 @@ export function useTerminalSession(
         transport.onLifecycle?.('online', sessionId)
         setOnline(true)
         if (tabId) setTabSession(tabId, sessionId)
+        // A command queued for this pane when it was opened (an alert handed
+        // to an agent). Typed once the shell is up, and only once.
+        const queued = tabId ? takeTerminalInput(tabId) : null
+        if (queued) setTimeout(() => transport.write(sessionId, queued), 300)
       } else {
         term.writeln(
           `\r\n\x1b[31m${t('hooks.terminalSession.connectionFailedWith', { error: s.message ?? 'unknown error' })}\x1b[0m`

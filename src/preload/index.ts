@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
 import type {
   TransferCommitRequest,
@@ -2305,6 +2306,9 @@ const api = {
       mode?: SessionMode
     }): Promise<{ session: McpAgentSession; token: string }> => ipcRenderer.invoke('aiMcp:createSession', input),
     listSessions: (): Promise<McpAgentSession[]> => ipcRenderer.invoke('aiMcp:listSessions'),
+    /** Hand an alert to Claude Code or Codex: a new Read only or Ask first
+     *  session for one workspace, and the line to type to start the agent. */
+    startHandoff: (input: HandoffRequest): Promise<HandoffResult> => ipcRenderer.invoke('aiMcp:startHandoff', input),
     revokeSession: (id: string): Promise<void> => ipcRenderer.invoke('aiMcp:revokeSession', id),
     deleteSession: (id: string): Promise<boolean> => ipcRenderer.invoke('aiMcp:deleteSession', id),
     setSessionGroup: (id: string, groupId: string | null, groupName: string): Promise<McpAgentSession | null> =>

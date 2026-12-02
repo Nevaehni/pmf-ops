@@ -245,3 +245,33 @@ under **Active Sessions** and create a new one rather than hunting for it:
 ---
 
 [← Back to the README](../README.md)
+
+## Handing an alert to an agent
+
+**Ask AI**, on a failed unit or full disk in Fleet health and on an alert card in the Alerts
+inbox, starts Claude Code or Codex in a new local terminal to diagnose the problem and propose
+a fix. You pick the agent and one of two profiles:
+
+| Profile | What the agent can do through OpsMaxx |
+|---|---|
+| **Ask first** (default) | Read anything the session can reach. Every change is held for your approval. |
+| **Read only** | Read anything the session can reach. Every change is refused. |
+
+What enforces this is the OpsMaxx MCP session, not the prompt. Each handoff creates a new
+session in that profile, scoped to the alert's workspace only, that expires after 24 hours.
+Main refuses a handoff in any other profile. The agent is pointed at that session and no other:
+
+- **Claude Code** starts with `--strict-mcp-config`, so MCP servers from your own config,
+  including an OpsMaxx entry with a broader session, are not loaded.
+- **Codex** gets its `opsmaxx` entry overridden for that run: the bridge reads the handoff
+  session's token from a file and the entry's environment is replaced, so a token in your
+  `~/.codex/config.toml` is not used. Codex also runs with `--sandbox read-only`.
+
+The token is written to a `0600` file in a new private temporary directory; the line typed
+into the terminal names only a launcher script there. A protected workspace has to be
+unlocked first, and the MCP server is switched on if it was off.
+
+The profile governs what the agent does **through OpsMaxx**. Commands the agent runs on your
+own computer are governed by the agent's own permission settings. The session appears under
+**AI & MCP → Agents**, where you can revoke it.
+

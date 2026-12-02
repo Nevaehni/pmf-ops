@@ -8,9 +8,15 @@ import {
   HardDrive,
   RotateCw,
   ScrollText,
-  Unplug
+  Unplug,
+  Bot,
+  EyeOff,
+  Eye
 } from 'lucide-react'
 import { useApp } from '../../store/app'
+import { AskAgentDialog, type AgentBrief } from './AskAgentDialog'
+import { ContextMenu } from '../connections/ContextMenu'
+import { IGNORE_EVERYWHERE, ignoreKey, parseIgnoreKey } from '../../../../shared/hostHealth'
 import { useFleet } from '../../store/fleet'
 import { openLogTail, openServiceJob, openSettings } from '../../store/nav'
 import { alertLogTarget } from '../../../../shared/alertLogs'
@@ -134,7 +140,14 @@ function HostRowView({
 }): React.JSX.Element {
   const t = useT()
   const [open, setOpen] = useState(false)
+  const [asking, setAsking] = useState<AgentBrief | null>(null)
+  const [ignoreMenu, setIgnoreMenu] = useState<{ x: number; y: number; unit: string } | null>(null)
+  const setSettings = useApp((s) => s.setSettings)
   const failed = row.failed ?? []
+  const ignore = (key: string): void => {
+    const now = useApp.getState().settings.ignoredUnits ?? []
+    if (!now.includes(key)) setSettings({ ignoredUnits: [...now, key] })
+  }
 
   // A host with no ports to show gets a statement, not a control. A toggle
   // that opens onto a restatement of its own label is a dead affordance.
@@ -229,6 +242,25 @@ function HostRowView({
                   <RotateCw size={11} /> {t('monitor.fleetHealth.restart')}
                 </button>
               )}
+              <button
+                className="btn ghost sm"
+                title={t('monitor.askAgent.buttonTitle')}
+                onClick={() =>
+                  setAsking({ serverId: row.id, summary: t('monitor.askAgent.failedUnit', { unit: u.name }), units: [u.name] })
+                }
+              >
+                <Bot size={11} /> {t('monitor.askAgent.button')}
+              </button>
+              <button
+                className="btn ghost sm"
+                title={t('monitor.fleetHealth.ignoreTitle', { unit: u.name })}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect()
+                  setIgnoreMenu({ x: r.left, y: r.bottom + 2, unit: u.name })
+                }}
+              >
+                <EyeOff size={11} /> {t('monitor.fleetHealth.ignore')}
+              </button>
             </li>
           ))}
         </ul>
@@ -241,7 +273,16 @@ function HostRowView({
           {t('monitor.fleetHealth.diskPressure', {
             used: bytes(row.diskUsed),
             total: bytes(row.diskTotal)
-          })}
+          })}{' '}
+          <button
+            className="btn ghost sm"
+            title={t('monitor.askAgent.buttonTitle')}
+            onClick={() =>
+              setAsking({ serverId: row.id, summary: t('monitor.askAgent.diskFull', { pct: row.diskPct?.toFixed(0) ?? '' }) })
+            }
+          >
+            <Bot size={11} /> {t('monitor.askAgent.button')}
+          </button>
         </div>
       )}
 
@@ -258,7 +299,66 @@ function HostRowView({
           service had just stopped rendered the "needs root to name the
           process" note under a heading with no ports above it. */}
       {open && hasPorts && <HostPorts listeners={listeners} source={row.listenerSource} />}
+      {asking && <AskAgentDialog brief={asking} onClose={() => setAsking(null)} />}
+      {ignoreMenu && (
+        <ContextMenu
+          x={ignoreMenu.x}
+          y={ignoreMenu.y}
+          entries={[
+            {
+              label: t('monitor.fleetHealth.ignoreHere', { server: row.name }),
+              onClick: () => ignore(ignoreKey(row.id, ignoreMenu.unit))
+            },
+            {
+              label: t('monitor.fleetHealth.ignoreEverywhere'),
+              onClick: () => ignore(ignoreKey(IGNORE_EVERYWHERE, ignoreMenu.unit))
+            }
+          ]}
+          onClose={() => setIgnoreMenu(null)}
+        />
+      )}
     </div>
+  )
+}
+
+/** The failed units someone chose to ignore, each with a way back. */
+function IgnoredUnits({ servers }: { servers: Server[] }): React.JSX.Element | null {
+  const t = useT()
+  const ignored = useApp((s) => s.settings.ignoredUnits)
+  const setSettings = useApp((s) => s.setSettings)
+  const [show, setShow] = useState(false)
+  if (!ignored || ignored.length === 0) return null
+  return (
+    <>
+      <button className="btn sm ghost fh-rest-toggle" onClick={() => setShow(!show)}>
+        {show ? <ChevronDown size={13} /> : <ChevronRight size={13} />}{' '}
+        {t('monitor.fleetHealth.ignoredCount', { count: ignored.length })}
+      </button>
+      {show && (
+        <ul className="fh-units">
+          {ignored.map((key) => {
+            const k = parseIgnoreKey(key)
+            if (!k) return null
+            const where =
+              k.serverId === IGNORE_EVERYWHERE
+                ? t('monitor.fleetHealth.everyServer')
+                : servers.find((s) => s.id === k.serverId)?.name ?? t('monitor.fleetHealth.removedServer')
+            return (
+              <li key={key}>
+                <b>{k.unit}</b>
+                <span className="fh-unit-desc">{where}</span>
+                <button
+                  className="btn ghost sm"
+                  onClick={() => setSettings({ ignoredUnits: ignored.filter((x) => x !== key) })}
+                >
+                  <Eye size={11} /> {t('monitor.fleetHealth.unignore')}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
   )
 }
 
@@ -352,11 +452,12 @@ export function FleetHealth({ servers }: { servers: Server[] }): React.JSX.Eleme
   const hosts = useFleet((s) => s.hosts)
   const errors = useFleet((s) => s.errors)
   const sampling = useApp((s) => s.settings.fleetSamplingEnabled)
+  const ignoredUnits = useApp((s) => s.settings.ignoredUnits)
   const [showRest, setShowRest] = useState(false)
 
   const health = useMemo(
-    () => summariseFleetHealth(servers, hosts, errors),
-    [servers, hosts, errors]
+    () => summariseFleetHealth(servers, hosts, errors, ignoredUnits),
+    [servers, hosts, errors, ignoredUnits]
   )
 
   // No servers at all: the monitor already says so in its own empty state, and
@@ -446,6 +547,7 @@ export function FleetHealth({ servers }: { servers: Server[] }): React.JSX.Eleme
           )}
         </>
       )}
+      <IgnoredUnits servers={servers} />
     </section>
   )
 }

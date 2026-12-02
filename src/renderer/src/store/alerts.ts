@@ -6,7 +6,7 @@ import {
   type MaintenanceWindow
 } from '../../../shared/maintenance'
 import { onServerForgotten } from './serverCleanup'
-import { DISK_DANGER, isDiskCritical } from '../components/monitor/hostHealth'
+import { DISK_DANGER, isDiskCritical, isUnitIgnored } from '../components/monitor/hostHealth'
 // The certificate line and its comparison, taken from the module that owns the
 // reading rather than restated here — the discipline `isDiskCritical` set. An
 // alert firing at a different number from the panel it sends you to is worse
@@ -1828,7 +1828,10 @@ export function checkUnitAlerts(serverId: string, serverName: string, units: str
   // cannot drift apart again.
   const clean = (u: string): string => u.slice(0, 128).replace(/[^A-Za-z0-9._@:\-\\]/g, '')
   const previous = failedUnits.get(serverId) ?? new Set<string>()
-  const current = new Set(units.map(clean).filter(Boolean))
+  // An ignored unit is not a failure anyone wants to hear about: it neither
+  // raises nor, once ignored, keeps the set from clearing.
+  const ignored = useApp.getState().settings.ignoredUnits
+  const current = new Set(units.map(clean).filter((u) => u && !isUnitIgnored(ignored, serverId, u)))
   const fresh = [...current].filter((u) => !previous.has(u))
 
   if (current.size === 0) failedUnits.delete(serverId)

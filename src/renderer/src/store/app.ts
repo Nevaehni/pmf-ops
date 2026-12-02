@@ -363,6 +363,9 @@ export interface AppSettings {
    * stale id here shows nothing. Absent shows only the active workspace.
    */
   workspaceView?: string[]
+  /** Failed systemd units the person chose to ignore, as `serverId|unit` or
+   *  `*|unit` (see shared/hostHealth.ts). Absent ignores nothing. */
+  ignoredUnits?: string[]
   /**
    * Connection sidebar sections the user switched off in Settings. Absent
    * shows them all, for the reason `shellIntegration` gives: a default that

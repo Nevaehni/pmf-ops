@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { getOrPairSession } from './pairing.js'
 import { runBridge } from './bridge.js'
 import { registerClaudeMcp, registerCodexMcp } from './agents.js'
@@ -53,7 +54,23 @@ async function main(): Promise<void> {
     // before the switch, and wins when given -- an explicit flag is the more
     // deliberate of the two, and a stale variable left in someone's shell must
     // not quietly override it.
-    const token = argValue(rest, '--token') || process.env[BRIDGE_TOKEN_ENV]
+    //
+    // `--token-file` is how an alert handoff hands over its own session: the
+    // file is 0600 and named by path, so the token is on no command line, and
+    // it outranks the environment so a broader token in an existing client
+    // config cannot stand in for it.
+    const tokenFile = argValue(rest, '--token-file')
+    let fileToken: string | undefined
+    if (tokenFile) {
+      try {
+        fileToken = readFileSync(tokenFile, 'utf8').trim() || undefined
+      } catch {
+        console.error(`Could not read the token file ${tokenFile}`)
+        process.exitCode = 1
+        return
+      }
+    }
+    const token = argValue(rest, '--token') || fileToken || process.env[BRIDGE_TOKEN_ENV]
     const port = Number(argValue(rest, '--port'))
     if (!token || !port) {
       console.error(`Usage: ${BRIDGE_TOKEN_ENV}=<token> opsmaxx bridge --port <port>`)

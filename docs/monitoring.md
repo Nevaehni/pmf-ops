@@ -25,6 +25,19 @@ sampled — for open sessions, and for the whole workspace if **Check servers in
 background** is on — so opening this view adds no extra SSH load. With neither, a server
 you have not opened has nothing to show.
 
+### Failed services and disks: ignore, fix, or ask an agent
+
+Fleet health lists each failed systemd unit with **Logs** and, where it is safe, **Restart**.
+Two more actions sit beside them:
+
+- **Ignore** stops counting a unit as a problem, on that server or on every server. The unit
+  stays failed on the host; OpsMaxx only stops listing it, counting it in the header and
+  alerting about it. **N ignored services** at the bottom of the panel lists them, each with
+  **Stop ignoring**. The list is a setting, so it survives restarts.
+- **Ask AI** hands the failure, or a full disk, to Claude Code or Codex. See
+  [Handing an alert to an agent](ai-agents.md#handing-an-alert-to-an-agent). Alert cards in the
+  Alerts inbox have the same button.
+
 ## Fleet operations
 
 

@@ -38,6 +38,7 @@ import { RUNBOOK_LOOKBACK_DAYS, runbookUnavailableSentence, type RunbookView } f
 import { useT, t as currentT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import type { MessageKey } from '../../../../shared/i18n'
+import { AskAgentDialog } from './AskAgentDialog'
 
 // The alert inbox — roadmap item 19b.
 //
@@ -413,6 +414,7 @@ function OutstandingCard({
   onRunbook: () => void
 }): React.JSX.Element {
   const t = useT()
+  const [asking, setAsking] = useState(false)
   const snoozedUntil = a.snoozedUntil
   const snoozed = snoozedUntil !== undefined && snoozedUntil > now
   // The reading, in the unit the reading is actually in — and nothing at all
@@ -459,6 +461,13 @@ function OutstandingCard({
         >
           {t('monitor.alerts.card.runbook')}
         </button>
+        <button
+          className="btn ghost sm"
+          title={t('monitor.askAgent.buttonTitle')}
+          onClick={() => setAsking(true)}
+        >
+          {t('monitor.askAgent.button')}
+        </button>
 
         <div className="alert-snooze">
           {snoozed ? (
@@ -484,6 +493,15 @@ function OutstandingCard({
           )}
         </div>
       </div>
+      {asking && (
+        <AskAgentDialog
+          brief={{
+            serverId: a.serverId,
+            summary: `${LABEL[a.kind]}${reading ? ` ${reading}` : ''}`
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </li>
   )
 }
