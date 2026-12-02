@@ -14,7 +14,7 @@ import { parseAddyLink, ADDY_LINK_SCHEME, type AddyLink } from '../shared/addyLi
 import { app, shell, BrowserWindow, clipboard, globalShortcut, ipcMain, nativeTheme, dialog, session, Menu, Notification, powerMonitor, webContents } from 'electron'
 import { join, resolve} from 'node:path'
 import { hostname } from 'node:os'
-import { readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
@@ -236,6 +236,7 @@ import {
   vaultSecure,
   vaultList,
   vaultEntriesForResolve,
+  vaultEntriesWithPassword,
   vaultSave,
   vaultMergeFrom,
   vaultChangePassword,
@@ -553,6 +554,7 @@ import {
 import { onCliPairingEvent, cancelCliPairing } from './services/cliPairing'
 import { HANDOFF_TTL_MINUTES, handoffPrompt, prepareHandoffLaunch } from './services/agentHandoff'
 import { APP_ID, PRODUCT_NAME } from '../shared/productIdentity'
+import { generateSshKey, importSshKey, toPpk } from './services/vaultKeys'
 import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
 import { sessionModeLabel } from '../shared/mcp'
 import {
@@ -6034,6 +6036,82 @@ ipcMain.handle('vault:bio-scope', () => biometricScope())
 ipcMain.handle('vault:set-auto-lock', (_e, minutes: number) => setVaultAutoLock(minutes))
 ipcMain.handle('vault:bio-disable', () => disableBiometricUnlock())
 ipcMain.handle('vault:bio-unlock', async () => resumeChecksAfterUnlock(await biometricUnlock()))
+
+// ---- Vault: SSH keys ----
+// Generating and importing hand the renderer the key material for the entry
+// it is editing, which is where an open vault's entries already are. Export
+// reads the SAVED entry here, never key material from the window, and a
+// private key leaves only with the master password, as every other export
+// does: a PIN or a fingerprint opened the vault, and must not be enough to
+// carry a key off it.
+ipcMain.handle('vault:key-generate', (_e, type: unknown, comment: unknown) => {
+  if (type !== 'ed25519' && type !== 'rsa' && type !== 'ecdsa') return { ok: false, error: 'Unknown key type.' }
+  try {
+    return { ok: true, ...generateSshKey(type, typeof comment === 'string' ? comment : '') }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
+ipcMain.handle('vault:key-import', async (_e, chosenPath: unknown, passphrase: unknown) => {
+  let path = typeof chosenPath === 'string' && chosenPath ? chosenPath : null
+  if (!path) {
+    if (!mainWindow) return { ok: false, error: 'No window.' }
+    const pick = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import a private key',
+      defaultPath: join(app.getPath('home'), '.ssh'),
+      properties: ['openFile', 'showHiddenFiles']
+    })
+    if (pick.canceled || !pick.filePaths[0]) return { ok: false, canceled: true }
+    path = pick.filePaths[0]
+  }
+  try {
+    if (statSync(path).size > 64 * 1024) return { ok: false, error: 'That file is too large to be a private key.' }
+    const result = importSshKey(readFileSync(path, 'utf8'), typeof passphrase === 'string' ? passphrase : undefined)
+    return { ...result, path }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
+ipcMain.handle('vault:key-export', async (_e, entryId: unknown, format: unknown, masterPassword: unknown) => {
+  if (typeof entryId !== 'string' || (format !== 'openssh' && format !== 'ppk' && format !== 'public')) {
+    return { ok: false, error: 'That request is not valid.' }
+  }
+  let entry: { name: string; privateKey?: string; publicKey?: string; password?: string } | undefined
+  if (format === 'public') {
+    entry = (vaultEntriesForResolve() ?? []).find((e) => e.id === entryId)
+  } else {
+    const opened = await vaultEntriesWithPassword(typeof masterPassword === 'string' ? masterPassword : '')
+    if (!opened.ok) return { ok: false, error: opened.error }
+    entry = opened.entries.find((e) => e.id === entryId)
+  }
+  if (!entry) return { ok: false, error: 'Save the entry first, then export it.' }
+  const base = (entry.name || 'key').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 60) || 'key'
+  let text: string
+  let name: string
+  try {
+    if (format === 'public') {
+      if (!entry.publicKey) return { ok: false, error: 'This entry has no public key.' }
+      text = entry.publicKey.trim() + '\n'
+      name = `${base}.pub`
+    } else {
+      if (!entry.privateKey) return { ok: false, error: 'This entry has no private key.' }
+      text = format === 'ppk' ? toPpk(entry.privateKey, entry.password || undefined) : entry.privateKey
+      name = format === 'ppk' ? `${base}.ppk` : base
+    }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+  if (!mainWindow) return { ok: false, error: 'No window.' }
+  const chosen = await dialog.showSaveDialog(mainWindow, { title: 'Export key', defaultPath: join(app.getPath('home'), name) })
+  if (chosen.canceled || !chosen.filePath) return { ok: false, canceled: true }
+  try {
+    // Private keys 0600, which ssh insists on; a public key is not secret.
+    atomicWriteFileSync(chosen.filePath, text, format === 'public' ? 0o644 : 0o600)
+    return { ok: true, path: chosen.filePath }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
 
 // ---- Vault: PIN unlock ----
 // Setting a PIN takes the master password even while the vault is open, so a

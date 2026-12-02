@@ -690,7 +690,13 @@ export function AddServerModal(): React.JSX.Element {
           }
         : undefined
     }
-    const id = editId ? (updateServer(editId, fields), editId) : addServer(fields)
+    // An edit is applied only AFTER its credential is stored (see the end of
+    // this function). updateServer bumps `rev`, which retires every connection
+    // to the server, and open tabs redial at once: applied first, that redial
+    // raced the write below and could sign in with the credential being
+    // replaced, so a server switched to a vault entry failed its first login
+    // and worked on the next.
+    const id = editId ?? addServer(fields)
     const store = useApp.getState()
     const forwarding = store.settings.sshAgentForwarding
     if (speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity) {
@@ -725,6 +731,7 @@ export function AddServerModal(): React.JSX.Element {
      * the SSH fields, producing a stored secret that nothing ever reads.
      */
     if (isCloud) {
+      if (editId) updateServer(editId, fields)
       setModal(null)
       if (!editId) openServer(id, 'terminal')
       return
@@ -862,6 +869,8 @@ export function AddServerModal(): React.JSX.Element {
     if (speaks !== 'ssh' && rdpPassword) {
       await storeSecret(rdpSecretId(id), { password: rdpPassword }, `${fields.name} (RDP)`)
     }
+
+    if (editId) updateServer(editId, fields)
 
     toast(
       t(editId ? 'connections.addServer.savedUpdated' : 'connections.addServer.savedAdded', { name: fields.name }),

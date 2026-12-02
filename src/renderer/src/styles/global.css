@@ -3243,8 +3243,46 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   flex: 1;
   min-height: 0;
 }
+/* A label above its control, not beside it: a fixed label column let
+   "PASSPHRASE" run underneath the input in a narrow window. */
+.vault-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.vault-field > .input,
+.vault-field > select {
+  width: 100%;
+}
+.vault-key-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.vault-key-generate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  width: 100%;
+}
+.vault-key-generate .input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.vault-editor-actions {
+  position: sticky;
+  bottom: -14px;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  margin-bottom: -14px;
+  background: var(--bg-app);
+  border-top: 1px solid var(--border-subtle);
+}
 .vault-label {
-  width: 82px;
   flex: none;
   font-size: var(--fs-body);
   font-weight: 600;

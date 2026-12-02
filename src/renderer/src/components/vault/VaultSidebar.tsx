@@ -1,7 +1,8 @@
 import { KeyRound, Lock, Globe, StickyNote, User, FileKey, Shield, Trash2 } from 'lucide-react'
 import { useVault } from '../../store/vault'
 import { clsx } from '../../lib/format'
-import { useApp } from '../../store/app'
+import { useApp, useViewIds } from '../../store/app'
+import { colorVar } from '../layout/WorkspaceSwitcher'
 import { useT } from '../../lib/i18n'
 import { vaultMatches, vaultEntriesFor, isSharedVaultEntry, type VaultKind } from '../../../../shared/vault'
 
@@ -24,6 +25,8 @@ export function VaultSidebar(): React.JSX.Element {
   const query = useVault((s) => s.query)
   const setQuery = useVault((s) => s.setQuery)
   const activeWorkspaceId = useApp((s) => s.activeWorkspaceId)
+  const viewIds = useViewIds()
+  const workspaces = useApp((s) => s.workspaces)
 
   if (!unlocked) {
     return (
@@ -38,9 +41,72 @@ export function VaultSidebar(): React.JSX.Element {
   // Entries belonging to this workspace, plus the shared ones. Hidden from
   // view, not cryptographically separated — the vault is still one encrypted
   // file under one master password, and SECURITY.md says so.
-  const visible = vaultEntriesFor(entries, activeWorkspaceId)
+  // Every workspace on screen (see the switcher), with shared entries in a
+  // group of their own when there is more than one.
+  const multi = viewIds.length > 1
+  const visible = multi
+    ? entries.filter((e) => isSharedVaultEntry(e) || viewIds.includes(e.workspaceId ?? ''))
+    : vaultEntriesFor(entries, activeWorkspaceId)
   const shown = visible.filter((e) => vaultMatches(e, query))
   const hiddenCount = entries.length - visible.length
+  const groups = multi
+    ? [
+        { id: '__shared', name: t('vault.sidebar.sharedGroup'), color: null, items: shown.filter(isSharedVaultEntry) },
+        ...viewIds.map((id) => {
+          const w = workspaces.find((x) => x.id === id)
+          return { id, name: w?.name ?? '', color: w?.color ?? null, items: shown.filter((e) => e.workspaceId === id) }
+        })
+      ]
+    : []
+
+  const row = (e: (typeof entries)[number]): React.JSX.Element => (
+      <div
+        key={e.id}
+        className={clsx('tree-row', selectedId === e.id && 'active')}
+        onClick={() => select(e.id)}
+        title={e.url || e.username || e.name}
+      >
+        {KIND_ICON[e.kind]}
+        {isSharedVaultEntry(e) && (
+          <span className="faint" style={{ fontSize: 'var(--fs-xs)' }} title={t('vault.sidebar.sharedTitle')}>
+            {t('vault.sidebar.shared')}
+          </span>
+        )}
+        <span className="label">{e.name}</span>
+        {/* Deleting was only reachable by selecting an entry and finding the
+            bin in the editor, and it happened on the first click with no
+            confirmation -- for a secret that cannot be recovered afterwards.
+            The row's own control asks first, and names what it is about to
+            destroy so the answer is to a question and not to a reflex. */}
+        <button
+          className="faint"
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            padding: '2px 4px',
+            marginLeft: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            color: 'inherit'
+          }}
+          title={t('vault.sidebar.deleteEntry', { name: e.name })}
+          aria-label={t('vault.sidebar.deleteEntry', { name: e.name })}
+          onClick={(ev) => {
+            ev.stopPropagation()
+            if (
+              !window.confirm(t('vault.entry.confirmDelete', { name: e.name }))
+            ) {
+              return
+            }
+            void remove(e.id)
+          }}
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
+  )
+
 
   return (
     <>
@@ -64,53 +130,20 @@ export function VaultSidebar(): React.JSX.Element {
             {t('vault.sidebar.hiddenCount', { count: hiddenCount })}
           </div>
         )}
-        {shown.map((e) => (
-          <div
-            key={e.id}
-            className={clsx('tree-row', selectedId === e.id && 'active')}
-            onClick={() => select(e.id)}
-            title={e.url || e.username || e.name}
-          >
-            {KIND_ICON[e.kind]}
-            {isSharedVaultEntry(e) && (
-              <span className="faint" style={{ fontSize: 'var(--fs-xs)' }} title={t('vault.sidebar.sharedTitle')}>
-                {t('vault.sidebar.shared')}
-              </span>
-            )}
-            <span className="label">{e.name}</span>
-            {/* Deleting was only reachable by selecting an entry and finding the
-                bin in the editor, and it happened on the first click with no
-                confirmation -- for a secret that cannot be recovered afterwards.
-                The row's own control asks first, and names what it is about to
-                destroy so the answer is to a question and not to a reflex. */}
-            <button
-              className="faint"
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '2px 4px',
-                marginLeft: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                color: 'inherit'
-              }}
-              title={t('vault.sidebar.deleteEntry', { name: e.name })}
-              aria-label={t('vault.sidebar.deleteEntry', { name: e.name })}
-              onClick={(ev) => {
-                ev.stopPropagation()
-                if (
-                  !window.confirm(t('vault.entry.confirmDelete', { name: e.name }))
-                ) {
-                  return
-                }
-                void remove(e.id)
-              }}
-            >
-              <Trash2 size={12} />
-            </button>
-          </div>
-        ))}
+        {multi
+          ? groups.map((g) =>
+              g.items.length === 0 ? null : (
+                <div key={g.id} className="tree-ws-group">
+                  <div className="tree-ws-label">
+                    {g.color && <span className="ws-dot" style={{ background: colorVar[g.color], color: colorVar[g.color] }} />}
+                    <span className="label">{g.name}</span>
+                    <span className="count">{g.items.length}</span>
+                  </div>
+                  {g.items.map(row)}
+                </div>
+              )
+            )
+          : shown.map(row)}
         {shown.length === 0 && (
           <div className="faint" style={{ padding: '8px 10px', fontSize: 12 }}>
             {entries.length ? t('vault.sidebar.noMatches') : t('vault.sidebar.noEntries')}

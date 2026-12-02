@@ -84,6 +84,10 @@ export interface VaultState {
   select: (id: string | null) => void
   setQuery: (q: string) => void
   addEntry: (kind?: VaultKind) => Promise<void>
+  /** A new entry being filled in. Not in `entries`, and not saved, until the
+   *  editor's Create calls createEntry. */
+  draftNew: VaultEntry | null
+  discardNewEntry: () => void
   // Creates a fully-populated entry and hands back its id, so a caller that
   // needs to reference the new entry — saving a server's credential into the
   // vault — does not have to guess which one it just made.
@@ -221,7 +225,7 @@ export const useVault = create<VaultState>((set, get) => ({
 
   lock: async () => {
     const result = await window.opsmaxx?.vault.lock()
-    set({ unlocked: false, stage: 'locked', entries: [], selectedId: null, query: '', error: null })
+    set({ unlocked: false, stage: 'locked', entries: [], selectedId: null, draftNew: null, query: '', error: null })
     if (result?.error) toast(result.error, 'error')
   },
 
@@ -274,12 +278,14 @@ export const useVault = create<VaultState>((set, get) => ({
   select: (id) => set({ selectedId: id }),
   setQuery: (q) => set({ query: q }),
 
+  // A draft, not a save: the editor saves it on Create, and Cancel drops it.
   addEntry: async (kind = 'login') => {
     const e = newEntry(kind, useApp.getState().activeWorkspaceId)
-    const entries = [...get().entries, e]
-    set({ entries, selectedId: e.id })
-    await persist(entries, set)
+    set({ draftNew: e, selectedId: e.id })
   },
+  draftNew: null,
+  discardNewEntry: () =>
+    set((s) => ({ draftNew: null, selectedId: s.draftNew && s.selectedId === s.draftNew.id ? null : s.selectedId })),
 
   createEntry: async (kind, patch) => {
     /**
@@ -413,7 +419,7 @@ export function startVaultLockWatch(): () => void {
   watching = true
 
   const clear = (stage: VaultStage): void => {
-    useVault.setState({ unlocked: false, stage, entries: [], selectedId: null, query: '' })
+    useVault.setState({ unlocked: false, stage, entries: [], selectedId: null, draftNew: null, query: '' })
     if (useVault.getState().windowsSession?.enabled) void useVault.getState().refresh()
   }
 

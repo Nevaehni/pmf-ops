@@ -2203,7 +2203,28 @@ const api = {
     pinSet: (masterPassword: string, pin: string): Promise<VaultResult> =>
       ipcRenderer.invoke('vault:pin-set', masterPassword, pin),
     pinDisable: (): Promise<VaultResult> => ipcRenderer.invoke('vault:pin-disable'),
-    pinUnlock: (pin: string): Promise<VaultPinUnlockResult> => ipcRenderer.invoke('vault:pin-unlock', pin)
+    pinUnlock: (pin: string): Promise<VaultPinUnlockResult> => ipcRenderer.invoke('vault:pin-unlock', pin),
+    /** A new SSH key pair, for the entry being edited. */
+    keyGenerate: (
+      type: 'ed25519' | 'rsa' | 'ecdsa',
+      comment: string
+    ): Promise<{ ok: true; privateKey: string; publicKey: string; fingerprint: string } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('vault:key-generate', type, comment),
+    /** Picks a key file (or re-reads `path` with a passphrase) and parses it. */
+    keyImport: (
+      path?: string,
+      passphrase?: string
+    ): Promise<
+      | { ok: true; privateKey: string; publicKey: string; comment: string; fingerprint: string; encrypted: boolean; path: string }
+      | { ok: false; needsPassphrase?: boolean; canceled?: boolean; error?: string; path?: string }
+    > => ipcRenderer.invoke('vault:key-import', path, passphrase),
+    /** Writes a saved entry's key to a file. Private formats take the master password. */
+    keyExport: (
+      entryId: string,
+      format: 'openssh' | 'ppk' | 'public',
+      masterPassword?: string
+    ): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }> =>
+      ipcRenderer.invoke('vault:key-export', entryId, format, masterPassword)
   },
   workspaceLock: {
     ids: (): Promise<string[]> => ipcRenderer.invoke('wslock:ids'),

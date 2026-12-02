@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { KeychainOnly } from './KeychainOnly'
+import { SshKeyTools } from './SshKeyTools'
 import {
   Check,
   Circle,
@@ -531,7 +532,9 @@ function VaultBrowser(): React.JSX.Element {
   const error = useVault((s) => s.error)
   const [changing, setChanging] = useState(false)
 
-  const entry = entries.find((e) => e.id === selectedId) ?? null
+  const draftNew = useVault((s) => s.draftNew)
+  const isNew = !!draftNew && draftNew.id === selectedId
+  const entry = isNew ? draftNew : (entries.find((e) => e.id === selectedId) ?? null)
 
   return (
     <div className="main">
@@ -599,7 +602,7 @@ function VaultBrowser(): React.JSX.Element {
       {changing && <ChangePassword onDone={() => setChanging(false)} />}
 
       {entry ? (
-        <EntryEditor key={entry.id} entry={entry} />
+        <EntryEditor key={entry.id} entry={entry} isNew={isNew} />
       ) : (
         <div className="faint" style={{ padding: 24, fontSize: 13 }}>
           <Trans i18nKey="vault.browser.empty" components={{ b: <b /> }} />
@@ -690,17 +693,60 @@ function ChangePassword({ onDone }: { onDone: () => void }): React.JSX.Element {
   )
 }
 
-function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
+/**
+ * One entry, edited as a draft.
+ *
+ * Every keystroke used to save, so a typo in a password was the stored
+ * password the moment it was typed. Now nothing is written until Save, and
+ * Cancel puts the entry back as it was. A new entry exists only here until it
+ * is saved, and its secrets are shown while they are being typed.
+ */
+function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolean }): React.JSX.Element {
   const t = useT()
   const update = useVault((s) => s.updateEntry)
+  const create = useVault((s) => s.createEntry)
   const remove = useVault((s) => s.deleteEntry)
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
+  const discardNew = useVault((s) => s.discardNewEntry)
+  const [entry, setEntry] = useState<VaultEntry>(saved)
+  const [saving, setSaving] = useState(false)
+  const dirty = isNew || JSON.stringify(entry) !== JSON.stringify(saved)
+  // Shown while creating; hidden by default on a saved entry.
+  const [revealed, setRevealed] = useState<Record<string, boolean>>(isNew ? { __privkey: true, __pw: true } : {})
   // What is typed, kept apart from the parsed list. Showing the list back
   // re-joined it on every keystroke, so "prod," became "prod" and a second tag
   // could never be started. Per entry because the editor is keyed by id.
   const [tagsDraft, setTagsDraft] = useState<string | null>(null)
 
-  const set = (patch: Partial<VaultEntry>): void => void update(entry.id, patch)
+  const set = (patch: Partial<VaultEntry>): void => setEntry((e) => ({ ...e, ...patch }))
+  const cancel = (): void => {
+    if (isNew) discardNew()
+    else {
+      setEntry(saved)
+      setTagsDraft(null)
+    }
+  }
+  const save = async (): Promise<void> => {
+    setSaving(true)
+    try {
+      if (isNew) {
+        const { id: _draftId, createdAt: _c, updatedAt: _u, ...rest } = entry
+        void _draftId
+        void _c
+        void _u
+        const id = await create(entry.kind, rest)
+        if (id) {
+          discardNew()
+          useVault.getState().select(id)
+          toast(t('vault.editor.saved', { name: entry.name || t('vault.editor.untitled') }), 'ok')
+        }
+      } else {
+        await update(saved.id, entry)
+        toast(t('vault.editor.saved', { name: entry.name || t('vault.editor.untitled') }), 'ok')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
   const toggle = (id: string): void => setRevealed((r) => ({ ...r, [id]: !r[id] }))
 
   const setField = (id: string, patch: Partial<(typeof entry.fields)[number]>): void =>
@@ -731,6 +777,7 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
             </option>
           ))}
         </select>
+        {!isNew && (
         <button
           className="btn sm danger"
           title={t('vault.editor.deleteTitle')}
@@ -748,6 +795,7 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
         >
           <Trash2 size={13} />
         </button>
+        )}
       </div>
 
       {shown.url && (
@@ -758,6 +806,15 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
       )}
       {shown.keys && (
         <>
+          <SshKeyTools
+            entryId={saved.id}
+            canExport={!isNew && !dirty}
+            hasPrivateKey={!!entry.privateKey}
+            onKey={(k) => {
+              set({ privateKey: k.privateKey, publicKey: k.publicKey, ...(k.passphrase !== undefined ? { password: k.passphrase } : {}) })
+              setRevealed((r) => ({ ...r, __privkey: isNew }))
+            }}
+          />
           <Multiline
             label={t('vault.editor.privateKey')}
             value={entry.privateKey ?? ''}
@@ -785,11 +842,10 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
           onReveal={() => toggle('__pw')}
         />
       )}
-      <div className="row" style={{ gap: 6 }}>
+      <div className="vault-field">
         <span className="vault-label">{t('vault.editor.workspace')}</span>
         <select
           className="input"
-          style={{ flex: 1 }}
           value={entry.workspaceId ?? ''}
           onChange={(e) => set({ workspaceId: e.target.value || undefined })}
         >
@@ -883,8 +939,21 @@ function EntryEditor({ entry }: { entry: VaultEntry }): React.JSX.Element {
         onChange={(e) => set({ notes: e.target.value })}
       />
 
-      <div className="faint" style={{ fontSize: 11 }}>
-        {t('vault.editor.updated', { when: new Date(entry.updatedAt).toLocaleString() })}
+      {!isNew && (
+        <div className="faint" style={{ fontSize: 11 }}>
+          {t('vault.editor.updated', { when: new Date(saved.updatedAt).toLocaleString() })}
+        </div>
+      )}
+
+      <div className="vault-editor-actions">
+        {dirty && !isNew && <span className="faint">{t('vault.editor.unsaved')}</span>}
+        <span className="spacer" />
+        <button className="btn sm" disabled={!dirty || saving} onClick={cancel}>
+          {t('common.cancel')}
+        </button>
+        <button className="btn sm primary" disabled={!dirty || saving} onClick={() => void save()}>
+          {isNew ? t('vault.editor.create') : t('common.save')}
+        </button>
       </div>
     </div>
   )
@@ -912,13 +981,12 @@ function Multiline({
   const t = useT()
   const masked = secret && !revealed && value.length > 0
   return (
-    <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
-      <span className="vault-label" style={{ paddingTop: 8 }}>
-        {label}
-      </span>
+    <div className="vault-field">
+      <span className="vault-label">{label}</span>
+      <div className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
       <textarea
         className="input mono"
-        style={{ flex: 1, minHeight: 96, resize: 'vertical', lineHeight: 1.4 }}
+        style={{ flex: 1, minWidth: 0, minHeight: 96, resize: 'vertical', lineHeight: 1.4 }}
         spellCheck={false}
         placeholder={placeholder}
         // A revealed key is shown verbatim; a hidden one shows its shape, so
@@ -936,6 +1004,7 @@ function Multiline({
         <button className="icon-btn sm" title={t('vault.editor.copyLabel', { label: label.toLowerCase() })} onClick={() => copy(label, value)}>
           <Copy size={14} />
         </button>
+      </div>
       </div>
     </div>
   )
@@ -960,11 +1029,12 @@ function Row({
 }): React.JSX.Element {
   const t = useT()
   return (
-    <div className="row" style={{ gap: 6 }}>
+    <div className="vault-field">
       <span className="vault-label">{label}</span>
+      <div className="row" style={{ gap: 6 }}>
       <input
         className="input"
-        style={{ flex: 1 }}
+        style={{ flex: 1, minWidth: 0 }}
         type={secret && !revealed ? 'password' : 'text'}
         placeholder={placeholder}
         value={value}
@@ -978,6 +1048,7 @@ function Row({
       <button className="icon-btn sm" title={t('vault.editor.copyLabel', { label: label.toLowerCase() })} onClick={() => copy(label, value)}>
         <Copy size={14} />
       </button>
+      </div>
     </div>
   )
 }
