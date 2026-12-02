@@ -1,8 +1,12 @@
-appId: com.opsmaxx.app
-productName: OpsMaxx
-copyright: Copyright © 2026 OpsMaxx contributors
+# PMF Ops, the PM Factory build of OpsMaxx (https://github.com/OpsMaxx/OpsMaxx).
+# The app id and product name changed with the rename; what keeps an existing
+# install's data and its in-place upgrade is pinned below (nsis.guid) and in
+# src/shared/productIdentity.ts. tests/forkRelease.test.ts checks both.
+appId: nl.pmfactory.ops
+productName: PMF Ops
+copyright: Copyright © 2026 OpsMaxx contributors and PM Factory
 
-# OpsMaxx is English only, so of Chromium's own strings only the English ones
+# PMF Ops is English only, so of Chromium's own strings only the English ones
 # ship: the other 54 languages are about 46 MB unpacked. Main also starts
 # Chromium with --lang=en-US, which keeps a development run the same.
 electronLanguages: [en]
@@ -12,7 +16,7 @@ electronLanguages: [en]
 publish:
   provider: github
   owner: Nevaehni
-  repo: OpsMaxx
+  repo: pmf-ops
 
 directories:
   buildResources: build
@@ -88,8 +92,9 @@ extraResources:
     to: bin/manifest.json
 
 # ssh2 pulls in an optional native crypto binding; keep it unpacked so it can
-# be dlopen'd from outside the asar archive. bin/ (opsmaxx.cmd|.sh) and
-# out/cli (what they invoke) are the `opsmaxx` CLI launcher — cmd.exe/a
+# be dlopen'd from outside the asar archive. bin/ (pmf-ops.cmd|.sh, and the
+# opsmaxx ones under the former name) and out/cli (what they invoke) are the
+# `pmf-ops` CLI launcher — cmd.exe/a
 # shell can't execute a script or load a module from inside an asar archive
 # at all, so both must stay unpacked, real files on disk.
 asarUnpack:
@@ -132,7 +137,8 @@ asarUnpack:
 # makes a link clickable before the app has ever run, and that is what makes it
 # work for the machine that has nothing set up yet.
 protocols:
-  - name: OpsMaxx sync link
+  # The scheme keeps its name: sync links other devices already hold use it.
+  - name: PMF Ops sync link
     schemes:
       - opsmaxx
 
@@ -149,13 +155,20 @@ win:
 # Named per target: ${target} is not a valid artifactName macro, so the two
 # Windows outputs are distinguished in their own sections instead.
 nsis:
-  artifactName: ${productName}-${version}-setup.${ext}
+  # The GUID the OpsMaxx installer had (electron-builder derives it from the
+  # app id, which changed). Keeping it makes this an upgrade of an existing
+  # install rather than a second program beside it. LEGACY_NSIS_GUID in
+  # src/shared/productIdentity.ts; never change it.
+  guid: ec05c313-b2b9-5200-bf8c-28da6e038679
+  # No space in a release asset name: GitHub would rewrite it, and latest.yml
+  # would then name a file that is not there.
+  artifactName: PMF-Ops-${version}-setup.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
   createStartMenuShortcut: true
-  shortcutName: OpsMaxx
+  shortcutName: PMF Ops
   # English only, like the app. By default the installer is multi-language and
   # follows the Windows display language.
   multiLanguageInstaller: false
@@ -165,10 +178,10 @@ nsis:
   include: build/installer.nsh
 
 portable:
-  artifactName: ${productName}-${version}-portable.${ext}
+  artifactName: PMF-Ops-${version}-portable.${ext}
   # Keep settings/vault next to the exe rather than in the Windows profile, so
   # the whole thing really is portable.
-  unpackDirName: OpsMaxx
+  unpackDirName: PMF-Ops
 
 # Runs after electron-builder signs, and rewrites resources/bin/manifest.json to
 # the hashes of the binaries as signed. Signing rewrites every nested Mach-O, so
@@ -253,16 +266,16 @@ mac:
   # Developer ID case.
   extendInfo:
     NSDocumentsFolderUsageDescription: >-
-      OpsMaxx needs access to your Documents folder so that commands you run
+      PMF Ops needs access to your Documents folder so that commands you run
       in a local terminal can read and write files there.
     NSDesktopFolderUsageDescription: >-
-      OpsMaxx needs access to your Desktop so that commands you run in a
+      PMF Ops needs access to your Desktop so that commands you run in a
       local terminal can read and write files there.
     NSDownloadsFolderUsageDescription: >-
-      OpsMaxx needs access to your Downloads folder so that commands you run
+      PMF Ops needs access to your Downloads folder so that commands you run
       in a local terminal can read and write files there.
     NSRemovableVolumesUsageDescription: >-
-      OpsMaxx needs access to removable volumes so that commands you run in a
+      PMF Ops needs access to removable volumes so that commands you run in a
       local terminal can read and write files on external drives.
   # The tunnel engines under Resources/bin are Mach-O executables and arm64
   # macOS refuses to run an unsigned one at all. electron-builder discovers and
@@ -294,20 +307,20 @@ mac:
       arch: [x64, arm64]
 
 dmg:
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: PMF-Ops-${version}-${arch}.${ext}
 
 linux:
   icon: build/icon.png
   category: Development
-  maintainer: OpsMaxx <support@opsmaxx.dev>
-  synopsis: Your DevOps workstation, everywhere.
+  maintainer: PM Factory <https://pmfactory.nl/>
+  synopsis: Connect. Monitor. Operate.
   description: >-
     Free, open-source SSH client, SFTP browser, SSH tunnel manager, multi-engine
     database GUI and encrypted secrets vault in one desktop app. An open
     alternative to MobaXterm, PuTTY and Termius.
   desktop:
     entry:
-      Name: OpsMaxx
+      Name: PMF Ops
       Comment: SSH, SFTP, tunnels and databases in one place
       Categories: Development;Utility;
       Terminal: 'false'
@@ -316,4 +329,4 @@ linux:
       arch: [x64]
     - target: deb
       arch: [x64]
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: PMF-Ops-${version}-${arch}.${ext}

@@ -244,7 +244,7 @@ function CreateSessionForm({
               b: <b />,
               url: <code className="mono">url</code>,
               headers: <code className="mono">headers</code>,
-              codex: <code className="mono">opsmaxx codex</code>
+              codex: <code className="mono">pmf-ops codex</code>
             }}
           />
         </div>

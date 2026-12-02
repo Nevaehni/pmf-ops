@@ -1,29 +1,16 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="OpsMaxx logo" width="120" />
+# PMF Ops
 
-# OpsMaxx
+**Connect. Monitor. Operate.**
 
-**A free, open-source SSH client, SFTP browser, database manager, secrets vault and secure AI-agent gateway — in one desktop app.**
+PM Factory's infrastructure operations workstation: SSH, SFTP, tunnels, databases, monitoring, a secrets vault and controlled AI-agent access in one desktop app.
 
-Your DevOps workstation, everywhere. Windows · macOS · Linux.
+<a href="https://github.com/Nevaehni/pmf-ops/releases/latest">Download the latest release</a> · Windows
 
-**[opsmaxx.dev](https://opsmaxx.dev)**
+PMF Ops is based on **[OpsMaxx](https://github.com/OpsMaxx/OpsMaxx)** by its contributors, under the [MIT License](LICENSE). The rest of this page is OpsMaxx's documentation, which describes PMF Ops too.
 
-<a href="https://github.com/OpsMaxx/OpsMaxx/releases/latest">
-<img src="https://img.shields.io/badge/Download%20OpsMaxx-22c7d6?style=for-the-badge&labelColor=0d1119" alt="Download OpsMaxx" height="34" />
-</a>
-
-<a href="https://github.com/OpsMaxx/OpsMaxx/releases/latest"><img src="https://img.shields.io/badge/Windows-0d1119?style=for-the-badge&logo=windows&logoColor=22c7d6" alt="Windows" height="26" /></a>
-<a href="https://github.com/OpsMaxx/OpsMaxx/releases/latest"><img src="https://img.shields.io/badge/macOS-0d1119?style=for-the-badge&logo=apple&logoColor=22c7d6" alt="macOS" height="26" /></a>
-<a href="https://github.com/OpsMaxx/OpsMaxx/releases/latest"><img src="https://img.shields.io/badge/Linux-0d1119?style=for-the-badge&logo=linux&logoColor=22c7d6" alt="Linux" height="26" /></a>
-
-[![Latest release](https://img.shields.io/github/v/release/OpsMaxx/OpsMaxx?style=flat-square&label=release&color=22c7d6&labelColor=30363d&sort=semver)](https://github.com/OpsMaxx/OpsMaxx/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/OpsMaxx/OpsMaxx/total?style=flat-square&label=downloads&color=22c7d6&labelColor=30363d)](https://github.com/OpsMaxx/OpsMaxx/releases)
-[![Stars](https://img.shields.io/github/stars/OpsMaxx/OpsMaxx?style=flat-square&label=stars&color=22c7d6&labelColor=30363d)](https://github.com/OpsMaxx/OpsMaxx/stargazers)
-[![License](https://img.shields.io/badge/license-MIT-22c7d6?style=flat-square&labelColor=30363d)](LICENSE)
-
-[Website](https://opsmaxx.dev) · [Install](docs/install.md) · [Features](docs/features.md) · [AI agents](docs/ai-agents.md) · [Workspaces](docs/workspaces.md) · [Terminal](docs/terminal.md) · [Databases](docs/databases.md) · [Tunnels](docs/tunnels.md) · [Vault](docs/vault.md) · [Security](docs/security.md) · [FAQ](docs/faq.md)
+[Install](docs/install.md) · [Features](docs/features.md) · [AI agents](docs/ai-agents.md) · [Workspaces](docs/workspaces.md) · [Terminal](docs/terminal.md) · [Databases](docs/databases.md) · [Tunnels](docs/tunnels.md) · [Vault](docs/vault.md) · [Security](docs/security.md) · [FAQ](docs/faq.md)
 
 </div>
 

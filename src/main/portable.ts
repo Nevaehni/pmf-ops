@@ -1,7 +1,26 @@
 import { app } from 'electron'
-import { closeSync, constants, fchmodSync, lstatSync, mkdirSync, openSync } from 'node:fs'
+import { closeSync, constants, existsSync, fchmodSync, lstatSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 import { demoProfileDir } from './demoGuard'
+import { LEGACY_PRODUCT_NAME, portableDataDir, profileName } from '../shared/productIdentity'
+
+// The name the app runs under decides where its profile is (userData) and,
+// on macOS and Linux, which keychain item holds the key every stored secret is
+// encrypted with. The product was renamed from OpsMaxx to PMF Ops; an install
+// that has an OpsMaxx profile keeps running under that name, so it opens the
+// same data and decrypts with the same key. A fresh install uses the new name.
+// See shared/productIdentity.ts. First, before anything reads a path.
+//
+// A development run also recognises the lowercase name its profile had while
+// package.json was called opsmaxx (only Linux tells the two apart).
+// Guarded: nothing at this module's scope may throw (see ensureUserDataDir).
+try {
+  app.setName(
+    profileName(app.getPath('appData'), existsSync, app.isPackaged ? [LEGACY_PRODUCT_NAME] : [LEGACY_PRODUCT_NAME, 'opsmaxx'], join)
+  )
+} catch (err) {
+  console.error(`[identity] could not settle the app name: ${(err as Error).message}`)
+}
 
 // electron-builder's portable target sets PORTABLE_EXECUTABLE_DIR to the folder
 // the .exe was launched from. When present, keep all app data beside the
@@ -14,7 +33,9 @@ import { demoProfileDir } from './demoGuard'
 const portableDir = process.env.PORTABLE_EXECUTABLE_DIR
 
 if (portableDir) {
-  app.setPath('userData', join(portableDir, 'OpsMaxx-data'))
+  // The OpsMaxx-era folder when it is there, so an upgraded portable copy
+  // keeps its data; a new one gets the PMF Ops name.
+  app.setPath('userData', join(portableDir, portableDataDir(portableDir, existsSync, join)))
 }
 
 export const isPortable = !!portableDir

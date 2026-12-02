@@ -20,7 +20,7 @@
  * issues off on a fork by default.
  */
 export const RELEASE_OWNER = 'Nevaehni'
-export const RELEASE_REPO = 'OpsMaxx'
+export const RELEASE_REPO = 'pmf-ops'
 
 /** GitHub resolves this to the newest release not marked as a prerelease. */
 export const RELEASES_PAGE = `https://github.com/${RELEASE_OWNER}/${RELEASE_REPO}/releases/latest`

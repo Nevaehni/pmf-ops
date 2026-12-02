@@ -2,10 +2,15 @@ import { describe, it, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
-// The product and the repo were both renamed to OpsMaxx, and the old name is
-// retired everywhere — user-facing text, code, config, and URLs alike. The
-// rename has happened twice now, and both times a stray literal survived it,
-// so this is the ratchet that keeps it gone.
+// Upstream renamed the product and its repo to OpsMaxx, and the name before
+// that is retired everywhere: user-facing text, code, config, and URLs alike.
+// That rename happened twice, and both times a stray literal survived it, so
+// this is the ratchet that keeps it gone.
+//
+// This fork has since been renamed again, to PMF Ops. OpsMaxx is NOT retired:
+// it is upstream's name, kept for attribution and for identifiers an existing
+// install depends on (see shared/productIdentity.ts). The last test below
+// checks the other direction: that the app shows PMF Ops.
 //
 // The needle is assembled at runtime rather than written out, so that this
 // file is not itself a hit and does not need to exempt itself. An allowlist
@@ -96,5 +101,12 @@ describe('branding', () => {
       .split('\n')
       .filter((p) => p.toLowerCase().includes(NEEDLE))
     expect(paths, `retired product name in path(s):\n${paths.join('\n')}`).toEqual([])
+  })
+
+  it('shows PMF Ops, not OpsMaxx, as the product name', () => {
+    const en = JSON.parse(readFileSync('src/shared/locales/en.json', 'utf8')) as Record<string, string>
+    const named = Object.entries(en).filter(([, v]) => /(?<![\w/.@-])OpsMaxx(?![\w/-])/.test(v))
+    expect(named.map(([k]) => k)).toEqual([])
+    expect(readFileSync('src/renderer/index.html', 'utf8')).toContain('<title>PMF Ops</title>')
   })
 })

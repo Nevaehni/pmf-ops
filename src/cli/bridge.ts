@@ -193,7 +193,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
     c.onclose = () => {
       if (client === c) client = null
     }
-    c.onerror = (err) => console.error('[opsmaxx bridge] http error:', err.message)
+    c.onerror = (err) => console.error('[pmf-ops bridge] http error:', err.message)
     return c
   }
 
@@ -262,7 +262,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
   function refuse(message: JSONRPCMessage, err: unknown): void {
     const rejected = tokenRejected(err)
     console.error(
-      rejected ? '[opsmaxx bridge] token rejected:' : '[opsmaxx bridge] upstream unreachable:',
+      rejected ? '[pmf-ops bridge] token rejected:' : '[pmf-ops bridge] upstream unreachable:',
       err instanceof Error ? err.message : String(err)
     )
     // Only a request is owed a reply. An undeliverable notification is dropped,
@@ -293,7 +293,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
   }
   // The only fatal close. See the header.
   server.onclose = () => void shutdown()
-  server.onerror = (err) => console.error('[opsmaxx bridge] stdio error:', err.message)
+  server.onerror = (err) => console.error('[pmf-ops bridge] stdio error:', err.message)
 
   await server.start()
   // Best effort. A bridge started before the app is up must still be listening
@@ -301,7 +301,7 @@ export async function runBridge(token: string, port: number): Promise<void> {
   // than a spawn failure it will not retry.
   await connect().catch((err: unknown) => {
     console.error(
-      '[opsmaxx bridge] upstream not up yet:',
+      '[pmf-ops bridge] upstream not up yet:',
       err instanceof Error ? err.message : String(err)
     )
   })

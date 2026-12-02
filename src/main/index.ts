@@ -552,10 +552,12 @@ import {
 } from './services/approvals'
 import { onCliPairingEvent, cancelCliPairing } from './services/cliPairing'
 import { HANDOFF_TTL_MINUTES, handoffPrompt, prepareHandoffLaunch } from './services/agentHandoff'
+import { APP_ID, PRODUCT_NAME } from '../shared/productIdentity'
 import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
 import { sessionModeLabel } from '../shared/mcp'
 import {
   bridgeInvocation,
+  retargetClientConfigs,
   claudeCodeCommand,
   claudeDesktopRunning,
   writeClaudeCodeConfig,
@@ -631,8 +633,11 @@ const isDev = !app.isPackaged
 // Windows shows the AppUserModelID as the heading on every notification, and
 // Electron's default is "electron.app.<name>". Setting it to the installer's
 // appId makes Windows resolve it to the Start-menu shortcut, so notifications
-// are headed "OpsMaxx". Must be set before any notification is shown.
-if (process.platform === 'win32') app.setAppUserModelId('com.opsmaxx.app')
+// are headed "PMF Ops". Must be set before any notification is shown.
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+// app.name can still be OpsMaxx (an upgraded profile keeps it; see
+// portable.ts), so the About panel is told the product's name outright.
+app.setAboutPanelOptions({ applicationName: PRODUCT_NAME })
 
 let mainWindow: BrowserWindow | null = null
 
@@ -6662,7 +6667,24 @@ function quitTeardown(): void {
 function installMenu(): void {
   const isMac = process.platform === 'darwin'
   const menu = Menu.buildFromTemplate([
-    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    // Spelled out rather than role: 'appMenu', whose labels use app.name, which
+    // is OpsMaxx on an upgraded profile.
+    ...(isMac
+      ? [
+          {
+            label: PRODUCT_NAME,
+            submenu: [
+              { role: 'about' as const, label: `About ${PRODUCT_NAME}` },
+              { type: 'separator' as const },
+              { role: 'hide' as const, label: `Hide ${PRODUCT_NAME}` },
+              { role: 'hideOthers' as const },
+              { role: 'unhide' as const },
+              { type: 'separator' as const },
+              { role: 'quit' as const, label: `Quit ${PRODUCT_NAME}` }
+            ]
+          }
+        ]
+      : []),
     {
       label: mt('menu.edit'),
       submenu: [
@@ -6798,6 +6820,18 @@ app.whenReady().then(() => {
   }
   installCsp()
   restoreVaultWindowsSession()
+  // Agents connected before an upgrade renamed the executable still name the
+  // old path in their stdio config. Repointed only when that path is gone,
+  // and only in a packaged build: a development run would point them at
+  // Electron's own binary. See retargetClientConfigs.
+  if (app.isPackaged) {
+    try {
+      const result = retargetClientConfigs()
+      if (Object.values(result).includes('updated')) console.log('[mcp] repointed client configs:', result)
+    } catch (err) {
+      console.error('[mcp] could not check client configs:', (err as Error).message)
+    }
+  }
   // Only the instance that won the single-instance lock gets here, which is the
   // whole reason the store is opened from inside whenReady rather than at
   // module scope. See startHistory.

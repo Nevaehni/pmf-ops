@@ -1,12 +1,17 @@
-# Working on OpsMaxx
+# Working on PMF Ops
 
-The app and the GitHub repo are both `OpsMaxx` — the slug is `OpsMaxx/OpsMaxx`.
-The product's former name is retired everywhere, including in URLs, and
+This fork ships as **PMF Ops**, PM Factory's build of OpsMaxx, from
+`Nevaehni/pmf-ops` (formerly `Nevaehni/OpsMaxx`). Upstream is OpsMaxx: the app and
+the GitHub repo are both `OpsMaxx`, slug `OpsMaxx/OpsMaxx`, and its attribution,
+LICENSE and notices stay. Everything below about upstream's release surfaces
+describes upstream; the fork's own rules are under "This fork".
+
+Upstream's former product name (the one before OpsMaxx) is retired everywhere, including in URLs, and
 `tests/branding.test.ts` fails the build if any spelling of it reappears. That test
 is the authority; this file deliberately does not repeat the word, so that the
 check can run with no exemptions at all.
 
-**Never create a repository at this project's previous name.** GitHub left a 301
+**Never create a repository at upstream's previous name.** GitHub left a 301
 there when it was renamed, and that redirect is what keeps every already-published
 release-asset URL working. A repository at the old name replaces the redirect and
 breaks all of them permanently. Nothing needs the old name for any other reason —
@@ -38,7 +43,24 @@ version bump can. Do not write or validate a manifest, do not open or update a P
 there, and do not offer it as a next step after a tag. If it is ever revived, the
 manifest traps are still in `packaging/winget/README.md`.
 
-### This fork (`Nevaehni/OpsMaxx`)
+### This fork (`Nevaehni/pmf-ops`)
+
+**Never create a repository at `Nevaehni/OpsMaxx`.** The fork was renamed from it,
+and GitHub's redirect from the old name is how OpsMaxx-era builds of the fork find
+their updates. A repository there would take the redirect away from them.
+
+**Identity.** The product is PMF Ops, app id `nl.pmfactory.ops`, package and CLI
+`pmf-ops`. An existing install must keep its data, so three things stay pinned
+(`src/shared/productIdentity.ts`, checked by `tests/productIdentity.test.ts`):
+the app runs under the name `OpsMaxx` when an OpsMaxx profile exists, which keeps
+userData and the safeStorage key (macOS Keychain, Linux secret service) the same;
+`nsis.guid` in `electron-builder.yml` is the OpsMaxx installer's GUID, so the
+installer upgrades in place; and stdio MCP client entries naming the old executable
+are repointed at launch (`retargetClientConfigs`). Machine identifiers that other
+systems hold keep their names on purpose: the MCP server key `opsmaxx`, the
+`opsmaxx://` link scheme, `OPSMAXX_*` environment variables, the webhook
+`source`, the `opsmaxx` theme ids, data file names, and the `opsmaxx` CLI alias.
+Do not "finish the rename" on any of these without a migration.
 
 The fork publishes its own releases and its builds update from them, not from
 upstream. `src/shared/releaseSource.ts`, the `publish` block of

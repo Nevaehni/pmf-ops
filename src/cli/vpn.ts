@@ -46,13 +46,13 @@ async function withClient<T>(
 }
 
 export function printVpnHelp(): void {
-  console.log(`opsmaxx vpn: control VPN and reverse-proxy profiles
+  console.log(`pmf-ops vpn: control VPN and reverse-proxy profiles
 
 Usage:
-  opsmaxx vpn list              List profiles and whether each is running
-  opsmaxx vpn status <name>     Show one profile
-  opsmaxx vpn up <name>         Start a profile
-  opsmaxx vpn down <name>       Stop a profile
+  pmf-ops vpn list              List profiles and whether each is running
+  pmf-ops vpn status <name>     Show one profile
+  pmf-ops vpn up <name>         Start a profile
+  pmf-ops vpn down <name>       Stop a profile
 
 Profiles are created in the PMF Ops app, not here. This command can only run
 one you have already defined, and it cannot change where a profile points.
@@ -80,7 +80,7 @@ export async function runVpnCommand(
 
   if (sub === 'list' || sub === 'status') {
     if (sub === 'status' && !name) {
-      console.error('Usage: opsmaxx vpn status <name>')
+      console.error('Usage: pmf-ops vpn status <name>')
       return 1
     }
     return withClient(session.token, session.port, async (client) => {
@@ -110,7 +110,7 @@ export async function runVpnCommand(
 
   if (sub === 'up' || sub === 'down') {
     if (!name) {
-      console.error(`Usage: opsmaxx vpn ${sub} <name>`)
+      console.error(`Usage: pmf-ops vpn ${sub} <name>`)
       return 1
     }
     return withClient(session.token, session.port, async (client) => {

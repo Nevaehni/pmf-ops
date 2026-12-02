@@ -17,7 +17,7 @@ another MCP client. For the short pitch and the security summary, see the
 - [Approvals](#approvals)
 - [Audit Log](#audit-log)
 - [Credential isolation](#credential-isolation)
-- [The `opsmaxx` CLI and pairing](#the-opsmaxx-cli-and-pairing)
+- [The `pmf-ops` CLI and pairing](#the-opsmaxx-cli-and-pairing)
 - [Connecting Claude Code](#connecting-claude-code)
 - [Connecting Codex, Gemini CLI and other HTTP clients](#connecting-codex-gemini-cli-and-other-http-clients)
 - [Connecting Claude Desktop](#connecting-claude-desktop)
@@ -28,7 +28,7 @@ another MCP client. For the short pitch and the security summary, see the
 ![Architecture: AI agent to MCP to OpsMaxx policy to approval to SSH/SFTP/database to servers](images/ai-mcp-architecture.svg)
 
 1. An MCP client (Claude Code, Claude Desktop, Codex, Gemini CLI, ...) sends a tool call over
-   MCP — either **stdio** (via the `opsmaxx` CLI's `bridge` subcommand) or **Streamable HTTP**
+   MCP — either **stdio** (via the `pmf-ops` CLI's `bridge` subcommand) or **Streamable HTTP**
    with an `Authorization: Bearer <token>` header, directly to OpsMaxx.
 2. OpsMaxx's MCP server (`src/main/services/mcpServer.ts`) is an HTTP server bound to
    **`127.0.0.1` only** (`startMcpServer`, `mcpServer.ts`). Nothing outside the machine can reach
@@ -451,7 +451,7 @@ workspace" — which matters once a session spans more than one, since two serve
 multi-workspace session can carry different restrictions. The same is true of Protected: a server
 is capped if it, or the workspace it lives in, is marked.
 
-CLI-paired sessions (`opsmaxx claude`/`codex`/`run`) are a special case: there's no workspace
+CLI-paired sessions (`pmf-ops claude`/`codex`/`run`) are a special case: there's no workspace
 picker at pairing time, so a paired session is granted every workspace that exists at the moment
 of pairing (`confirmCliPairing`, `cliPairing.ts`). A session scoped to specific workspaces still
 has to be created by hand under **AI & MCP → AI Agents**.
@@ -868,18 +868,18 @@ Jump hosts resolve independently: every hop in a chain gets its own credential l
 (`resolveChainSecrets`), so a multi-hop path to a bastion doesn't skip this for the intermediate
 servers.
 
-## The `opsmaxx` CLI and pairing
+## The `pmf-ops` CLI and pairing
 
 `src/cli/index.ts` is a small Node launcher, built to `out/cli/index.js` and wrapped by
 `bin/opsmaxx.cmd` / `bin/opsmaxx.sh`:
 
 ```
-opsmaxx claude            Registers OpsMaxx with Claude Code, then launches `claude`
-opsmaxx codex             Registers OpsMaxx with Codex, then launches `codex`
-opsmaxx run -- <command>  Sets OPSMAXX_MCP_COMMAND/ARGS, then launches <command>
+pmf-ops claude            Registers OpsMaxx with Claude Code, then launches `claude`
+pmf-ops codex             Registers OpsMaxx with Codex, then launches `codex`
+pmf-ops run -- <command>  Sets OPSMAXX_MCP_COMMAND/ARGS, then launches <command>
 ```
 
-`opsmaxx bridge --port <port>`, with the token in `OPSMAXX_MCP_TOKEN`, is the fourth, internal subcommand these three
+`pmf-ops bridge --port <port>`, with the token in `OPSMAXX_MCP_TOKEN`, is the fourth, internal subcommand these three
 configure their target client to run — a pure stdio↔HTTP relay (`src/cli/bridge.ts`) with no
 tool/session/policy logic of its own. Whatever client spawns it gets the exact same
 authenticated, audited, policy-gated path an HTTP client talking to OpsMaxx directly would.
@@ -922,7 +922,7 @@ claude mcp add --transport http opsmaxx http://127.0.0.1:<port>/mcp --header "Au
 Or skip the manual token entirely:
 
 ```bash
-opsmaxx claude
+pmf-ops claude
 ```
 
 First run shows a one-time 6-digit code in OpsMaxx; type it into the terminal. Every later run
@@ -958,7 +958,7 @@ Desktop reads `command`/`args`/`env` there and ignores `url` and `headers` entir
 remote-MCP support is a separate, account-level Connectors feature that expects a publicly
 reachable server with OAuth, and offers no field for a bearer token against `127.0.0.1`.
 
-Use the stdio bridge instead. `opsmaxx bridge --port <port>`, token in `OPSMAXX_MCP_TOKEN`,
+Use the stdio bridge instead. `pmf-ops bridge --port <port>`, token in `OPSMAXX_MCP_TOKEN`,
 (`src/cli/bridge.ts`) is a pure protocol relay: stdio in, Streamable HTTP out, `Authorization`
 header attached on the way. No tool, session or policy logic lives in it, so a stdio client is
 subject to exactly the same Access Group checks, approval prompts and audit entries as an HTTP
@@ -1017,12 +1017,12 @@ it does.
 If you lose the token before pasting it, there's nothing to recover — revoke that session under
 **Active Sessions** and create a new one.
 
-Codex specifically can also be wired up with `opsmaxx codex`, which splices a
+Codex specifically can also be wired up with `pmf-ops codex`, which splices a
 `[mcp_servers.opsmaxx]` block into `~/.codex/config.toml` (`registerCodexMcp`,
-`src/cli/agents.ts`) inside a marked, safely-removable region, the same way `opsmaxx claude`
+`src/cli/agents.ts`) inside a marked, safely-removable region, the same way `pmf-ops claude`
 calls `claude mcp add`.
 
-`opsmaxx run -- <command>` works for anything else that reads
+`pmf-ops run -- <command>` works for anything else that reads
 `OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` environment variables to find an MCP server to
 launch.
 
@@ -1030,11 +1030,11 @@ launch.
 
 **"Could not reach OpsMaxx on 127.0.0.1:`<port>`."** — OpsMaxx Desktop isn't running, or
 **AI & MCP → Security → Enable AI & MCP access** is off. If it's on a non-default port, set
-`OPSMAXX_PORT` before running `opsmaxx claude`/`codex`/`run`.
+`OPSMAXX_PORT` before running `pmf-ops claude`/`codex`/`run`.
 
 **"This token is not recognized" / "revoked" / "expired."** — The session behind that token was
 deleted, revoked (individually or via Stop all AI access), or its expiry passed. Create a new
-session, or re-run `opsmaxx claude`/`codex` to re-pair.
+session, or re-run `pmf-ops claude`/`codex` to re-pair.
 
 **"This AI session has no access group."** — The session is on the Custom profile and was created
 without a group, or the group it named has since been deleted. This is also what a CLI-paired session

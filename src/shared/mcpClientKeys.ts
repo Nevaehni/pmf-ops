@@ -37,7 +37,7 @@ export const CODEX_BLOCK_END = '# <<< opsmaxx managed block <<<'
 // Matched on this prefix rather than the whole line: the CLI used to write a
 // different sentence after it, and a block it wrote must still be recognised
 // as ours and replaced, not stacked under.
-const CODEX_BLOCK_PREFIX = '# >>> opsmaxx managed block'
+export const CODEX_BLOCK_PREFIX = '# >>> opsmaxx managed block'
 
 /**
  * Puts `block` into a Codex config.toml, leaving everything the user wrote

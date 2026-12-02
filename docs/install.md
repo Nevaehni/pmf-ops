@@ -205,6 +205,29 @@ shasum -a 256 OpsMaxx-x.y.z-arm64.dmg      # macOS
 Get-FileHash OpsMaxx-x.y.z-setup.exe -Algorithm SHA256    # Windows
 ```
 
+### Upgrading from OpsMaxx to PMF Ops
+
+PMF Ops is the renamed build of this fork. An OpsMaxx build of the fork offers PMF Ops as an
+ordinary update, and installing it keeps everything:
+
+- **Data.** An install that already has an OpsMaxx profile keeps running under that profile
+  (`%APPDATA%\OpsMaxx`, `~/Library/Application Support/OpsMaxx`, `~/.config/OpsMaxx`), so
+  servers, the vault, settings and trusted host keys are where they were. Only a fresh install
+  uses a `PMF Ops` folder. A portable copy keeps using `OpsMaxx-data` beside the `.exe`.
+- **Stored credentials.** Their encryption key is looked up under the same name as before, in
+  the macOS Keychain and the Linux secret service; Windows ties it to your account, not the name.
+- **The install itself.** The Windows installer carries the OpsMaxx installer's identity, so it
+  upgrades the existing install in place instead of adding a second program. Shortcuts are
+  renamed to PMF Ops.
+- **Connected agents.** Claude Code over HTTP needs nothing. Claude Desktop, Codex and
+  CLI-registered entries name the app's executable, which is now `PMF Ops.exe`; PMF Ops repoints
+  them at its next launch (Claude Desktop only once it is closed). The CLI is `pmf-ops`, and
+  `opsmaxx` still works.
+
+**Rolling back.** Install the previous OpsMaxx release over it. It uses the same installer identity
+and the same profile, so your data is untouched; agents connected through Claude Desktop or Codex
+need **Connect** pressed again, because their entries now name `PMF Ops.exe`.
+
 ### Build from source
 
 ```bash

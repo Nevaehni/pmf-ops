@@ -127,9 +127,11 @@ There is also a CLI, if you would rather not click:
 
 | Command | What it does |
 |---|---|
-| `opsmaxx claude` | Registers OpsMaxx with Claude Code (`claude mcp add`) and launches it — a one-time pairing code appears in OpsMaxx instead of copying a token by hand |
-| `opsmaxx codex` | Same, for Codex — writes a managed block into `~/.codex/config.toml` |
-| `opsmaxx run -- <command>` | Same pairing flow for any other MCP-aware CLI, via `OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` |
+| `pmf-ops claude` | Registers OpsMaxx with Claude Code (`claude mcp add`) and launches it — a one-time pairing code appears in OpsMaxx instead of copying a token by hand |
+| `pmf-ops codex` | Same, for Codex — writes a managed block into `~/.codex/config.toml` |
+| `pmf-ops run -- <command>` | Same pairing flow for any other MCP-aware CLI, via `OPSMAXX_MCP_COMMAND`/`OPSMAXX_MCP_ARGS` |
+
+The CLI was called `opsmaxx` before the rename to PMF Ops; that name still runs the same program.
 
 > On macOS the `opsmaxx` command is not added to your `PATH` by the installer — only the Windows
 > installer does that. Use the Connect buttons, or call the launcher inside the app bundle directly.
@@ -197,7 +199,7 @@ The short way is the npm package, which is the same relay without the absolute p
 }
 ```
 
-If you have run `opsmaxx claude` at least once, the `env` block can be dropped: the package
+If you have run `pmf-ops claude` at least once, the `env` block can be dropped: the package
 reads the session the CLI already cached. Source and detail:
 [`@opsmaxx/mcp`](https://github.com/OpsMaxx/opsmaxx-mcp).
 

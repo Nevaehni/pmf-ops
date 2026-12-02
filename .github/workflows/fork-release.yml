@@ -287,7 +287,7 @@ jobs:
         with:
           tag_name: v${{ needs.plan.outputs.version }}
           target_commitish: ${{ needs.plan.outputs.sha }}
-          name: OpsMaxx ${{ needs.plan.outputs.version }}
+          name: PMF Ops ${{ needs.plan.outputs.version }}
           body_path: notes.md
           files: artifacts/**
           draft: true

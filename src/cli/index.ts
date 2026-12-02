@@ -35,10 +35,12 @@ function printHelp(): void {
   console.log(`PMF Ops CLI launcher
 
 Usage:
-  opsmaxx claude            Launch Claude Code with PMF Ops MCP auto-configured
-  opsmaxx codex             Launch Codex with PMF Ops MCP auto-configured
-  opsmaxx run -- <command>  Launch any command with OPSMAXX_MCP_COMMAND/ARGS set
-  opsmaxx vpn <subcommand>  List, start or stop VPN profiles (see: opsmaxx vpn help)
+  pmf-ops claude            Launch Claude Code with PMF Ops MCP auto-configured
+  pmf-ops codex             Launch Codex with PMF Ops MCP auto-configured
+  pmf-ops run -- <command>  Launch any command with OPSMAXX_MCP_COMMAND/ARGS set
+  pmf-ops vpn <subcommand>  List, start or stop VPN profiles (see: pmf-ops vpn help)
+
+The opsmaxx command is the same program under its former name.
 
 Requires PMF Ops Desktop/Core already running, with AI & MCP enabled (AI & MCP → Security).
 First run pairs with it: a one-time code appears in PMF Ops for you to type here. Set
@@ -73,7 +75,7 @@ async function main(): Promise<void> {
     const token = argValue(rest, '--token') || fileToken || process.env[BRIDGE_TOKEN_ENV]
     const port = Number(argValue(rest, '--port'))
     if (!token || !port) {
-      console.error(`Usage: ${BRIDGE_TOKEN_ENV}=<token> opsmaxx bridge --port <port>`)
+      console.error(`Usage: ${BRIDGE_TOKEN_ENV}=<token> pmf-ops bridge --port <port>`)
       process.exitCode = 1
       return
     }
@@ -99,7 +101,7 @@ async function main(): Promise<void> {
     const sepIdx = rest.indexOf('--')
     const target = sepIdx === -1 ? rest : rest.slice(sepIdx + 1)
     if (target.length === 0) {
-      console.error('Usage: opsmaxx run -- <command> [args...]')
+      console.error('Usage: pmf-ops run -- <command> [args...]')
       process.exitCode = 1
       return
     }
