@@ -9,9 +9,10 @@ name: Fork release
 # it must not run without them. So releases here go through this file, and
 # nothing in it runs in upstream's repository.
 #
-# WHEN: after CI passes on a push to main, so a release is never cut from a
-# commit whose checks failed. Or by hand, from the Actions tab, which releases
-# the current main even if nothing the app is built from has changed.
+# WHEN: on every push to main, with no tests or lint first (CI does not run in
+# a fork; see ci.yml). A build that fails publishes nothing. Or by hand, from
+# the Actions tab, which releases the current main even if nothing the app is
+# built from has changed.
 #
 # WHAT: Windows only (installer and portable), plus the update manifest
 # (latest.yml) the updater reads. Linux is switched off for now: it is one
@@ -30,16 +31,14 @@ name: Fork release
 # number, so syncing from upstream never conflicts on it.
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# One release at a time. A second green push waits here, and GitHub keeps only
+# One release at a time. A second push waits here, and GitHub keeps only
 # the newest waiting run, so a burst of pushes ends in one release of the last.
 concurrency:
   group: fork-release
@@ -48,11 +47,7 @@ concurrency:
 jobs:
   plan:
     name: Decide whether and what to release
-    if: >-
-      github.repository != 'OpsMaxx/OpsMaxx' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push'))
+    if: github.repository != 'OpsMaxx/OpsMaxx'
     runs-on: ubuntu-latest
     outputs:
       release: ${{ steps.decide.outputs.release }}
@@ -65,7 +60,7 @@ jobs:
           # Every tag and all of history: the version skips tags that exist, and
           # "has anything changed" diffs against the previous release's tag.
           fetch-depth: 0
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -78,7 +73,7 @@ jobs:
         id: decide
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ github.sha }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail

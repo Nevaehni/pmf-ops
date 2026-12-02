@@ -68,10 +68,11 @@ upstream. `src/shared/releaseSource.ts`, the `publish` block of
 `tests/forkRelease.test.ts` keeps them equal. Do not point them back upstream
 while resolving a sync conflict.
 
-A release here is **a green push to `main`, and nothing else**.
-`.github/workflows/fork-release.yml` runs after CI passes, builds Windows and
-Linux, and publishes `v<version>`, where `scripts/fork-version.mjs` chooses the
-version: PMF Ops numbers its own releases, 0.1.0 first and then one patch past
+A release here is **a push to `main`, and nothing else**.
+`.github/workflows/fork-release.yml` runs on the push itself and builds
+Windows. CI's jobs are upstream-only and do not run here, so nothing tests or
+lints a fork commit on GitHub: run them locally before merging. It publishes
+`v<version>`, where `scripts/fork-version.mjs` chooses the version: PMF Ops numbers its own releases, 0.1.0 first and then one patch past
 the newest release, skipping any tag that already exists. Upstream's `v*` tags
 are not pushed here, since they name upstream commits on those same numbers.
 Where PMF Ops started (upstream 0.65.0) is `STARTED_FROM` in

@@ -88,10 +88,9 @@ interface Job {
 
 describe('the fork release workflow', () => {
   const wf = load(readFileSync('.github/workflows/fork-release.yml', 'utf8')) as {
-    on: { workflow_run?: { workflows: string[]; branches: string[] } }
+    on: { push?: { branches: string[] }; workflow_run?: unknown }
     jobs: Record<string, Job>
   }
-  const ci = load(readFileSync('.github/workflows/ci.yml', 'utf8')) as { name: string }
   const steps = (job: string): Step[] => wf.jobs[job].steps ?? []
 
   it('never runs in upstream’s repository, where release.yml is the release process', () => {
@@ -99,12 +98,10 @@ describe('the fork release workflow', () => {
     for (const name of ['build', 'release']) expect(wf.jobs[name].needs).toContain('plan')
   })
 
-  it('releases only after CI passed on a push to main', () => {
-    // By name: renaming CI would otherwise stop every release without a word.
-    expect(wf.on.workflow_run?.workflows).toEqual([ci.name])
-    expect(wf.on.workflow_run?.branches).toEqual(['main'])
-    expect(wf.jobs.plan.if).toMatch(/conclusion == 'success'/)
-    expect(wf.jobs.plan.if).toMatch(/workflow_run\.event == 'push'/)
+  it('releases straight from a push to main, without waiting for CI', () => {
+    // CI does not run in a fork (below), so waiting for it would wait forever.
+    expect(wf.on.push?.branches).toEqual(['main'])
+    expect(wf.on.workflow_run).toBeUndefined()
   })
 
   it('checks where builds will update from before deciding anything', () => {
@@ -130,30 +127,11 @@ describe('the fork release workflow', () => {
 })
 
 describe('CI in the fork', () => {
-  const ci = load(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
-    concurrency?: { group: string; 'cancel-in-progress': unknown }
-    jobs: Record<string, Job & { strategy?: { matrix?: { os?: string[]; exclude?: Record<string, string>[] } } }>
-  }
-  const UPSTREAM_ONLY = "github.repository == 'OpsMaxx/OpsMaxx'"
+  const ci = load(readFileSync('.github/workflows/ci.yml', 'utf8')) as { jobs: Record<string, Job> }
 
-  it('cancels a run that a newer push has made moot, outside upstream', () => {
-    expect(ci.concurrency?.group).toMatch(/github\.ref/)
-    expect(String(ci.concurrency?.['cancel-in-progress'])).toMatch(/github\.repository != 'OpsMaxx\/OpsMaxx'/)
-  })
-
-  it('packs no macOS build, which it does not ship, while upstream still does', () => {
-    const matrix = ci.jobs.pack.strategy?.matrix
-    expect(matrix?.os).toContain('macos-latest')
-    expect(matrix?.exclude).toContainEqual({ os: 'macos-latest', fork: 'true' })
-  })
-
-  it('leaves upstream’s winget check to upstream', () => {
-    expect(ci.jobs.winget.if).toBe(UPSTREAM_ONLY)
-  })
-
-  it('cross-compiles the sidecar only for what it ships', () => {
-    const step = (ci.jobs.check.steps ?? []).find((s) => /build:sidecar/.test(s.run ?? ''))
-    expect(step?.run).toContain('win32-x64 linux-x64')
-    expect(step?.run).toContain('"$GITHUB_REPOSITORY" = "OpsMaxx/OpsMaxx"')
+  it('runs only in upstream, so a fork spends no minutes on tests or lint', () => {
+    for (const [name, job] of Object.entries(ci.jobs)) {
+      expect(job.if, `${name} would run in the fork`).toBe("github.repository == 'OpsMaxx/OpsMaxx'")
+    }
   })
 })
