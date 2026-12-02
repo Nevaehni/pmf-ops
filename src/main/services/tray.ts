@@ -78,7 +78,7 @@ export function syncTray(
   }
   if (tray && !tray.isDestroyed()) return
   tray = new Tray(trayImage(iconPath))
-  tray.setToolTip('OpsMaxx')
+  tray.setToolTip('PMF Ops')
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: mt('main.tray.show'), click: () => revealWindow(getWindow()) },
@@ -102,7 +102,7 @@ export function noteHiddenToTray(): void {
   if (process.platform !== 'win32') return
   try {
     tray.displayBalloon({
-      title: 'OpsMaxx',
+      title: 'PMF Ops',
       content: mt('main.tray.stillRunning'),
       iconType: 'info'
     })

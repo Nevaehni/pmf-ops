@@ -280,7 +280,7 @@ async function systemTrustState(ctx: TrustContext): Promise<InspectTrustStore> {
       // `installDarwinTrust`), so the sentence promises the second, different
       // attempt and the printed command that follows if that is refused too.
       hint: installed
-        ? 'The certificate is in your keychain but macOS has attached no trust setting, so every HTTPS request still fails. Install once more: OpsMaxx will ask macOS a second way and, if that is refused, show you the exact command to run.'
+        ? 'The certificate is in your keychain but macOS has attached no trust setting, so every HTTPS request still fails. Install once more: PMF Ops will ask macOS a second way and, if that is refused, show you the exact command to run.'
         : 'Install the certificate to intercept HTTPS in Safari, Chrome and native apps.'
     }
   }
@@ -359,7 +359,7 @@ async function nssTrustState(ctx: TrustContext): Promise<InspectTrustStore> {
       installable: false,
       hint: which('certutil')
         ? 'No NSS database found. Firefox creates one the first time it runs.'
-        : 'Install nss-tools (certutil) and OpsMaxx can add the certificate for Firefox.'
+        : 'Install nss-tools (certutil) and PMF Ops can add the certificate for Firefox.'
     }
   }
   const { stdout } = await tryRun('certutil', ['-d', `sql:${dbDir}`, '-L', '-n', NSS_NICKNAME])
@@ -382,14 +382,14 @@ function reportOnlyStores(ctx: TrustContext): InspectTrustStore[] {
       label: 'Node.js',
       state: 'unknown',
       installable: false,
-      hint: `Node ignores the system store. Set NODE_EXTRA_CA_CERTS=${ctx.certPath}: sessions OpsMaxx starts get this automatically.`
+      hint: `Node ignores the system store. Set NODE_EXTRA_CA_CERTS=${ctx.certPath}: sessions PMF Ops starts get this automatically.`
     },
     {
       id: 'python',
       label: 'Python requests',
       state: 'unknown',
       installable: false,
-      hint: `requests uses its own bundle. Set REQUESTS_CA_BUNDLE=${ctx.certPath}: sessions OpsMaxx starts get this automatically.`
+      hint: `requests uses its own bundle. Set REQUESTS_CA_BUNDLE=${ctx.certPath}: sessions PMF Ops starts get this automatically.`
     },
     {
       id: 'java',
@@ -614,7 +614,7 @@ async function installLinuxTrust(ctx: TrustContext): Promise<TrustChangeResult> 
     return { ok: false, message: probe.reason ?? 'This machine has no way to ask for administrator rights.' }
   }
 
-  const reason = 'OpsMaxx needs administrator rights once to trust its traffic-inspection certificate.'
+  const reason = 'PMF Ops needs administrator rights once to trust its traffic-inspection certificate.'
   // Debian and RHEL keep anchors in different places and update them with
   // different commands. Running the pair that exists, rather than detecting
   // the distribution, is both shorter and correct on the derivatives that
@@ -669,7 +669,7 @@ async function installDarwinTrust(ctx: TrustContext): Promise<TrustChangeResult>
   const probe = await elevator.probe()
   if (probe.available) {
     const proc = await elevator.run({
-      reason: 'OpsMaxx needs administrator rights once to trust its traffic-inspection certificate.',
+      reason: 'PMF Ops needs administrator rights once to trust its traffic-inspection certificate.',
       command: 'sh',
       args: ['-c', darwinAdminTrustScript(ctx.certPath)]
     })
@@ -687,7 +687,7 @@ async function installDarwinTrust(ctx: TrustContext): Promise<TrustChangeResult>
     return {
       ok: true,
       message:
-        'macOS would not let OpsMaxx write the machine-wide trust setting, so the certificate is trusted for your user account instead. Safari, Chrome and anything else running as you will accept it; other accounts on this Mac will not.'
+        'macOS would not let PMF Ops write the machine-wide trust setting, so the certificate is trusted for your user account instead. Safari, Chrome and anything else running as you will accept it; other accounts on this Mac will not.'
     }
   }
 
@@ -699,7 +699,7 @@ async function installDarwinTrust(ctx: TrustContext): Promise<TrustChangeResult>
     // rejected the write or the user closed the dialog — claiming the former
     // when it was the latter would be the app telling the user a small lie.
     message:
-      'The trust setting was not written, machine-wide or for your account. Run this in Terminal (it works where OpsMaxx cannot, because a terminal keeps your login session) then press Install again.'
+      'The trust setting was not written, machine-wide or for your account. Run this in Terminal (it works where PMF Ops cannot, because a terminal keeps your login session) then press Install again.'
   }
 }
 
@@ -815,7 +815,7 @@ export async function removeSystemTrust(ctx: TrustContext): Promise<TrustChangeR
   if (!probe.available) {
     return { ok: false, message: probe.reason ?? 'This machine has no way to ask for administrator rights.' }
   }
-  const reason = 'OpsMaxx needs administrator rights once to remove its traffic-inspection certificate.'
+  const reason = 'PMF Ops needs administrator rights once to remove its traffic-inspection certificate.'
   let command: string
   let args: string[]
   if (ctx.platform === 'darwin') {
@@ -1132,7 +1132,7 @@ export async function engageSystemProxy(
       return { ok: false, message: probe.reason ?? 'No way to ask for administrator rights.' }
     }
     const proc = await elevator.run({
-      reason: 'OpsMaxx needs administrator rights to route this machine’s traffic through its inspector.',
+      reason: 'PMF Ops needs administrator rights to route this machine’s traffic through its inspector.',
       command: 'sh',
       args: ['-c', script]
     })
@@ -1209,7 +1209,7 @@ export async function engageSystemProxy(
       return {
         ok: false,
         message:
-          'This desktop exposes no proxy setting OpsMaxx can change. Use “Copy shell setup” and point applications at the proxy yourself.'
+          'This desktop exposes no proxy setting PMF Ops can change. Use “Copy shell setup” and point applications at the proxy yourself.'
       }
     }
     const get = async (schema: string, k: string): Promise<string> =>
@@ -1281,7 +1281,7 @@ export async function restoreSystemProxy(): Promise<TrustChangeResult> {
       return { ok: false, message: 'Cannot restore the proxy settings without administrator rights.' }
     }
     const proc = await elevator.run({
-      reason: 'OpsMaxx needs administrator rights to restore this machine’s proxy settings.',
+      reason: 'PMF Ops needs administrator rights to restore this machine’s proxy settings.',
       command: 'sh',
       args: ['-c', script]
     })
@@ -1292,7 +1292,7 @@ export async function restoreSystemProxy(): Promise<TrustChangeResult> {
       return {
         ok: false,
         declined: exit.declined,
-        message: 'The proxy settings were not restored. OpsMaxx will try again next time it starts.'
+        message: 'The proxy settings were not restored. PMF Ops will try again next time it starts.'
       }
     }
     await clearBackup()

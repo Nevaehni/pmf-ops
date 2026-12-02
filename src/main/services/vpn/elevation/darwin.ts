@@ -201,7 +201,7 @@ async function probeDarwin(): Promise<ElevationProbe> {
     : {
         available: false,
         method: 'none',
-        reason: `${OSASCRIPT} is missing, so OpsMaxx cannot ask macOS for administrator rights. Use a userspace WireGuard profile, which needs none.`
+        reason: `${OSASCRIPT} is missing, so PMF Ops cannot ask macOS for administrator rights. Use a userspace WireGuard profile, which needs none.`
       }
   return cached
 }

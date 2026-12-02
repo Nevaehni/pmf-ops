@@ -799,7 +799,7 @@ describe('OpenVPN driver validation and probe', () => {
     // message must still not be an install instruction, because installing
     // OpenVPN is not what fixes it.
     if (!info.available) {
-      expect(info.reason).toContain('Reinstall OpsMaxx')
+      expect(info.reason).toContain('Reinstall PMF Ops')
       expect(info.reason).not.toContain('brew install')
       return
     }

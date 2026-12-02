@@ -268,7 +268,7 @@ export function noteDirs(kinds: DiscoveredVpnProfile['kind'][]): NoteDir[] {
   const home = homedir()
   const out: NoteDir[] = []
   const connect =
-    'OpenVPN Connect 3 keeps imported profiles in its own database rather than as files, and that database is not a format OpsMaxx can read. Export the profile from OpenVPN Connect, or import the original .ovpn file here.'
+    'OpenVPN Connect 3 keeps imported profiles in its own database rather than as files, and that database is not a format PMF Ops can read. Export the profile from OpenVPN Connect, or import the original .ovpn file here.'
 
   if (kinds.includes('openvpn')) {
     if (process.platform === 'darwin') {
@@ -446,7 +446,7 @@ function deniedEntry(
     report: {
       ok: false,
       error: isDir
-        ? `${path} needs administrator rights to read, so OpsMaxx cannot list what is in it.`
+        ? `${path} needs administrator rights to read, so PMF Ops cannot list what is in it.`
         : `${path} needs administrator rights to read.`,
       errorCode: 'config-invalid',
       stripped: [],

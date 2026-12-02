@@ -1484,7 +1484,7 @@ export function evaluateCommand(group: AccessGroup | null, command: string): Dec
   if ((risky || !sudoOutright) && base.decision === 'allow' && computedCommand) {
     base = {
       decision: 'ask',
-      reason: 'Requires approval: the command it runs is computed when it runs, so OpsMaxx cannot tell what it is.'
+      reason: 'Requires approval: the command it runs is computed when it runs, so PMF Ops cannot tell what it is.'
     }
   }
 
@@ -1968,7 +1968,7 @@ export function evaluateCiTrigger(group: AccessGroup | null): Decision {
     ? {
         decision: 'ask',
         reason:
-          'Starting a build runs whatever that pipeline says, on infrastructure OpsMaxx cannot ' +
+          'Starting a build runs whatever that pipeline says, on infrastructure PMF Ops cannot ' +
           `inspect and cannot stop once it has begun, so it requires approval (Confirm risky actions is on for ${group.name}).`
       }
     : cap

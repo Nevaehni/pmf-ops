@@ -1,5 +1,5 @@
-/* OpsMaxx design tokens
-   The OpsMaxx theme is the default: a colour, type and radius override on
+/* PMF Ops design tokens
+   The PMF Ops theme is the default: a colour, type and radius override on
    [data-theme="opsmaxx"], at the end of this file, with a light variant on
    [data-theme="opsmaxx-light"] after it. Dark and light are the
    classic themes and stay selectable. Dark is the :root baseline every theme
@@ -98,6 +98,14 @@
   --danger-soft: rgba(248, 81, 73, 0.15);
   --info: #58a6ff;
   --info-soft: rgba(88, 166, 255, 0.15);
+  /* Offline or unknown, and AI-agent activity: their own hues so neither
+     borrows a status colour. Restated by the PMF Ops themes. */
+  --status-offline: #8b949e;
+  --ai: #b39dfa;
+  --ai-soft: rgba(179, 157, 250, 0.15);
+  /* The two halves of the wordmark. */
+  --wordmark-primary: var(--text);
+  --wordmark-accent: var(--accent-ink);
 
   /* Database engine identity, used as a coloured label BESIDE the engine name
      and, in the tab header, as the colour OF it. That second use makes these
@@ -356,6 +364,9 @@
   --danger-soft: rgba(207, 34, 46, 0.12);
   --info: #0969da;
   --info-soft: rgba(9, 105, 218, 0.12);
+  --status-offline: #57606a;
+  --ai: #6e40c9;
+  --ai-soft: rgba(110, 64, 201, 0.12);
 
   /* Same hue, darkened until each clears 4.5:1 on every light surface. */
   --db-postgres: #0066db;
@@ -386,109 +397,138 @@
   --shadow-lg: 0 20px 50px rgba(30, 41, 59, 0.18);
 }
 
-/* The OpsMaxx theme. Warm near-black, one lime accent, heavier display type
-   and rounder cards. Only what differs from the :root baseline is restated:
-   the status, database, host and HTTP-method hues are inherited from dark,
-   and every one of them clears 4.5:1 here too, because these surfaces are
-   darker than dark's (tests/contrast.test.ts reads them through the same
-   inheritance). */
+/* PMF Ops, the default theme (docs/design/pmf-ops-design.md, sections 4-7).
+   Core Navy canvas, Infrastructure Slate surfaces, Signal Cyan for actions.
+   The data-theme id stays 'opsmaxx' so a saved choice keeps working; only
+   what differs from the :root baseline is restated. The database, host and
+   HTTP-method hues are inherited from dark and clear 4.5:1 on these surfaces
+   too (tests/contrast.test.ts reads them through the same inheritance). */
 :root[data-theme='opsmaxx'] {
   color-scheme: dark;
 
-  --bg-app: #0b0c09;
-  --bg-sidebar: #0e0f0b;
-  --bg-panel: #111210;
-  --bg-card: #151612;
-  --bg-elevated: #1a1b16;
-  --bg-input: #0f100c;
-  --bg-terminal: #0b0c09;
-  --bg-hover: #1d1e18;
-  --bg-active: #24261e;
-  --bg-scrim: rgba(5, 6, 4, 0.66);
-  --row-hover-veil: rgba(242, 243, 236, 0.03);
-  --brand-grad-end: #8fbf1f;
-  --brand-ink: #0b0c09;
+  --bg-app: #0d1720;
+  --bg-sidebar: #152630;
+  --bg-panel: #152630;
+  --bg-card: #1c303c;
+  --bg-elevated: #1c303c;
+  --bg-input: #0d1720;
+  --bg-terminal: #0d1720;
+  --bg-hover: #203440;
+  --bg-active: #193a45;
+  --bg-scrim: rgba(6, 12, 17, 0.66);
+  --row-hover-veil: rgba(223, 232, 237, 0.035);
+  --brand-grad-end: #1997b2;
+  --brand-ink: #0d1720;
 
-  --border: #272921;
-  --border-strong: #35382c;
-  --border-subtle: #1c1d17;
+  --border: #2b414f;
+  --border-strong: #718694;
+  --border-subtle: #213845;
 
-  --text: #f2f3ec;
-  --text-muted: #a3a597;
-  --text-faint: #8b8d80;
-  --text-inverse: #0b0c09;
+  --text: #dfe8ed;
+  --text-muted: #aab9c4;
+  /* Secondary text that must stay readable, so not the spec's disabled grey
+     (#718694, 3.4:1): this clears 4.5:1 on every surface above. */
+  --text-faint: #93a6b2;
+  --text-inverse: #0d1720;
 
-  /* Lime is bright enough to serve both roles, as dark's teal does: 15.07:1
-     as a fill under --accent-text, 13.31:1 as text on the lightest surface.
-     Hover lightens and press darkens, as in dark. */
-  --accent: #c5f23a;
-  --accent-ink: #c5f23a;
-  --accent-hover: #d3fb57;
-  --accent-press: #b2dd26;
-  --accent-soft: rgba(197, 242, 58, 0.12);
-  --accent-border: rgba(197, 242, 58, 0.4);
-  --accent-text: #0b0c09;
+  --accent: #37b9d2;
+  --accent-ink: #37b9d2;
+  --accent-hover: #64cde0;
+  --accent-press: #1997b2;
+  --accent-soft: #193a45;
+  --accent-border: rgba(55, 185, 210, 0.5);
+  --accent-text: #0d1720;
 
-  /* The workspace colour every workspace starts with. It is stored by name as
-     'cyan' because it was the classic brand teal, so it is the BRAND slot in
-     practice: here it takes the brand's lime, or the default workspace's dot
-     in the title bar, switcher and status bar is the one teal left. */
-  --ws-cyan: #c5f23a;
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.14);
+  --warn: #f6c453;
+  --warn-soft: rgba(246, 196, 83, 0.14);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --info: #37b9d2;
+  --info-soft: rgba(55, 185, 210, 0.14);
+  --status-offline: #94a3b8;
+  --ai: #c4b5fd;
+  --ai-soft: rgba(196, 181, 253, 0.14);
 
-  --font-ui: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+  --wordmark-primary: #ffffff;
+  --wordmark-accent: #37b9d2;
+
+  /* Two engine hues that drop under 4.5:1 on the lighter slate cards. */
+  --db-mssql: #ff7b72;
+  --db-redis: #e88bbd;
+
+  /* The brand slot in the workspace palette. */
+  --ws-cyan: #37b9d2;
+
+  /* Inter and JetBrains Mono when installed; the bundled, OFL-licensed Geist
+     faces otherwise, so the app looks the same on every OS. */
+  --font-ui: 'Inter', 'Geist', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto,
     'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', 'SF Mono', 'Cascadia Code', 'Menlo', Consolas, monospace;
-  --fw-display: 700;
-  --fw-title: 650;
-  --tracking-caption: 0.12em;
+  --font-mono: 'JetBrains Mono', 'Geist Mono', 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+  --fw-display: 600;
+  --fw-title: 600;
 
-  --r-md: 8px;
-  --r-lg: 12px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
-/* OpsMaxx Light. The same language on a warm off-white ground, built on the
-   classic light block (see its selector) rather than on dark. Lime is kept as
-   the FILL of every primary control -- 13.99:1 under --accent-text -- but it
-   is 1.4:1 as text on white, so --accent-ink is a dark olive of the same hue,
-   5.41:1 on the lightest surface. Hover and press go darker, as in light. */
+/* PMF Ops Light. Built on the classic light block (see its selector). Deep
+   Teal is both the fill and the text accent: 5.34:1 on white either way. The
+   terminal keeps a light ground and the ANSI set tuned for it. */
 :root[data-theme='opsmaxx-light'] {
-  --bg-app: #f7f7f2;
-  --bg-sidebar: #eeefe6;
-  --bg-panel: #fbfbf8;
+  --bg-app: #f3f7f9;
+  --bg-sidebar: #ffffff;
+  --bg-panel: #ffffff;
   --bg-card: #ffffff;
   --bg-elevated: #ffffff;
   --bg-input: #ffffff;
-  --bg-terminal: #fbfbf8;
-  --bg-hover: #e9eadf;
-  --bg-active: #e0e2d2;
-  --bg-scrim: rgba(21, 22, 15, 0.3);
-  --row-hover-veil: rgba(21, 22, 15, 0.045);
-  --brand-grad-end: #8fbf1f;
-  --brand-ink: #15160f;
+  --bg-terminal: #fbfcfd;
+  --bg-hover: #eaf1f4;
+  --bg-active: #e6f4f7;
+  --bg-scrim: rgba(13, 23, 32, 0.3);
+  --row-hover-veil: rgba(13, 23, 32, 0.04);
+  --brand-grad-end: #08758c;
+  --brand-ink: #ffffff;
 
-  --border: #e2e3d8;
-  --border-strong: #cfd1c2;
-  --border-subtle: #ebece3;
+  --border: #d6e1e7;
+  --border-strong: #82949f;
+  --border-subtle: #e4ecf0;
 
-  --text: #15160f;
-  --text-muted: #595b4f;
-  --text-faint: #66685b;
+  --text: #142d39;
+  --text-muted: #526875;
+  --text-faint: #5a6e7a;
   --text-inverse: #ffffff;
 
-  --accent: #c5f23a;
-  --accent-ink: #4a6a00;
-  --accent-hover: #b6e22a;
-  --accent-press: #a5cf1f;
-  --accent-soft: rgba(197, 242, 58, 0.28);
-  --accent-border: rgba(74, 106, 0, 0.35);
-  --accent-text: #15160f;
+  --accent: #08758c;
+  --accent-ink: #08758c;
+  --accent-hover: #086579;
+  --accent-press: #075568;
+  --accent-soft: #e6f4f7;
+  --accent-border: rgba(8, 117, 140, 0.4);
+  --accent-text: #ffffff;
 
-  /* The brand slot, as in OpsMaxx dark: lime is a fill here, not text. */
-  --ws-cyan: #8fbf1f;
+  --ok: #167347;
+  --ok-soft: rgba(22, 115, 71, 0.1);
+  --warn: #946200;
+  --warn-soft: rgba(148, 98, 0, 0.1);
+  --danger: #b42318;
+  --danger-soft: rgba(180, 35, 24, 0.1);
+  --info: #08758c;
+  --info-soft: rgba(8, 117, 140, 0.1);
+  --status-offline: #64748b;
+  --ai: #6d28d9;
+  --ai-soft: rgba(109, 40, 217, 0.1);
+
+  --wordmark-primary: #0d1720;
+  --wordmark-accent: #08758c;
+
+  --ws-cyan: #08758c;
 
   /* GitHub's dark ANSI set is the fallback in themeFromCss, and its white
      (#e6edf3) and yellow are unreadable on this ground. Same hues, each
@@ -510,17 +550,17 @@
   --ansi-bright-cyan: #0b5f6b;
   --ansi-bright-white: #3d3f35;
 
-  --font-ui: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+  --font-ui: 'Inter', 'Geist', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto,
     'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', 'SF Mono', 'Cascadia Code', 'Menlo', Consolas, monospace;
-  --fw-display: 700;
-  --fw-title: 650;
-  --tracking-caption: 0.12em;
+  --font-mono: 'JetBrains Mono', 'Geist Mono', 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+  --fw-display: 600;
+  --fw-title: 600;
 
-  --r-md: 8px;
-  --r-lg: 12px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
 
-  --shadow-sm: 0 1px 2px rgba(21, 22, 15, 0.06);
-  --shadow-md: 0 8px 24px rgba(21, 22, 15, 0.08);
-  --shadow-lg: 0 20px 50px rgba(21, 22, 15, 0.14);
+  --shadow-sm: 0 1px 2px rgba(13, 23, 32, 0.06);
+  --shadow-md: 0 8px 24px rgba(13, 23, 32, 0.08);
+  --shadow-lg: 0 20px 50px rgba(13, 23, 32, 0.14);
 }

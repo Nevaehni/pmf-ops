@@ -510,17 +510,17 @@ const shortClass = (kind: string): string => kind.replace(/^.*[.$]/, '')
  */
 const UNSUPPORTED_PARAM: Record<string, string> = {
   FileParameterDefinition:
-    'Jenkins expects a file upload here. OpsMaxx sends form fields, not a multipart body, so whatever is typed arrives as text and the build will not see a file. Start this one in Jenkins.',
+    'Jenkins expects a file upload here. PMF Ops sends form fields, not a multipart body, so whatever is typed arrives as text and the build will not see a file. Start this one in Jenkins.',
   RunParameterDefinition:
-    'Jenkins offers a picker over another job\u2019s builds here. OpsMaxx does not read that list, so this has to be the build reference itself.',
+    'Jenkins offers a picker over another job\u2019s builds here. PMF Ops does not read that list, so this has to be the build reference itself.',
   CredentialsParameterDefinition:
-    'This names an entry in Jenkins\u2019 own credential store. OpsMaxx does not read that store and will not choose one \u2014 type the credential id exactly as Jenkins knows it, or start this build in Jenkins.',
+    'This names an entry in Jenkins\u2019 own credential store. PMF Ops does not read that store and will not choose one. Type the credential id exactly as Jenkins knows it, or start this build in Jenkins.',
   ChoiceParameter:
-    'This is an Active Choices parameter: Jenkins computes its options with a Groovy script at render time. OpsMaxx does not run that script, so there is no list to offer and the value has to be typed.',
+    'This is an Active Choices parameter: Jenkins computes its options with a Groovy script at render time. PMF Ops does not run that script, so there is no list to offer and the value has to be typed.',
   CascadeChoiceParameter:
-    'This is an Active Choices parameter whose options depend on another field. OpsMaxx does not run the script that computes them, so the value has to be typed.',
+    'This is an Active Choices parameter whose options depend on another field. PMF Ops does not run the script that computes them, so the value has to be typed.',
   DynamicReferenceParameter:
-    'This is an Active Choices reference parameter, rendered by a Groovy script OpsMaxx does not run.'
+    'This is an Active Choices reference parameter, rendered by a Groovy script PMF Ops does not run.'
 }
 
 /**

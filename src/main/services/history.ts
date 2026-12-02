@@ -649,7 +649,7 @@ async function loadSqlite(): Promise<SqliteModule> {
   if (process.env[DISABLE_ENV] === '1') {
     loadError =
       `History is disabled on this machine (${DISABLE_ENV}=1). ` +
-      `Unset it and restart OpsMaxx to record samples. Everything else is unaffected.`
+      `Unset it and restart PMF Ops to record samples. Everything else is unaffected.`
     throw new Error(loadError)
   }
 
@@ -662,7 +662,7 @@ async function loadSqlite(): Promise<SqliteModule> {
     // shape check below: they have different fixes.
     loadError =
       `History is unavailable on this machine: node:sqlite would not load ` +
-      `(${err instanceof Error ? err.message : String(err)}). OpsMaxx is otherwise unaffected.`
+      `(${err instanceof Error ? err.message : String(err)}). PMF Ops is otherwise unaffected.`
     throw new Error(loadError)
   }
 
@@ -675,7 +675,7 @@ async function loadSqlite(): Promise<SqliteModule> {
     loadError =
       `History is unavailable on this machine: node:sqlite loaded but does not export ` +
       `DatabaseSync/backup (got ${typeof mod.DatabaseSync}/${typeof mod.backup}), the ` +
-      `bundled SQLite module's shape is not what OpsMaxx expects. OpsMaxx is otherwise unaffected.`
+      `bundled SQLite module's shape is not what PMF Ops expects. PMF Ops is otherwise unaffected.`
     throw new Error(loadError)
   }
   sqlite = mod

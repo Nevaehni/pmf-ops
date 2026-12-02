@@ -232,10 +232,11 @@ export const JOB_OUTCOME_LABEL: Record<JobHostOutcome, string> = Object.definePr
  * bug waiting for someone to reword a sentence.
  */
 export const JOB_ABANDONED_ERROR =
-  'OpsMaxx stopped while this server was running: the SSH channel closed and the remote ' +
+  'PMF Ops stopped while this server was running: the SSH channel closed and the remote ' +
   'command was sent SIGHUP. If it was a package operation, the server may need `dpkg --configure -a`.'
 
-const ABANDONED = /OpsMaxx stopped while/i
+// Both names: rows written before the rename say OpsMaxx.
+const ABANDONED = /(?:OpsMaxx|PMF Ops) stopped while/i
 
 /**
  * Which category a finished host falls into.
@@ -715,7 +716,7 @@ export type JobApprovalEvent = 'granted' | 'refused' | 'resumed' | 'sealed'
  * of its inputs is not a rule.
  */
 export const JOB_RESUME_NOT_REAUTHORISED = (confirmedAt: number | null): string =>
-  'OpsMaxx stopped before this server was reached, and it was not started at the next launch. ' +
+  'PMF Ops stopped before this server was reached, and it was not started at the next launch. ' +
   (confirmedAt === null
     ? 'The job carries no confirmation this process could check.'
     : `The confirmation it was authorised with was given at ${new Date(confirmedAt).toISOString()}, ` +
@@ -1217,7 +1218,7 @@ export const JOB_SUDO_NOTE =
  *    destroys something another reader still needs.
  */
 export const JOB_INSTANCE_NOTE =
-  'This job was launched by a different OpsMaxx instance. Its output and exit status are ' +
+  'This job was launched by a different PMF Ops instance. Its output and exit status are ' +
   'readable here and it can still be cancelled; its marker directory is left in place for the ' +
   'instance that started it.'
 
@@ -1257,7 +1258,7 @@ export const JOB_DETACHED_SETTING_NOTE = englishT('shared.jobs.detachedSettingNo
  * the byte cursor means, and is a piece of work, not a line.
  */
 export const JOB_OUT_SIZE_NOTE =
-  'A detached job’s output file grows with the command: OpsMaxx caps what it stores and what ' +
+  'A detached job’s output file grows with the command: PMF Ops caps what it stores and what ' +
   'each poll carries, but it does not truncate the file on the server, because the only portable ' +
   'way to do that would kill the command with SIGPIPE mid-run. The directory is removed once the ' +
   'exit status has been read, and an abandoned one is swept after seven days.'
@@ -2003,7 +2004,7 @@ export function parseJobSignal(stdout: string): JobSignalOutcome {
 /** What a host is told when its pid could not be verified, so nothing was sent. */
 export const JOB_SIGNAL_UNVERIFIED_ERROR = (ms: number, dir: string): string =>
   `Command timed out after ${ms}ms. NOTHING WAS SIGNALLED: this server has no usable \`ps\`, so ` +
-  'OpsMaxx could not confirm that the recorded pid is still this job rather than a process ' +
+  'PMF Ops could not confirm that the recorded pid is still this job rather than a process ' +
   'that has since been given the same number, and sending SIGTERM on that basis could stop ' +
   `something unrelated. The command may still be running; its marker directory is left at ${dir} ` +
   'so it can be read, and stopped by hand.'
@@ -2181,7 +2182,7 @@ export function isJobDetachedHandle(v: unknown): v is JobDetachedHandle {
 /** The error a reclaimed host carries when its wrapper died without an answer. */
 export const JOB_ORPHANED_ERROR =
   'The command was launched and its marker directory is still here, but the process is gone and ' +
-  'no exit status was ever written \u2014 the OOM killer, a kill -9, or the server going down under ' +
+  'no exit status was ever written: the OOM killer, a kill -9, or the server going down under ' +
   'it. Whether the work completed is not knowable from here; check the output above.'
 
 /** The error a host carries when a detached launch could not even start. */
@@ -2266,7 +2267,7 @@ export const JOB_REBOOT_UNHEALTHY_ERROR = (detail: string): string =>
  */
 export const JOB_REBOOT_ACCEPTED_NOTE =
   'The reboot has been accepted by the server and it is still answering, which is normal: the exit ' +
-  'status of a reboot command is the status of asking. OpsMaxx is waiting for it to go down, ' +
+  'status of a reboot command is the status of asking. PMF Ops is waiting for it to go down, ' +
   'and will then check that it really restarted and that nothing failed on the way up.'
 
 /** The error a reboot step carries when the host never came back. */

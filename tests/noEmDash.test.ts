@@ -44,7 +44,7 @@ describe('em dashes', () => {
     const offenders: string[] = []
     for (const file of sourceFiles(join(ROOT, 'src'))) {
       const text = readFileSync(file, 'utf8')
-      if (!text.includes(EM)) continue
+      if (!text.includes(EM) && !/\\u2014|\\u\{2014\}/i.test(text)) continue
       const sf = ts.createSourceFile(
         file,
         text,
@@ -53,7 +53,9 @@ describe('em dashes', () => {
         file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
       )
       const visit = (n: ts.Node): void => {
-        if (TEXT_KINDS.has(n.kind) && n.getText(sf).includes(EM)) {
+        // The raw text, so an escaped \u2014 counts as much as the character.
+        const raw = TEXT_KINDS.has(n.kind) ? n.getText(sf) : ''
+        if (raw.includes(EM) || /\\u2014|\\u\{2014\}/i.test(raw)) {
           const line = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
           offenders.push(`${relative(ROOT, file)}:${line}`)
         }

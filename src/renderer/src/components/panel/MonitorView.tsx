@@ -357,7 +357,7 @@ export function MonitorView({
                 {/* An em dash rather than a blank: "we could not see the owner"
                     and "nothing owns this socket" are different claims, and the
                     note below says which one this is. */}
-                <span className="mono">{p.process ?? '\u2014'}</span>
+                <span className="mono">{p.process ?? '-'}</span>
                 {p.pid !== undefined && (
                   <span className="faint" style={{ fontSize: 11 }}>
                     {p.pid}

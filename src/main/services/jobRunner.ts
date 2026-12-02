@@ -544,7 +544,7 @@ export class JobRunner {
           this.deps.store.updateJobTarget(job.id, t.serverId, {
             state: 'skipped',
             outcome: 'cancelled',
-            error: 'OpsMaxx stopped before this server was reached.',
+            error: 'PMF Ops stopped before this server was reached.',
             endedAt: at
           })
         }

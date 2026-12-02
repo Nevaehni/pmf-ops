@@ -440,7 +440,7 @@ export function refresh(params: {
 
   const session = getSession(record.sessionId)
   if (!session || session.revoked) {
-    return { ok: false, error: 'invalid_grant', description: 'This session has been revoked in OpsMaxx.' }
+    return { ok: false, error: 'invalid_grant', description: 'This session has been revoked in PMF Ops.' }
   }
   const rotated = rotateSessionToken(record.sessionId, ACCESS_TOKEN_MINUTES)
   if (!rotated) return { ok: false, error: 'invalid_grant', description: 'This session is gone.' }

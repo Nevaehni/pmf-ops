@@ -194,13 +194,13 @@ export function setAgentConfigWriter(fn: Writer): void {
 // A closed window is not an error worth retrying — the approval it would have
 // needed cannot be shown either.
 export function createServerForAgent(req: AgentServerRequest): Promise<AgentServerResult> {
-  if (!creator) return Promise.resolve({ ok: false, error: 'OpsMaxx is not ready to add a server right now.' })
+  if (!creator) return Promise.resolve({ ok: false, error: 'PMF Ops is not ready to add a server right now.' })
   return creator(req)
 }
 
 export function writeConfigForAgent(req: AgentConfigRequest): Promise<AgentConfigResult> {
   if (!writer)
-    return Promise.resolve({ ok: false, error: 'OpsMaxx is not ready to change its configuration right now.' })
+    return Promise.resolve({ ok: false, error: 'PMF Ops is not ready to change its configuration right now.' })
   return writer(req)
 }
 

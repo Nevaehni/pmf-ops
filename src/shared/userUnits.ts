@@ -326,7 +326,7 @@ export function checkUnitDraft(d: UnitDraft): UnitDraftRefusal {
 /** The unit file itself. Deterministic, so a diff of two of these is readable. */
 export function renderUnitFile(d: UnitDraft): string {
   const lines = [
-    '# Written by OpsMaxx. Edit here or on the server; OpsMaxx reads it back either way.',
+    '# Written by PMF Ops. Edit here or on the server; PMF Ops reads it back either way.',
     '[Unit]',
     `Description=${d.description}`,
     '',

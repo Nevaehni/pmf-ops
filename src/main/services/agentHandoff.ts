@@ -45,13 +45,13 @@ export function handoffPrompt(brief: HandoffBrief, mode: HandoffMode): string {
   const summary = safeText(brief.summary, 200)
   const units = (brief.units ?? []).map((u) => safeText(u, 128)).filter(Boolean)
   const parts = [
-    `OpsMaxx alert on server ${server}${workspace ? ` (workspace ${workspace})` : ''}: ${summary || 'see OpsMaxx'}.`,
+    `PMF Ops alert on server ${server}${workspace ? ` (workspace ${workspace})` : ''}: ${summary || 'see PMF Ops'}.`,
     units.length > 0 ? `Failed units: ${units.join(', ')}.` : '',
     `Use the ${MCP_SERVER_KEY} MCP tools to diagnose the cause.`,
     'Then explain the cause and propose a fix, or a few options with their trade-offs.',
     mode === 'readOnly'
-      ? 'Your OpsMaxx session is Read only: every change is refused, so describe the fix for me to apply.'
-      : 'Your OpsMaxx session is Ask first: every change you request waits for my approval in OpsMaxx.'
+      ? 'Your PMF Ops session is Read only: every change is refused, so describe the fix for me to apply.'
+      : 'Your PMF Ops session is Ask first: every change you request waits for my approval in PMF Ops.'
   ]
   return parts.filter(Boolean).join(' ')
 }

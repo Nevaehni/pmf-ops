@@ -626,11 +626,11 @@ async function connectClient(
         reject(
           new Error(
             noWindowToAsk
-              ? `OpsMaxx has no trusted host key for ${keyId} and no open window to ask in. ` +
-                'Open OpsMaxx and connect to this server once to confirm its fingerprint.'
+              ? `PMF Ops has no trusted host key for ${keyId} and no open window to ask in. ` +
+                'Open PMF Ops and connect to this server once to confirm its fingerprint.'
               : allowPrompt
                 ? `The host key for ${hop.hostKeyId ?? `${hop.host}:${hop.port || 22}`} was not accepted.`
-                : `OpsMaxx has no trusted host key for ${hop.hostKeyId ?? `${hop.host}:${hop.port || 22}`}, ` +
+                : `PMF Ops has no trusted host key for ${hop.hostKeyId ?? `${hop.host}:${hop.port || 22}`}, ` +
                   'and a background check is not allowed to ask for one. Open a terminal to this server ' +
                   'once and confirm its fingerprint; checks will run on their own after that.'
           )

@@ -140,21 +140,18 @@ button {
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-.brand-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-sm);
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, var(--accent), var(--brand-grad-end));
-  color: var(--brand-ink);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-}
-.brand-name {
-  font-size: var(--fs-md);
-}
-.brand-name b {
+/* "PMF Ops": two words, one space, two colours (design spec, section 3.1). */
+.wordmark {
+  font-size: var(--fs-lg);
   font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.wordmark .wm-primary {
+  color: var(--wordmark-primary);
+}
+.wordmark .wm-accent {
+  color: var(--wordmark-accent);
 }
 .titlebar-search {
   flex: 1;

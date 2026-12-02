@@ -477,7 +477,7 @@ describe('frpc, which OpsMaxx never ships', () => {
     )
     expect(isVpnError(err) && err.code).toBe('binary-outdated')
     // First, because it is the headline: the program IS there.
-    expect(err.detail.startsWith('frpc 0.51.3 is too old; OpsMaxx needs 0.62.0 or newer.')).toBe(true)
+    expect(err.detail.startsWith('frpc 0.51.3 is too old; PMF Ops needs 0.62.0 or newer.')).toBe(true)
     expect(err.detail).toContain('github.com/fatedier/frp/releases')
   })
 
@@ -534,7 +534,7 @@ describe('frpc, which OpsMaxx never ships', () => {
       const err = await resolveEngineBinary('frpc', {}).catch((e) => e)
       // Every refusal was the version, so the version is the headline.
       expect(isVpnError(err) && err.code).toBe('binary-outdated')
-      expect(err.detail).toContain('frpc 0.61.0 is too old; OpsMaxx needs 0.62.0 or newer.')
+      expect(err.detail).toContain('frpc 0.61.0 is too old; PMF Ops needs 0.62.0 or newer.')
       expect(err.detail).toContain(`Found ${old} (0.61.0)`)
 
       // And a newer one later on PATH still gets its turn.

@@ -160,14 +160,14 @@ function sidecarHasPrivilegedMode(platform: NodeJS.Platform): boolean {
 }
 
 const NO_PRIVILEGED_BUILD =
-  'OpsMaxx cannot create a system network interface on this platform. Switch this profile to userspace mode.'
+  'PMF Ops cannot create a system network interface on this platform. Switch this profile to userspace mode.'
 
 // E02. There is no Developer ID for this project, so `SMJobBless` — the only
 // supported way to install a privileged helper on macOS — is impossible, and a
 // per-launch `osascript` prompt cannot own a persistent utun device. Saying so
 // plainly beats an elevation prompt that leads nowhere.
 const DARWIN_SYSTEM_MODE =
-  'System mode is not available on macOS: OpsMaxx has no signed privileged helper, so it cannot create a system network interface. Userspace mode gives the same tunnel through local listeners and needs no administrator rights.'
+  'System mode is not available on macOS: PMF Ops has no signed privileged helper, so it cannot create a system network interface. Userspace mode gives the same tunnel through local listeners and needs no administrator rights.'
 
 // --------------------------------------------------------------- wire types
 
@@ -479,7 +479,7 @@ export function validateWireGuardSpec(spec: WireGuardSpec): VpnValidation {
           issues.push(issue(`listeners[${i}].targetPort`, 'target-port-range', 'A forward needs a target port from 1 to 65535.'))
         }
       } else if (l.kind !== 'socks5' && l.kind !== 'http') {
-        issues.push(issue(`listeners[${i}].kind`, 'listener-kind', `"${(l as VpnListener).kind}" is not a listener OpsMaxx can open.`))
+        issues.push(issue(`listeners[${i}].kind`, 'listener-kind', `"${(l as VpnListener).kind}" is not a listener PMF Ops can open.`))
       }
     })
   }
@@ -1061,7 +1061,7 @@ async function startSystem(run: Run): Promise<void> {
         enginePath,
         planned,
         elevator,
-        `OpsMaxx needs administrator rights to create a network interface for "${run.profile.name}".`
+        `PMF Ops needs administrator rights to create a network interface for "${run.profile.name}".`
       )
       run.privileged = sidecar
       const up = await send<NetdUpResult>(run, 'wg.up', {
@@ -1515,7 +1515,7 @@ function privilegedExitError(elevator: Elevator, exit: ElevationExit): VpnError 
     case NETD_EXIT.authFailed:
       return new VpnError(
         'permission-denied',
-        'The elevated WireGuard helper rejected OpsMaxx\'s connection. Stop the tunnel and try again.'
+        'The elevated WireGuard helper rejected PMF Ops\'s connection. Stop the tunnel and try again.'
       )
     case NETD_EXIT.badArguments:
       return new VpnError(
@@ -1550,7 +1550,7 @@ function guardSystemMode(platform: NodeJS.Platform): void {
 // So it is refused, by name, rather than attempted. Split-tunnel system mode —
 // the common corporate case — is unaffected.
 const FULL_TUNNEL_SYSTEM_MODE =
-  'This profile routes all traffic (0.0.0.0/0 or ::/0), which system mode cannot do safely yet: OpsMaxx cannot keep the connection to the VPN server itself outside the tunnel, so bringing it up would take this machine off the network. Use userspace mode, or list only the ranges you need in AllowedIPs.'
+  'This profile routes all traffic (0.0.0.0/0 or ::/0), which system mode cannot do safely yet: PMF Ops cannot keep the connection to the VPN server itself outside the tunnel, so bringing it up would take this machine off the network. Use userspace mode, or list only the ranges you need in AllowedIPs.'
 
 /** The routes a system-mode tunnel would claim: one per distinct allowed
  *  prefix, all pointed at the tunnel interface. */
@@ -1724,7 +1724,7 @@ export async function applySystemNetworking(
     runId,
     ctx.runDir,
     elevator,
-    `OpsMaxx needs administrator rights to route "${profile.name}" through a system network interface.`
+    `PMF Ops needs administrator rights to route "${profile.name}" through a system network interface.`
   )
 
   const dns: DnsSpec | undefined =

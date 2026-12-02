@@ -121,7 +121,7 @@ function resolveRoute(): Resolved {
       probe: {
         available: true,
         method: 'sudo',
-        reason: `polkit is not installed, so OpsMaxx will ask for your password through ${askpass}.`
+        reason: `polkit is not installed, so PMF Ops will ask for your password through ${askpass}.`
       },
       helper: sudo,
       method: 'sudo',
@@ -136,7 +136,7 @@ function resolveRoute(): Resolved {
       method: 'none',
       reason: sudo
         ? 'sudo is installed but there is no graphical password prompt for it. Install polkit (which provides pkexec) or an askpass helper such as ssh-askpass, or point SUDO_ASKPASS at one. A userspace WireGuard profile needs no administrator rights at all.'
-        : 'Neither pkexec nor sudo is installed, so OpsMaxx cannot ask for administrator rights. Install polkit (which provides pkexec), or use a userspace WireGuard profile, which needs none.'
+        : 'Neither pkexec nor sudo is installed, so PMF Ops cannot ask for administrator rights. Install polkit (which provides pkexec), or use a userspace WireGuard profile, which needs none.'
     },
     helper: null,
     method: 'none',

@@ -195,7 +195,7 @@ function createUnsupportedElevator(platform: NodeJS.Platform): Elevator {
   const probe: ElevationProbe = {
     available: false,
     method: 'none',
-    reason: `OpsMaxx cannot request administrator rights on ${platform}. Use a userspace WireGuard profile, which needs none.`
+    reason: `PMF Ops cannot request administrator rights on ${platform}. Use a userspace WireGuard profile, which needs none.`
   }
   return {
     method: 'none',

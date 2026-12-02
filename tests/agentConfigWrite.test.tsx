@@ -592,7 +592,7 @@ describe('review round 1', () => {
       mount()
       fire?.({ id: 'r1', request })
       await waitFor(() => expect(replies).toHaveLength(1))
-      expect(replies[0].result).toEqual({ ok: false, error: 'That workspace is locked in OpsMaxx.' })
+      expect(replies[0].result).toEqual({ ok: false, error: 'That workspace is locked in PMF Ops.' })
     })
 
     it('refuses to add a server into one of its folders', async () => {
@@ -602,7 +602,7 @@ describe('review round 1', () => {
         request: { workspaceId: 'w1', name: 'Web03', host: '10.0.0.3', port: 22, username: 'root', auth: 'agent', folderId: 'f1' }
       })
       await waitFor(() => expect(createReplies).toHaveLength(1))
-      expect(createReplies[0].result).toEqual({ ok: false, error: 'That workspace is locked in OpsMaxx.' })
+      expect(createReplies[0].result).toEqual({ ok: false, error: 'That workspace is locked in PMF Ops.' })
     })
 
     it('allows all of it once unlocked', async () => {
@@ -628,7 +628,7 @@ describe('review round 2', () => {
     mount()
     fireCreate?.({ id: 'c1', request: ADD })
     await waitFor(() => expect(createReplies).toHaveLength(1))
-    expect(createReplies[0].result).toEqual({ ok: false, error: 'That workspace is locked in OpsMaxx.' })
+    expect(createReplies[0].result).toEqual({ ok: false, error: 'That workspace is locked in PMF Ops.' })
     expect(useApp.getState().servers.map((s) => s.name)).toEqual(['Scanner01'])
   })
 
@@ -637,7 +637,7 @@ describe('review round 2', () => {
     mount()
     fire?.({ id: 'r1', request: { kind: 'server.update', serverId: 's1', patch: { port: 2200 } } })
     await waitFor(() => expect(replies).toHaveLength(1))
-    expect(replies[0].result).toEqual({ ok: false, error: 'That workspace is locked in OpsMaxx.' })
+    expect(replies[0].result).toEqual({ ok: false, error: 'That workspace is locked in PMF Ops.' })
     expect(useApp.getState().servers[0].port).toBe(22)
   })
 
@@ -744,7 +744,7 @@ describe('saving a vault entry for an agent', () => {
     expect(made).toHaveLength(1)
   })
 
-  it('refuses a workspace that is locked in OpsMaxx', async () => {
+  it('refuses a workspace that is locked in PMF Ops', async () => {
     useApp.setState((s) => ({
       workspaces: s.workspaces.map((w) => (w.id === 'w1' ? { ...w, hasPassword: true } : w)),
       unlockedWorkspaces: []
@@ -752,7 +752,7 @@ describe('saving a vault entry for an agent', () => {
     mount()
     fire?.({ id: 'r1', request: { kind: 'vault.add', workspaceId: 'w1', entry: ENTRY } })
     await waitFor(() => expect(replies).toHaveLength(1))
-    expect(replies[0].result).toEqual({ ok: false, error: 'That workspace is locked in OpsMaxx.' })
+    expect(replies[0].result).toEqual({ ok: false, error: 'That workspace is locked in PMF Ops.' })
     expect(createEntry).not.toHaveBeenCalled()
   })
 

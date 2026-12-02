@@ -123,7 +123,7 @@ describe('versions', () => {
     // thinks it understands, and a machine somebody is setting up is the worst
     // place to guess.
     const plan = planProvision({ ...valid, version: PROVISION_MANIFEST_VERSION + 1 })
-    expect(plan.problems.join(' ')).toContain('Upgrade OpsMaxx')
+    expect(plan.problems.join(' ')).toContain('Upgrade PMF Ops')
     expect(plan.steps).toEqual([])
   })
 

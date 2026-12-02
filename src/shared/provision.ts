@@ -156,7 +156,7 @@ export function planProvision(manifest: unknown): ProvisionPlan {
     // a field this build thinks it understands, and guessing on a machine
     // somebody is setting up is the worst place to guess.
     plan.problems.push(
-      `That manifest is version ${m.version} and this build understands ${PROVISION_MANIFEST_VERSION}. Upgrade OpsMaxx.`
+      `That manifest is version ${m.version} and this build understands ${PROVISION_MANIFEST_VERSION}. Upgrade PMF Ops.`
     )
     return plan
   }
@@ -170,7 +170,7 @@ export function planProvision(manifest: unknown): ProvisionPlan {
     } else if (bundle.kind === 'file') {
       plan.steps.push({
         kind: 'restore',
-        summary: `Restore this machine's OpsMaxx data from ${bundle.path}${m.opsmaxx.merge ? ', keeping what is already here' : ', replacing what is already here'}`
+        summary: `Restore this machine's PMF Ops data from ${bundle.path}${m.opsmaxx.merge ? ', keeping what is already here' : ', replacing what is already here'}`
       })
     } else if (bundle.kind === 'addy') {
       plan.steps.push({

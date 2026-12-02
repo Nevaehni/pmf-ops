@@ -272,7 +272,7 @@ describe('a shell is told what is true of it', () => {
     const { wc, sent } = fakeWebContents()
     await localConnect(wc, { sessionId: 'p7', shellId: 'win32-pwsh', cols: 80, rows: 24 })
     const text = output(sent, 'p7')
-    expect(text).toContain('routed through OpsMaxx traffic capture')
+    expect(text).toContain('routed through PMF Ops traffic capture')
     expect(text).not.toContain('Invoke-WebRequest')
   })
 
@@ -285,7 +285,7 @@ describe('a shell is told what is true of it', () => {
     await localConnect(wc, { sessionId: 'w', shellId: 'win32-wsl', cols: 80, rows: 24 })
     const text = output(sent, 'w')
     expect(text).toContain('Nothing you run here is captured')
-    expect(text).not.toContain('routed through OpsMaxx traffic capture')
+    expect(text).not.toContain('routed through PMF Ops traffic capture')
   })
 
   it('says nothing when capture is off', async () => {

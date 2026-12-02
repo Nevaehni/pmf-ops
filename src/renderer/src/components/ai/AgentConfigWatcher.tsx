@@ -176,7 +176,7 @@ function toHops(route: RequestHop[] | undefined): Hop[] | undefined {
  * taking something out is not putting something in.
  */
 function checkUnlocked(workspaceId: string): void {
-  if (!useApp.getState().isWorkspaceAccessible(workspaceId)) throw new Error('That workspace is locked in OpsMaxx.')
+  if (!useApp.getState().isWorkspaceAccessible(workspaceId)) throw new Error('That workspace is locked in PMF Ops.')
 }
 
 /**

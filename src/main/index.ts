@@ -1995,7 +1995,7 @@ function startHistory(): void {
     try {
       const adopted = jobRunner.adopt()
       if (adopted.length > 0) {
-        console.log(`[jobs] closed ${adopted.length} job(s) abandoned when OpsMaxx last stopped`)
+        console.log(`[jobs] closed ${adopted.length} job(s) abandoned when PMF Ops last stopped`)
       }
       // Then the ones that are STILL RUNNING. adopt() deliberately leaves any
       // job with a detached marker open, because there is a command in its own
@@ -4200,7 +4200,7 @@ ipcMain.handle('webhook:set-url', (_e, url: string) => {
     const u = new URL(String(url).trim())
     const loopback = ['localhost', '127.0.0.1', '::1'].includes(u.hostname)
     if (loopback && Number(u.port) === port) {
-      return { ok: false, error: `That is OpsMaxx's own MCP port (${port}). Pick another endpoint.` }
+      return { ok: false, error: `That is PMF Ops's own MCP port (${port}). Pick another endpoint.` }
     }
   } catch {
     // Not a URL — webhookSetUrl reports that properly.
@@ -6442,7 +6442,7 @@ ipcMain.on('aiMcp:create-server-reply', (_e, id: string, result: AgentServerResu
 setAgentServerCreator((req: AgentServerRequest) => {
   const target = mainWindow
   if (!target || target.isDestroyed()) {
-    return Promise.resolve({ ok: false, error: 'The OpsMaxx window is closed.' })
+    return Promise.resolve({ ok: false, error: 'The PMF Ops window is closed.' })
   }
   const id = `mkserver-${createSeq++}`
   return new Promise<AgentServerResult>((resolve) => {
@@ -6474,7 +6474,7 @@ ipcMain.on('aiMcp:config-write-reply', (_e, id: string, result: AgentConfigResul
 setAgentConfigWriter((req: AgentConfigRequest) => {
   const target = mainWindow
   if (!target || target.isDestroyed()) {
-    return Promise.resolve({ ok: false, error: 'The OpsMaxx window is closed.' })
+    return Promise.resolve({ ok: false, error: 'The PMF Ops window is closed.' })
   }
   const id = `cfgwrite-${configWriteSeq++}`
   return new Promise<AgentConfigResult>((resolve) => {
@@ -6482,7 +6482,7 @@ setAgentConfigWriter((req: AgentConfigRequest) => {
     target.webContents.send('aiMcp:config-write', { id, request: req })
     setTimeout(() => {
       if (pendingConfigWrites.delete(id))
-        resolve({ ok: false, error: 'Timed out changing the OpsMaxx configuration.' })
+        resolve({ ok: false, error: 'Timed out changing the PMF Ops configuration.' })
     }, 30000)
   })
 })

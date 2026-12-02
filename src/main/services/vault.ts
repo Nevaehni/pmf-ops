@@ -111,7 +111,7 @@ function kdfAllowed(params: KdfParams): boolean {
 }
 
 const KDF_REFUSED =
-  'This vault file asks for key-derivation settings OpsMaxx never writes, so it was not made by OpsMaxx. Restore the vault from a backup.'
+  'This vault file asks for key-derivation settings PMF Ops never writes, so it was not made by PMF Ops. Restore the vault from a backup.'
 
 function isCurrentKdf(params: KdfParams): boolean {
   return params.N === KDF.N && params.r === KDF.r && params.p === KDF.p

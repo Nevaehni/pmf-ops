@@ -686,7 +686,7 @@ export class OpenVpnManagement {
     // Auto-confirming a hardware-token prompt would answer a question the user
     // never saw, so without a way to ask, the answer is no.
     const ok = this.hooks.confirm ? await this.hooks.confirm(needType, text) : false
-    if (!this.hooks.confirm) this.hooks.log(`declined a confirmation OpsMaxx cannot show: ${needType} ${text}`, 'app')
+    if (!this.hooks.confirm) this.hooks.log(`declined a confirmation PMF Ops cannot show: ${needType} ${text}`, 'app')
     if (this.closed) return
     this.send(`needok ${needType} ${ok ? 'ok' : 'cancel'}`)
   }

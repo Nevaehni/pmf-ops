@@ -147,7 +147,7 @@ describe('test_connection', () => {
     try {
       const out = await call(c, { serverName: 'Scanner01' })
       expect(out).toContain('host key')
-      expect(out).toContain('Open this server in OpsMaxx')
+      expect(out).toContain('Open this server in PMF Ops')
     } finally {
       await c.close()
     }

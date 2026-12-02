@@ -293,7 +293,7 @@ export const tailscaleDriver: VpnDriver<TailscaleSpec> = {
         reason:
           e instanceof VpnError
             ? e.message
-            : 'The bundled network sidecar could not be found. Reinstalling OpsMaxx restores it.'
+            : 'The bundled network sidecar could not be found. Reinstalling PMF Ops restores it.'
       }
     }
     return engine

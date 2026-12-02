@@ -2760,7 +2760,7 @@ export function planAccessChange(req: AccessChangeRequest): AccessChangePlan {
       if (protect.has(key)) {
         block(
           'is-session-key',
-          `that key is the one this session is authenticated with on ${t.serverName}. Removing it would end OpsMaxx's own way back into the server, so it is refused here rather than confirmed anywhere.`
+          `that key is the one this session is authenticated with on ${t.serverName}. Removing it would end PMF Ops's own way back into the server, so it is refused here rather than confirmed anywhere.`
         )
         continue
       }
@@ -2770,7 +2770,7 @@ export function planAccessChange(req: AccessChangeRequest): AccessChangePlan {
       if (!t.access.sessionKeysCertain && t.access.collectedAs === t.user) {
         block(
           'session-key-unknown',
-          `${t.serverName} did not name every key this session authenticated with. Either sshd's ExposeAuthInfo is off, or what it said could not be turned into a fingerprint exactly, and this would edit the keys of the very account OpsMaxx connects as. Without that fact nothing can prove the key being removed is not the one holding this connection open.`
+          `${t.serverName} did not name every key this session authenticated with. Either sshd's ExposeAuthInfo is off, or what it said could not be turned into a fingerprint exactly, and this would edit the keys of the very account PMF Ops connects as. Without that fact nothing can prove the key being removed is not the one holding this connection open.`
         )
         continue
       }

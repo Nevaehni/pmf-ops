@@ -1653,7 +1653,7 @@ describe('stopping a job this build cannot identify', () => {
     const r = await p
     expect(host.countVerb('signal'), 'their job, their decision').toBe(0)
     expect(host.dirs.has(dir), 'and their marker is left alone').toBe(true)
-    expect(r.error).toMatch(/different OpsMaxx instance/i)
+    expect(r.error).toMatch(/different PMF Ops instance/i)
     expect(r.finalOutcome).toBe('timeout')
   })
 

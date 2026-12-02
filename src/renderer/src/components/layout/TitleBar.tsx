@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Search, Minus, Square, Copy, X, Compass } from 'lucide-react'
+import { Search, Minus, Square, Copy, X } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { NotificationBell } from './NotificationBell'
@@ -29,12 +29,11 @@ export function TitleBar(): React.JSX.Element {
 
   return (
     <div className="titlebar" style={isMac ? { paddingLeft: 78 } : undefined}>
+      {/* The wordmark alone: the PMF Ops symbol is not approved yet, so
+          there is none here rather than a placeholder that would stick. */}
       <div className="brand">
-        <div className="brand-mark">
-          <Compass size={14} strokeWidth={2.4} />
-        </div>
-        <span className="brand-name">
-          Ops<b>Maxx</b>
+        <span className="wordmark">
+          <span className="wm-primary">PMF</span> <span className="wm-accent">Ops</span>
         </span>
       </div>
 

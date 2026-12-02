@@ -84,7 +84,7 @@ beforeEach(() => {
 describe('a bundled engine that is not on disk', () => {
   it('says what happened without naming a build script', async () => {
     show(profile('wireguard'), 'darwin')
-    expect(await screen.findByText(/ships inside OpsMaxx/)).toBeTruthy()
+    expect(await screen.findByText(/ships inside PMF Ops/)).toBeTruthy()
     // The developer-facing text still exists — it is the best diagnostic there
     // is — but behind the Details disclosure rather than as the headline.
     expect(screen.getByText(/build-sidecar\.sh/).closest('details')).not.toBeNull()
@@ -92,14 +92,14 @@ describe('a bundled engine that is not on disk', () => {
 
   it('offers the repair rather than leaving the row with no control at all', async () => {
     show(profile('wireguard'), 'darwin')
-    expect(await screen.findByRole('button', { name: 'Reinstall OpsMaxx' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Reinstall PMF Ops' })).toBeTruthy()
   })
 
-  it('does the same for OpenVPN where OpsMaxx ships it', async () => {
+  it('does the same for OpenVPN where PMF Ops ships it', async () => {
     show(profile('openvpn'), 'darwin')
     // Both, and they do not contradict each other: the copy we shipped is
     // gone, and pointing at one the user installed themselves is still valid.
-    expect(await screen.findByRole('button', { name: 'Reinstall OpsMaxx' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Reinstall PMF Ops' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Set the path' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Install OpenVPN' })).toBeNull()
   })
@@ -109,12 +109,12 @@ describe('a bundled engine that is not on disk', () => {
     expect(await screen.findByRole('button', { name: 'Install OpenVPN' })).toBeTruthy()
     // Windows ships no OpenVPN of ours, so there is nothing for a reinstall to
     // put back and saying otherwise would send the reader to the wrong place.
-    expect(screen.queryByRole('button', { name: 'Reinstall OpsMaxx' })).toBeNull()
-    await waitFor(() => expect(screen.queryByText(/ships inside OpsMaxx/)).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Reinstall PMF Ops' })).toBeNull()
+    await waitFor(() => expect(screen.queryByText(/ships inside PMF Ops/)).toBeNull())
   })
 })
 
-describe('frp, which OpsMaxx no longer ships', () => {
+describe('frp, which PMF Ops no longer ships', () => {
   // An upgrade from a build that bundled frpc lands every frp profile here.
   // The row has to say "install it", on every platform, and never "reinstall
   // OpsMaxx" — reinstalling would bring nothing back.
@@ -127,8 +127,8 @@ describe('frp, which OpsMaxx no longer ships', () => {
     show(profile('frp'), platform)
     const install = await screen.findByRole('button', { name: 'Install frp' })
     expect(screen.getByRole('button', { name: 'Set the path' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Reinstall OpsMaxx' })).toBeNull()
-    expect(screen.queryByText(/ships inside OpsMaxx/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reinstall PMF Ops' })).toBeNull()
+    expect(screen.queryByText(/ships inside PMF Ops/)).toBeNull()
     install.click()
     expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer')
     open.mockRestore()

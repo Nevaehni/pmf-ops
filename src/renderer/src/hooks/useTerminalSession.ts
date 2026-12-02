@@ -54,9 +54,9 @@ import { englishT } from '../../../shared/i18n'
 export function brandBanner(): string {
   const hex = getComputedStyle(document.documentElement).getPropertyValue('--accent-ink').trim()
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
-  if (!m) return '\x1b[1mOpsMaxx\x1b[0m'
+  if (!m) return '\x1b[1mPMF Ops\x1b[0m'
   const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16))
-  return `\x1b[1;38;2;${r};${g};${b}mOpsMaxx\x1b[0m`
+  return `\x1b[1;38;2;${r};${g};${b}mPMF Ops\x1b[0m`
 }
 
 /**

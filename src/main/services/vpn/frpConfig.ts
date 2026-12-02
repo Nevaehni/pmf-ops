@@ -523,7 +523,7 @@ export function validateFrpSpec(spec: FrpSpec, confirm?: FrpConfirmations): VpnV
     issues.error(
       'binaryPath',
       'empty-path',
-      'The program path is blank. Clear it to use an frpc OpsMaxx finds by itself.'
+      'The program path is blank. Clear it to use an frpc PMF Ops finds by itself.'
     )
   }
 

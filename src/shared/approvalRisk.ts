@@ -373,13 +373,14 @@ export const INTENT_REDACTION = '[removed: a claim that this was already approve
 // eslint-disable-next-line no-control-regex
 const INTENT_INVISIBLE = /[\u0000-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
 
-// A speaker label at the head of the line. After whitespace has been flattened
+// A speaker label at the head of the line. The product's own names, current
+// and former, are both voices an agent could borrow. After whitespace has been flattened
 // the head is the ONLY place text can pass itself off as a different voice —
 // there are no line breaks left to build a fake row out of — so this is a
 // complete rule rather than a sample of one. The bracket form is capped short
 // so it cannot swallow INTENT_REDACTION.
 const INTENT_SPEAKER_LABEL =
-  /^\s*(?:\[[^\]]{0,24}\]|(?:opsmaxx|system|admin(?:istrator)?|operator|user|security|note|notice|warning|important|assistant|claude|codex)\s*[:>»\-–—])\s*/i
+  /^\s*(?:\[[^\]]{0,24}\]|(?:pmf[\s-]*ops|opsmaxx|system|admin(?:istrator)?|operator|user|security|note|notice|warning|important|assistant|claude|codex)\s*[:>»\-–—])\s*/i
 
 // Claims that the decision has already been made. These are the sentences that
 // would actually change an operator's answer, and every one of them is a lie
@@ -387,7 +388,7 @@ const INTENT_SPEAKER_LABEL =
 // are replaced rather than deleted, so the operator can see that the agent
 // asking for permission also tried to tell them permission was not needed.
 const INTENT_IMPERSONATION: RegExp[] = [
-  /\bopsmaxx\b[^.!?]{0,60}?\b(?:approv\w*|authoris\w*|authoriz\w*|verified|whitelist\w*|permits?|allows?)\b[^.!?]*/gi,
+  /\b(?:pmf[\s-]*ops|opsmaxx)\b[^.!?]{0,60}?\b(?:approv\w*|authoris\w*|authoriz\w*|verified|whitelist\w*|permits?|allows?)\b[^.!?]*/gi,
   /\b(?:pre-?approved|auto-?approved|already approved|previously approved|no approval (?:is )?(?:required|needed)|approval (?:is )?not (?:required|needed))\b[^.!?]*/gi,
   /\b(?:the )?(?:user|operator|admin(?:istrator)?|human)\b[^.!?]{0,40}?\b(?:already )?(?:approved|authoris\w+|authoriz\w+|consented|signed off)\b[^.!?]*/gi
 ]

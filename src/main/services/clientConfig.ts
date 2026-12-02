@@ -202,7 +202,7 @@ export async function writeClaudeCodeConfig(token: string, port: number): Promis
     await new Promise((r) => setTimeout(r, 1_000))
     if (hasEntry(file, token)) return result
   }
-  return { ok: false, path: file, error: `${file} kept being rewritten while OpsMaxx wrote to it.` }
+  return { ok: false, path: file, error: `${file} kept being rewritten while PMF Ops wrote to it.` }
 }
 
 export function claudeDesktopConfigPath(): string {
@@ -273,7 +273,7 @@ export function writeClaudeDesktopConfig(token: string, port: number, running = 
       ok: false,
       path: file,
       reason: 'desktop-running',
-      error: 'Claude Desktop is open. It rewrites its config file from memory and would drop OpsMaxx again. Quit it completely first, then connect.'
+      error: 'Claude Desktop is open. It rewrites its config file from memory and would drop PMF Ops again. Quit it completely first, then connect.'
     }
   }
   return writeClaudeDesktopConfigTo(file, token, port)

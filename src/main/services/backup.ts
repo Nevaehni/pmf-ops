@@ -344,7 +344,7 @@ export async function backupInspect(password: string, path?: string): Promise<Ba
     return {
       ok: false,
       path: file,
-      error: message.includes('OpsMaxx backup') ? shown(err) : mt('main.backup.decryptFailed')
+      error: message.includes('PMF Ops backup') ? shown(err) : mt('main.backup.decryptFailed')
     }
   }
 }
@@ -368,7 +368,7 @@ export async function backupImport(
     const message = err instanceof Error ? err.message : String(err)
     return {
       ok: false,
-      error: message.includes('OpsMaxx backup') ? shown(err) : mt('main.backup.decryptFailed')
+      error: message.includes('PMF Ops backup') ? shown(err) : mt('main.backup.decryptFailed')
     }
   }
 
@@ -896,7 +896,7 @@ export async function verifyBundle(bytes: Buffer, password: string): Promise<Bac
     return {
       ok: false,
       bytes: 0,
-      error: message.includes('OpsMaxx backup')
+      error: message.includes('PMF Ops backup')
         ? message
         : `The bundle at the destination did not decrypt: ${message}`
     }

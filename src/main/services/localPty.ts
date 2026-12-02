@@ -278,7 +278,7 @@ export function inspectNotice(kind: LocalShellKind): string {
         'the distribution is not this machine. Nothing you run here is captured.'
     )
   }
-  const routed = 'This terminal is routed through OpsMaxx traffic capture.'
+  const routed = 'This terminal is routed through PMF Ops traffic capture.'
   if (kind === 'powershell') {
     return notice(
       `${routed} Windows PowerShell's curl and wget are aliases for Invoke-WebRequest, which ` +
@@ -293,7 +293,7 @@ export function inspectNotice(kind: LocalShellKind): string {
  *  input: it appears like any other program's output and cannot corrupt a
  *  half-typed command. */
 function notice(text: string): string {
-  return `\r\n\x1b[2m[OpsMaxx] ${text}\x1b[0m\r\n`
+  return `\r\n\x1b[2m[PMF Ops] ${text}\x1b[0m\r\n`
 }
 
 interface Session {

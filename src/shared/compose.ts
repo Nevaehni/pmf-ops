@@ -1758,7 +1758,7 @@ export function planComposeRevert(
       ok: false,
       refusal: 'no-backup',
       reason:
-        'there is no OpsMaxx backup beside this compose file on the server, so there is no previous tag to go back to. A backup is only written when OpsMaxx itself edits the file.'
+        'there is no PMF Ops backup beside this compose file on the server, so there is no previous tag to go back to. A backup is only written when PMF Ops itself edits the file.'
     }
   }
   const was = composeServiceImage(backupText, service)
