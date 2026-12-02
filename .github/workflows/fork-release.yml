@@ -13,8 +13,13 @@ name: Fork release
 # commit whose checks failed. Or by hand, from the Actions tab, which releases
 # the current main even if nothing the app is built from has changed.
 #
-# WHAT: Windows (installer and portable) and Linux (AppImage and deb), plus the
-# update manifests (latest.yml, latest-linux.yml) the updater reads. No macOS:
+# WHAT: Windows only (installer and portable), plus the update manifest
+# (latest.yml) the updater reads. Linux is switched off for now: it is one
+# commented-out matrix entry below, and the Linux-only steps (the OpenVPN
+# toolchain and its GPL corresponding source) are kept, guarded by runner.os, so
+# restoring that entry is all it takes. Linux installs from earlier releases
+# stop seeing updates while it is off, because no latest-linux.yml is published.
+# No macOS:
 # Squirrel.Mac applies only an update signed with a Developer ID, and this fork
 # has no signing identity, so a macOS build from here could be downloaded but
 # never updated. Porting release.yml's signing steps, with the secrets they
@@ -114,15 +119,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
-      # Either platform failing means no release at all, so there is no point
-      # finishing the other one.
+      # Any platform failing means no release at all, so there is no point
+      # finishing the others.
       fail-fast: true
       matrix:
         include:
           - os: windows-latest
             targets: --win
-          - os: ubuntu-latest
-            targets: --linux
+          # Linux is off for now; see WHAT at the top of this file.
+          # - os: ubuntu-latest
+          #   targets: --linux
     steps:
       - uses: actions/checkout@v4
         with:
@@ -255,7 +261,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "Built from \`${SHA:0:12}\` on this fork's \`main\`. Windows and Linux only."
+            echo "Built from \`${SHA:0:12}\` on this fork's \`main\`. Windows only."
             echo
             if [ -n "$PREVIOUS" ]; then
               echo "### Changes since $PREVIOUS"
