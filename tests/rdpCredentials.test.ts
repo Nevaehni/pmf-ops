@@ -151,7 +151,11 @@ describe('which account the desktop signs in as', () => {
     // a record that speaks both; what was wrong is what the form stored — the
     // form's own SSH default, on a machine it had just stopped asking about.
     expect(MODAL).toContain("rdpUsername.trim() || (speaks === 'rdp' ? 'Administrator' : undefined)")
-    expect(MODAL).toContain("username: speaks === 'rdp' ? rdpAccount : username.trim() || 'root',")
+    expect(MODAL).toMatch(/const sshDestination = \{[^}]*username: username\.trim\(\) \|\| 'root'/)
+    // `...sshDestination` carries the SSH username as well, so the RDP account
+    // has to be written after the spread or the spread wins.
+    const afterSpread = MODAL.slice(MODAL.lastIndexOf('...sshDestination,'))
+    expect(afterSpread).toContain("username: speaks === 'rdp' ? rdpAccount : sshDestination.username,")
   })
 
   it('signs the ticket in as that account, not as the SSH one', () => {

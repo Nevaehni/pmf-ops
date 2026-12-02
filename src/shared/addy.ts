@@ -159,6 +159,8 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
     'device-local: a certificate authority installed into THIS machine OS trust store; syncing it would install one machine interception CA on every other',
   rdpCerts: 'device-local: trusted RDP host certificates, per-machine like known hosts',
   vaultBio: 'device-local: a biometric enrolment bound to this machine secure enclave',
+  vaultWindowsSession:
+    'device-local: an opt-in and revocation token paired with a vault key held only in THIS Windows logon session; opting one machine in must not opt in every other',
   vpnState:
     'device-local: engine key material, including a tsnet node identity that IS this device on the tailnet',
   externalEdit: 'device-local: scratch copies of remote files opened in the user own editor',

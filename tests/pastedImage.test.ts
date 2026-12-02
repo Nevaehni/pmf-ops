@@ -144,9 +144,13 @@ describe('the terminal session that owns it', () => {
 
   it('removes what it pasted before handing the connection back', () => {
     const cleanup = ssh.slice(ssh.indexOf('function cleanup('))
-    expect(cleanup.slice(0, cleanup.indexOf('\n}\n'))).toMatch(
-      /removePastedImages\(conn\.client, s\.pastedImages\)\.finally\(\(\) => release\(conn\)\)/
-    )
+    const fn = cleanup.slice(0, cleanup.indexOf('\n}\n'))
+    expect(fn).toMatch(/const releaseSession = \(\): void => \{[^}]*release\(conn\)/)
+    expect(fn).toMatch(/const removed = removePastedImages\(conn\.client, s\.pastedImages\)/)
+    expect(fn).toMatch(/void removed\.finally\(releaseSession\)/)
+    // A connection forwarding an agent waits a bounded time, then is handed
+    // back whether or not the removal finished.
+    expect(fn).toMatch(/withDeadline\(removed, \d+, '[^']*'\)\.then\(releaseSession, releaseSession\)/)
   })
 
   it('validates the bytes in main, not only in the renderer', () => {
