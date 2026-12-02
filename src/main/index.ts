@@ -354,6 +354,7 @@ import {
   pruneCommandHistory
 } from './services/commandHistory'
 import { suggestCommand } from './services/aiCommand'
+import { setTerminalBridgeSender, windowAnswered } from './services/terminalBridge'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
 import { ServiceCheckRunner } from './services/serviceChecks'
 import * as cicd from './services/cicd/wiring'
@@ -1625,6 +1626,18 @@ ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
 // The terminal's AI command helper: the user's own Claude Code or Codex, run
 // tool-less in an empty folder; see services/aiCommand.ts.
 ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
+
+// The MCP terminal tools ask the window about its terminals; see
+// services/terminalBridge.ts. Only the main window may answer.
+setTerminalBridgeSender((msg) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return false
+  mainWindow.webContents.send('terminalBridge:request', msg)
+  return true
+})
+ipcMain.on('terminalBridge:reply', (e, id: unknown, result: unknown) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return
+  windowAnswered(id, result)
+})
 
 /**
  * One monitor check: the same transport, a compact answer.

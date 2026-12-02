@@ -6733,6 +6733,7 @@
   "panel.tabMenu.closeAll": "Close All Tabs",
   "panel.tabs.sessionTabs": "Session tabs",
   "panel.tabs.tooltip": "{{title}}: {{server}}",
+  "panel.tabs.agentWorking": "{{agent}} is working in this terminal. Its commands are typed here, where you can see them.",
   "panel.tabs.newSession": "New session",
   "panel.toolbar.find": "Find in terminal",
   "panel.toolbar.splitVertical": "Split vertical",

@@ -938,6 +938,14 @@ const api = {
    * or held in memory only when there is no real keyring. Main re-applies the
    * redaction to every entry it is handed.
    */
+  terminalBridge: {
+    onRequest: (cb: (msg: { id: string; request: unknown }) => void): (() => void) => {
+      const listener = (_e: unknown, msg: { id: string; request: unknown }): void => cb(msg)
+      ipcRenderer.on('terminalBridge:request', listener)
+      return () => ipcRenderer.removeListener('terminalBridge:request', listener)
+    },
+    reply: (id: string, result: unknown): void => ipcRenderer.send('terminalBridge:reply', id, result)
+  },
   aiCommand: {
     suggest: (req: {
       engine: 'claude' | 'codex'

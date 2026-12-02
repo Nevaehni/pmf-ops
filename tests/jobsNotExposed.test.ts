@@ -138,6 +138,14 @@ const ALLOWED_TOOLS = [
   // from the host, which is why it sits on `viewServer` rather than `terminal`:
   // "is this entry healthy" must not require the ability to run things.
   'test_connection',
+  // The user's terminals on servers (see localTerminalNotExposed.test.ts).
+  // run_in_terminal types one command line into an open session; it starts no job.
+  'list_terminals',
+  'read_terminal',
+  'get_terminal_history',
+  'run_in_terminal',
+  'open_terminal',
+  'arrange_terminal',
   // Reading the container list on one server. It opens no shell and runs no
   // container action — `containerControl` exists for that and has no tool
   // behind it. Gated on its own `containers` capability, denied on the Read

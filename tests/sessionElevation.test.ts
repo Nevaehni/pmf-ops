@@ -136,9 +136,13 @@ describe('what one approval covers', () => {
     ['set_vpn', /perCall: running/],
     ['container_action', /perCall: action !== 'start'/]
   ])('makes the dangerous half of %s per-call', (tool, flag) => {
-    const at = SRC.indexOf(`toolName: '${tool}'`)
+    // execute_command and run_in_terminal share one gate for agent-composed
+    // shell commands, so that is where the flag has to be.
+    const at =
+      tool === 'execute_command' ? SRC.indexOf('async function gateShellCommand(') : SRC.indexOf(`toolName: '${tool}'`)
     expect(at).toBeGreaterThanOrEqual(0)
-    expect(SRC.slice(at, at + 1800)).toMatch(flag)
+    // The shared gate carries its reasoning in comments before the call.
+    expect(SRC.slice(at, at + (tool === 'execute_command' ? 6000 : 1800))).toMatch(flag)
   })
 
   // get_server_metrics wrote 'not-required' whatever gate() said, so a metrics

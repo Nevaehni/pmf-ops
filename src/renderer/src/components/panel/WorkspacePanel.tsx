@@ -23,7 +23,8 @@ import {
   History,
   PanelTopClose,
   PictureInPicture2,
-  Sparkles
+  Sparkles,
+  Bot
 } from 'lucide-react'
 import {
   MAX_PANES,
@@ -52,6 +53,7 @@ import { HistoryView } from './HistoryView'
 import { PopoutFrame } from './PopoutFrame'
 import { AiCommandBar } from '../terminal/AiCommandBar'
 import { useAiCommand } from '../../store/aiCommand'
+import { useAgentActivity } from '../../store/agentActivity'
 import { usePopout } from '../../store/popout'
 import { RdpView } from '../rdp/RdpView'
 import type { PanelView, Server, Tab, TabView } from '../../types'
@@ -411,6 +413,7 @@ export function WorkspacePanel(): React.JSX.Element {
   const setTabView = useApp((s) => s.setTabView)
   const poppedTabId = usePopout((s) => s.tabId)
   const aiOpen = useAiCommand((s) => s.open)
+  const agentAt = useAgentActivity((s) => s.byTab)
   const toggleAi = useAiCommand((s) => s.toggle)
   const popRect = usePopout((s) => s.rect)
   const popOut = usePopout((s) => s.popOut)
@@ -601,7 +604,16 @@ export function WorkspacePanel(): React.JSX.Element {
             // The full name plus what it is connected to, because the title
             // itself is ellipsised at 220px and a truncated hostname is the
             // one thing a user hovers a tab to find out.
-            tooltip: srv ? tr('panel.tabs.tooltip', { title: t.title, server: srv.name }) : t.title
+            tooltip: srv ? tr('panel.tabs.tooltip', { title: t.title, server: srv.name }) : t.title,
+            indicator: agentAt[t.id] ? (
+              <span
+                className="tab-agent"
+                title={tr('panel.tabs.agentWorking', { agent: agentAt[t.id].agent })}
+                aria-label={tr('panel.tabs.agentWorking', { agent: agentAt[t.id].agent })}
+              >
+                <Bot size={12} />
+              </span>
+            ) : undefined
           }
         })}
         activeId={activeTabId}

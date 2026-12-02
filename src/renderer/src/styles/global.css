@@ -6636,3 +6636,21 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   white-space: pre-wrap;
   word-break: break-all;
 }
+
+/* An agent at work in a tab (MCP terminal tools). */
+.tab-agent {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-ink);
+  animation: tab-agent-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tab-agent-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-agent {
+    animation: none;
+  }
+}

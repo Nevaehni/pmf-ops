@@ -32,6 +32,9 @@ export interface TabStripItem {
   /** Overrides the hover tooltip, which is otherwise the title. Use it when
    *  the title is truncated and the full thing is worth reading. */
   tooltip?: string
+  /** Drawn after the title: something happening in the tab, such as an
+   *  agent at work. Carries its own tooltip. */
+  indicator?: React.ReactNode
 }
 
 interface TabStripProps {
@@ -435,6 +438,7 @@ export function TabStrip({
                 ) : (
                   <span className="title">{t.title}</span>
                 )}
+                {t.indicator}
                 {onClose && (
                   <span
                     // A span, not a button: a button inside a button is invalid

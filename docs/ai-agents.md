@@ -102,6 +102,12 @@ agent's commands there get the same forwarded agent as your terminal, with the s
 key still asks you before each signature, so a `git push` the agent starts shows a prompt naming
 the key. The agent never receives the key itself.
 
+**Working in your terminal.** When you are stuck, an agent can work in your own terminal with
+you: it lists the terminals you have open on servers, reads the screen and that server's command
+history, and types commands that you see typed and run. Those commands follow the same rules and
+approvals as any other command it runs. A tab with an agent in it shows a pulsing agent icon;
+hover it for who. Your local shells are never offered to an agent.
+
 ### Connecting an agent
 
 The quickest route is **AI & MCP → Overview → Connect an agent**. One click turns on the bridge,

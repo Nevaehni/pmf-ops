@@ -16,6 +16,7 @@ import { parseOsc133, parseOsc7 } from '../../../shared/shellIntegration'
 import { parseOsc52 } from '../../../shared/osc52'
 import { NO_PROMPT, applyMark, movementFor, isClickNotDrag, type PromptState } from '../lib/clickToMove'
 import { commandAtCursor, recordCommand, type ScreenRows } from '../lib/commandCapture'
+import { registerTerminal } from '../lib/terminalRegistry'
 import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
@@ -746,6 +747,11 @@ export function useTerminalSession(
       if (buf.baseY + buf.cursorY > last) finishCapture()
     })
 
+    // For acting on this terminal from outside it (the MCP terminal tools).
+    const unregister = tabId
+      ? registerTerminal(tabId, { term, write: (d) => transport.write(sessionId, d), prompt: () => promptRef.current })
+      : () => {}
+
     const onInput = term.onData((d) => {
       if (d === '\r' && transport.historyTarget && useApp.getState().settings.commandHistory !== false) {
         finishCapture()
@@ -761,6 +767,7 @@ export function useTerminalSession(
     })
 
     return () => {
+      unregister()
       onInput.dispose()
       onParsed.dispose()
       if (capture) {

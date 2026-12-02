@@ -76,6 +76,8 @@ import { remoteText, remoteName, hostReportedBlock } from '../../shared/remoteTe
 import { capacityDigest } from '../../shared/fleetForecast'
 import { recordAudit as appendAudit, AUDIT_LOG_PATH } from './auditLog'
 import { redactOutput } from './secretRedaction'
+import { askWindow, type BridgeTerminal } from './terminalBridge'
+import { listCommands } from './commandHistory'
 import {
   CLOUD_PROVIDER_LABEL,
   validateCloudTarget,
@@ -3044,6 +3046,103 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
     }
   )
 
+  /**
+   * The policy, classifier and approval path for a shell command an agent
+   * composed, shared by execute_command and run_in_terminal so the two can
+   * never disagree about what needs asking.
+   */
+  async function gateShellCommand(
+    session: McpAgentSession,
+    s: { id: string; name: string },
+    workspace: { id: string; name: string },
+    command: string,
+    intent: string | undefined,
+    toolName: string,
+    extra: ExtraLike
+  ): Promise<{ ok: true; ctx: AuditContext; approval: GateApproval } | { ok: false; result: CallToolResult }> {
+    const check = effectiveCommand(session, s.id, command)
+    const ctx: AuditContext = {
+      session: session,
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+      serverId: s.id,
+      serverName: s.name,
+      action: command,
+      // Named for what the command actually does. A `sudo` command was
+      // audited, prompted and REMEMBERED as `terminal`, so "allow terminal
+      // commands on this host for the session", given about `df`, silently
+      // covered `sudo rm -rf /var/lib` -- the policy asks for sudo separately
+      // and the gate's memory then paid that question out of the terminal
+      // answer. The policy decision itself is unchanged: effectiveCommand
+      // above still decides, from the command, exactly as it did.
+      capability: runsAsAnotherUser(command) ? 'sudo' : 'terminal'
+    }
+    // ONE CLASSIFIER, NOT TWO. This path graded `high` on the word `sudo`
+    // and on nothing else, so `docker volume rm` -- which the operator's own
+    // broadcast screen has called elevated since it shipped -- arrived from
+    // an agent as `medium`. assessCommand is the side that has the rules.
+    //
+    // The `sudo` test stays OR'd in so this can only ever raise a grade:
+    // assessCommand anchors `sudo` to a command start, which is the better
+    // rule, but swapping one rule for another would quietly lower some
+    // command somewhere and this is not the change to discover that in.
+    const assessed = assessCommand(command)
+    const runsAsRoot = mentionsElevation(command)
+    // A command word the walk cannot read literally (`$(which sudo) reboot`,
+    // `{sudo,reboot}`, nesting past its depth) may be anything, sudo
+    // included, so it is never covered by a remembered yes.
+    const classified = classifyCommand(command)
+    const computed = classified.computedCommand
+    // `unshare -r` is root inside a user namespace: not the host's root,
+    // but not something a remembered yes about `df` should cover either.
+    const namespaceRoot = classified.namespaceRoot === true
+    const elevated =
+      check.decision === 'deny' || assessed.risk !== 'ordinary' || runsAsRoot || computed || namespaceRoot
+    // The reason names the rule that fired, in that order, because that is
+    // the order the OR above evaluates -- and assessCommand already returns
+    // the sentence for its own rule, so this quotes it rather than writing a
+    // second description of the same regex that could drift from it.
+    const because = !elevated
+      ? 'it runs a shell command of the agent\u2019s own composition on the host'
+      : runsAsAnotherUser(command)
+        ? 'the command runs as another user, most likely root (sudo, su, doas, pkexec, run0, runuser or systemd-run)'
+        : runsAsRoot
+          ? 'the command mentions sudo, so a remembered approval does not cover it'
+          : namespaceRoot
+            ? 'it runs as root inside a new user namespace (unshare -r)'
+            : computed
+              ? 'the command it runs is computed when it runs, so PMF Ops cannot tell what it is'
+              : assessed.reasons[0]
+                ? `PMF Ops\u2019s command classifier graded it ${assessed.risk}: ${assessed.reasons[0]}`
+                : `PMF Ops\u2019s command classifier graded it ${assessed.risk}`
+    const gated = await gate(
+      ctx,
+      check,
+      {
+        toolName,
+        level: elevated ? 'high' : 'medium',
+        because,
+        intent,
+        // Anything graded above ordinary -- sudo, an elevated or destructive
+        // finding, a path rule's refusal -- is answered one command at a
+        // time, and never reads or writes a session grant. Two reasons, and
+        // the second is why this is the whole tier and not only
+        // `destructive`. The first: these are the commands the policy says
+        // are never granted silently. The second: under a group with sudo at
+        // ask, `sudo systemctl status` and `sudo rm -rf /var/lib` reach
+        // gate() under the SAME rule ("Sudo commands require approval"),
+        // because the destructive upgrade only lifts an `allow`, so no key
+        // built from the capability and the rule can tell them apart. What
+        // the classifier can tell apart is whether the command is ordinary,
+        // and only an ordinary command is grantable for the session.
+        perCall: elevated
+      },
+      extra
+    )
+    if (!gated.ok) return gated
+    return { ok: true, ctx, approval: gated.approval }
+  }
+
   server.registerTool(
     'execute_command',
     {
@@ -3072,86 +3171,10 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       const resolved = resolveServerOrError(auth.session, serverName)
       if ('error' in resolved) return resolved.error
       const { server: s, workspace } = resolved.match
-      const check = effectiveCommand(auth.session, s.id, command)
-      const ctx: AuditContext = {
-        session: auth.session,
-        workspaceId: workspace.id,
-        workspaceName: workspace.name,
-        serverId: s.id,
-        serverName: s.name,
-        action: command,
-        // Named for what the command actually does. A `sudo` command was
-        // audited, prompted and REMEMBERED as `terminal`, so "allow terminal
-        // commands on this host for the session", given about `df`, silently
-        // covered `sudo rm -rf /var/lib` -- the policy asks for sudo separately
-        // and the gate's memory then paid that question out of the terminal
-        // answer. The policy decision itself is unchanged: effectiveCommand
-        // above still decides, from the command, exactly as it did.
-        capability: runsAsAnotherUser(command) ? 'sudo' : 'terminal'
-      }
-      // ONE CLASSIFIER, NOT TWO. This path graded `high` on the word `sudo`
-      // and on nothing else, so `docker volume rm` -- which the operator's own
-      // broadcast screen has called elevated since it shipped -- arrived from
-      // an agent as `medium`. assessCommand is the side that has the rules.
-      //
-      // The `sudo` test stays OR'd in so this can only ever raise a grade:
-      // assessCommand anchors `sudo` to a command start, which is the better
-      // rule, but swapping one rule for another would quietly lower some
-      // command somewhere and this is not the change to discover that in.
-      const assessed = assessCommand(command)
-      const runsAsRoot = mentionsElevation(command)
-      // A command word the walk cannot read literally (`$(which sudo) reboot`,
-      // `{sudo,reboot}`, nesting past its depth) may be anything, sudo
-      // included, so it is never covered by a remembered yes.
-      const classified = classifyCommand(command)
-      const computed = classified.computedCommand
-      // `unshare -r` is root inside a user namespace: not the host's root,
-      // but not something a remembered yes about `df` should cover either.
-      const namespaceRoot = classified.namespaceRoot === true
-      const elevated =
-        check.decision === 'deny' || assessed.risk !== 'ordinary' || runsAsRoot || computed || namespaceRoot
-      // The reason names the rule that fired, in that order, because that is
-      // the order the OR above evaluates -- and assessCommand already returns
-      // the sentence for its own rule, so this quotes it rather than writing a
-      // second description of the same regex that could drift from it.
-      const because = !elevated
-        ? 'it runs a shell command of the agent\u2019s own composition on the host'
-        : runsAsAnotherUser(command)
-          ? 'the command runs as another user, most likely root (sudo, su, doas, pkexec, run0, runuser or systemd-run)'
-          : runsAsRoot
-            ? 'the command mentions sudo, so a remembered approval does not cover it'
-            : namespaceRoot
-              ? 'it runs as root inside a new user namespace (unshare -r)'
-              : computed
-                ? 'the command it runs is computed when it runs, so PMF Ops cannot tell what it is'
-                : assessed.reasons[0]
-                  ? `PMF Ops\u2019s command classifier graded it ${assessed.risk}: ${assessed.reasons[0]}`
-                  : `PMF Ops\u2019s command classifier graded it ${assessed.risk}`
-      const gated = await gate(
-        ctx,
-        check,
-        {
-          toolName: 'execute_command',
-          level: elevated ? 'high' : 'medium',
-          because,
-          intent,
-          // Anything graded above ordinary -- sudo, an elevated or destructive
-          // finding, a path rule's refusal -- is answered one command at a
-          // time, and never reads or writes a session grant. Two reasons, and
-          // the second is why this is the whole tier and not only
-          // `destructive`. The first: these are the commands the policy says
-          // are never granted silently. The second: under a group with sudo at
-          // ask, `sudo systemctl status` and `sudo rm -rf /var/lib` reach
-          // gate() under the SAME rule ("Sudo commands require approval"),
-          // because the destructive upgrade only lifts an `allow`, so no key
-          // built from the capability and the rule can tell them apart. What
-          // the classifier can tell apart is whether the command is ordinary,
-          // and only an ordinary command is grantable for the session.
-          perCall: elevated
-        },
-        extra
-      )
-      if (!gated.ok) return gated.result
+      const shell = await gateShellCommand(auth.session, s, workspace, command, intent, 'execute_command', extra)
+      if (!shell.ok) return shell.result
+      const { ctx } = shell
+      const gated = { approval: shell.approval }
 
       const secrets = knownSecretValuesForServer(s.id)
       const cfg = preparedSshTarget(serverToSshConfig(s))
@@ -3178,6 +3201,327 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       const stderr = redactOutput(result.stderr, secrets)
       const truncNote = result.truncated ? '\n[output truncated]' : ''
       return text(`exit code: ${result.code}\n\nstdout:\n${stdout}\n\nstderr:\n${stderr}${truncNote}`)
+    }
+  )
+
+  // ---- The user's own terminals -------------------------------------------
+  //
+  // Terminals open in the PMF Ops window, on servers only: a local shell is
+  // never listed, read or typed into from here. Each tool resolves the
+  // terminal's server through the session exactly as a server tool does, so a
+  // terminal on a server outside the session's scope, or under No AI Access,
+  // does not exist as far as the agent can tell. A command typed into a
+  // terminal goes through the same gate as execute_command, and is typed where
+  // the user can see it.
+
+  /** The server behind a terminal, when this session may see it at all. */
+  function terminalServer(
+    session: McpAgentSession,
+    serverId: string
+  ): { server: CachedServer; workspace: { id: string; name: string } } | null {
+    const s = getCachedServer(serverId)
+    if (!s) return null
+    const resolved = resolveServerOrError(session, s.name)
+    if ('error' in resolved || resolved.match.server.id !== s.id) return null
+    if (effectiveCapability(session, s.id, 'viewServer').decision === 'deny') return null
+    return resolved.match
+  }
+
+  async function findTerminal(
+    session: McpAgentSession,
+    terminal: string
+  ): Promise<{ t: BridgeTerminal; server: CachedServer; workspace: { id: string; name: string } } | { error: CallToolResult }> {
+    let all: BridgeTerminal[]
+    try {
+      all = await askWindow<BridgeTerminal[]>({ kind: 'list' })
+    } catch (err) {
+      return { error: errorText((err as Error).message) }
+    }
+    const t = all.find((x) => x.terminal === terminal)
+    const match = t ? terminalServer(session, t.serverId) : null
+    if (!t || !match) return { error: errorText(`No terminal "${terminal}" is open on a server this session can see. Call list_terminals.`) }
+    return { t, ...match }
+  }
+
+  server.registerTool(
+    'list_terminals',
+    {
+      title: 'List open terminals',
+      description:
+        "Lists the terminals open in the user's PMF Ops window on servers this session can see: an id for each, " +
+        'the server, whether it is connected, the one the user is looking at, and whether a command is running. ' +
+        'Use the id with read_terminal, run_in_terminal and arrange_terminal. Local shells are never listed.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async (_args, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      let all: BridgeTerminal[]
+      try {
+        all = await askWindow<BridgeTerminal[]>({ kind: 'list' })
+      } catch (err) {
+        return errorText((err as Error).message)
+      }
+      const rows: string[] = []
+      for (const t of all) {
+        const match = terminalServer(auth.session, t.serverId)
+        if (!match) continue
+        const flags = [t.live ? 'connected' : 'not connected', t.active ? 'the user is looking at it' : '', t.busy ? 'a command is running' : '']
+          .filter(Boolean)
+          .join(', ')
+        rows.push(`- ${t.terminal}: ${match.server.name} (${flags})`)
+      }
+      return text(rows.length ? `Open terminals:\n${rows.join('\n')}` : 'No terminal is open on a server this session can see.')
+    }
+  )
+
+  server.registerTool(
+    'read_terminal',
+    {
+      title: 'Read a terminal',
+      description:
+        "Returns the last lines of an open terminal's screen and scrollback, as the user sees them, with known " +
+        `secrets redacted. Use it to see what the user is looking at. Blocks while the user approves it when it ${CONDITIONAL_ASK}.`,
+      inputSchema: {
+        terminal: z.string().describe('A terminal id from list_terminals'),
+        lines: z.number().int().min(1).max(500).optional().describe('How many lines, from the bottom. Default 80.'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ terminal, lines, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const found = await findTerminal(auth.session, terminal)
+      if ('error' in found) return found.error
+      const { server: s, workspace } = found
+      const ctx: AuditContext = {
+        session: auth.session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: `Read the terminal on "${s.name}"`,
+        capability: 'terminal'
+      }
+      const gated = await gate(
+        ctx,
+        effectiveCapability(auth.session, s.id, 'terminal'),
+        { toolName: 'read_terminal', level: 'low', because: "it reads what is on the user's terminal screen", intent },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const r = await askWindow<{ ok: boolean; text?: string; error?: string }>({ kind: 'read', terminal, lines: lines ?? 80 }).catch(
+        (err: Error) => ({ ok: false, error: err.message }) as { ok: boolean; text?: string; error?: string }
+      )
+      if (!r.ok) {
+        auditError(ctx, gated.approval, r.error ?? 'unreadable')
+        return errorText(r.error ?? 'The terminal could not be read.')
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(redactOutput(r.text ?? '', knownSecretValuesForServer(s.id)) || '(the terminal is empty)')
+    }
+  )
+
+  server.registerTool(
+    'get_terminal_history',
+    {
+      title: 'Commands run on a server',
+      description:
+        "Lists the commands the user ran in PMF Ops terminals on a server, newest first, with when. Credentials typed " +
+        `on a command line are redacted. Blocks while the user approves it when it ${CONDITIONAL_ASK}.`,
+      inputSchema: {
+        serverName: z.string().describe('Friendly name or alias exactly as returned by list_servers'),
+        limit: z.number().int().min(1).max(500).optional().describe('How many commands. Default 50.'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ serverName, limit, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const resolved = resolveServerOrError(auth.session, serverName)
+      if ('error' in resolved) return resolved.error
+      const { server: s, workspace } = resolved.match
+      const ctx: AuditContext = {
+        session: auth.session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: `Read the command history of "${s.name}"`,
+        capability: 'terminal'
+      }
+      const gated = await gate(
+        ctx,
+        effectiveCapability(auth.session, s.id, 'terminal'),
+        { toolName: 'get_terminal_history', level: 'low', because: 'it lists the commands the user ran on this server', intent },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      auditSuccess(ctx, gated.approval)
+      const rows = listCommands({ targets: [`server:${s.id}`], limit: limit ?? 50 })
+      if (!rows.length) return text(`No commands are recorded for "${s.name}".`)
+      const secrets = knownSecretValuesForServer(s.id)
+      return text(rows.map((e) => `${new Date(e.at).toISOString()}  ${redactOutput(e.command, secrets)}`).join('\n'))
+    }
+  )
+
+  server.registerTool(
+    'run_in_terminal',
+    {
+      title: "Run a command in the user's terminal",
+      description:
+        "Types a command into one of the user's open terminals and presses Enter, so the user sees it typed and run, " +
+        'then returns what it printed. For working alongside the user in their session: their working directory, ' +
+        'environment and anything they set up. Use execute_command for work that does not need their session. ' +
+        'Refused while a command is already running there or a full-screen program is open. The same rules as ' +
+        `execute_command decide whether it needs approval: it blocks while the user approves it when it ${CONDITIONAL_ASK}.`,
+      inputSchema: {
+        terminal: z.string().describe('A terminal id from list_terminals'),
+        command: z.string().describe('One command line, as the user would type it'),
+        waitSeconds: z.number().int().min(1).max(300).optional().describe('How long to wait for it to finish. Default 30.'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
+    },
+    async ({ terminal, command, waitSeconds, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      if (/[\r\n]/.test(command)) return errorText('One command line only: it must not contain a line break.')
+      const found = await findTerminal(auth.session, terminal)
+      if ('error' in found) return found.error
+      const { server: s, workspace } = found
+      const shell = await gateShellCommand(auth.session, s, workspace, command, intent, 'run_in_terminal', extra)
+      if (!shell.ok) return shell.result
+      const waitMs = (waitSeconds ?? 30) * 1000
+      const r = await askWindow<{ ok: boolean; output?: string; finished?: boolean; error?: string }>(
+        { kind: 'run', terminal, command, waitMs, agent: auth.session.agentName },
+        waitMs + 10_000
+      ).catch((err: Error) => ({ ok: false, error: err.message }) as { ok: boolean; error?: string; output?: string; finished?: boolean })
+      if (!r.ok) {
+        auditError(shell.ctx, shell.approval, r.error ?? 'not run')
+        return errorText(r.error ?? 'The command was not run.')
+      }
+      auditSuccess(shell.ctx, shell.approval)
+      const out = redactOutput(r.output ?? '', knownSecretValuesForServer(s.id))
+      const note = r.finished ? '' : `\n[still running after ${waitMs / 1000}s; call read_terminal to see more]`
+      return text(`${out || '(no output)'}${note}`)
+    }
+  )
+
+  server.registerTool(
+    'open_terminal',
+    {
+      title: 'Open a terminal',
+      description:
+        "Opens a new terminal tab on a server in the user's PMF Ops window and returns its id. It connects with " +
+        `the credentials the user saved and runs nothing. Blocks while the user approves it when it ${CONDITIONAL_ASK}.`,
+      inputSchema: {
+        serverName: z.string().describe('Friendly name or alias exactly as returned by list_servers'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    },
+    async ({ serverName, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const resolved = resolveServerOrError(auth.session, serverName)
+      if ('error' in resolved) return resolved.error
+      const { server: s, workspace } = resolved.match
+      const ctx: AuditContext = {
+        session: auth.session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: `Open a terminal on "${s.name}"`,
+        capability: 'viewServer'
+      }
+      const gated = await gate(
+        ctx,
+        effectiveCapability(auth.session, s.id, 'viewServer'),
+        { toolName: 'open_terminal', level: 'low', because: 'it opens a terminal tab on the server, running nothing', intent },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const r = await askWindow<{ ok: boolean; terminal?: string; error?: string }>({
+        kind: 'open',
+        serverId: s.id,
+        agent: auth.session.agentName
+      }).catch((err: Error) => ({ ok: false, error: err.message }) as { ok: boolean; terminal?: string; error?: string })
+      if (!r.ok) {
+        auditError(ctx, gated.approval, r.error ?? 'not opened')
+        return errorText(r.error ?? 'The terminal was not opened.')
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(`Opened terminal ${r.terminal} on "${s.name}". It connects in a moment; list_terminals shows when.`)
+    }
+  )
+
+  server.registerTool(
+    'arrange_terminal',
+    {
+      title: 'Arrange terminals',
+      description:
+        "Arranges the user's terminals: focus one, split it to the right or below (a new terminal on the same " +
+        'server), pop it out to float over the app or put it back, or close it. Closing ends that session, so it ' +
+        `is asked about each time unless the session is in Bypass. Blocks while the user approves it when it ${CONDITIONAL_ASK}.`,
+      inputSchema: {
+        terminal: z.string().describe('A terminal id from list_terminals'),
+        action: z
+          .enum(['focus', 'split_right', 'split_down', 'pop_out', 'put_back', 'close'])
+          .describe('focus shows it; split_* opens another terminal on the same server beside or below it; pop_out floats it over the app; put_back docks it again; close ends its session'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+    },
+    async ({ terminal, action, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const found = await findTerminal(auth.session, terminal)
+      if ('error' in found) return found.error
+      const { server: s, workspace } = found
+      const closing = action === 'close'
+      const ctx: AuditContext = {
+        session: auth.session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: closing ? `Close a terminal on "${s.name}"` : `Arrange terminals: ${action.replace('_', ' ')} on "${s.name}"`,
+        capability: closing ? 'terminal' : 'viewServer'
+      }
+      const check = effectiveCapability(auth.session, s.id, closing ? 'terminal' : 'viewServer')
+      const gated = await gate(
+        ctx,
+        // Closing ends a session the user may be using: never silent below Bypass.
+        closing && check.decision === 'allow' && modeOf(auth.session) !== 'bypass'
+          ? { ...check, decision: 'ask', reason: 'Closing a terminal ends its session' }
+          : check,
+        {
+          toolName: 'arrange_terminal',
+          level: closing ? 'medium' : 'low',
+          because: closing ? 'it closes a terminal and ends its session' : "it rearranges the user's terminals",
+          intent,
+          perCall: closing
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const r = await askWindow<{ ok: boolean; terminal?: string; error?: string }>({
+        kind: 'arrange',
+        action: action.replace('_', '-') as 'focus' | 'split-right' | 'split-down' | 'close' | 'pop-out' | 'put-back',
+        terminal,
+        agent: auth.session.agentName
+      }).catch((err: Error) => ({ ok: false, error: err.message }) as { ok: boolean; terminal?: string; error?: string })
+      if (!r.ok) {
+        auditError(ctx, gated.approval, r.error ?? 'not done')
+        return errorText(r.error ?? 'That could not be done.')
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(r.terminal ? `Done. The new terminal is ${r.terminal}.` : 'Done.')
     }
   )
 
