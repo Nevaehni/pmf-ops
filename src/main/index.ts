@@ -367,6 +367,7 @@ import {
   noteHiddenToTray,
   revealWindow,
   hideMinimizedToTray,
+  backOnTaskbar,
   shouldHideOnClose,
   shouldHideOnMinimize,
   syncTray
@@ -808,6 +809,9 @@ function createWindow(): void {
   mainWindow.on('minimize', () => {
     if (!shouldHideOnMinimize(startupPrefs()) || !mainWindow) return
     hideMinimizedToTray(mainWindow)
+  })
+  mainWindow.on('restore', () => {
+    if (mainWindow) backOnTaskbar(mainWindow)
   })
 
   // A right-click menu, because Electron ships none.
