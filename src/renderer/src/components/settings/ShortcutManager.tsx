@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { RotateCcw, Download, Upload, AlertTriangle, X } from 'lucide-react'
+import { RotateCcw, Download, Upload, AlertTriangle, X, Search, MoreHorizontal, Info } from 'lucide-react'
+import { ContextMenu } from '../connections/ContextMenu'
+import { clsx } from '../../lib/format'
 import { useApp } from '../../store/app'
 import { toast } from '../../store/toast'
 import {
@@ -11,6 +13,9 @@ import {
   findConflicts,
   findShadowed,
   resolveBindings,
+  presetMatching,
+  SHORTCUT_PRESETS,
+  type PresetId,
   type Scope
 } from '../../lib/shortcuts'
 import { approvalShowing } from '../../hooks/useClickOutside'
@@ -33,6 +38,9 @@ export function ShortcutManager(): React.JSX.Element {
   // The command a conflict badge has just jumped to, highlighted for a moment
   // so the eye lands on the right row in a list this long.
   const [jumpedTo, setJumpedTo] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<'all' | 'changed' | 'conflicts' | 'unbound'>('all')
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
   const bindings = useMemo(() => resolveBindings(overrides), [overrides])
   const conflicts = useMemo(() => findConflicts(bindings), [bindings])
@@ -107,46 +115,121 @@ export function ShortcutManager(): React.JSX.Element {
   }
 
   const groups = useMemo(() => {
-    const out: { group: string; ids: string[] }[] = []
-    for (const c of COMMANDS) {
-      const last = out[out.length - 1]
-      if (last?.group === c.group) last.ids.push(c.id)
-      else out.push({ group: c.group, ids: [c.id] })
-    }
-    return out
+    // By name, in first-seen order: one group per name however the commands
+    // are ordered, so a group is never split in two (and never keyed twice).
+    const out = new Map<string, string[]>()
+    for (const c of COMMANDS) out.set(c.group, [...(out.get(c.group) ?? []), c.id])
+    return [...out].map(([group, ids]) => ({ group, ids }))
   }, [])
 
+  const preset = presetMatching(overrides)
+  const applyPreset = (id: PresetId): void => {
+    const p = SHORTCUT_PRESETS.find((x) => x.id === id)
+    if (!p) return
+    const name = t(p.nameKey)
+    if (Object.keys(overrides).length > 0 && !window.confirm(t('settings.shortcuts.presetConfirm', { name }))) return
+    resetShortcuts()
+    for (const [cmdId, keys] of Object.entries(p.bindings)) setShortcut(cmdId, keys)
+    toast(t('settings.shortcuts.presetApplied', { name }), 'ok')
+  }
+
+  const conflictIds = useMemo(() => new Set([...conflicts.values()].flat()), [conflicts])
+  const needle = query.trim().toLowerCase().replace(/[\s+]+/g, '')
+  const shown = (id: string): boolean => {
+    const cmd = COMMANDS_BY_ID.get(id)
+    if (!cmd) return false
+    const keys = cmd.fixed ? cmd.keys : (bindings.get(id) ?? '')
+    if (filter === 'changed' && overrides[id] === undefined) return false
+    if (filter === 'conflicts' && !conflictIds.has(id)) return false
+    if (filter === 'unbound' && (cmd.fixed || keys)) return false
+    if (!needle) return true
+    const name = cmd.name.toLowerCase().replace(/\s+/g, '')
+    const combo = displayCombo(keys).join('').toLowerCase()
+    return name.includes(needle) || (!!combo && combo.includes(needle))
+  }
+  const visible = groups.map((g) => ({ ...g, ids: g.ids.filter(shown) })).filter((g) => g.ids.length > 0)
+
+  const FILTERS: { id: typeof filter; label: string }[] = [
+    { id: 'all', label: t('settings.shortcuts.filterAll') },
+    { id: 'changed', label: t('settings.shortcuts.filterChanged') },
+    {
+      id: 'conflicts',
+      label: conflictIds.size
+        ? t('settings.shortcuts.conflictCount', { count: conflictIds.size })
+        : t('settings.shortcuts.filterConflicts')
+    },
+    { id: 'unbound', label: t('settings.shortcuts.filterUnbound') }
+  ]
+
   return (
-    <div>
-      <div className="row" style={{ marginBottom: 16 }}>
-        <span className="faint" style={{ fontSize: 12 }}>
-          {t('settings.shortcuts.hint')}
-        </span>
-        <span className="spacer" />
+    <div className="sc-page">
+      <div className="sc-toolbar">
+        <div className="sc-search">
+          <Search size={14} aria-hidden />
+          <input
+            className="input"
+            placeholder={t('settings.shortcuts.search')}
+            aria-label={t('settings.shortcuts.search')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <label className="sc-preset" title={t('settings.shortcuts.presetTitle')}>
+          <span className="faint">{t('settings.shortcuts.preset')}</span>
+          <select
+            className="select"
+            value={preset ?? 'custom'}
+            onChange={(e) => applyPreset(e.target.value as PresetId)}
+          >
+            {preset === null && <option value="custom">{t('settings.shortcuts.presetCustom')}</option>}
+            {SHORTCUT_PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {t(p.nameKey)}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
-          className="btn sm"
-          onClick={() => {
-            resetShortcuts()
-            toast(t('settings.shortcuts.resetDone'), 'ok')
+          className="icon-btn"
+          title={t('settings.shortcuts.more')}
+          aria-label={t('settings.shortcuts.more')}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            setMenu({ x: r.right - 180, y: r.bottom + 4 })
           }}
         >
-          <RotateCcw size={13} /> {t('common.reset')}
-        </button>
-        <button className="btn sm" onClick={() => void exportJson()}>
-          <Download size={13} /> {t('settings.shortcuts.export')}
-        </button>
-        <button className="btn sm" onClick={() => void importJson()}>
-          <Upload size={13} /> {t('settings.shortcuts.import')}
+          <MoreHorizontal size={16} />
         </button>
       </div>
 
-      {groups.map(({ group, ids }) => (
-        <div key={group}>
-          <div className="palette-group">{group}</div>
+      <div className="sc-filters">
+        <div className="segment" role="radiogroup" aria-label={t('settings.shortcuts.filterAll')}>
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              role="radio"
+              aria-checked={filter === f.id}
+              className={clsx('seg-btn', filter === f.id && 'active', f.id === 'conflicts' && conflictIds.size > 0 && 'danger')}
+              onClick={() => setFilter(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <span className="field-info" title={t('settings.shortcuts.hint')} aria-label={t('settings.shortcuts.hint')}>
+          <Info size={14} />
+        </span>
+      </div>
+
+      {visible.length === 0 && <div className="faint sc-empty">{t('settings.shortcuts.noMatch')}</div>}
+
+      {visible.map(({ group, ids }) => (
+        <section className="sc-group" key={group}>
+          <h4 className="sc-group-title">{group}</h4>
           {ids.map((id) => {
             const cmd = COMMANDS_BY_ID.get(id)
             if (!cmd) return null
-            const keys = cmd.fixed ? cmd.keys : bindings.get(id) ?? ''
+            const keys = cmd.fixed ? cmd.keys : (bindings.get(id) ?? '')
             const clash = !cmd.fixed && keys ? conflicts.get(keys)?.includes(id) : false
             const other = clash ? (conflicts.get(keys) ?? []).find((x) => x !== id) : undefined
             const otherName = other ? COMMANDS_BY_ID.get(other)?.name : undefined
@@ -160,26 +243,19 @@ export function ShortcutManager(): React.JSX.Element {
                     name: String(COMMANDS_BY_ID.get(shadowedBy)?.name)
                   })
                 : null
+            // The scope and any notes live in the tooltip: the row is for the
+            // name and the keys.
+            const tip = [t(SCOPE_LABEL[cmd.scope]), cmd.hint, shadowNote].filter(Boolean).join('. ')
             return (
-              <div
-                className="sc-row"
-                key={id}
-                id={`sc-${id}`}
-                style={jumpedTo === id ? { background: 'var(--accent-soft)' } : undefined}
-              >
-                <span className="sc-name">
+              <div className={clsx('sc-row', jumpedTo === id && 'jumped')} key={id} id={`sc-${id}`}>
+                <span className="sc-name" title={tip}>
                   {cmd.name}
-                  <span className="faint" style={{ marginLeft: 8, fontSize: 11 }}>
-                    {t(SCOPE_LABEL[cmd.scope])}
-                    {cmd.hint ? ` · ${cmd.hint}` : ''}
-                    {shadowNote ? ` · ${shadowNote}` : ''}
-                  </span>
+                  {cmd.scope !== 'app' && <span className="sc-scope">{t(SCOPE_LABEL[cmd.scope])}</span>}
                 </span>
                 {clash &&
                   (other && otherName ? (
                     <button
-                      className="sc-conflict"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      className="sc-conflict linklike"
                       title={t('settings.shortcuts.conflictGoTo', { name: otherName })}
                       onClick={() => jumpTo(other)}
                     >
@@ -196,17 +272,19 @@ export function ShortcutManager(): React.JSX.Element {
                     title={t('settings.shortcuts.restoreDefault', {
                       keys: displayCombo(defaultKeys(cmd)).join(' ')
                     })}
+                    aria-label={t('settings.shortcuts.restoreDefault', {
+                      keys: displayCombo(defaultKeys(cmd)).join(' ')
+                    })}
                     onClick={() => setShortcut(id, null)}
                   >
                     <RotateCcw size={12} />
                   </button>
                 )}
                 <button
-                  className={`sc-record${recording === id ? ' recording' : ''}`}
+                  className={clsx('sc-record', recording === id && 'recording', clash && 'clash')}
                   disabled={cmd.fixed}
                   title={cmd.fixed ? t('settings.shortcuts.fixed') : t('settings.shortcuts.recordTitle')}
                   onClick={() => !cmd.fixed && setRecording(id)}
-                  style={clash ? { borderColor: 'var(--danger)', color: 'var(--danger)' } : undefined}
                 >
                   {recording === id ? (
                     t('settings.shortcuts.pressKeys')
@@ -225,8 +303,28 @@ export function ShortcutManager(): React.JSX.Element {
               </div>
             )
           })}
-        </div>
+        </section>
       ))}
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          entries={[
+            {
+              label: t('common.reset'),
+              icon: <RotateCcw size={14} />,
+              onClick: () => {
+                resetShortcuts()
+                toast(t('settings.shortcuts.resetDone'), 'ok')
+              }
+            },
+            { label: t('settings.shortcuts.export'), icon: <Download size={14} />, onClick: () => void exportJson() },
+            { label: t('settings.shortcuts.import'), icon: <Upload size={14} />, onClick: () => void importJson() }
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   )
 }

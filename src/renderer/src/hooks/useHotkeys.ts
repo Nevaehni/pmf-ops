@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useAiCommand } from '../store/aiCommand'
+import { usePopout } from '../store/popout'
 import { useApp } from '../store/app'
 import { COMMANDS_BY_ID, comboFrom, isMac, resolveBindings, type Scope } from '../lib/shortcuts'
 import { openMonitor } from '../store/nav'
@@ -15,6 +16,7 @@ export interface TerminalActions {
   copy: () => void
   paste: () => void
   find?: () => void
+  clear?: () => void
 }
 
 // What each command does. Returning false means "not applicable right now"
@@ -105,7 +107,53 @@ const RUNNERS: Record<string, (s: Store, term?: TerminalActions) => boolean> = {
   'term-paste-alt': (_s, term) => (term ? (term.paste(), true) : false),
   'term-find': (_s, term) => (term?.find ? (term.find(), true) : false),
   'term-find-alt': (_s, term) => (term?.find ? (term.find(), true) : false),
-  'term-ai-command': () => (useAiCommand.getState().toggle(), true)
+  'term-ai-command': () => (useAiCommand.getState().toggle(), true),
+  'term-clear': (_s, term) => (term?.clear ? (term.clear(), true) : false),
+  'open-terminal-view': (s) => terminalTabView(s, 'terminal'),
+  'open-history': (s) => terminalTabView(s, 'history'),
+  'pop-out-terminal': (s) => {
+    const tab = s.activeTab()
+    if (!tab || tab.kind === 'rdp') return false
+    const pop = usePopout.getState()
+    if (pop.tabId === tab.id) pop.popIn()
+    else {
+      s.setTabView(tab.id, 'terminal')
+      pop.popOut(tab.id)
+    }
+    return true
+  },
+  'next-pane': (s) => stepPane(s, 1),
+  'prev-pane': (s) => stepPane(s, -1),
+  'close-pane': (s) => {
+    const tab = s.activeTab()
+    const tp = tab ? s.panes[tab.id] : undefined
+    if (!tab || !tp || tp.panes.length < 2) return false
+    s.closePane(tab.id, tp.activePaneId ?? tp.panes[0].id)
+    return true
+  },
+  'go-connections': (s) => (s.setActivity('connections'), true),
+  'go-databases': (s) => (s.setActivity('databases'), true),
+  'go-http': (s) => (s.setActivity('http'), true),
+  'go-vault': (s) => (s.setActivity('vault'), true)
+}
+
+/** Switch the active terminal tab to one of its views. */
+function terminalTabView(s: Store, view: 'terminal' | 'history'): boolean {
+  const tab = s.activeTab()
+  if (!tab || tab.kind === 'rdp') return false
+  s.setTabView(tab.id, view)
+  return true
+}
+
+/** Move focus to the next or previous pane of the active tab, wrapping. */
+function stepPane(s: Store, by: 1 | -1): boolean {
+  const tab = s.activeTab()
+  const tp = tab ? s.panes[tab.id] : undefined
+  if (!tab || !tp || tp.panes.length < 2) return false
+  const at = Math.max(0, tp.panes.findIndex((p) => p.id === tp.activePaneId))
+  const next = tp.panes[(at + by + tp.panes.length) % tp.panes.length]
+  s.setActivePane(tab.id, next.id)
+  return true
 }
 
 // Splitting applies to any terminal tab, local or remote. It used to require a

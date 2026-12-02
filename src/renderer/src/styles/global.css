@@ -2998,6 +2998,72 @@ details[open] > .disclosure-head .chev {
   color: var(--danger);
   font-size: var(--fs-xs);
 }
+.sc-record.clash {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.sc-row.jumped {
+  background: var(--accent-soft);
+}
+.sc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.sc-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+}
+.sc-search .input {
+  flex: 1;
+}
+.sc-preset {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.sc-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+}
+.sc-filters .seg-btn.danger:not(.active) {
+  color: var(--danger);
+}
+.sc-group {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  margin-bottom: var(--sp-4);
+  overflow: hidden;
+}
+.sc-group-title {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.sc-group .sc-row:last-child {
+  border-bottom: none;
+}
+.sc-scope {
+  margin-left: var(--sp-2);
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: var(--fs-identifier);
+}
+.sc-empty {
+  padding: var(--sp-6) 0;
+  text-align: center;
+}
 
 /* ============================= Toasts ============================= */
 .toasts {

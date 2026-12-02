@@ -331,7 +331,7 @@ export function setupTerminalUX(
     // even inside a terminal — resolves through the user's shortcut map.
     // The 'terminal' context is what leaves shell control keys (Ctrl+K,
     // Ctrl+W, Ctrl+L …) untouched, so they still reach the remote host.
-    if (runShortcut(e, 'terminal', { copy: copySel, paste, find: onFind })) {
+    if (runShortcut(e, 'terminal', { copy: copySel, paste, find: onFind, clear: () => term.clear() })) {
       e.preventDefault()
       return false
     }

@@ -446,7 +446,15 @@ Settings → Keyboard Shortcuts.
 - **Clear** — press <kbd>Backspace</kbd> while recording to leave a command with
   no key at all. <kbd>Esc</kbd> cancels without changing anything.
 - **Restore one** — a ↺ button appears next to any shortcut you have changed.
-- **Reset all** — the Reset button puts every shortcut back to its default.
+- **Find** — the search box matches a command's name or its keys.
+  **Changed**, **Conflicts** and **Unbound** narrow the list.
+- **Keymap** — start from **VS Code**, **JetBrains (PhpStorm)** or **Vim**
+  instead of the PMF Ops defaults. A keymap only changes the commands it names;
+  your own changes on top show it as **Custom**. Keymaps use single key
+  combinations, so Vim's `gt` becomes <kbd>Alt</kbd>+<kbd>L</kbd> and its window
+  moves <kbd>Alt</kbd>+<kbd>H</kbd>/<kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd>.
+- **Reset all** — in the **⋯** menu, with Export and Import; puts every shortcut
+  back to its default.
 - **Conflicts** — two commands sharing a combo are flagged, but only when their
   contexts actually overlap. A terminal binding and an outside-terminal binding
   can safely share keys, because they never see the same key press.
