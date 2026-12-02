@@ -12,6 +12,7 @@ import { useUpdater } from '../../store/updater'
 import { Modal } from '../common/Modal'
 import {
   channelOfVersion,
+  updateErrorKind,
   type CheckIntervalHours,
   type UpdateChannel,
   type UpdaterCapabilities
@@ -155,8 +156,9 @@ export function UpdatePanel(): React.JSX.Element {
               t('settings.updatePanel.status.ready', { version: status.version })}
             {status.state === 'manual' &&
               t('settings.updatePanel.status.available', { version: status.version })}
-            {status.state === 'error' &&
-              t('settings.updatePanel.status.error', { message: status.message })}
+            {status.state === 'error' && (
+              <span title={status.message}>{t('settings.updatePanel.status.error')}</span>
+            )}
           </div>
         </div>
         <div className="row" style={{ gap: 6 }}>
@@ -218,8 +220,9 @@ export function UpdatePanel(): React.JSX.Element {
           <AlertTriangle size={16} />
           <div style={{ flex: 1 }}>
             <div className="s-title">{t('settings.updatePanel.error.title')}</div>
-            <div className="s-desc">
-              {t('settings.updatePanel.error.desc', { message: status.message })}
+            <div className="s-desc" title={status.message}>
+              {t(`settings.updatePanel.error.${updateErrorKind(status.message)}`)}{' '}
+              {t('settings.updatePanel.error.hint')}
             </div>
           </div>
           <button className="btn sm" onClick={() => void window.opsmaxx?.updater.openReleasePage()}>
