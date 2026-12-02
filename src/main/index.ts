@@ -30,6 +30,7 @@ import {
   poolList,
   poolClose,
   poolEvictServer,
+  poolDisconnectServer,
   sshExec,
   sshExecStream,
   sshOpenFresh,
@@ -349,6 +350,14 @@ import { ServiceCheckRunner } from './services/serviceChecks'
 import * as cicd from './services/cicd/wiring'
 import type { CicdConnection } from '../shared/cicd'
 import { setStartupPrefs, shouldStartHidden, startupPrefs } from './services/startupPrefs'
+import {
+  markQuitting,
+  noteHiddenToTray,
+  revealWindow,
+  shouldHideOnClose,
+  shouldHideOnMinimize,
+  syncTray
+} from './services/tray'
 import { localExec, type LocalExecResult } from './services/localExec'
 import { setShellIntegrationRoot } from './services/shellIntegrationFiles'
 import { localMetricsForget, localMetricsSample } from './services/localMetrics'
@@ -406,6 +415,12 @@ import {
   stopBackupSchedule,
   backupResumeAfterUnlock
 } from './services/backup'
+import {
+  commitTransferCredentials,
+  discardTransfer as discardConnectionTransfer,
+  exportTransfer,
+  openTransfer
+} from './services/connectionTransfer'
 import { vaultWaiting } from './services/vaultWaiting'
 import { clearRevocation, revocationState } from './services/addy/revoke'
 import { sshAgent } from './services/sshAgent/service'
@@ -512,6 +527,7 @@ import type { AccessGroup, ApprovalRequest, McpGlobalConfig, PolicyAssignment, P
 import {
   getMcpConfig,
   setMcpConfig,
+  rememberPickedProfile,
   createSession,
   listSessions,
   revokeSession,
@@ -743,6 +759,23 @@ function createWindow(): void {
     mainWindow?.show()
   })
 
+  // Closing and minimizing to the notification area, when Settings asks for
+  // it. The preference is read on each event rather than captured here, so a
+  // switch flipped in Settings applies to the very next close.
+  //
+  // A real quit is never turned into a hide: `before-quit` marks it first, and
+  // every quit goes through there, the updater's quit-and-install included.
+  mainWindow.on('close', (e) => {
+    if (!shouldHideOnClose(startupPrefs())) return
+    e.preventDefault()
+    mainWindow?.hide()
+    noteHiddenToTray()
+  })
+  mainWindow.on('minimize', () => {
+    if (!shouldHideOnMinimize(startupPrefs())) return
+    mainWindow?.hide()
+  })
+
   // A right-click menu, because Electron ships none.
   //
   // The Edit menu's roles give Cmd+C and Cmd+V, so the keyboard has always
@@ -936,6 +969,24 @@ ipcMain.handle('window:control', (_e, action: unknown) => {
 })
 
 ipcMain.handle('window:isMaximized', () => mainWindow?.isMaximized() ?? false)
+
+/** The tray icon follows the two preferences that need it. */
+function refreshTray(): void {
+  syncTray(startupPrefs(), () => mainWindow, () => app.quit(), appIcon())
+}
+ipcMain.handle('window:trayPrefs', () => {
+  const p = startupPrefs()
+  return { minimizeToTray: p.minimizeToTray, closeToTray: p.closeToTray }
+})
+ipcMain.handle('window:setTrayPrefs', (_e, patch: unknown) => {
+  const raw = (patch ?? {}) as Record<string, unknown>
+  const next: { minimizeToTray?: boolean; closeToTray?: boolean } = {}
+  if (typeof raw.minimizeToTray === 'boolean') next.minimizeToTray = raw.minimizeToTray
+  if (typeof raw.closeToTray === 'boolean') next.closeToTray = raw.closeToTray
+  const saved = setStartupPrefs(next)
+  refreshTray()
+  return { minimizeToTray: saved.minimizeToTray, closeToTray: saved.closeToTray }
+})
 
 ipcMain.handle('app:platform', () => process.platform)
 // What the user already calls this machine, for the one form that names it.
@@ -1328,6 +1379,11 @@ ipcMain.handle('ssh:pool-evict', (_e, serverId: string) =>
   typeof serverId === 'string' && serverId !== '' ? poolEvictServer(serverId) : 0
 )
 ipcMain.handle('ssh:pool-idle', (_e, minutes: number) => setPoolIdle(minutes))
+// The sidebar's Disconnect. The renderer closes the server's tabs first; this
+// drops the shared connection rather than leaving it for the idle window.
+ipcMain.handle('ssh:disconnect-server', (_e, serverId: string) =>
+  typeof serverId === 'string' && serverId !== '' ? poolDisconnectServer(serverId) : { closed: 0, inUse: 0 }
+)
 // The clipboard, for the renderer. Electron deprecated the `clipboard` module
 // in renderer processes -- the preload counts as one -- and logged a warning on
 // every paste. Main's clipboard is the same system clipboard, so behaviour is
@@ -4940,11 +4996,7 @@ function notifyApprovalPending(request: ApprovalRequest): boolean {
     icon: appIcon()
   })
   n.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    revealWindow(mainWindow)
   })
   n.show()
   return true
@@ -4957,10 +5009,7 @@ ipcMain.handle('notify:show', (_e, title: string, body: string) => {
   if (!Notification.isSupported()) return false
   const n = new Notification({ title, body, silent: true, icon: appIcon() })
   n.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.focus()
-    }
+    revealWindow(mainWindow)
   })
   n.show()
   return true
@@ -4972,6 +5021,18 @@ ipcMain.handle('backup:inspect', (_e, password: string, path?: string) => backup
 ipcMain.handle('backup:import', (_e, password: string, path: string) =>
   backupImport(password, path, closeHistoryNow)
 )
+
+// ---- Connection transfer ----
+// Exporting part of an estate and merging one in. See shared/transfer.ts.
+ipcMain.handle('transfer:export', (_e, request: unknown) => exportTransfer(request))
+ipcMain.handle('transfer:open', (_e, request: unknown) => openTransfer(request))
+// The credentials are stored as `secrets:set` stores one, so an imported
+// credential goes through the same sync-trust step and vault link a typed one
+// does.
+ipcMain.handle('transfer:commit', (_e, request: unknown) =>
+  commitTransferCredentials(request, storeCredentialFromWindow)
+)
+ipcMain.handle('transfer:discard', (_e, token: unknown) => discardConnectionTransfer(token))
 // Whether there is actually a backup, as opposed to whether one errored. See
 // assessBackups(): `lastRunAt` records an ATTEMPT, so a schedule whose every
 // run fails looks current through it, and only the last SUCCESSFUL report
@@ -5215,11 +5276,7 @@ addySession.onDeviceAdded((d) => {
     icon: appIcon()
   })
   n.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    revealWindow(mainWindow)
   })
   n.show()
 })
@@ -5969,7 +6026,11 @@ ipcMain.handle('wslock:delete', (_e, id: string) => wsLockDelete(id))
 // ---- Secrets ----
 
 ipcMain.handle('secrets:available', () => secretsAvailable())
-ipcMain.handle('secrets:set', (_e, id: string, value: string) => {
+/**
+ * What `secrets:set` does with a credential the window hands over. Also how an
+ * imported transfer file's credentials are stored, so the two cannot drift.
+ */
+function storeCredentialFromWindow(id: string, value: string): boolean {
   /**
    * RE-SAVING THE SYNCED LINK IS NOT A CHOICE MADE HERE.
    *
@@ -5993,7 +6054,8 @@ ipcMain.handle('secrets:set', (_e, id: string, value: string) => {
   const link = ok ? vaultLinkOf(value) : null
   if (link && !id.endsWith(':rdp')) mainWindow?.webContents.send('secrets:vaultLinked', id, link)
   return ok
-})
+}
+ipcMain.handle('secrets:set', (_e, id: string, value: string) => storeCredentialFromWindow(id, value))
 const stringIds = (ids: unknown): string[] =>
   Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string' && id !== '') : []
 ipcMain.handle('secrets:keychainOnly', (_e, ids: unknown) => keychainOnly(stringIds(ids)))
@@ -6165,6 +6227,7 @@ ipcMain.handle('aiMcp:setConfig', async (_e, patch: Partial<McpGlobalConfig>) =>
   return { config: next }
 })
 ipcMain.handle('aiMcp:status', () => mcpServerStatus())
+ipcMain.handle('aiMcp:rememberProfile', (_e, mode: unknown) => rememberPickedProfile(mode))
 
 // ---- AI & MCP: agent sessions ----
 ipcMain.handle('aiMcp:createSession', (_e, input: CreateSessionInput) => createSession(input))
@@ -6378,6 +6441,9 @@ ipcMain.handle('aiMcp:auditIntegrity', () => verifyAuditLog())
 // twice is at best noisy.
 let teardownStarted = false
 app.on('before-quit', (e) => {
+  // First, so the window's close handler lets this quit close it rather than
+  // hiding it to the tray.
+  markQuitting()
   if (teardownStarted) {
     // Still prevent the default. Without this, the second fire (Cmd+Q twice,
     // or the platforms where this handler runs twice by itself) quits
@@ -6588,8 +6654,8 @@ function deliverLink(raw: string): void {
   }
   pendingLink.link = parsed.link
   if (!mainWindow || mainWindow.isDestroyed()) return
-  if (mainWindow.isMinimized()) mainWindow.restore()
-  mainWindow.focus()
+  // Shown as well as focused: a window hidden to the tray is not minimized.
+  revealWindow(mainWindow)
   // A nudge. The renderer answers it by taking the link above, so a window
   // that is still loading loses nothing: it takes it when it is ready.
   mainWindow.webContents.send('addy:link', parsed.link)
@@ -6611,8 +6677,8 @@ if (!app.requestSingleInstanceLock()) {
     const raw = linkInArgv(argv)
     if (raw) deliverLink(raw)
     if (!mainWindow || mainWindow.isDestroyed()) return
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.focus()
+    // Shown as well as focused: a window hidden to the tray is not minimized.
+    revealWindow(mainWindow)
   })
 }
 
@@ -6648,6 +6714,8 @@ app.whenReady().then(() => {
   ruleEngine.start()
   createWindow()
   installMenu()
+  // After the window, so the icon's menu has something to show.
+  refreshTray()
   // A COLD START FROM A LINK on Windows and Linux: the URL is in this
   // process's own argv, and only `second-instance` was ever looking at argv.
   const coldLink = linkInArgv(process.argv)
@@ -6860,10 +6928,7 @@ app.whenReady().then(() => {
         icon: appIcon()
       })
       n.on('click', () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          if (mainWindow.isMinimized()) mainWindow.restore()
-          mainWindow.focus()
-        }
+        revealWindow(mainWindow)
       })
       n.show()
     },
@@ -6885,10 +6950,7 @@ app.whenReady().then(() => {
         icon: appIcon()
       })
       n.on('click', () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          if (mainWindow.isMinimized()) mainWindow.restore()
-          mainWindow.focus()
-        }
+        revealWindow(mainWindow)
       })
       n.show()
     }

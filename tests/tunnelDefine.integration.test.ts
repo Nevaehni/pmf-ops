@@ -21,7 +21,9 @@ vi.mock('../src/main/services/ssh', () => ({
 }))
 
 const { refreshMcpDataCache } = await import('../src/main/services/mcpDataCache')
-const { setAssignment, resetPolicyCacheForTests, listGroups, saveGroup } = await import('../src/main/services/policyStore')
+const { setAssignment, removeAssignment, resetPolicyCacheForTests, listGroups, saveGroup } = await import(
+  '../src/main/services/policyStore'
+)
 const { listAudit } = await import('../src/main/services/auditLog')
 type SessionMode = import('../src/shared/mcp').SessionMode
 const { setMcpConfig, createSession, resetMcpAuthForTests } = await import('../src/main/services/mcpAuth')
@@ -283,6 +285,23 @@ describe('create_tunnel', () => {
       })
       expect(out).toContain('already exists')
     } finally {
+      await c.close()
+    }
+  })
+
+  it('treats a carrier set to No AI Access on its own as a server it cannot see', async () => {
+    // Only the workspace's assignment used to be read for a tunnel, so a
+    // server shut on its own could still be named as the carrier and dialled.
+    const shut = setAssignment({ level: 'server', serverId: 's1' }, null)
+    const c = await clientFor('grp-full')
+    try {
+      const out = await call(c, 'create_tunnel', { kind: 'socks', name: 'Proxy', serverName: 'Bastion' })
+      expect(out).toContain('No server matching "Bastion"')
+      // A tunnel already defined on it is held as well.
+      expect(await call(c, 'delete_tunnel', { tunnelName: 'DB Forward' })).toContain('No AI Access')
+      expect(written).toHaveLength(0)
+    } finally {
+      removeAssignment(shut.id)
       await c.close()
     }
   })

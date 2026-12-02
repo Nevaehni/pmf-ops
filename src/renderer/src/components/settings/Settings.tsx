@@ -27,10 +27,12 @@ import { clsx, duration } from '../../lib/format'
 import { bridgeOn, bridgeHas } from '../../lib/bridge'
 import { ShortcutManager } from './ShortcutManager'
 import { BackupPanel } from './BackupPanel'
+import { ConnectionTransfer } from './ConnectionTransfer'
 import { AgentPanel } from '../sshAgent/AgentPanel'
 import { BitwardenImport } from '../vault/BitwardenImport'
 import { AddySetup } from '../addy/AddySetup'
 import { UpdatePanel } from './UpdatePanel'
+import { SidebarSettings } from './SidebarSettings'
 import { useOnboarding } from '../../store/onboarding'
 import { SshSessions } from './SshSessions'
 import { WebhookAlertSettings } from './WebhookAlertSettings'
@@ -190,6 +192,31 @@ interface SettingEntry {
 }
 
 const SETTING_INDEX: SettingEntry[] = [
+  // Connections: the sidebar's sections
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.thisMachine.title',
+    descKey: 'settingsPage.sidebar.thisMachine.desc',
+    aliases: 'sidebar section hide show local shell this machine'
+  },
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.favorites.title',
+    descKey: 'settingsPage.sidebar.favorites.desc',
+    aliases: 'sidebar section hide show favourites starred'
+  },
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.connections.title',
+    descKey: 'settingsPage.sidebar.connections.desc',
+    aliases: 'sidebar section hide show servers tree folders'
+  },
+  {
+    section: 'connections',
+    titleKey: 'settingsPage.sidebar.recent.title',
+    descKey: 'settingsPage.sidebar.recent.desc',
+    aliases: 'sidebar section hide show recent history'
+  },
   // General
   {
     section: 'general',
@@ -224,6 +251,18 @@ const SETTING_INDEX: SettingEntry[] = [
     titleKey: 'settingsPage.autoStart.hidden.title',
     descKey: 'settingsPage.index.startHidden.desc',
     aliases: 'autostart hidden headless tray dock'
+  },
+  {
+    section: 'appearance',
+    titleKey: 'settingsPage.tray.minimize.title',
+    descKey: 'settingsPage.tray.minimize.desc',
+    aliases: 'tray notification area system tray minimise minimize hide taskbar'
+  },
+  {
+    section: 'appearance',
+    titleKey: 'settingsPage.tray.close.title',
+    descKey: 'settingsPage.tray.close.desc',
+    aliases: 'tray notification area system tray close keep running background'
   },
   {
     section: 'appearance',
@@ -338,6 +377,7 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'security', titleKey: 'settingsPage.credProxy.heading', descKey: 'settingsPage.index.credProxy.desc', aliases: 'proxy token api key injection' },
   // Backup
   { section: 'backup', titleKey: 'settingsPage.backup.heading', descKey: 'settingsPage.backup.sub', aliases: 'export import archive restore snapshot' },
+  { section: 'backup', titleKey: 'settingsPage.transfer.heading', descKey: 'settingsPage.index.transfer.desc', aliases: 'export import connections servers move share migrate merge' },
   // Modules
   { section: 'modules', titleKey: 'settingsPage.modules.heading', descKey: 'settingsPage.index.modules.desc', aliases: 'features enable disable subsystem' },
   // Advanced
@@ -479,6 +519,51 @@ function AutoStartSetting(): React.JSX.Element | null {
           onChange={(v) => set({ openAsHidden: v })}
         />
       )}
+    </>
+  )
+}
+
+/**
+ * Minimizing and closing to the notification area.
+ *
+ * Main owns both, in the same file as the hidden-launch preference, because it
+ * acts on them in the window's own close and minimize events. Read back from
+ * main after every change rather than assumed, so the switch shows what is in
+ * force.
+ */
+function TraySetting(): React.JSX.Element | null {
+  const t = useT()
+  const [prefs, setPrefs] = useState<{ minimizeToTray: boolean; closeToTray: boolean } | null>(null)
+
+  useEffect(() => {
+    void window.opsmaxx?.window
+      ?.trayPrefs?.()
+      .then(setPrefs)
+      .catch(() => setPrefs(null))
+  }, [])
+
+  if (!prefs) return null
+  const set = (patch: { minimizeToTray?: boolean; closeToTray?: boolean }): void => {
+    void window.opsmaxx?.window
+      .setTrayPrefs(patch)
+      .then(setPrefs)
+      .catch(() => toast(t('settingsPage.tray.notSaved'), 'error'))
+  }
+
+  return (
+    <>
+      <SettingSwitch
+        label={t('settingsPage.tray.minimize.title')}
+        desc={t('settingsPage.tray.minimize.desc')}
+        checked={prefs.minimizeToTray}
+        onChange={(v) => set({ minimizeToTray: v })}
+      />
+      <SettingSwitch
+        label={t('settingsPage.tray.close.title')}
+        desc={t('settingsPage.tray.close.desc')}
+        checked={prefs.closeToTray}
+        onChange={(v) => set({ closeToTray: v })}
+      />
     </>
   )
 }
@@ -1022,6 +1107,7 @@ export function Settings(): React.JSX.Element {
                 </div>
               </div>
               <AutoStartSetting />
+              <TraySetting />
               <SettingSwitch
                 label={t('settingsPage.appearance.compact.title')}
                 desc={t('settingsPage.appearance.compact.desc')}
@@ -1388,6 +1474,7 @@ export function Settings(): React.JSX.Element {
               <h2>{t('settingsPage.backup.heading')}</h2>
               <div className="sub">{t('settingsPage.backup.sub')}</div>
               <BackupPanel />
+              <ConnectionTransfer />
             </div>
           )}
 
@@ -1512,6 +1599,8 @@ export function Settings(): React.JSX.Element {
             </div>
           )}
 
+          {section === 'connections' && <SidebarSettings />}
+
           {section === 'advanced' && (
             <div className="settings-section">
               <h2>{t('settingsPage.advanced.heading')}</h2>
@@ -1539,7 +1628,8 @@ export function Settings(): React.JSX.Element {
             'ssh',
             'monitoring',
             'modules',
-            'advanced'
+            'advanced',
+            'connections'
           ].includes(section) && (
             <div className="settings-section">
               <h2>{t(SECTION_META[section].labelKey)}</h2>

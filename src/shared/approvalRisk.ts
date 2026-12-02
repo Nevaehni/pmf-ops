@@ -207,6 +207,11 @@ function structuralCopy(c: StructuralChange): { reason: string; consequence: str
             ? st('shared.approvalRisk.consequence.folderMoveRoot', { server: c.server })
             : st('shared.approvalRisk.consequence.folderMove', { server: c.server, to: c.to })
       }
+    case 'vaultEntryCreate':
+      return {
+        reason: st('shared.approvalRisk.reason.vaultEntryCreate'),
+        consequence: st('shared.approvalRisk.consequence.vaultEntryCreate', { name: c.name, workspace: c.workspace })
+      }
   }
 }
 

@@ -83,6 +83,18 @@ type ConfigRequest =
   | { kind: 'workspace.rename'; workspaceId: string; name: string }
   | { kind: 'folder.add'; workspaceId: string; name: string; parentId: string | null }
   | { kind: 'folder.rename'; folderId: string; name: string }
+  | { kind: 'vault.add'; workspaceId: string; entry: VaultAdd }
+
+/** main/services/agentConfigWrite.ts AgentVaultEntry, already validated there. */
+interface VaultAdd {
+  name: string
+  kind: 'login' | 'key' | 'sshkey' | 'note'
+  username: string
+  secret: string
+  privateKey: string
+  url: string
+  notes: string
+}
 
 interface DatabaseFields {
   name: string
@@ -376,6 +388,18 @@ export function AgentConfigWatcher(): null {
               // change, and before anything is written so a refusal is whole.
               const moving = req.patch.folderId !== undefined
               if (moving) checkServerFolder(before.workspaceId, req.patch.folderId ?? null)
+              // The credential below is rewritten whole, in the shape the
+              // sign-in method reads, so one that does not fit it would be
+              // stored as nothing. Main refuses that before asking anyone; this
+              // is the same rule again, here because it must hold before
+              // anything is written.
+              const authAfter = req.patch.auth ?? before.auth
+              const fits =
+                authAfter === 'password'
+                  ? !!password && !keyPath && !passphrase
+                  : (authAfter === 'key' || authAfter === 'certificate') && !!keyPath && !password
+              if ((password || keyPath || passphrase) && !fits)
+                throw new Error('That credential does not fit how this server signs in.')
               // A move alone is not an edit: updateServer bumps the revision and
               // retires every live connection to the server, which is right for
               // a new host or credential and wrong for a sidebar reshuffle.
@@ -555,6 +579,42 @@ export function AgentConfigWatcher(): null {
               toast(t('ai.agentConfig.workspaceRenamed', { from: before.name, name }), 'ok')
               await saved()
               api?.replyConfigWrite?.(id, { ok: true, id: req.workspaceId })
+              return
+            }
+            case 'vault.add': {
+              checkUnlocked(req.workspaceId)
+              const vault = useVault.getState()
+              // Main checked this before anyone was asked, and the vault can
+              // lock while the approval is on screen. createEntry refuses a
+              // vault that is not open too; this says why in words the agent
+              // can pass on.
+              //
+              // A name already in the vault is NOT refused, here or in main:
+              // the refusal would tell the agent which names exist. See
+              // create_vault_entry in mcpServer.ts.
+              if (vault.stage !== 'open') throw new Error('The vault was locked before the entry could be saved.')
+              const name = req.entry.name
+              const entryId = await vault.createEntry(req.entry.kind, {
+                name,
+                workspaceId: req.workspaceId,
+                username: req.entry.username,
+                password: req.entry.secret,
+                url: req.entry.url,
+                notes: req.entry.notes,
+                ...(req.entry.privateKey ? { privateKey: req.entry.privateKey } : {}),
+                // Where it came from, on the entry itself: the toast below is
+                // gone in seconds and the question comes up months later.
+                tags: ['ai-agent']
+              })
+              if (!entryId) throw new Error(useVault.getState().error ?? 'The vault did not save the entry.')
+              toast(t('ai.agentConfig.vaultEntrySaved', { name }), 'ok', {
+                label: t('ai.agentConfig.showIt'),
+                run: () => {
+                  useApp.getState().setActivity('vault')
+                  useVault.getState().select(entryId)
+                }
+              })
+              api?.replyConfigWrite?.(id, { ok: true, id: entryId })
               return
             }
             case 'folder.add': {

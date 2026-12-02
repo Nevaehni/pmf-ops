@@ -40,6 +40,17 @@ If you skip vault setup, new SSH and database credentials use your operating sys
 secure storage by default. To choose that default even with a vault, turn off
 **Save new connection credentials to the vault** under **Settings → Security**.
 
+### Entries an AI agent saves
+
+An agent connected over MCP can **add** an entry: a login, an API key or token, an SSH key
+or a note that you gave it or asked it to keep. It cannot read, list, change or delete
+anything in the vault, and it is never told what is already there. You are asked every time
+unless the session is on the Bypass profile. The request names the entry but never shows the
+secret, and the saved entry is tagged `ai-agent`. The vault has to be unlocked already: an
+agent is told to ask you to unlock it, and never to ask for your master password. In an
+access group it comes with the permission to add, change and remove servers; see
+[AI & MCP](AI-MCP.md).
+
 ### Secured, and locked
 
 The vault has two shut states, and the difference is what stops.
@@ -81,7 +92,7 @@ Settings → **Backup & Restore** exports everything — workspaces, servers, da
 
 Credentials on disk are sealed with your OS keychain, which is tied to that machine and user, so a copied config folder is useless elsewhere. The backup unseals them and re-encrypts everything under your passphrase, which makes it **portable to any machine**.
 
-A red **Backup out of date** indicator appears whenever your connections change, so you know when the last export no longer reflects reality.
+A red **Backup out of date** indicator appears in the status bar, and as an entry under the bell at the top right, whenever your connections change, so you know when the last export no longer reflects reality.
 
 ## Settings
 

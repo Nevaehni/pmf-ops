@@ -374,6 +374,51 @@ describe('update_server', () => {
     }
   })
 
+  it('refuses a credential the sign-in method would store as nothing', async () => {
+    // The credential is rewritten whole, in the shape the auth method reads.
+    // A password sent to this key server used to be saved as `{}` over its
+    // key, and a passphrase alone as a key credential with no key, both
+    // reported as success.
+    const a = autoRespond('approved')
+    const c = await clientFor('grp-full')
+    try {
+      expect(await call(c, 'update_server', { serverName: 'Scanner01', password: 'hunter2' })).toContain(
+        'password only applies to auth "password"'
+      )
+      expect(await call(c, 'update_server', { serverName: 'Scanner01', passphrase: 'pp' })).toContain(
+        'passphrase needs keyPath'
+      )
+      expect(
+        await call(c, 'update_server', { serverName: 'Scanner01', auth: 'password', password: 'pw', keyPath: '/k' })
+      ).toContain('only apply to auth "key"')
+      expect(written).toHaveLength(0)
+      // Switching method WITH the credential it reads is still one change.
+      await call(c, 'update_server', { serverName: 'Scanner01', auth: 'password', password: 'pw' })
+      const req = written[0] as Extract<AgentConfigRequest, { kind: 'server.update' }>
+      expect(req.patch).toEqual({ auth: 'password', password: 'pw' })
+    } finally {
+      a.stop()
+      await c.close()
+    }
+  })
+
+  it('takes a change of OS on its own', async () => {
+    // It used to add nothing to the list of changes, so an OS-only update was
+    // refused as "Nothing to change" although the schema offered it.
+    const a = autoRespond('approved')
+    const c = await clientFor('grp-full')
+    try {
+      expect(await call(c, 'update_server', { serverName: 'Scanner01', os: 'Windows' })).not.toContain(
+        'Nothing to change'
+      )
+      const req = written[0] as Extract<AgentConfigRequest, { kind: 'server.update' }>
+      expect(req.patch).toEqual({ os: 'Windows' })
+    } finally {
+      a.stop()
+      await c.close()
+    }
+  })
+
   it('asks with manageServers raised to ALLOW while Confirm risky actions is on', async () => {
     // The gap this closes, and it is only visible on a group an administrator
     // raised by hand with the switch on.

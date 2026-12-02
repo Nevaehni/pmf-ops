@@ -4,6 +4,7 @@ import { FLEET_INTERVAL_DEFAULT_MS } from '../../../shared/fleet'
 import { defaultModuleState, type ModuleState } from '../../../shared/modules'
 import type { DriftWatchProposal } from '../../../shared/driftWatch'
 import { forgetServer } from './serverCleanup'
+import { forgetServerSessions } from '../lib/serverSessions'
 import {
   moveTab as moveTabIn,
   moveId,
@@ -56,6 +57,10 @@ let seq = 0
 const uid = (p: string): string => `${p}-${Date.now().toString(36)}-${seq++}`
 
 export type ThemeMode = 'opsmaxx' | 'opsmaxx-light' | 'dark' | 'light' | 'system'
+
+/** The sections of the Connections sidebar, which Settings can switch off. */
+export const SIDEBAR_SECTIONS = ['thisMachine', 'favorites', 'connections', 'recent'] as const
+export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number]
 
 // The axis a tab's panes are laid out along. 'v' puts the next pane to the
 // right, 'h' puts it underneath — the same two letters `toggleSplit` has always
@@ -330,6 +335,31 @@ export interface AppSettings {
   recentCollapsed?: boolean
   /** The sidebar's This Machine list is folded. Absent means open. */
   localMachineCollapsed?: boolean
+  /** The sidebar's Favorites list is folded. Absent means open. */
+  favoritesCollapsed?: boolean
+  /** The sidebar's Connections tree is folded. Absent means open. */
+  connectionsCollapsed?: boolean
+  /**
+   * Folders folded in the Connections tree, by id. Absent means all open.
+   *
+   * Kept here rather than in the tree's own state, which is where it used to
+   * live: every restart and every trip to another activity reopened every
+   * folder, so a large estate had to be folded up again each time.
+   */
+  collapsedFolders?: string[]
+  /**
+   * Connection sidebar sections the user switched off in Settings. Absent
+   * shows them all, for the reason `shellIntegration` gives: a default that
+   * ever shipped as a value would outrank a later change.
+   */
+  hiddenSidebarSections?: SidebarSection[]
+  /**
+   * Notices the user dismissed from the bell in the title bar, by id (see
+   * lib/notices.ts). Pruned to what is still in force whenever one is
+   * dismissed, and a notice seen to clear loses its dismissal, so this stays
+   * as short as what is on screen.
+   */
+  dismissedNotices?: string[]
   // Command used to open remote files. Empty means the OS default handler.
   externalEditorCommand: string
   // Double-clicking a file opens it externally rather than in the inline editor.
@@ -699,6 +729,12 @@ interface AppState {
   closeTabsToLeft: (id: string) => void
   closeTabsToRight: (id: string) => void
   closeAllTabs: () => void
+  /**
+   * Close every tab and pane on a server, in every workspace, and hang up the
+   * connections behind them rather than leaving them for the idle window. The
+   * sidebar's Disconnect.
+   */
+  disconnectServer: (serverId: string) => void
   setActiveTab: (id: string) => void
   /** Open Find in one terminal pane. The toolbar's magnifier, and anything
    *  else that wants to reach the search bar without a keyboard. */
@@ -1164,6 +1200,25 @@ function retireServerConnections(id: string): void {
     p?.catch(() => {})
   }
   quietly(window.opsmaxx?.ssh?.poolEvict?.(id))
+  quietly(window.opsmaxx?.sftp?.disconnect?.(id))
+  quietly(window.opsmaxx?.metrics?.disconnect?.(id))
+}
+
+/**
+ * Close the connections behind a server rather than leaving them idle.
+ *
+ * Sent before the panes unmount, so main has the server marked before their
+ * own closes arrive: a connection still held then closes the moment the last
+ * of them lets go, instead of sitting out the idle window. Each call is
+ * swallowed on its own, as in `retireServerConnections`: the tabs are already
+ * gone, and a cache we could not reach is no reason to skip the others.
+ */
+function hangUpServer(id: string): void {
+  if (typeof window === 'undefined') return
+  const quietly = (p: Promise<unknown> | undefined): void => {
+    p?.catch(() => {})
+  }
+  quietly(window.opsmaxx?.ssh?.disconnectServer?.(id))
   quietly(window.opsmaxx?.sftp?.disconnect?.(id))
   quietly(window.opsmaxx?.metrics?.disconnect?.(id))
 }
@@ -1716,6 +1771,51 @@ export const useApp = create<AppState>((set, get) => ({
     set((s) =>
       dropTabs(s, new Set(s.tabs.filter((t) => t.workspaceId === s.activeWorkspaceId).map((t) => t.id)))
     ),
+
+  disconnectServer: (serverId) => {
+    const onServer = (target: PaneTarget): boolean => target.kind !== 'local' && target.serverId === serverId
+    set((s) => {
+      const doomed = new Set<string>()
+      const tabSession = { ...s.tabSession }
+      const tabCwd = { ...s.tabCwd }
+      let panes = s.panes
+      for (const tab of s.tabs) {
+        // The server's own tabs go whole, whatever else was split into them:
+        // they carry its name, and their Files and Monitor views would dial it
+        // straight back the moment anyone looked.
+        if (tab.kind !== 'local' && tab.serverId === serverId) {
+          doomed.add(tab.id)
+          continue
+        }
+        // Anywhere else, only the panes on this server go.
+        const tp = panes[tab.id]
+        if (!tp) continue
+        const kept = tp.panes.filter((p) => !onServer(p.target))
+        if (kept.length === tp.panes.length) continue
+        if (kept.length === 0) {
+          doomed.add(tab.id)
+          continue
+        }
+        for (const p of tp.panes) {
+          if (kept.includes(p)) continue
+          delete tabSession[p.id]
+          delete tabCwd[p.id]
+        }
+        panes = {
+          ...panes,
+          [tab.id]: {
+            ...tp,
+            panes: kept,
+            activePaneId: kept.some((p) => p.id === tp.activePaneId) ? tp.activePaneId : kept[0].id
+          }
+        }
+      }
+      return dropTabs({ ...s, tabSession, tabCwd, panes }, doomed)
+    })
+    forgetServerSessions(serverId)
+    get().setServerStatus(serverId, 'offline')
+    hangUpServer(serverId)
+  },
 
   setActiveTab: (id) => set({ activeTabId: id }),
 

@@ -30,9 +30,23 @@ const FILE = join(app.getPath('userData'), 'opsmaxx-startup.json')
 export interface StartupPrefs {
   /** Launch at login without putting a window on screen. */
   openAsHidden: boolean
+  /**
+   * Minimizing hides the window to the notification area (the menu bar on
+   * macOS) instead of the taskbar. Here rather than in the renderer's
+   * settings for this file's own reason: main acts on it, including while the
+   * renderer is still loading.
+   */
+  minimizeToTray: boolean
+  /**
+   * The window's close button hides it to the notification area and leaves
+   * the app running; Quit is in the tray icon's menu. The renderer keeps
+   * running too, which is the point: background checks, alerts and the
+   * samplers all live there.
+   */
+  closeToTray: boolean
 }
 
-export const DEFAULT_STARTUP_PREFS: StartupPrefs = { openAsHidden: false }
+export const DEFAULT_STARTUP_PREFS: StartupPrefs = { openAsHidden: false, minimizeToTray: false, closeToTray: false }
 
 /**
  * Read the preference, narrowing rather than trusting.
@@ -47,7 +61,9 @@ export function startupPrefs(): StartupPrefs {
     if (!existsSync(FILE)) return { ...DEFAULT_STARTUP_PREFS }
     const raw = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<StartupPrefs>
     return {
-      openAsHidden: typeof raw.openAsHidden === 'boolean' ? raw.openAsHidden : false
+      openAsHidden: typeof raw.openAsHidden === 'boolean' ? raw.openAsHidden : false,
+      minimizeToTray: raw.minimizeToTray === true,
+      closeToTray: raw.closeToTray === true
     }
   } catch {
     // A corrupt file means the default, not a crash on the path that decides
@@ -56,9 +72,18 @@ export function startupPrefs(): StartupPrefs {
   }
 }
 
-/** Write the preference. Via a temp file, so a torn write cannot survive. */
-export function setStartupPrefs(next: StartupPrefs): StartupPrefs {
-  const value: StartupPrefs = { openAsHidden: next.openAsHidden === true }
+/**
+ * Write the preferences named, keeping the rest. Via a temp file, so a torn
+ * write cannot survive.
+ */
+export function setStartupPrefs(next: Partial<StartupPrefs>): StartupPrefs {
+  const current = startupPrefs()
+  const pick = (key: keyof StartupPrefs): boolean => (key in next ? next[key] === true : current[key])
+  const value: StartupPrefs = {
+    openAsHidden: pick('openAsHidden'),
+    minimizeToTray: pick('minimizeToTray'),
+    closeToTray: pick('closeToTray')
+  }
   try {
     atomicWriteFileSync(FILE, JSON.stringify(value))
   } catch {

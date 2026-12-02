@@ -7,6 +7,7 @@ import { buildDockerShellCommand } from '../../../shared/docker'
 import { serverIdentity } from '../../../shared/localMounts'
 import { useApp } from '../store/app'
 import { t } from './i18n'
+import { trackServerSession, type SessionPhase } from './serverSessions'
 
 // Everything a terminal needs to run a session, with no knowledge of whether
 // the bytes come from a socket or a pty. `useTerminalSession` talks only to
@@ -62,8 +63,10 @@ export interface TerminalTransport {
     cb: (s: { phase: 'progress' | 'ready' | 'error'; line?: string; message?: string }) => void
   ): () => void
   onClose(sessionId: string, cb: (reason: string) => void): () => void
-  // Only SSH has one; local sessions do not touch Server.status.
-  onLifecycle?(phase: 'connecting' | 'online' | 'offline'): void
+  // Only SSH has one; local sessions do not touch Server.status. Per SESSION:
+  // a server's dot is what all of its sessions add up to, so each one says
+  // which it is. See lib/serverSessions.ts.
+  onLifecycle?(phase: SessionPhase, sessionId: string): void
   // Copy a clipboard image to the machine this session is on and resolve with
   // its path there. Only a remote login shell has one: a local program reads
   // this clipboard itself, and a container cannot see the host's files.
@@ -190,10 +193,8 @@ export function sshTransport(
       if (!r.ok) throw new Error(r.error)
       return r.path
     },
-    onLifecycle: (phase) => {
-      if (phase === 'connecting') setServerStatus(server.id, 'connecting')
-      else setServerStatus(server.id, phase === 'online' ? 'online' : 'offline')
-    }
+    onLifecycle: (phase, sessionId) =>
+      setServerStatus(server.id, trackServerSession(server.id, sessionId, phase))
   }
 }
 

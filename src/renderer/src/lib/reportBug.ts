@@ -29,9 +29,9 @@ import type { ReportOs } from '../../../shared/debug'
  * to first classify their own bug, which is a question the button they pressed
  * has already answered.
  *
- * Kept here rather than beside `RELEASES_URL` in main/services/updater.ts: that
- * constant is read by the update flow in the main process, this one by the
- * renderer, and the renderer cannot import from main.
+ * Upstream's tracker, even in this fork, whose updates come from its own
+ * releases (shared/releaseSource.ts). GitHub turns issues off on a fork by
+ * default, so a link to the fork's tracker would land on nothing.
  */
 export const ISSUES_BASE = 'https://github.com/OpsMaxx/OpsMaxx/issues/new'
 

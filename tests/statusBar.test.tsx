@@ -174,30 +174,17 @@ describe('StatusBar', () => {
   })
 })
 
-// Same signal, second surface. `settings.backupDirty` also raises a dot on the
-// activity bar's Settings button, and a bare dot on a button called "Settings"
-// is indistinguishable from "an update is available" or "something is broken".
-// Tested here rather than in a file of its own because the two halves of one
-// bug are easier to keep honest side by side.
+// Same signal, second surface. `settings.backupDirty` used to raise a red dot
+// on the activity bar's Settings button too, and even with its meaning in the
+// tooltip it read as "something somewhere in Settings is wrong". It moved to
+// the bell in the title bar (tests/notificationBell.test.tsx), which says what
+// and why; the Settings button is just Settings now.
 describe('ActivityBar', () => {
   const settingsBtn = (): HTMLElement => screen.getByRole('button', { name: /^Settings/ })
 
-  it('says what the badge means when the backup is stale', () => {
+  it('carries no dot for a stale backup', () => {
     stubBridge({})
     useApp.getState().setSettings({ backupDirty: true })
-
-    render(<ActivityBar />)
-
-    // Accessible name, not just a hover: the dot itself is decoration, so the
-    // meaning has to be reachable on the button.
-    expect(settingsBtn().getAttribute('title')).toContain('backup out of date')
-    expect(settingsBtn().getAttribute('title')).toContain('since the last export')
-    expect(settingsBtn().querySelector('.activity-badge')?.getAttribute('aria-hidden')).toBe('true')
-  })
-
-  it('says nothing extra when the backup is current', () => {
-    stubBridge({})
-    useApp.getState().setSettings({ backupDirty: false })
 
     render(<ActivityBar />)
 

@@ -34,6 +34,7 @@ Everything OpsMaxx does, what it replaces, and the shapes of work it was built f
 | **Vault** | AES-256-GCM encrypted store for URLs, logins, API keys and free-form key/value pairs |
 | **Workspaces** | Isolated, optionally password-protected spaces per client or environment |
 | **Encrypted backup** | One passphrase-protected file containing everything, portable across machines |
+| **Connection export and import** | Export chosen workspaces' servers, databases and tunnels, with their credentials sealed under a passphrase if you want them, and merge them into another machine without duplicating what is already there. [How it merges](workspaces.md#export-and-import-connections) |
 | **Host key verification** | Trust-on-first-use, with a hard stop when a key changes |
 | **Rebindable shortcuts** | Every shortcut is remappable per context, with conflict detection and export/import |
 | **AI & MCP** | Let Claude Code, Claude Desktop, Codex and other MCP clients operate your servers — scoped by access group, with human approval on sensitive actions |

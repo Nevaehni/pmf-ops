@@ -360,3 +360,46 @@ describe('the Connect-an-agent picker', () => {
     await waitFor(() => expect(picker.selectedOptions[0]?.textContent).toBe('No AI Access'))
   })
 })
+
+describe('the profile pickers remember what was picked', () => {
+  // "The profile resets back to Auto after setting Bypass." Both pickers kept
+  // the choice in component state only, so it was gone the next time the page
+  // opened and the next Connect minted an Auto session.
+  const bridge = (config: Record<string, unknown>): ReturnType<typeof vi.fn> => {
+    const rememberProfile = vi.fn(async () => null)
+    stubBridge({
+      aiMcp: {
+        listSessions: vi.fn(async () => []),
+        getConfig: vi.fn(async () => config),
+        status: vi.fn(async () => ({ running: false, port: null })),
+        createSession: vi.fn(async () => ({ token: 'tok' })),
+        rememberProfile
+      },
+      aiPolicy: {
+        listWorkspaces: vi.fn(async () => WORKSPACES),
+        listGroups: vi.fn(async () => GROUPS)
+      }
+    })
+    return rememberProfile
+  }
+
+  it('opens the Connect page on the profile last picked there', async () => {
+    bridge({ pickedSessionMode: 'bypass' })
+    render(<ConnectAgent />)
+    await waitFor(() => expect(screen.getByTestId('mode-picker').textContent).toMatch(/bypass/i))
+  })
+
+  it('opens the New session form on it too', async () => {
+    bridge({ pickedSessionMode: 'ask' })
+    render(<AiAgents />)
+    await waitFor(() => expect(screen.getByTestId('mode-picker').textContent).toMatch(/ask/i))
+  })
+
+  it('writes the choice as it is made', async () => {
+    const rememberProfile = bridge({})
+    render(<ConnectAgent />)
+    await userEvent.click(await screen.findByTestId('mode-picker'))
+    await userEvent.keyboard('1')
+    await waitFor(() => expect(rememberProfile).toHaveBeenCalledWith('readOnly'))
+  })
+})

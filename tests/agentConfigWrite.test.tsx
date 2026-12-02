@@ -4,6 +4,7 @@ import { render, waitFor } from '@testing-library/react'
 import { stubBridge } from './setup/renderer'
 import { AgentConfigWatcher } from '../src/renderer/src/components/ai/AgentConfigWatcher'
 import { useApp } from '../src/renderer/src/store/app'
+import { useVault } from '../src/renderer/src/store/vault'
 
 /**
  * The renderer half of update_server, remove_server and the tunnel tools.
@@ -630,5 +631,99 @@ describe('review round 2', () => {
     await waitFor(() => expect(replies).toHaveLength(1))
     expect(replies[0].result.ok).toBe(true)
     await waitFor(() => expect(calls).toBe(2), { timeout: 2000 })
+  })
+})
+
+describe('saving a vault entry for an agent', () => {
+  const ENTRY = {
+    name: 'Grafana admin',
+    kind: 'login',
+    username: 'admin',
+    secret: 'hunter2',
+    privateKey: '',
+    url: 'https://grafana.example',
+    notes: ''
+  }
+  let made: { kind: string; patch: Record<string, unknown> }[] = []
+  const createEntry = vi.fn(async (kind: string, patch: Record<string, unknown>) => {
+    made.push({ kind, patch })
+    return 'v-new'
+  })
+
+  beforeEach(() => {
+    made = []
+    createEntry.mockClear()
+    useVault.setState({ stage: 'open', unlocked: true, entries: [], createEntry, error: null } as never)
+  })
+
+  it('saves it in the workspace main named, with the secret in the password slot and a tag saying where it came from', async () => {
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'vault.add', workspaceId: 'w1', entry: ENTRY } })
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result).toEqual({ ok: true, id: 'v-new' })
+    expect(made).toHaveLength(1)
+    expect(made[0].kind).toBe('login')
+    expect(made[0].patch).toMatchObject({
+      name: 'Grafana admin',
+      workspaceId: 'w1',
+      username: 'admin',
+      password: 'hunter2',
+      url: 'https://grafana.example',
+      tags: ['ai-agent']
+    })
+    // A login has no key slot, so none is written.
+    expect(made[0].patch).not.toHaveProperty('privateKey')
+  })
+
+  it('puts an ssh key in the key slot', async () => {
+    mount()
+    const pem = ['-----BEGIN OPENSSH PRIVATE KEY-----', 'AAAA', '-----END OPENSSH PRIVATE KEY-----', ''].join('\n')
+    fire?.({
+      id: 'r1',
+      request: { kind: 'vault.add', workspaceId: 'w1', entry: { ...ENTRY, kind: 'sshkey', secret: '', url: '', privateKey: pem } }
+    })
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(made[0].kind).toBe('sshkey')
+    expect(made[0].patch.privateKey).toBe(pem)
+  })
+
+  it('refuses when the vault was locked while the approval was on screen', async () => {
+    // Main checked the vault was open before anyone was asked. A save into a
+    // vault that is not open would write a list holding only the new entry.
+    useVault.setState({ stage: 'secured', unlocked: false } as never)
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'vault.add', workspaceId: 'w1', entry: ENTRY } })
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result.ok).toBe(false)
+    expect(createEntry).not.toHaveBeenCalled()
+  })
+
+  it('saves beside an entry of the same name rather than refusing, which would tell the agent the name exists', async () => {
+    useVault.setState({ entries: [{ id: 'v1', kind: 'login', name: 'Grafana admin', workspaceId: 'w1' }] } as never)
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'vault.add', workspaceId: 'w1', entry: ENTRY } })
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result).toEqual({ ok: true, id: 'v-new' })
+    expect(made).toHaveLength(1)
+  })
+
+  it('refuses a workspace that is locked in OpsMaxx', async () => {
+    useApp.setState((s) => ({
+      workspaces: s.workspaces.map((w) => (w.id === 'w1' ? { ...w, hasPassword: true } : w)),
+      unlockedWorkspaces: []
+    }) as never)
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'vault.add', workspaceId: 'w1', entry: ENTRY } })
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result).toEqual({ ok: false, error: 'That workspace is locked in OpsMaxx.' })
+    expect(createEntry).not.toHaveBeenCalled()
+  })
+
+  it('reports the vault store refusing, rather than a success', async () => {
+    createEntry.mockImplementationOnce(async () => null as never)
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'vault.add', workspaceId: 'w1', entry: ENTRY } })
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result.ok).toBe(false)
   })
 })

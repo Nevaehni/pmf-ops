@@ -101,7 +101,11 @@ does not lift.
 
 The quickest route is **AI & MCP → Overview → Connect an agent**. One click turns on the bridge,
 creates a session on the profile you picked, and hands it to the client. It writes no workspace
-assignment, so it never holds a later session below this one:
+assignment, so it never holds a later session below this one.
+
+The profile you pick here, and on the **New session** form, is remembered: both open on it the next
+time, so connecting again does not quietly start a session on Auto. It is not the default profile
+under **Security**, which also decides what CLI-paired and OAuth sessions start in:
 
 | Button | What it does |
 |---|---|

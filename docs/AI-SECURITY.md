@@ -42,7 +42,10 @@ Regardless of a session's profile or access group:
   password embedded in a connection-string URL that shows up in command output is redacted before
   the agent sees it (`secretRedaction.ts`).
 - **Vault secrets.** There is no MCP tool that reads the Vault. This isn't a policy that could be
-  misconfigured to `allow` — the code path doesn't exist.
+  misconfigured to `allow` — the code path doesn't exist. The one Vault tool, `create_vault_entry`,
+  only adds an entry the agent itself supplies. It reads nothing back, not even whether a name is
+  already taken, and `mcpServer.ts` imports only the Vault's locked or open status, which
+  `tests/vaultEntryCreate.integration.test.ts` pins.
 - **Sudo / root credentials.** OpsMaxx does not separately store a "sudo password" for any
   server — sudo capability is a policy decision about whether a command that runs as another user
   is allowed to run over the SSH connection that's already authenticated, not a credential handed
@@ -270,6 +273,7 @@ names.
 | Risk | What closes it | Where |
 |---|---|---|
 | Credential exposure to a model's context (and whatever a provider retains of it) | Credentials are resolved inside the main process at connect time and never placed in a tool response | `credentialResolver.ts` |
+| An agent harvesting or planting credentials through the Vault | `create_vault_entry` only adds. It cannot list, read, change or delete an entry, and refuses nothing because of what the Vault holds, so no answer reveals an entry's name. No tool takes an existing entry, so no stored credential can be pointed at a host an agent chose. It asks every time short of Bypass, even with `manageServers` at ALLOW; the approval names the entry and says the agent supplied the credential, the secret is in neither the approval nor the audit log, and the entry is tagged `ai-agent`. It refuses when the Vault is not open and never asks for the master password | `policyEngine.ts` (`evaluateVaultWrite`), `mcpServer.ts` (`create_vault_entry`), `AgentConfigWatcher.tsx` |
 | Network/topology exposure — leaking internal IPs, hostnames, usernames just by listing servers | Tool responses carry only names, OS and permissions | `mcpServer.ts` (`list_servers`, `get_server_details`) |
 | Prompt-injection or a confused agent running something destructive | Any capability set to ASK — and, on the Auto profile or a Custom group with Confirm risky actions on, any destructive command, database write, tunnel, server change, VPN start or CI run even at ALLOW — blocks until a human approves; the agent has no path to approve its own request. The Read only and Ask first profiles refuse or ask for every change. A session on Bypass, or on a Custom group with the switch off, has none of this — that is what those settings are for | `approvals.ts`, `mcpServer.ts`, `policyEngine.ts` (`applyMode`) |
 | An agent raising its own permissions — asking for Bypass, un-protecting a target, widening its group | The profile, Protected targets and access groups are written only over IPC from the OpsMaxx window. No MCP tool references `setSessionMode` or the Protected setter | `mcpAuth.ts` (`setSessionMode`), `policyStore.ts` (`setProtected`), `main/index.ts` |

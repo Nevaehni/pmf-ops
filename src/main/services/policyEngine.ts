@@ -1886,6 +1886,18 @@ export function evaluateServerWrite(group: AccessGroup | null, act: 'change' | '
 // Creating is asked for because it is a change to the user's own structure that
 // no access group was written to anticipate; it grants nothing (see
 // create_workspace).
+// Saving a credential in the vault rides `manageServers`, the capability that
+// already stores one with every server it adds, and it is always asked. A group
+// set to ALLOW meant "add servers without asking me", which is not consent to
+// fill the vault in silence, and each entry is a secret the person approving
+// has to know exists.
+export function evaluateVaultWrite(group: AccessGroup | null): Decision {
+  if (!group) return { decision: 'deny', reason: 'No AI access is assigned to this workspace.' }
+  if (evaluateCapability(group, 'manageServers').decision === 'deny')
+    return { decision: 'deny', reason: 'Managing servers is denied for this access group.' }
+  return { decision: 'ask', reason: 'Saving a credential in the vault is always approved first.' }
+}
+
 export function evaluateWorkspaceWrite(group: AccessGroup | null, act: 'create' | 'rename'): Decision {
   if (!group) return { decision: 'deny', reason: 'No AI access is assigned to this workspace.' }
   if (evaluateCapability(group, 'manageServers').decision === 'deny')

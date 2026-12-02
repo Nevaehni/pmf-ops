@@ -5,13 +5,13 @@ import { channelOfVersion } from '../../shared/updater'
 import type { UpdatePrefs, UpdaterCapabilities, UpdaterStatus } from '../../shared/updater'
 import { channelConfig } from './updaterChannel'
 import { getUpdatePrefs, setUpdatePrefs } from './updatePrefs'
+import { RELEASES_PAGE } from '../../shared/releaseSource'
 
 // electron-builder's `publish: provider: github` config (electron-builder.yml)
 // bakes an app-update.yml into the packaged resources at build time, which is
 // all electron-updater needs to know where to check — nothing to configure
-// here beyond the event wiring below.
-
-const RELEASES_URL = 'https://github.com/OpsMaxx/OpsMaxx/releases/latest'
+// here beyond the event wiring below. Which repository that is, and why it is
+// this fork's own, is in shared/releaseSource.ts.
 
 // Windows (NSIS), Linux (AppImage) and now macOS can self-replace with
 // electron-updater's default flow. One build cannot.
@@ -231,5 +231,5 @@ export async function installUpdate(): Promise<void> {
 }
 
 export function openReleasePage(): void {
-  void shell.openExternal(RELEASES_URL)
+  void shell.openExternal(RELEASES_PAGE)
 }

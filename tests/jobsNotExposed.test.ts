@@ -130,6 +130,10 @@ const ALLOWED_TOOLS = [
   'rename_workspace',
   'create_folder',
   'rename_folder',
+  // Puts a credential the agent was given into the vault. Add-only: it reaches
+  // no server, starts nothing, and cannot read, change or remove an entry. It
+  // asks at every setting short of Bypass.
+  'create_vault_entry',
   // Dials a saved server and hangs up. It runs no command and returns nothing
   // from the host, which is why it sits on `viewServer` rather than `terminal`:
   // "is this entry healthy" must not require the ability to run things.

@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AddyLink } from '../shared/addyLink'
+import type {
+  TransferCommitRequest,
+  TransferCommitResult,
+  TransferExportRequest,
+  TransferExportResult,
+  TransferOpenResult
+} from '../shared/transfer'
 import type { IpcRendererEvent } from 'electron'
 import type { AutoStartSettings, AutoStartState } from '../shared/autostart'
 import type { UnitDraft, UserUnitsReading } from '../shared/userUnits'
@@ -624,6 +631,13 @@ const api = {
     control: (action: WindowAction): Promise<void> =>
       ipcRenderer.invoke('window:control', action),
     isMaximized: (): Promise<boolean> => ipcRenderer.invoke('window:isMaximized'),
+    /** Whether minimizing and closing hide the window to the notification area. */
+    trayPrefs: (): Promise<{ minimizeToTray: boolean; closeToTray: boolean }> =>
+      ipcRenderer.invoke('window:trayPrefs'),
+    setTrayPrefs: (patch: {
+      minimizeToTray?: boolean
+      closeToTray?: boolean
+    }): Promise<{ minimizeToTray: boolean; closeToTray: boolean }> => ipcRenderer.invoke('window:setTrayPrefs', patch),
     onMaximizedChange: (cb: (maximized: boolean) => void): (() => void) => {
       const handler = (_e: unknown, value: boolean): void => cb(value)
       ipcRenderer.on('window:maximized', handler)
@@ -813,6 +827,10 @@ const api = {
      *  next connect authenticates afresh and other panes on it survive. */
     poolEvict: (serverId: string): Promise<number> =>
       ipcRenderer.invoke('ssh:pool-evict', serverId),
+    /** Drop every shared connection to a server: now if nothing holds it, the
+     *  moment the last user lets go otherwise. The sidebar's Disconnect. */
+    disconnectServer: (serverId: string): Promise<{ closed: number; inUse: number }> =>
+      ipcRenderer.invoke('ssh:disconnect-server', serverId),
     defaultKeys: (): Promise<
       { path: string; fileName: string; algorithm: string | null; encrypted: boolean }[]
     > => ipcRenderer.invoke('ssh:defaultKeys'),
@@ -1736,6 +1754,19 @@ const api = {
     show: (title: string, body: string): Promise<boolean> =>
       ipcRenderer.invoke('notify:show', title, body)
   },
+  /** Exporting part of an estate, and merging one in. See shared/transfer.ts. */
+  transfer: {
+    export: (request: TransferExportRequest): Promise<TransferExportResult> =>
+      ipcRenderer.invoke('transfer:export', request),
+    /** Opens a file (asking which, without `path`). A sealed one answers `needsPassphrase` until given it. */
+    open: (request: { path?: string; passphrase?: string }): Promise<TransferOpenResult> =>
+      ipcRenderer.invoke('transfer:open', request),
+    /** Stores the opened file's credentials under the records the import created. Single use. */
+    commit: (request: TransferCommitRequest): Promise<TransferCommitResult> =>
+      ipcRenderer.invoke('transfer:commit', request),
+    /** Drops an opened file's credentials from memory without storing them. */
+    discard: (token: string): Promise<void> => ipcRenderer.invoke('transfer:discard', token)
+  },
   backup: {
     export: (password: string): Promise<BackupResult> => ipcRenderer.invoke('backup:export', password),
     inspect: (password: string, path?: string): Promise<BackupResult> =>
@@ -2251,6 +2282,11 @@ const api = {
   },
   aiMcp: {
     getConfig: (): Promise<McpGlobalConfig> => ipcRenderer.invoke('aiMcp:getConfig'),
+    /** Remember what the Connect / New session profile picker was set to, so
+     *  it opens there next time. Writes nothing else and never starts or stops
+     *  the bridge. */
+    rememberProfile: (mode: SessionMode): Promise<McpGlobalConfig | null> =>
+      ipcRenderer.invoke('aiMcp:rememberProfile', mode),
     setConfig: (
       patch: Partial<McpGlobalConfig>
     ): Promise<{ config: McpGlobalConfig; error?: string }> => ipcRenderer.invoke('aiMcp:setConfig', patch),

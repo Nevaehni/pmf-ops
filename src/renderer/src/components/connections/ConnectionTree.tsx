@@ -16,9 +16,15 @@ import {
   Monitor,
   Plug,
   Plus,
-  Cloud
+  Cloud,
+  Unplug,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Settings2
 } from 'lucide-react'
 import { useApp, useWorkspaceFolders, useWorkspaceServers } from '../../store/app'
+import type { SidebarSection } from '../../store/app'
+import { openSettings } from '../../store/nav'
 import { useFleet } from '../../store/fleet'
 import { disambiguateServerNames } from '../../../../shared/serverNames'
 import { rdpSecretId } from '../../../../shared/rdp'
@@ -117,6 +123,36 @@ type RowDragEvent = React.DragEvent<HTMLDivElement>
 const CONNECTION_DRAG_TYPE = 'application/x-opsmaxx-connection'
 
 /**
+ * What makes a section header fold: a button that says whether it is open.
+ *
+ * Spread onto the header itself where it holds nothing else, and onto a span
+ * inside it where it also holds a button of its own (Connections has New
+ * folder), because a button inside a button is not something assistive tech
+ * can make sense of.
+ */
+function foldProps(
+  open: boolean,
+  toggle: () => void
+): React.HTMLAttributes<HTMLElement> & { role: 'button'; tabIndex: number } {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-expanded': open,
+    onClick: toggle,
+    onKeyDown: (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      toggle()
+    }
+  }
+}
+
+/** Whether Settings has this sidebar section switched on. Absent shows it. */
+function useSectionShown(section: SidebarSection): boolean {
+  return useApp((s) => !(s.settings.hiddenSidebarSections ?? []).includes(section))
+}
+
+/**
  * The shells on this machine, at the top of the connection list.
  *
  * A local terminal could already be opened three ways — the tab bar's caret
@@ -145,6 +181,7 @@ function LocalMachineSection({ query }: { query: string }): React.JSX.Element | 
   const collapsed = useApp((s) => s.settings.localMachineCollapsed === true)
   const setSettings = useApp((s) => s.setSettings)
   const toggle = (): void => setSettings({ localMachineCollapsed: !collapsed })
+  const shown = useSectionShown('thisMachine')
 
   useEffect(() => {
     if (!enabled) return
@@ -162,22 +199,11 @@ function LocalMachineSection({ query }: { query: string }): React.JSX.Element | 
 
   // Nothing to show is not an error state here: the section simply is not a
   // section. The shell menu already owns the "no shells found" message.
-  if (!enabled || ordered.length === 0) return null
+  if (!shown || !enabled || ordered.length === 0) return null
 
   return (
     <div className="tree-section">
-      <div
-        className="tree-section-label toggle"
-        role="button"
-        tabIndex={0}
-        aria-expanded={!collapsed}
-        onClick={toggle}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return
-          e.preventDefault()
-          toggle()
-        }}
-      >
+      <div className="tree-section-label toggle" {...foldProps(!collapsed, toggle)}>
         <ChevronRight size={11} className={clsx('chev', !collapsed && 'open')} />
         <Monitor size={11} /> {t('connections.tree.thisMachine')}
       </div>
@@ -217,6 +243,7 @@ export function ConnectionTree(): React.JSX.Element {
   const openServer = useApp((s) => s.openServer)
   const newSession = useApp((s) => s.newSession)
   const openRdp = useApp((s) => s.openRdp)
+  const disconnectServer = useApp((s) => s.disconnectServer)
   const toggleFavorite = useApp((s) => s.toggleFavorite)
   const openRouteEditor = useApp((s) => s.openRouteEditor)
   const openServerEditor = useApp((s) => s.openServerEditor)
@@ -232,6 +259,30 @@ export function ConnectionTree(): React.JSX.Element {
   const recentCollapsed = useApp((s) => s.settings.recentCollapsed === true)
   const setSettings = useApp((s) => s.setSettings)
   const toggleRecent = (): void => setSettings({ recentCollapsed: !recentCollapsed })
+  // Favorites and Connections fold the same way, and so do folders now: they
+  // used to be the tree's own state, so every restart and every trip to another
+  // activity opened every folder again.
+  const favoritesCollapsed = useApp((s) => s.settings.favoritesCollapsed === true)
+  const connectionsCollapsed = useApp((s) => s.settings.connectionsCollapsed === true)
+  const toggleFavorites = (): void => setSettings({ favoritesCollapsed: !favoritesCollapsed })
+  const toggleConnections = (): void => setSettings({ connectionsCollapsed: !connectionsCollapsed })
+  const collapsedFolders = useApp((s) => s.settings.collapsedFolders)
+  const collapsed = useMemo(() => new Set(collapsedFolders ?? []), [collapsedFolders])
+  const writeCollapsed = (next: Set<string>): void => {
+    // Pruned to folders that still exist, so deleted ones do not pile up.
+    const known = new Set(useApp.getState().folders.map((f) => f.id))
+    setSettings({ collapsedFolders: [...next].filter((id) => known.has(id)) })
+  }
+  const setFolderCollapsed = (id: string, fold: boolean): void => {
+    const next = new Set(collapsed)
+    if (fold) next.add(id)
+    else next.delete(id)
+    writeCollapsed(next)
+  }
+  const showFavorites = useSectionShown('favorites')
+  const showConnections = useSectionShown('connections')
+  const showRecent = useSectionShown('recent')
+  const showMachine = useSectionShown('thisMachine')
   const activeTab = useApp((s) => s.activeTab())
   // The distribution each host reported, from the hourly facts sweep. Absent
   // until that has run, and then the row simply has no icon.
@@ -240,8 +291,8 @@ export function ConnectionTree(): React.JSX.Element {
   const held = useAddyUi((s) => s.held)
 
   const [query, setQuery] = useState('')
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [ctx, setCtx] = useState<Ctx | null>(null)
+  const [sectionCtx, setSectionCtx] = useState<{ x: number; y: number } | null>(null)
   const [folderCtx, setFolderCtx] = useState<{ x: number; y: number; id: string } | null>(null)
   /**
    * The server waiting to be deleted.
@@ -348,7 +399,7 @@ export function ConnectionTree(): React.JSX.Element {
     }
     lastKeys.current = keys
     // Everything that decides which rows exist.
-  }, [focusKey, query, collapsed, recentCollapsed, servers, folders])
+  }, [focusKey, query, collapsed, recentCollapsed, favoritesCollapsed, connectionsCollapsed, servers, folders])
 
   const onTreeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     const el = e.target as HTMLElement
@@ -369,10 +420,10 @@ export function ConnectionTree(): React.JSX.Element {
     else if (e.key === 'Home') next = items[0]
     else if (e.key === 'End') next = items[items.length - 1]
     else if (e.key === 'ArrowRight') {
-      if (expanded === 'false' && folderId) setCollapsed((c) => ({ ...c, [folderId]: false }))
+      if (expanded === 'false' && folderId) setFolderCollapsed(folderId, false)
       else if (expanded === 'true' && level(items[i + 1]) > level(el)) next = items[i + 1]
     } else if (e.key === 'ArrowLeft') {
-      if (expanded === 'true' && folderId) setCollapsed((c) => ({ ...c, [folderId]: true }))
+      if (expanded === 'true' && folderId) setFolderCollapsed(folderId, true)
       else next = items.slice(0, i).reverse().find((it) => level(it) < level(el))
     } else if (e.key === 'Enter') {
       // Exactly what a click does, by being one: `detail` is 0, so a server
@@ -390,6 +441,16 @@ export function ConnectionTree(): React.JSX.Element {
     next?.focus()
   }
 
+  // Every folder in this workspace, folded or opened at once.
+  const foldAll = (fold: boolean): void => {
+    const mine = new Set(folders.map((f) => f.id))
+    writeCollapsed(fold ? new Set([...collapsed, ...mine]) : new Set([...collapsed].filter((id) => !mine.has(id))))
+  }
+  const foldAllEntries: MenuEntry[] = [
+    { label: t('connections.tree.collapseAll'), icon: <ChevronsDownUp size={14} />, onClick: () => foldAll(true) },
+    { label: t('connections.tree.expandAll'), icon: <ChevronsUpDown size={14} />, onClick: () => foldAll(false) }
+  ]
+
   const folderMenu = (id: string, name: string): MenuEntry[] => [
     { label: t('connections.tree.addHere'), icon: <Plus size={14} />, onClick: () => openAddServer(id) },
     { label: t('connections.tree.rename'), icon: <Route size={14} />, onClick: () => setRenaming(id) },
@@ -398,6 +459,8 @@ export function ConnectionTree(): React.JSX.Element {
       icon: <FolderPlus size={14} />,
       onClick: () => addFolder(t('layout.sidebar.newFolderName'), id)
     },
+    { separator: true, label: '' },
+    ...foldAllEntries,
     { separator: true, label: '' },
     { label: t('connections.tree.deleteFolder', { name }), icon: <Trash2 size={14} />, danger: true, onClick: () => deleteFolder(id) }
   ]
@@ -480,6 +543,18 @@ export function ConnectionTree(): React.JSX.Element {
     .filter((s): s is Server => s !== undefined && match(s))
     .slice(0, 3)
 
+  // Read when the menu is built, not subscribed to: the menu is a snapshot
+  // taken at the right-click, and the tree has no other use for the tab list.
+  const isConnected = (s: Server): boolean => {
+    if (s.status !== 'offline') return true
+    const { tabs, panes } = useApp.getState()
+    return tabs.some(
+      (tab) =>
+        (tab.kind !== 'local' && tab.serverId === s.id) ||
+        (panes[tab.id]?.panes ?? []).some((p) => p.target.kind !== 'local' && p.target.serverId === s.id)
+    )
+  }
+
   const entries = (s: Server): MenuEntry[] => [
     { label: t('connections.tree.connect'), icon: <Plug size={14} />, onClick: () => openServer(s.id, 'terminal') },
     { label: t('connections.tree.newSession'), icon: <TerminalIcon size={14} />, onClick: () => newSession(s.id) },
@@ -493,6 +568,21 @@ export function ConnectionTree(): React.JSX.Element {
             label: t('connections.tree.openRdp'),
             icon: <Monitor size={14} />,
             onClick: () => openRdp(s.id)
+          }
+        ]
+      : []),
+    // Only while there is something to hang up: a dot that is not offline, or
+    // a tab or pane still open on the server. Closing the last tab used to
+    // leave the dot green with no way to say "I am done with this one".
+    ...(isConnected(s)
+      ? [
+          {
+            label: t('connections.tree.disconnect'),
+            icon: <Unplug size={14} />,
+            onClick: () => {
+              disconnectServer(s.id)
+              toast(t('connections.tree.disconnected', { name: labels.get(s.id) ?? s.name }))
+            }
           }
         ]
       : []),
@@ -670,23 +760,38 @@ export function ConnectionTree(): React.JSX.Element {
           if (key) setFocusKey(key)
         }}
       >
-        {favorites.length > 0 && (
+        {showFavorites && favorites.length > 0 && (
           <div className="tree-section">
-            <div className="tree-section-label">
+            <div className="tree-section-label toggle" {...foldProps(!favoritesCollapsed, toggleFavorites)}>
+              <ChevronRight size={11} className={clsx('chev', !favoritesCollapsed && 'open')} />
               <Star size={11} /> {t('connections.tree.favorites')}
+              <span className="count">{favorites.length}</span>
             </div>
-            <div role="tree" aria-label={t('connections.tree.favorites')}>
-              {favorites.map((s) => serverRow(s, `fav:${s.id}`, 1))}
-            </div>
+            {!favoritesCollapsed && (
+              <div role="tree" aria-label={t('connections.tree.favorites')}>
+                {favorites.map((s) => serverRow(s, `fav:${s.id}`, 1))}
+              </div>
+            )}
           </div>
         )}
 
+        {showConnections && (
         <div className="tree-section">
           <div
             className={clsx('tree-section-label', dropHint?.key === 'root' && 'dragover')}
             {...folderDropTarget()}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              setSectionCtx({ x: e.clientX, y: e.clientY })
+            }}
           >
-            <FolderTree size={11} /> {t('layout.activity.connections')}{' '}
+            <span
+              className="tree-section-fold"
+              {...foldProps(!connectionsCollapsed, toggleConnections)}
+            >
+              <ChevronRight size={11} className={clsx('chev', !connectionsCollapsed && 'open')} />
+              <FolderTree size={11} /> {t('layout.activity.connections')}
+            </span>{' '}
             <span className="count">{servers.length}</span>
             <button
               className="icon-btn xs"
@@ -700,10 +805,12 @@ export function ConnectionTree(): React.JSX.Element {
             </button>
           </div>
 
-          {(rootFolders.length > 0 || rootServers.length > 0) && (
+          {!connectionsCollapsed && (rootFolders.length > 0 || rootServers.length > 0) && (
             <div role="tree" aria-label={t('layout.activity.connections')}>
               {rootFolders.map((f) => {
-                const open = !collapsed[f.id]
+                // A search opens every folder it found something in: a match
+                // inside a folded folder is a search that shows nothing.
+                const open = q !== '' || !collapsed.has(f.id)
                 const childFolders = childFoldersOf(f.id)
                 const direct = serversIn(f.id)
                 return (
@@ -716,7 +823,7 @@ export function ConnectionTree(): React.JSX.Element {
                       data-folder={f.id}
                       tabIndex={focusKey === `folder:${f.id}` ? 0 : -1}
                       className={clsx('tree-row', dropHint?.key === `folder:${f.id}` && 'dragover')}
-                      onClick={() => renaming !== f.id && setCollapsed((c) => ({ ...c, [f.id]: !c[f.id] }))}
+                      onClick={() => renaming !== f.id && q === '' && setFolderCollapsed(f.id, open)}
                       onDoubleClick={() => setRenaming(f.id)}
                       onContextMenu={(e) => {
                         e.preventDefault()
@@ -740,7 +847,7 @@ export function ConnectionTree(): React.JSX.Element {
                     {open && (
                       <div className="tree-children" role="group">
                         {childFolders.map((cf) => {
-                          const copen = !collapsed[cf.id]
+                          const copen = q !== '' || !collapsed.has(cf.id)
                           return (
                             <div key={cf.id}>
                               <div
@@ -751,7 +858,7 @@ export function ConnectionTree(): React.JSX.Element {
                                 data-folder={cf.id}
                                 tabIndex={focusKey === `folder:${cf.id}` ? 0 : -1}
                                 className={clsx('tree-row', dropHint?.key === `folder:${cf.id}` && 'dragover')}
-                                onClick={() => renaming !== cf.id && setCollapsed((c) => ({ ...c, [cf.id]: !c[cf.id] }))}
+                                onClick={() => renaming !== cf.id && q === '' && setFolderCollapsed(cf.id, copen)}
                                 onDoubleClick={() => setRenaming(cf.id)}
                                 onContextMenu={(e) => {
                                   e.preventDefault()
@@ -788,25 +895,15 @@ export function ConnectionTree(): React.JSX.Element {
             </div>
           )}
         </div>
+        )}
 
         {/* No header over nothing: until a server has been opened there is no
             Recent, rather than a heading with an empty list under it. */}
-        {recent.length > 0 && (
+        {showRecent && recent.length > 0 && (
           <div className="tree-section">
             {/* Folds like a folder does. A button rather than a treeitem: it
                 sits between the trees, not in one. */}
-            <div
-              className="tree-section-label toggle"
-              role="button"
-              tabIndex={0}
-              aria-expanded={!recentCollapsed}
-              onClick={toggleRecent}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== ' ') return
-                e.preventDefault()
-                toggleRecent()
-              }}
-            >
+            <div className="tree-section-label toggle" {...foldProps(!recentCollapsed, toggleRecent)}>
               <ChevronRight size={11} className={clsx('chev', !recentCollapsed && 'open')} />
               <ServerIcon size={11} /> {t('connections.tree.recent')}
             </div>
@@ -842,8 +939,33 @@ export function ConnectionTree(): React.JSX.Element {
         )}
       </div>
 
+      {!showMachine && !showFavorites && !showConnections && !showRecent && (
+        <div className="sidebar-empty-hint">
+          <p className="s-desc">{t('connections.tree.allHidden')}</p>
+          <button className="btn sm" onClick={() => openSettings('connections')}>
+            <Settings2 size={13} /> {t('connections.tree.showSections')}
+          </button>
+        </div>
+      )}
+
       {ctx && (
         <ContextMenu x={ctx.x} y={ctx.y} entries={entries(ctx.server)} onClose={() => setCtx(null)} />
+      )}
+      {sectionCtx && (
+        <ContextMenu
+          x={sectionCtx.x}
+          y={sectionCtx.y}
+          entries={[
+            ...foldAllEntries,
+            { separator: true, label: '' },
+            {
+              label: t('connections.tree.sidebarSettings'),
+              icon: <Settings2 size={14} />,
+              onClick: () => openSettings('connections')
+            }
+          ]}
+          onClose={() => setSectionCtx(null)}
+        />
       )}
       {folderCtx && (
         <ContextMenu

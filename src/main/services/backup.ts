@@ -261,6 +261,68 @@ async function decryptFile(path: string, password: string): Promise<BackupPayloa
   return decryptBundle(readFileSync(path), password)
 }
 
+/** A backup bundle's magic, so the reader of another sealed file can say "that is a backup". */
+export const BACKUP_MAGIC = MAGIC
+
+/**
+ * Seals `plain` in the envelope a backup uses, under a magic of its own.
+ *
+ * For another file that carries credentials between machines
+ * (connectionTransfer.ts), so there is no second KDF or second cipher setup to
+ * get wrong. The magic keeps the two kinds of file apart, and each reader
+ * refuses the other's.
+ */
+export async function sealWithPassphrase(plain: string, password: string, magic: string): Promise<Buffer> {
+  const salt = randomBytes(16)
+  const key = await derive(password, salt)
+  try {
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', key, iv)
+    const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()])
+    const envelope: Envelope = {
+      magic,
+      version: 1,
+      kdf: 'scrypt',
+      kdfParams: { N: KDF.N, r: KDF.r, p: KDF.p },
+      salt: salt.toString('base64'),
+      iv: iv.toString('base64'),
+      tag: cipher.getAuthTag().toString('base64'),
+      data: body.toString('base64')
+    }
+    return Buffer.from(JSON.stringify(envelope), 'utf8')
+  } finally {
+    key.fill(0)
+  }
+}
+
+/** Whether a parsed file is a sealed envelope, whatever its magic. */
+export function isSealedEnvelope(value: unknown): value is { magic: unknown } {
+  const v = value as Partial<Envelope> | null
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    v.kdf === 'scrypt' &&
+    typeof v.salt === 'string' &&
+    typeof v.iv === 'string' &&
+    typeof v.tag === 'string' &&
+    typeof v.data === 'string'
+  )
+}
+
+/** The plaintext sealWithPassphrase sealed. Throws on a wrong passphrase or a damaged file. */
+export async function openSealed(envelope: unknown, password: string): Promise<string> {
+  if (!isSealedEnvelope(envelope)) throw new Error('not a sealed file')
+  const e = envelope as unknown as Envelope
+  const key = await derive(password, Buffer.from(e.salt, 'base64'), e.kdfParams ?? LEGACY_KDF)
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(e.iv, 'base64'))
+    decipher.setAuthTag(Buffer.from(e.tag, 'base64'))
+    return Buffer.concat([decipher.update(Buffer.from(e.data, 'base64')), decipher.final()]).toString('utf8')
+  } finally {
+    key.fill(0)
+  }
+}
+
 // Reads a bundle and reports what it holds, without changing anything.
 export async function backupInspect(password: string, path?: string): Promise<BackupResult> {
   const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]

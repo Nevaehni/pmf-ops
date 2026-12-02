@@ -120,3 +120,30 @@ describe('whether THIS launch stays hidden', () => {
     expect(m.shouldStartHidden()).toBe(false)
   })
 })
+
+describe('the notification-area preferences beside it', () => {
+  it('default to off, so nothing changes for anyone who has not asked', async () => {
+    const m = await load()
+    expect(m.startupPrefs()).toMatchObject({ minimizeToTray: false, closeToTray: false })
+  })
+
+  it('are written without disturbing the hidden-launch preference, and the other way round', async () => {
+    const m = await load()
+    m.setStartupPrefs({ openAsHidden: true })
+    m.setStartupPrefs({ closeToTray: true })
+    expect(m.startupPrefs()).toEqual({ openAsHidden: true, minimizeToTray: false, closeToTray: true })
+    // The auto-start IPC writes only openAsHidden; it must not switch the tray off.
+    m.setStartupPrefs({ openAsHidden: false })
+    expect(m.startupPrefs()).toEqual({ openAsHidden: false, minimizeToTray: false, closeToTray: true })
+  })
+
+  it('narrow a hostile value to off', async () => {
+    const m = await load()
+    const { writeFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { app } = await import('electron')
+    const file = join((app as unknown as { getPath: () => string }).getPath(), 'opsmaxx-startup.json')
+    writeFileSync(file, '{"closeToTray":"yes","minimizeToTray":1}')
+    expect(m.startupPrefs()).toMatchObject({ minimizeToTray: false, closeToTray: false })
+  })
+})
