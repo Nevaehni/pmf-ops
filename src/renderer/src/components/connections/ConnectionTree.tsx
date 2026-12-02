@@ -569,7 +569,12 @@ export function ConnectionTree(): React.JSX.Element {
     const ids = new Set([folderId])
     for (let grew = true; grew; ) {
       grew = false
-      for (const f of folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) (ids.add(f.id), (grew = true))
+      for (const f of folders) {
+        if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) {
+          ids.add(f.id)
+          grew = true
+        }
+      }
     }
     return servers.filter((s) => s.folderId !== null && ids.has(s.folderId) && match(s))
   }
