@@ -258,6 +258,10 @@ export function ConnectionTree(): React.JSX.Element {
   const openRdp = useApp((s) => s.openRdp)
   const disconnectServer = useApp((s) => s.disconnectServer)
   const toggleFavorite = useApp((s) => s.toggleFavorite)
+  const toggleFolderFavorite = useApp((s) => s.toggleFolderFavorite)
+  // Favorite folders open and close on their own in Favorites, apart from the
+  // same folder in Connections.
+  const [favFolderOpen, setFavFolderOpen] = useState<Set<string>>(() => new Set())
   const openRouteEditor = useApp((s) => s.openRouteEditor)
   const openServerEditor = useApp((s) => s.openServerEditor)
   const addServer = useApp((s) => s.addServer)
@@ -489,6 +493,11 @@ export function ConnectionTree(): React.JSX.Element {
 
   const folderMenuEntries = (id: string, name: string): MenuEntry[] => [
     { label: t('connections.tree.addHere'), icon: <Plus size={14} />, onClick: () => openAddServer(id) },
+    {
+      label: folders.find((f) => f.id === id)?.favorite ? t('connections.tree.removeFavorite') : t('connections.tree.addFavorite'),
+      icon: <Star size={14} />,
+      onClick: () => toggleFolderFavorite(id)
+    },
     { label: t('connections.tree.rename'), icon: <Route size={14} />, onClick: () => setRenaming(id) },
     {
       label: t('connections.tree.newSubfolder'),
@@ -555,6 +564,16 @@ export function ConnectionTree(): React.JSX.Element {
     !q || s.name.toLowerCase().includes(q) || s.host.includes(q) || s.tags.some((tag) => tag.includes(q))
 
   const favorites = servers.filter((s) => s.favorite && match(s))
+  // A favorite folder lists every server under it, subfolders included.
+  const serversUnder = (folderId: string): Server[] => {
+    const ids = new Set([folderId])
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const f of folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) (ids.add(f.id), (grew = true))
+    }
+    return servers.filter((s) => s.folderId !== null && ids.has(s.folderId) && match(s))
+  }
+  const favoriteFolders = folders.filter((f) => f.favorite && (!q || serversUnder(f.id).length > 0))
 
   // A folder id names one workspace already; the root is per workspace.
   const serversIn = (folderId: string | null, workspaceId?: string): Server[] =>
@@ -902,15 +921,57 @@ export function ConnectionTree(): React.JSX.Element {
           if (key) setFocusKey(key)
         }}
       >
-        {showFavorites && favorites.length > 0 && (
+        {showFavorites && favorites.length + favoriteFolders.length > 0 && (
           <div className="tree-section">
             <div className="tree-section-label toggle" {...foldProps(!favoritesCollapsed, toggleFavorites)}>
               <ChevronRight size={11} className={clsx('chev', !favoritesCollapsed && 'open')} />
               <Star size={11} /> {t('connections.tree.favorites')}
-              <span className="count">{favorites.length}</span>
+              <span className="count">{favorites.length + favoriteFolders.length}</span>
             </div>
             {!favoritesCollapsed && (
               <div role="tree" aria-label={t('connections.tree.favorites')}>
+                {favoriteFolders.map((f) => {
+                  const open = q !== '' || favFolderOpen.has(f.id)
+                  const inside = serversUnder(f.id)
+                  return (
+                    <div key={`favfolder:${f.id}`}>
+                      <div
+                        role="treeitem"
+                        aria-level={1}
+                        aria-expanded={open}
+                        data-key={`favfolder:${f.id}`}
+                        tabIndex={focusKey === `favfolder:${f.id}` ? 0 : -1}
+                        className="tree-row"
+                        onClick={() =>
+                          setFavFolderOpen((prev) => {
+                            const next = new Set(prev)
+                            if (next.has(f.id)) next.delete(f.id)
+                            else next.add(f.id)
+                            return next
+                          })
+                        }
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          setFolderCtx({ x: e.clientX, y: e.clientY, id: f.id })
+                        }}
+                      >
+                        <ChevronRight size={14} className={clsx('chev', open && 'open')} />
+                        {open ? <FolderOpen size={15} className="folder-icon" /> : <Folder size={15} className="folder-icon" />}
+                        <span className="name">{f.name}</span>
+                        <Star size={12} className="fav" fill="currentColor" />
+                        <span className="spacer" />
+                        <span className="faint" style={{ fontSize: 'var(--fs-xs)' }}>
+                          {inside.length}
+                        </span>
+                      </div>
+                      {open && (
+                        <div className="tree-children" role="group">
+                          {inside.map((s) => serverRow(s, `favin:${f.id}:${s.id}`, 2))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
                 {favorites.map((s) => serverRow(s, `fav:${s.id}`, 1))}
               </div>
             )}

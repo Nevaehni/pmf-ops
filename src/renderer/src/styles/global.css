@@ -4615,9 +4615,9 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   --state-unknown-soft: rgba(154, 156, 143, 0.16);
 }
 
-/* The OpsMaxx theme's display type is set tight, as its heavier weight wants,
-   and an empty view carries the faint square grid the site uses. Only the
-   empty state: a grid behind a table or a terminal is noise over data. */
+/* The OpsMaxx theme's display type is set tight, as its heavier weight wants.
+   Empty views have no background pattern: the square grid they carried read
+   as a texture over every blank pane and was removed. */
 :root[data-theme='opsmaxx-light'] {
   --state-unknown: #626456;
   --state-unknown-soft: rgba(98, 100, 86, 0.12);
@@ -4626,15 +4626,6 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 :root[data-theme='opsmaxx-light'] .ui-page-title {
   letter-spacing: -0.03em;
 }
-:root[data-theme='opsmaxx'] .empty,
-:root[data-theme='opsmaxx-light'] .empty {
-  background-image:
-    linear-gradient(var(--border-subtle) 1px, transparent 1px),
-    linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-position: center;
-}
-
 /* ---- Status markers -------------------------------------------------------
    Colour is never the only signal. Each state carries a distinct SHAPE as well
    as a distinct colour: filled disc, filled triangle, filled square, hollow
@@ -6653,4 +6644,64 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   .tab-agent {
     animation: none;
   }
+}
+
+/* The sidebar toggle at the top of the rail: a control, not a destination. */
+.activity-toggle {
+  flex: none;
+  width: 32px;
+  height: 28px;
+  margin: var(--sp-2) auto var(--sp-1);
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.activity-toggle:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.activity-rule {
+  flex: none;
+  height: 1px;
+  margin: var(--sp-1) var(--sp-3) var(--sp-2);
+  background: var(--border-subtle);
+}
+
+/* Report a bug. */
+.field-info {
+  display: inline-flex;
+  color: var(--text-muted);
+  cursor: help;
+}
+.recording-dot {
+  color: var(--danger);
+  fill: var(--danger);
+}
+.bug-gathering {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+}
+.status-bug {
+  position: relative;
+}
+.status-dot-badge {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.status-dot-badge.danger {
+  background: var(--danger);
 }

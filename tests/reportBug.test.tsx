@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { stubBridge } from './setup/renderer'
 import { ActivityBar } from '../src/renderer/src/components/layout/ActivityBar'
+import { StatusBar } from '../src/renderer/src/components/layout/StatusBar'
+import { useBugReport } from '../src/renderer/src/store/bugReport'
 import { CommandPalette } from '../src/renderer/src/components/palette/CommandPalette'
 import { ReportBugModal } from '../src/renderer/src/components/common/ReportBugModal'
 import { ISSUES_BASE, ISSUE_TEMPLATE, issueUrl } from '../src/renderer/src/lib/reportBug'
@@ -35,26 +37,36 @@ type SaveResult =
   | { ok: false; cancelled: true }
   | { ok: false; error: string }
 
-/** The debug slice the modal uses, with every half recorded.
+type DraftResult = ({ ok: true; draft: string } | { ok: false; error: string }) & { bundle: typeof BUNDLE }
+
+/** The debug slice the dialog uses, with every half recorded.
  *
- *  `build: null` stands for the two ways the report can be unavailable: an old
- *  preload with no `build` method, and a collector in main that threw. */
+ *  `build: null` stands for a report that cannot be collected: an old preload
+ *  with no `build` method, or a collector in main that threw. */
 function stub(
   save: SaveResult = { ok: true, path: '/Users/x/Downloads/opsmaxx-bug-report-2026-01-01.txt' },
-  build: typeof BUNDLE | null = BUNDLE
+  build: typeof BUNDLE | null = BUNDLE,
+  draft: DraftResult = { ok: true, draft: 'Summary\nThe tunnel list is empty after unlock.', bundle: BUNDLE }
 ): {
   saveFn: ReturnType<typeof vi.fn>
   buildFn: ReturnType<typeof vi.fn>
+  draftFn: ReturnType<typeof vi.fn>
   open: ReturnType<typeof vi.fn>
 } {
   const buildFn = vi.fn().mockResolvedValue(build)
   const saveFn = vi.fn().mockResolvedValue(save)
+  const draftFn = vi.fn().mockResolvedValue(draft)
   stubBridge({
-    ...(build === null ? {} : { debug: { build: buildFn, save: saveFn, event: vi.fn() } })
+    debug: {
+      ...(build === null ? { build: vi.fn().mockRejectedValue(new Error('collector threw')) } : { build: buildFn }),
+      save: saveFn,
+      aiDraft: draftFn,
+      event: vi.fn()
+    }
   })
   const open = vi.fn().mockReturnValue(null)
   vi.spyOn(window, 'open').mockImplementation(open as unknown as typeof window.open)
-  return { saveFn, buildFn, open }
+  return { saveFn, buildFn, draftFn, open }
 }
 
 const messages = (): string[] => useToasts.getState().toasts.map((t) => t.message)
@@ -64,38 +76,38 @@ beforeEach(() => {
   useToasts.getState().clear()
   useApp.getState().setModal(null)
   useApp.getState().setSettings({ debugLogEnabled: false })
+  useBugReport.getState().reset()
 })
 
 describe('the bug button opens the report dialog', () => {
   const button = (): HTMLElement => screen.getByRole('button', { name: /^Report a bug/ })
 
-  it('is on the rail without anything being opened first', () => {
+  it('is in the status bar, not on the rail', () => {
     stub()
+    render(<StatusBar />)
+    expect(button()).toBeTruthy()
+    cleanup()
     render(<ActivityBar />)
-    // The whole point: found by someone who has not opened Settings, does not
-    // know the palette exists, and has never seen the crash card.
-    expect(button().getAttribute('title')).toContain('read before you send')
+    expect(screen.queryByRole('button', { name: /^Report a bug/ })).toBeNull()
   })
 
-  it('says it is recording while debug mode is on, on the control that stops it', () => {
+  it('says it is recording while debug mode is on, on the control that opens it', () => {
     stub()
     useApp.getState().setSettings({ debugLogEnabled: true })
-    render(<ActivityBar />)
+    render(<StatusBar />)
     // A capture running silently is the failure mode this indicator exists for,
     // and the sentence is on the button because a bare dot reads equally as
     // "recording" and as "something is broken".
-    expect(button().getAttribute('title')).toContain('recording')
+    expect(button().getAttribute('title')).toMatch(/recording/i)
   })
 
   it('opens the dialog and writes nothing on the press itself', async () => {
     const { saveFn, open } = stub()
-    render(<ActivityBar />)
+    render(<StatusBar />)
 
     await userEvent.click(button())
 
     await waitFor(() => expect(useApp.getState().modal).toBe('report-bug'))
-    // The press used to save a file, overwrite the clipboard and open a browser
-    // tab before the user had seen anything. None of that may happen here.
     expect(saveFn).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
   })
@@ -110,78 +122,83 @@ describe('the bug button opens the report dialog', () => {
 
     await userEvent.click(hit as HTMLElement)
 
-    // Both entry points call the one function, so neither can drift.
     await waitFor(() => expect(useApp.getState().modal).toBe('report-bug'))
   })
 })
 
-describe('the report is read before it is written', () => {
+describe('describe it, and your own AI gathers the rest', () => {
+  // Rendered as the app renders it: open. A draft that finishes while the
+  // dialog is closed says so with a toast; one that finishes in view does not.
+  beforeEach(() => useApp.getState().setModal('report-bug'))
+
+  const describeIt = async (): Promise<void> => {
+    await userEvent.type(screen.getByRole('textbox'), 'Tunnels vanish after unlocking the vault')
+  }
   const saveButton = (): HTMLElement => screen.getByRole('button', { name: /Save report/ })
 
-  it('shows the whole report, including the trace', async () => {
+  it('cannot send an empty description', () => {
     stub()
     render(<ReportBugModal />)
-
-    // The preview is a GATE here rather than the courtesy it is for the
-    // diagnostics block: the trace carries error text, and an error names the
-    // host it failed to reach.
-    await waitFor(() => expect(screen.getByText(/\[trace\]/)).toBeTruthy())
+    expect(screen.getByRole('button', { name: /^Send$/ }).hasAttribute('disabled')).toBe(true)
   })
 
-  it('warns that a hostname cannot be filtered out', async () => {
-    stub()
+  it('drafts with the AI on Send, and writes and opens nothing while it does', async () => {
+    const { draftFn, saveFn, open } = stub()
     render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /^Send$/ }))
 
-    // The diagnostics block may promise "counts and on/off states only". This
-    // may not, and the difference has to be on screen rather than in a comment.
-    const said = document.body.textContent ?? ''
-    expect(said).toMatch(/hostnames/i)
-    expect(said).toMatch(/hostnames cannot be/i)
-  })
-
-  it('saves nothing and opens nothing until the button under the preview is pressed', async () => {
-    const { saveFn, open } = stub()
-    render(<ReportBugModal />)
-
+    await waitFor(() =>
+      expect(draftFn).toHaveBeenCalledWith({ engine: 'claude', description: 'Tunnels vanish after unlocking the vault' })
+    )
     await waitFor(() => expect(saveButton()).toBeTruthy())
     expect(saveFn).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
   })
 
+  it('shows the whole report, description, draft and trace, before anything is written', async () => {
+    stub()
+    render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /^Send$/ }))
+
+    await waitFor(() => expect(screen.getByText(/\[trace\]/)).toBeTruthy())
+    const said = document.body.textContent ?? ''
+    expect(said).toContain('Tunnels vanish after unlocking the vault')
+    expect(said).toContain('The tunnel list is empty after unlock.')
+    // The preview is a gate: the trace carries error text, and an error names
+    // the host it failed to reach.
+    expect(said).toMatch(/hostnames cannot be/i)
+  })
+
   it('opens the issue form only after the file is really written', async () => {
     const { saveFn, open } = stub()
     render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /^Send$/ }))
     await waitFor(() => expect(saveButton()).toBeTruthy())
 
     await userEvent.click(saveButton())
 
-    await waitFor(() => expect(saveFn).toHaveBeenCalledWith(BUNDLE.text))
-    expect(open).toHaveBeenCalledWith(
-      issueUrl(BUNDLE.version, BUNDLE.os),
-      '_blank',
-      'noopener,noreferrer'
-    )
-    // And it names the path it actually wrote, which is the half the old toast
-    // could not do because it never had one.
-    await waitFor(() =>
-      expect(document.body.textContent).toContain('opsmaxx-bug-report-2026-01-01.txt')
-    )
+    await waitFor(() => expect(saveFn).toHaveBeenCalled())
+    const written = saveFn.mock.calls[0][0] as string
+    expect(written).toContain('Tunnels vanish after unlocking the vault')
+    expect(written).toContain(BUNDLE.text)
+    expect(open).toHaveBeenCalledWith(issueUrl(BUNDLE.version, BUNDLE.os), '_blank', 'noopener,noreferrer')
+    await waitFor(() => expect(document.body.textContent).toContain('opsmaxx-bug-report-2026-01-01.txt'))
   })
 
-  it('says CANCELLED when the user cancels the dialog, and opens no browser', async () => {
+  it('says CANCELLED when the user cancels the save dialog, and opens no browser', async () => {
     const { open } = stub({ ok: false, cancelled: true })
     render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /^Send$/ }))
     await waitFor(() => expect(saveButton()).toBeTruthy())
 
     await userEvent.click(saveButton())
 
-    // This is the bug the old path had: `saveDiagnosticsFile` returned true
-    // whenever nothing threw, so a cancelled save was reported as a file in the
-    // downloads folder that did not exist.
     await waitFor(() => expect(messages()[0]).toMatch(/cancelled/i))
     expect(messages()[0]).toMatch(/not saved/i)
-    // And no path is named, because there is no file to name. The old toast
-    // named the downloads folder either way.
     expect(document.body.textContent).not.toMatch(/Saved to/)
     expect(open).not.toHaveBeenCalled()
   })
@@ -189,6 +206,8 @@ describe('the report is read before it is written', () => {
   it('says why when the write fails', async () => {
     const { open } = stub({ ok: false, error: 'EACCES: permission denied' })
     render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /^Send$/ }))
     await waitFor(() => expect(saveButton()).toBeTruthy())
 
     await userEvent.click(saveButton())
@@ -197,14 +216,47 @@ describe('the report is read before it is written', () => {
     expect(open).not.toHaveBeenCalled()
   })
 
-  it('stops the capture when the dialog opens, so the reporter need not remember to', async () => {
+  it('still sends the diagnostics when the AI cannot draft', async () => {
+    stub(undefined, BUNDLE, { ok: false, error: 'Claude Code was not found.', bundle: BUNDLE })
+    render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /^Send$/ }))
+
+    await waitFor(() => expect(document.body.textContent).toMatch(/Claude Code was not found/))
+    expect(saveButton().hasAttribute('disabled')).toBe(false)
+    expect(document.body.textContent).toMatch(/\[trace\]/)
+  })
+
+  it('can skip the AI and send the diagnostics as they are', async () => {
+    const { draftFn } = stub()
+    render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /Send without AI/ }))
+
+    await waitFor(() => expect(saveButton()).toBeTruthy())
+    expect(draftFn).not.toHaveBeenCalled()
+    expect(document.body.textContent).toMatch(/\[trace\]/)
+  })
+
+  it('cannot save when the report could not be collected', async () => {
+    stub({ ok: true, path: '/x' }, null)
+    render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /Send without AI/ }))
+
+    await waitFor(() => expect(document.body.textContent).toMatch(/could not be collected/i))
+    // There is deliberately no fallback text to save: a file that claims to be
+    // a bug report and is not one is worse than no file.
+    expect(screen.queryByRole('button', { name: /Save report/ })).toBeNull()
+  })
+
+  it('stops the capture on Send, so the reporter need not remember to', async () => {
     stub()
     useApp.getState().setSettings({ debugLogEnabled: true })
     render(<ReportBugModal />)
+    await describeIt()
+    await userEvent.click(screen.getByRole('button', { name: /^Send$/ }))
 
-    // Pressing Report IS the moment they finished reproducing. It goes through
-    // the ordinary setting so main hears about it on the same data:save, and the
-    // Settings toggle cannot disagree with the dialog.
     await waitFor(() => expect(useApp.getState().settings.debugLogEnabled).toBe(false))
   })
 
@@ -212,44 +264,14 @@ describe('the report is read before it is written', () => {
     stub()
     render(<ReportBugModal />)
 
-    // THE regression this guards. Reporting a bug used to begin with knowing to
-    // look in Settings > Advanced, which is a path only somebody who already
-    // knows the app can walk. A dialog that asks for a recording and then points
-    // at another screen to start one has reinstated exactly that, one step
-    // later -- so the control has to be in the step that asks for it.
     const start = screen.getByRole('button', { name: /Start recording/ })
     expect(document.body.textContent).not.toMatch(/Settings . Advanced . Debug mode/)
 
     await userEvent.click(start)
 
     await waitFor(() => expect(useApp.getState().settings.debugLogEnabled).toBe(true))
-    // And it gets out of the way, because what it just asked for happens in the
-    // app rather than in this dialog.
     expect(useApp.getState().modal).toBeNull()
     expect(messages()[0]).toMatch(/reproduce/i)
-  })
-
-  it('offers the quick path, and says what it costs, when nothing was recorded', async () => {
-    stub()
-    render(<ReportBugModal />)
-
-    await waitFor(() => expect(screen.getByText(/Record what the app does/)).toBeTruthy())
-    // A report with no trace is still a report; it is the one the old button
-    // sent every time. The dialog says what it is missing rather than refusing.
-    expect(screen.getByRole('button', { name: /Save report/ })).toBeTruthy()
-  })
-
-  it('cannot save when the report could not be collected', async () => {
-    stub({ ok: true, path: '/x' }, null)
-    render(<ReportBugModal />)
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Save report/ }).hasAttribute('disabled')).toBe(true)
-    )
-    // There is deliberately no fallback text to save: a file that claims to be
-    // a bug report and is not one is worse than no file, because it is the one
-    // that gets attached.
-    expect(document.body.textContent).toMatch(/could not be collected/i)
   })
 })
 

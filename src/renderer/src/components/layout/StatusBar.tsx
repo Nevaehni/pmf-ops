@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { GitBranch, Wifi, WifiOff, Bell, AlertTriangle, ShieldAlert } from 'lucide-react'
+import { GitBranch, Wifi, WifiOff, Inbox, AlertTriangle, ShieldAlert, Bug, Loader2 } from 'lucide-react'
+import { useBugReport } from '../../store/bugReport'
+import { reportBug } from '../../lib/reportBug'
 import { useApp } from '../../store/app'
 import { offerUnlockForBackups, useBackupRuns } from '../../store/backupRuns'
 import { LABEL, chipValue, useAlerts } from '../../store/alerts'
@@ -240,9 +242,41 @@ export function StatusBar(): React.JSX.Element {
           once — two buttons to one page is one too many. */}
       {Object.values(alerts).length === 0 && (
         <button className="item" aria-label={t('layout.status.alertInbox')} title={t('layout.status.noAlertsTitle')} onClick={() => openMonitor('alerts')}>
-          <Bell size={12} />
+          {/* Not a bell: the bell in the title bar is notifications, and two
+              bells read as one thing in two places. */}
+          <Inbox size={12} />
         </button>
       )}
+      <BugButton />
     </div>
+  )
+}
+
+/**
+ * Report a bug, from the status bar.
+ *
+ * Its state is the report's: spinning while the user's AI gathers
+ * information, a dot when a report waits for review, and a red dot while a
+ * recording runs, so whatever was started stays visible wherever the user is.
+ */
+function BugButton(): React.JSX.Element {
+  const t = useT()
+  const phase = useBugReport((s) => s.phase)
+  const recording = useApp((s) => s.settings.debugLogEnabled === true)
+  const label =
+    phase === 'gathering'
+      ? t('layout.status.reportBugGathering')
+      : phase === 'ready' || phase === 'failed'
+        ? t('layout.status.reportBugReady')
+        : recording
+          ? t('layout.activity.reportBugRecording')
+          : t('layout.status.reportBug')
+  return (
+    <button className="item status-bug" aria-label={label} title={label} onClick={() => reportBug()}>
+      {phase === 'gathering' ? <Loader2 size={12} className="spin" /> : <Bug size={12} />}
+      {(recording || phase === 'ready' || phase === 'failed') && (
+        <span className={recording ? 'status-dot-badge danger' : 'status-dot-badge'} aria-hidden />
+      )}
+    </button>
   )
 }

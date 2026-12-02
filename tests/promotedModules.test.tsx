@@ -229,11 +229,13 @@ describe('the rail buttons', () => {
     // All the promoted icons are inside it, so a cramped window scrolls them.
     expect(scroll!.querySelectorAll('button').length).toBeGreaterThanOrEqual(12)
 
-    // And the two that must never scroll away are outside it.
+    // And the ones that must never scroll away are outside it. Report a bug
+    // moved to the status bar, which does not scroll at all; the sidebar
+    // toggle is the other fixed control on the rail.
     const settings = screen.getByTitle(/^Settings/)
-    const bug = screen.getByTitle(/^Report a bug/)
+    const toggle = screen.getByTitle(/the sidebar/)
     expect(scroll!.contains(settings), 'Settings can scroll out of reach').toBe(false)
-    expect(scroll!.contains(bug), 'Report a bug can scroll out of reach').toBe(false)
+    expect(scroll!.contains(toggle), 'The sidebar toggle can scroll out of reach').toBe(false)
   })
 
   it('does not let the rail squash its buttons instead of scrolling', () => {

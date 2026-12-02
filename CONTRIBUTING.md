@@ -147,21 +147,26 @@ A good report includes:
 
 ### The bug button
 
-There is a **bug icon in the left rail**, above the gear, and on `Ctrl+K` as
-"Report a bug". It collects the report, shows it to you, and opens the issue
-form with your version and OS already filled in. Nothing is written or sent
-until you have read it and pressed the button underneath.
+There is a **bug icon in the status bar**, at the bottom right, and on `Ctrl+K` as
+"Report a bug". Describe what went wrong and press **Send**: your own Claude Code
+or Codex (chosen in Settings → Terminal) reads your description and the app's
+diagnostics on your computer and drafts a focused report. It runs in the
+background; the bug icon spins while it works and a message says when it is
+ready. **Send without AI** skips the draft. Either way, nothing is written or
+sent until you have read the whole report and pressed **Save report…**, which
+opens the issue form with your version and OS filled in.
 
 For anything that **fails, misbehaves or hangs**, do this first:
 
-1. Press the bug button and choose **Start recording**. It closes and gets out
-   of the way; the bug icon keeps a dot while it runs.
+1. Press the bug icon and choose **Start recording**. It closes and gets out
+   of the way; the bug icon keeps a red dot while it runs.
 2. Make the bug happen again. Restarting OpsMaxx is fine — the recording
    survives it.
-3. Press the bug button again. That stops the recording and builds the report.
+3. Press the bug icon again, describe what happened and **Send**. Sending stops
+   the recording and builds the report.
 4. **Save report…**, then drag the saved file into the issue.
 
-Every step is on the bug button. You never have to go and find a setting first,
+Every step is on the bug icon. You never have to go and find a setting first,
 which is deliberate: the version of this that began "open Settings → Advanced"
 is the one nobody used.
 

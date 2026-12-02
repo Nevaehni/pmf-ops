@@ -119,7 +119,7 @@ host usually names it, and no pattern can reliably tell a hostname from any othe
 crash screen shows you the whole report before it copies anything: read it first, and once you
 have pasted it, delete any line you would rather not post. **Copy diagnostics** itself writes
 nothing to disk — the button puts the text on your clipboard, and you decide where it goes. The
-bug button in the left rail does save a file, and says so before it does; see below.
+bug icon in the status bar does save a file, and says so before it does; see below.
 
 ### What is debug mode?
 
@@ -128,7 +128,7 @@ block above describes what your installation *is* — versions, counts, which fe
 nothing about what it *did*, which for anything that fails, misbehaves or hangs is the half that
 matters.
 
-It all happens on the **bug icon in the left rail**, which is on screen whatever you have open.
+It all happens on the **bug icon in the status bar**, which is on screen whatever you have open.
 Press it, choose **Start recording**, and it closes and leaves you to it — the icon keeps a dot
 for as long as the recording runs. Make the problem happen again, then press the icon a second
 time. That stops the recording, builds one report out of it and the block above, shows you the

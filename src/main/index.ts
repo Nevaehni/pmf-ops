@@ -353,7 +353,8 @@ import {
   listCommands,
   pruneCommandHistory
 } from './services/commandHistory'
-import { suggestCommand } from './services/aiCommand'
+import { draftBugReport, suggestCommand } from './services/aiCommand'
+import { redactOutput } from './services/secretRedaction'
 import { setTerminalBridgeSender, windowAnswered } from './services/terminalBridge'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
 import { ServiceCheckRunner } from './services/serviceChecks'
@@ -6355,6 +6356,14 @@ ipcMain.handle('debug:save', (_e, text: unknown) =>
     : Promise.resolve({ ok: false as const, error: 'Nothing to save.' })
 )
 ipcMain.handle('debug:delete', () => deleteDebugLog())
+// A bug report drafted by the user's own Claude Code or Codex, tool-less,
+// from their description and the same bundle the dialog shows. Nothing is
+// written or sent here: the draft comes back for review like the bundle does.
+ipcMain.handle('debug:aiDraft', async (_e, req: unknown) => {
+  const bundle = await buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
+  const draft = await draftBugReport(req, bundle.text)
+  return draft.ok ? { ok: true as const, draft: redactOutput(draft.draft), bundle } : { ...draft, bundle }
+})
 // `on`, not `handle`, for two reasons: a renderer error report wants no reply,
 // and a handler here would be tapped by the wrapper in services/debugLog.ts and
 // so would record the act of recording. Shape-checked and capped rather than

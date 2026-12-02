@@ -69,7 +69,11 @@ export function cleanReply(reply: string): string {
 /** cmd.exe quoting for a constant argument. Only constants come through here. */
 const winQuote = (a: string): string => `"${a.replace(/"/g, '""')}"`
 
-export function argsFor(engine: CommandEngine, lastMessageFile: string): { program: string; args: string[] } {
+export function argsFor(
+  engine: CommandEngine,
+  lastMessageFile: string,
+  system: string = SYSTEM_PROMPT
+): { program: string; args: string[] } {
   if (engine === 'claude') {
     return {
       program: 'claude',
@@ -82,7 +86,7 @@ export function argsFor(engine: CommandEngine, lastMessageFile: string): { progr
         '--strict-mcp-config',
         '--no-session-persistence',
         '--system-prompt',
-        SYSTEM_PROMPT
+        system
       ]
     }
   }
@@ -101,11 +105,31 @@ export async function suggestCommand(raw: unknown): Promise<CommandResult> {
   if (!request) return { ok: false, error: 'Describe the command first.' }
   const input: CommandRequest = { engine, request, os: str(r.os, 100), shell: str(r.shell, 40), cwd: str(r.cwd, 500) }
 
+  const r2 = await runLocalAgent(engine, SYSTEM_PROMPT, promptFor(input))
+  if (!r2.ok) return r2
+  const command = cleanReply(r2.reply)
+  if (!command) return { ok: false, error: `${engineName(engine)} returned no command.` }
+  return { ok: true, command }
+}
+
+export const engineName = (engine: CommandEngine): string => (engine === 'claude' ? 'Claude Code' : 'Codex')
+
+/**
+ * One tool-less run of the user's own CLI: `system` (a constant) as the
+ * instructions, `prompt` on stdin, in an empty temporary folder. Shared by the
+ * command helper and the bug report draft.
+ */
+export async function runLocalAgent(
+  engine: CommandEngine,
+  system: string,
+  prompt: string,
+  timeoutMs = TIMEOUT_MS
+): Promise<{ ok: true; reply: string } | { ok: false; error: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'pmf-aicmd-'))
   const lastMessage = join(dir, 'reply.txt')
-  const { program, args } = argsFor(engine, lastMessage)
+  const { program, args } = argsFor(engine, lastMessage, system)
   const win = process.platform === 'win32'
-  const stdin = engine === 'claude' ? promptFor(input) : `${SYSTEM_PROMPT}\n\n${promptFor(input)}`
+  const stdin = engine === 'claude' ? prompt : `${system}\n\n${prompt}`
   const env = { ...process.env, PATH: await resolveLoginPath(), NO_COLOR: '1' }
 
   try {
@@ -118,7 +142,7 @@ export async function suggestCommand(raw: unknown): Promise<CommandResult> {
       })
       let stdout = ''
       let stderr = ''
-      const timer = setTimeout(() => child.kill('SIGKILL'), TIMEOUT_MS)
+      const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
       child.stdout?.on('data', (c: Buffer) => (stdout += c.toString('utf8')))
       child.stderr?.on('data', (c: Buffer) => (stderr += c.toString('utf8')))
       child.on('error', (err: NodeJS.ErrnoException) => {
@@ -132,7 +156,7 @@ export async function suggestCommand(raw: unknown): Promise<CommandResult> {
       })
       child.stdin?.end(stdin)
     })
-    const name = engine === 'claude' ? 'Claude Code' : 'Codex'
+    const name = engineName(engine)
     if (out.missing) return { ok: false, error: `${name} was not found. Install it, or choose the other one in Settings, Terminal.` }
     let reply = out.stdout
     if (engine === 'codex') {
@@ -142,13 +166,40 @@ export async function suggestCommand(raw: unknown): Promise<CommandResult> {
         /* fall back to stdout */
       }
     }
-    const command = cleanReply(reply)
-    if (out.code !== 0 || !command) {
+    if (out.code !== 0 || !reply.trim()) {
       const why = out.stderr.trim().split('\n').slice(-2).join(' ').slice(0, 300)
-      return { ok: false, error: why ? `${name} failed: ${why}` : `${name} returned no command.` }
+      return { ok: false, error: why ? `${name} failed: ${why}` : `${name} returned nothing.` }
     }
-    return { ok: true, command }
+    return { ok: true, reply }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+// --- The bug report draft ----------------------------------------------------
+
+/** Constant, so it can sit on a command line safely. */
+export const BUG_SYSTEM_PROMPT =
+  'You help a user file a bug report about the PMF Ops desktop app. You get what they said went wrong and the ' +
+  'diagnostics the app collected. Write a short plain-text report with these headings: Summary, What happened, ' +
+  'Steps to reproduce, Relevant diagnostics, Likely area. Under Relevant diagnostics quote only the lines that bear ' +
+  'on the problem. Write HOST, IP, USER or PATH in place of any hostname, IP address, username or file path. ' +
+  'Do not invent anything the description and diagnostics do not show.'
+
+/** How much of the diagnostics goes to the model: the end, where the trace is newest. */
+const MAX_DIAGNOSTICS = 60_000
+
+export async function draftBugReport(
+  raw: unknown,
+  diagnostics: string
+): Promise<{ ok: true; draft: string } | { ok: false; error: string }> {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const engine: CommandEngine = r.engine === 'codex' ? 'codex' : 'claude'
+  const description = typeof r.description === 'string' ? r.description.trim().slice(0, 4000) : ''
+  if (!description) return { ok: false, error: 'Describe what went wrong first.' }
+  const tail = diagnostics.length > MAX_DIAGNOSTICS ? diagnostics.slice(-MAX_DIAGNOSTICS) : diagnostics
+  const prompt = `What went wrong, in the user's words:\n${description}\n\nDiagnostics:\n${tail}`
+  const out = await runLocalAgent(engine, BUG_SYSTEM_PROMPT, prompt, 180_000)
+  if (!out.ok) return out
+  return { ok: true, draft: out.reply.trim() }
 }

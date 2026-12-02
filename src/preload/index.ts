@@ -732,6 +732,11 @@ const api = {
     status: (): Promise<DebugStatus> => ipcRenderer.invoke('debug:status'),
     build: (): Promise<DebugBundle> => ipcRenderer.invoke('debug:build'),
     save: (text: string): Promise<SaveResult> => ipcRenderer.invoke('debug:save', text),
+    aiDraft: (req: {
+      engine: 'claude' | 'codex'
+      description: string
+    }): Promise<({ ok: true; draft: string } | { ok: false; error: string }) & { bundle: DebugBundle }> =>
+      ipcRenderer.invoke('debug:aiDraft', req),
     /** Remove the trace. The user's copy of their own hostnames is theirs. */
     delete: (): Promise<void> => ipcRenderer.invoke('debug:delete'),
     /** Fire-and-forget, and dropped in main when debug mode is off. `send`

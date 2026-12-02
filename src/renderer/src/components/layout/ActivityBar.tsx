@@ -7,9 +7,9 @@ import {
   Bot,
   Globe,
   Settings,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   Wrench,
-  Bug,
   Container,
   Ship,
   GitBranch,
@@ -18,7 +18,6 @@ import {
 } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { clsx } from '../../lib/format'
-import { reportBug } from '../../lib/reportBug'
 import { openMonitor, openOperations, useNav } from '../../store/nav'
 import { MODULES, PROMOTED_MODULE_IDS, moduleEnabled, type ModuleId } from '../../../../shared/modules'
 import { useT } from '../../lib/i18n'
@@ -134,9 +133,7 @@ export function ActivityBar(): React.JSX.Element {
   const activity = useApp((s) => s.activity)
   const setActivity = useApp((s) => s.setActivity)
   const toggleSidebar = useApp((s) => s.toggleSidebar)
-  // Same source the Settings toggle writes, so the rail cannot claim a capture
-  // that is not running or stay quiet about one that is.
-  const recording = useApp((s) => s.settings.debugLogEnabled === true)
+  const sidebarCollapsed = useApp((s) => s.sidebarCollapsed)
   // Two rail buttons, one `activity`. See the comment on the Operations button.
   const rail = useNav((s) => s.fleetRail)
   const monitorTab = useNav((s) => s.monitorTab)
@@ -165,16 +162,19 @@ export function ActivityBar(): React.JSX.Element {
 
   return (
     <div className="activitybar">
+      {/* A control, not a destination: small, no label, an icon that shows
+          which way it goes, and a rule under it. As a full-size labelled
+          button it read as one more section, and people expected a page. */}
       <button
-        className="activity-btn"
-        title={t('layout.activity.toggleSidebar')}
-        aria-label={t('layout.activity.toggleSidebar')}
+        className="activity-toggle"
+        title={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
+        aria-label={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
+        aria-pressed={!sidebarCollapsed}
         onClick={toggleSidebar}
       >
-        <PanelLeft size={20} />
-        <RailLabel>{t('layout.activity.sidebarRail')}</RailLabel>
+        {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
       </button>
-      <div style={{ height: 8 }} />
+      <div className="activity-rule" aria-hidden />
       {/* The destinations scroll; the sidebar toggle above and Report a bug and
           Settings below do not.
 
@@ -291,24 +291,6 @@ export function ActivityBar(): React.JSX.Element {
 
           It does not take an `active` class: it opens a browser, so there is no
           view here for the rail to be showing. */}
-      <button
-        className="activity-btn"
-        // The dot's meaning lives on the button, the way the gear's does below:
-        // a bare red dot reads equally as "recording" and as "something is
-        // broken", and the sentence is what separates them — for a hover and for
-        // a screen reader, which gets this as the button's name.
-        //
-        // It is on THIS button rather than in the status bar because it has to
-        // be true wherever the user is when they notice, and because the control
-        // that turns it off is the one it is attached to.
-        title={t(recording ? 'layout.activity.reportBugRecording' : 'layout.activity.reportBug')}
-        aria-label={t(recording ? 'layout.activity.reportBugRecording' : 'layout.activity.reportBug')}
-        onClick={() => reportBug()}
-      >
-        <Bug size={20} />
-        {recording && <span className="activity-badge" aria-hidden />}
-        <RailLabel>{t('layout.activity.reportBugRail')}</RailLabel>
-      </button>
       <button
         className={clsx('activity-btn', activity === 'settings' && 'active')}
         // No dot. One used to sit here for an out-of-date backup, and even with

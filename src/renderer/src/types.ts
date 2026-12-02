@@ -183,6 +183,8 @@ export interface Folder {
   // Connections and databases keep separate folder trees, so a "Staging"
   // folder for servers does not appear in the database sidebar.
   kind: FolderKind
+  /** Listed under Favorites in the sidebar, as a server can be. */
+  favorite?: boolean
 }
 
 // A section in the Fleet Monitor. Groups are a monitoring-only arrangement:

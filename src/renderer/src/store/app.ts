@@ -849,6 +849,7 @@ interface AppState {
   renameWorkspace: (id: string, name: string) => void
   deleteWorkspace: (id: string) => void
   toggleFavorite: (serverId: string) => void
+  toggleFolderFavorite: (folderId: string) => void
   addServer: (input: Partial<Server> & { name: string; host: string }) => string
   setServerStatus: (serverId: string, status: Server['status']) => void
   updateServer: (id: string, patch: Partial<Omit<Server, 'id' | 'workspaceId'>>) => void
@@ -2510,6 +2511,11 @@ export const useApp = create<AppState>((set, get) => ({
       servers: s.servers.map((sv) =>
         sv.id === serverId ? { ...sv, favorite: !sv.favorite } : sv
       )
+    })),
+
+  toggleFolderFavorite: (folderId) =>
+    set((s) => ({
+      folders: s.folders.map((f) => (f.id === folderId ? { ...f, favorite: !f.favorite } : f))
     })),
 
   addServer: (input) => {
