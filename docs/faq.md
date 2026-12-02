@@ -206,7 +206,12 @@ Audit Log with secrets redacted, including which ones only ran because of Bypass
 
 Settings → Backup & Restore writes a single passphrase-encrypted file containing workspaces,
 servers, databases, tunnels, credentials, the vault and trusted host keys. Restore it on the
-new machine with the same passphrase.
+new machine with the same passphrase. A restore replaces everything on that machine.
+
+To move or share only some workspaces, or to add them to a machine that already has its own,
+use **Export connections…** and **Import connections…** in the same section. An import adds to
+what is there and never removes anything; see
+[Export and import connections](workspaces.md#export-and-import-connections).
 
 ### How can I help?
 

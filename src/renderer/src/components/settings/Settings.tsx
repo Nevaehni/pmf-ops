@@ -27,6 +27,7 @@ import { clsx, duration } from '../../lib/format'
 import { bridgeOn, bridgeHas } from '../../lib/bridge'
 import { ShortcutManager } from './ShortcutManager'
 import { BackupPanel } from './BackupPanel'
+import { ConnectionTransfer } from './ConnectionTransfer'
 import { AgentPanel } from '../sshAgent/AgentPanel'
 import { BitwardenImport } from '../vault/BitwardenImport'
 import { AddySetup } from '../addy/AddySetup'
@@ -389,6 +390,7 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'security', titleKey: 'settingsPage.credProxy.heading', descKey: 'settingsPage.index.credProxy.desc', aliases: 'proxy token api key injection' },
   // Backup
   { section: 'backup', titleKey: 'settingsPage.backup.heading', descKey: 'settingsPage.backup.sub', aliases: 'export import archive restore snapshot' },
+  { section: 'backup', titleKey: 'settingsPage.transfer.heading', descKey: 'settingsPage.index.transfer.desc', aliases: 'export import connections servers move share migrate merge' },
   // Modules
   { section: 'modules', titleKey: 'settingsPage.modules.heading', descKey: 'settingsPage.index.modules.desc', aliases: 'features enable disable subsystem' },
   // Advanced
@@ -1507,6 +1509,7 @@ export function Settings(): React.JSX.Element {
               <h2>{t('settingsPage.backup.heading')}</h2>
               <div className="sub">{t('settingsPage.backup.sub')}</div>
               <BackupPanel />
+              <ConnectionTransfer />
             </div>
           )}
 

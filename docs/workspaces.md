@@ -69,6 +69,22 @@ Databases have their own folder tree, so a "Staging" folder for servers does not
 
 Click the import icon to read your existing SSH config. OpsMaxx parses `Host`, `HostName`, `User`, `Port`, `IdentityFile` and `ProxyJump`, applies `Host *` wildcard defaults the way OpenSSH does, and shows a preview so you choose what to import. `ProxyJump` entries become jump hosts automatically, carrying the referenced server's key.
 
+### Export and import connections
+
+Settings → Backup & Restore → **Export connections…** writes the servers, databases, tunnels and folders of the workspaces you tick to one file, optionally with your settings and the credentials those connections log in with. A locked workspace can be exported once you unlock it. **Import connections…** merges such a file into what is already here, and never removes or changes anything that is:
+
+- Each workspace in the file goes into the one here with the same name, or into a new one. The preview lets you pick another.
+- Folders merge by path, so a file's `EU/DE` lands inside your own `EU` folder.
+- With **Skip connections that are already here** on, which is the default, a server with the same host, port, username and RDP-only setting in the chosen workspace is left as it is, and the file's databases, tunnels and jump hosts that used it attach to yours. A database matches on kind, host, port, username, database name and container; a tunnel on kind, listen address and target.
+- A database or tunnel whose server is neither in the file nor here is not imported, and neither is a database of a kind this version does not support.
+- VPN profiles do not travel. An imported server or database connects directly until you choose one.
+
+Credentials only travel in a file sealed with a passphrase, using the same scrypt and AES-256-GCM envelope as a backup. A file without a passphrase is plain JSON: it holds no password or key, but it names every host, port and username in it, and an import ignores any credential found in one. Exporting a credential kept in the [Vault](vault.md) needs the vault fully unlocked; importing one needs a vault on this machine that is unlocked, and without it everything else imports and those credentials are left out. An imported credential is stored only for a connection the import adds. A connection that was already here keeps its own.
+
+**Apply the file's settings** is off by default. It replaces terminal, display, sidebar, monitoring and keyboard shortcut preferences. Nothing tied to one machine, and no security setting, is ever written to the file.
+
+For a complete copy of a machine use a backup instead. Restoring one replaces everything.
+
 ---
 
 [← Back to the README](../README.md)

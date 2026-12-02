@@ -415,6 +415,12 @@ import {
   stopBackupSchedule,
   backupResumeAfterUnlock
 } from './services/backup'
+import {
+  commitTransferCredentials,
+  discardTransfer as discardConnectionTransfer,
+  exportTransfer,
+  openTransfer
+} from './services/connectionTransfer'
 import { vaultWaiting } from './services/vaultWaiting'
 import { clearRevocation, revocationState } from './services/addy/revoke'
 import { sshAgent } from './services/sshAgent/service'
@@ -5009,6 +5015,18 @@ ipcMain.handle('backup:inspect', (_e, password: string, path?: string) => backup
 ipcMain.handle('backup:import', (_e, password: string, path: string) =>
   backupImport(password, path, closeHistoryNow)
 )
+
+// ---- Connection transfer ----
+// Exporting part of an estate and merging one in. See shared/transfer.ts.
+ipcMain.handle('transfer:export', (_e, request: unknown) => exportTransfer(request))
+ipcMain.handle('transfer:open', (_e, request: unknown) => openTransfer(request))
+// The credentials are stored as `secrets:set` stores one, so an imported
+// credential goes through the same sync-trust step and vault link a typed one
+// does.
+ipcMain.handle('transfer:commit', (_e, request: unknown) =>
+  commitTransferCredentials(request, storeCredentialFromWindow)
+)
+ipcMain.handle('transfer:discard', (_e, token: unknown) => discardConnectionTransfer(token))
 // Whether there is actually a backup, as opposed to whether one errored. See
 // assessBackups(): `lastRunAt` records an ATTEMPT, so a schedule whose every
 // run fails looks current through it, and only the last SUCCESSFUL report
@@ -6002,7 +6020,11 @@ ipcMain.handle('wslock:delete', (_e, id: string) => wsLockDelete(id))
 // ---- Secrets ----
 
 ipcMain.handle('secrets:available', () => secretsAvailable())
-ipcMain.handle('secrets:set', (_e, id: string, value: string) => {
+/**
+ * What `secrets:set` does with a credential the window hands over. Also how an
+ * imported transfer file's credentials are stored, so the two cannot drift.
+ */
+function storeCredentialFromWindow(id: string, value: string): boolean {
   /**
    * RE-SAVING THE SYNCED LINK IS NOT A CHOICE MADE HERE.
    *
@@ -6026,7 +6048,8 @@ ipcMain.handle('secrets:set', (_e, id: string, value: string) => {
   const link = ok ? vaultLinkOf(value) : null
   if (link && !id.endsWith(':rdp')) mainWindow?.webContents.send('secrets:vaultLinked', id, link)
   return ok
-})
+}
+ipcMain.handle('secrets:set', (_e, id: string, value: string) => storeCredentialFromWindow(id, value))
 const stringIds = (ids: unknown): string[] =>
   Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string' && id !== '') : []
 ipcMain.handle('secrets:keychainOnly', (_e, ids: unknown) => keychainOnly(stringIds(ids)))

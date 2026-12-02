@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AddyLink } from '../shared/addyLink'
+import type {
+  TransferCommitRequest,
+  TransferCommitResult,
+  TransferExportRequest,
+  TransferExportResult,
+  TransferOpenResult
+} from '../shared/transfer'
 import type { Locale } from '../shared/i18n'
 import type { IpcRendererEvent } from 'electron'
 import type { AutoStartSettings, AutoStartState } from '../shared/autostart'
@@ -1745,6 +1752,19 @@ const api = {
   notify: {
     show: (title: string, body: string): Promise<boolean> =>
       ipcRenderer.invoke('notify:show', title, body)
+  },
+  /** Exporting part of an estate, and merging one in. See shared/transfer.ts. */
+  transfer: {
+    export: (request: TransferExportRequest): Promise<TransferExportResult> =>
+      ipcRenderer.invoke('transfer:export', request),
+    /** Opens a file (asking which, without `path`). A sealed one answers `needsPassphrase` until given it. */
+    open: (request: { path?: string; passphrase?: string }): Promise<TransferOpenResult> =>
+      ipcRenderer.invoke('transfer:open', request),
+    /** Stores the opened file's credentials under the records the import created. Single use. */
+    commit: (request: TransferCommitRequest): Promise<TransferCommitResult> =>
+      ipcRenderer.invoke('transfer:commit', request),
+    /** Drops an opened file's credentials from memory without storing them. */
+    discard: (token: string): Promise<void> => ipcRenderer.invoke('transfer:discard', token)
   },
   backup: {
     export: (password: string): Promise<BackupResult> => ipcRenderer.invoke('backup:export', password),
