@@ -230,6 +230,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       # gh resolves the repository from the checkout, and the notes read the log.
+      # Node is on the runner already; the notes script needs no packages.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -257,27 +258,14 @@ jobs:
             *) echo "::warning::ClamAV exited $code" ;;
           esac
 
+      # Grouped from the commits since the previous release: new features
+      # with what their commit says about them, fixes, improvements, the rest
+      # folded. See scripts/release-notes.mjs.
       - name: Write the release notes
         run: |
           set -euo pipefail
-          {
-            echo "Built from \`${SHA:0:12}\` on this fork's \`main\`. Windows only."
-            echo
-            if [ -n "$PREVIOUS" ]; then
-              echo "### Changes since $PREVIOUS"
-              echo
-              git log -n 100 --no-merges --format='- %s' "$PREVIOUS..$SHA"
-              echo
-            fi
-            echo "### SHA-256"
-            echo
-            echo "| File | SHA-256 |"
-            echo "|---|---|"
-            for f in artifacts/*; do
-              [ -f "$f" ] || continue
-              echo "| \`$(basename "$f")\` | \`$(sha256sum "$f" | cut -d' ' -f1)\` |"
-            done
-          } > notes.md
+          node scripts/release-notes.mjs --version "$VERSION" --previous "$PREVIOUS" \
+            --sha "$SHA" --repo "$GITHUB_REPOSITORY" --artifacts artifacts > notes.md
           cat notes.md
 
       # A draft first, made public only once every file is attached. A release

@@ -78,6 +78,12 @@ purpose. Do not bump it, and do not push tags: a tag push here starts
 upstream's `release.yml`, which fails without the macOS signing secrets. The
 fork has no signing identity, so it ships no macOS build.
 
+Release notes are written from the commits since the previous fork release by
+`scripts/release-notes.mjs`: `feat` commits become the New features list (with
+the first paragraph or list of the commit body), then fixes, improvements and
+the rest, with maintenance folded. So a commit's subject and first paragraph are
+what users read: write them for a user, not for a reviewer.
+
 ### What the release workflow does
 
 Builds all three platforms, scans (ClamAV over every artifact, Defender over every
