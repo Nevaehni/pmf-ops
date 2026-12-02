@@ -264,7 +264,11 @@ jobs:
       - name: Write the release notes
         run: |
           set -euo pipefail
-          node scripts/release-notes.mjs --version "$VERSION" --previous "$PREVIOUS" \
+          # Before this repository's first release, the newest tag behind this
+          # commit stands in for the previous release, so the first notes still
+          # list what changed.
+          from="${PREVIOUS:-$(git describe --tags --abbrev=0 --match 'v*' "$SHA^" 2>/dev/null || true)}"
+          node scripts/release-notes.mjs --version "$VERSION" --previous "$from" \
             --sha "$SHA" --repo "$GITHUB_REPOSITORY" --artifacts artifacts > notes.md
           cat notes.md
 
