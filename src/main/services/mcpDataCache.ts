@@ -6,7 +6,7 @@
 // renderer calls data:save. Nothing here writes to the file — that stays
 // store.ts's job.
 import { loadData } from './store'
-import type { ForwardSpec, SshAuth, SshHop } from '../../shared/ssh'
+import { forwardSourceOf, type ForwardSpec, type SshAuth, type SshHop } from '../../shared/ssh'
 import { serverIdentity } from '../../shared/localMounts'
 import type { DbKind } from '../../shared/db'
 import type { TunnelKind } from '../../shared/tunnel'
@@ -182,10 +182,10 @@ interface DataShape {
 function forwardSpecs(settings: unknown, list: CachedServer[]): Map<string, ForwardSpec> {
   const out = new Map<string, ForwardSpec>()
   if (!isRecord(settings) || !isRecord(settings.sshAgentForwarding)) return out
-  const source = settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
   const keysBy = isRecord(settings.sshAgentForwardKeys) ? settings.sshAgentForwardKeys : {}
   for (const s of list) {
     if (settings.sshAgentForwarding[s.id] !== serverIdentity(s)) continue
+    const source = forwardSourceOf(settings, s.id)
     const per = keysBy[s.id]
     const keys = isRecord(per) && Array.isArray(per[source]) ? (per[source] as unknown[]).filter((k): k is string => typeof k === 'string') : undefined
     out.set(s.id, { source, ...(keys && keys.length ? { keys } : {}) })

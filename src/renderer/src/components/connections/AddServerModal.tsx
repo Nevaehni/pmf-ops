@@ -14,6 +14,7 @@ import { Modal } from '../common/Modal'
 import { useApp, useWorkspaceFolders } from '../../store/app'
 import { rdpSecretId } from '../../../../shared/rdp'
 import type { CredentialShape } from '../../../../shared/credentialShape'
+import { forwardSourceOf, type ForwardSource } from '../../../../shared/ssh'
 import { RouteHops } from './RouteHops'
 import { toast } from '../../store/toast'
 import { clsx } from '../../lib/format'
@@ -255,7 +256,10 @@ export function AddServerModal(): React.JSX.Element {
   const [forwardAgentFor, setForwardAgentFor] = useState(
     () => (existing && useApp.getState().settings.sshAgentForwarding?.[existing.id]) ?? null
   )
-  const forwardSource = useApp((s) => (s.settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'))
+  const [forwardSource, setForwardSource] = useState<ForwardSource>(() => {
+    const settings = useApp.getState().settings
+    return existing ? forwardSourceOf(settings, existing.id) : settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+  })
   // Per source, so switching the source in Settings keeps each list.
   const [forwardKeys, setForwardKeys] = useState<{ system?: string[]; vault?: string[] }>(
     () => (existing && useApp.getState().settings.sshAgentForwardKeys?.[existing.id]) ?? {}
@@ -705,12 +709,23 @@ export function AddServerModal(): React.JSX.Element {
     const id = editId ?? addServer(fields)
     const store = useApp.getState()
     const forwarding = store.settings.sshAgentForwarding
+    const sources = store.settings.sshAgentForwardSources ?? {}
     if (speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity) {
-      store.setSettings({ sshAgentForwarding: { ...forwarding, [id]: forwardingIdentity } })
-    } else if (forwarding && Object.hasOwn(forwarding, id)) {
-      const next = { ...forwarding }
-      delete next[id]
-      store.setSettings({ sshAgentForwarding: next })
+      store.setSettings({
+        sshAgentForwarding: { ...forwarding, [id]: forwardingIdentity },
+        sshAgentForwardSources: { ...sources, [id]: forwardSource }
+      })
+    } else {
+      if (forwarding && Object.hasOwn(forwarding, id)) {
+        const next = { ...forwarding }
+        delete next[id]
+        store.setSettings({ sshAgentForwarding: next })
+      }
+      if (Object.hasOwn(sources, id)) {
+        const next = { ...sources }
+        delete next[id]
+        store.setSettings({ sshAgentForwardSources: next })
+      }
     }
     {
       const all = store.settings.sshAgentForwardKeys ?? {}
@@ -1446,17 +1461,7 @@ export function AddServerModal(): React.JSX.Element {
             style={{ marginTop: 3 }}
           />
           <span className="col" style={{ gap: 2 }}>
-            <span
-              id="ssh-agent-forwarding-label"
-              title={t('connections.addServer.forwardAgentSource', {
-                source:
-                  forwardSource === 'vault'
-                    ? t('connections.addServer.forwardSourceVault')
-                    : t('connections.addServer.forwardSourceSystem')
-              })}
-            >
-              {t('connections.addServer.forwardAgentLabel')}
-            </span>
+            <span id="ssh-agent-forwarding-label">{t('connections.addServer.forwardAgentLabel')}</span>
             <span className="field-hint" id="ssh-agent-forwarding-hint">
               {t('connections.addServer.forwardAgentHint')}
             </span>
@@ -1465,6 +1470,8 @@ export function AddServerModal(): React.JSX.Element {
       )}
       {speaks !== 'rdp' && !sftpOnly && forwardAgentFor === forwardingIdentity && (
         <ForwardKeysPicker
+          source={forwardSource}
+          onSourceChange={setForwardSource}
           value={forwardKeys[forwardSource] ?? []}
           onChange={(next) => setForwardKeys((k) => ({ ...k, [forwardSource]: next }))}
         />

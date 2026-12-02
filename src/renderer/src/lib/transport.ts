@@ -1,4 +1,4 @@
-import type { SshAuth, SshCloseInfo } from '../../../shared/ssh'
+import { forwardSourceOf, type SshAuth, type SshCloseInfo } from '../../../shared/ssh'
 import type { LocalCloseInfo, LocalShell } from '../../../shared/local'
 import type { Server } from '../types'
 import { sshHopsFor } from './ssh'
@@ -351,7 +351,7 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
 /** Where this server's forwarded keys come from, and which; see ForwardSpec. */
 export function forwardSpecFor(serverId: string): { source: 'system' | 'vault'; keys?: string[] } {
   const settings = useApp.getState().settings
-  const source = settings.sshAgentForwardSource === 'vault' ? 'vault' : 'system'
+  const source = forwardSourceOf(settings, serverId)
   const keys = settings.sshAgentForwardKeys?.[serverId]?.[source]
   return { source, ...(keys && keys.length ? { keys } : {}) }
 }

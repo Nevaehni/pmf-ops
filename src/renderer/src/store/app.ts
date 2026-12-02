@@ -168,7 +168,10 @@ export interface AppSettings {
   monitorCollapsed?: string[]
   /** Keep each recorded command's output with it. On unless false. */
   commandHistoryOutput?: boolean
+  /** The key source a connection forwards from unless it chose its own. */
   sshAgentForwardSource?: 'system' | 'vault'
+  /** Per server, its own key source, set in the connection editor. */
+  sshAgentForwardSources?: Record<string, 'system' | 'vault'>
   /** Per server, the keys to forward for each source: fingerprints for
    *  `system`, vault entry ids for `vault`. Absent or empty forwards all. */
   sshAgentForwardKeys?: Record<string, { system?: string[]; vault?: string[] }>

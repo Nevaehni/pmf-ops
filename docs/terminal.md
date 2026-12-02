@@ -56,10 +56,11 @@ are available. The server must allow forwarding. Your private keys stay local, b
 privileged user on the server can use the forwarded agent while the SSH connection is open.
 The setting is off by default and saved in this device's settings.
 
-Keys come from this computer's SSH agent unless you choose **the PMF Ops vault** in
-**Settings → SSH → Forwarded keys come from** (hover the checkbox to see the current
-source). Vault keys need the vault unlocked, and every signature they make is asked about.
-Under the checkbox, pick **All keys** or **Only these**: a key you leave out is not listed
+Under the checkbox, choose where the keys come from: **This computer** (its SSH agent) or
+**Vault** (the PMF Ops vault). Each connection keeps its own choice, so switching is one
+click in its editor; **Settings → SSH → Default key source** only sets it for new
+connections. Vault keys need the vault unlocked, and every signature they make is asked about.
+Then pick **All keys** or **Only these**: a key you leave out is not listed
 to the server and cannot be used to sign. Commands an AI agent runs on that server
 forward the same keys, so `git push` over SSH works from an agent without a key on the
 server.
