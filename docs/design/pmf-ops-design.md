@@ -53,9 +53,24 @@ The wordmark consists of `PMF` and `Ops`, separated by a single space, with cont
 
 The tagline is optional in documentation, onboarding, and distribution pages. Omit it from compact headers, the taskbar, the system tray, and small icons.
 
-### 3.2 Logo concepts
+### 3.2 Approved symbol
 
-The final symbol is not yet approved. The following concepts are available for refinement; no image files are required by this specification.
+The approved symbol is the **Ops Gear**: PM Factory's six-tooth gear in Factory Teal, with the antenna disc of the corporate mark replaced by a Core Navy terminal screen carrying a Signal Cyan prompt and cursor. It ties the product to the parent brand and says what it is for at a glance.
+
+| File | Use |
+| --- | --- |
+| `build/icon.svg` | Vector master, used from 40 px up |
+| `build/icon-small.svg` | The same symbol with deeper teeth and a heavier prompt, used from 16 to 32 px |
+| `build/icon.png`, `build/icon.ico`, `build/icon.icns` | Linux, Windows and macOS app icons |
+| `resources/icon.png`, `resources/tray.png` | Window and notification icon; notification-area icon |
+| `src/renderer/src/assets/pmf-ops-mark.svg` | Title bar, beside the wordmark |
+| `docs/images/brand/` | Icon-only (default, light, dark, monochrome, monochrome white) and horizontal lockups (dark, light, monochrome) |
+
+`scripts/export-icons.mjs` writes every raster file from the two SVG masters. Change a master, then run it; do not edit the PNG, ICO or ICNS files by hand.
+
+### 3.3 Concepts considered
+
+These directions were considered before the Ops Gear was chosen and are kept for reference only.
 
 | Concept | Visual direction | Meaning |
 | --- | --- | --- |
@@ -67,9 +82,9 @@ The final symbol is not yet approved. The following concepts are available for r
 | Secure network | Minimal shield with a connected node structure | Credential management and controlled access |
 | Signal path | Terminal prompt integrated with ascending signal bars | Telecom, diagnostics, and observability |
 
-Prefer the circuit monogram if corporate distinctiveness is the priority. Prefer the connected terminal if immediate recognition as an engineering tool is the priority. Use a single approved symbol consistently across the product; do not combine all concepts.
+Use the single approved symbol consistently across the product; do not combine concepts.
 
-### 3.3 Asset requirements
+### 3.4 Asset requirements
 
 - Use flat, geometric shapes with strong negative space and consistent stroke weight.
 - The symbol must remain identifiable at 16 × 16 and 32 × 32 px.
@@ -315,7 +330,7 @@ The following files and directories are relevant to the rebrand. Verify them aga
 - [ ] Original `OpsMaxx/OpsMaxx` attribution and intentional upstream references remain intact.
 - [ ] Fork release regression tests pass, and updater and release behavior have been verified before publishing.
 - [ ] User-facing product naming consistently uses `PMF Ops`.
-- [ ] Final logo concept is approved and exported in appropriate platform formats.
+- [x] Final logo concept is approved and exported in appropriate platform formats.
 - [ ] App icon remains recognizable at 16 px and 32 px.
 - [ ] Both light and dark themes use the documented semantic color roles.
 - [ ] Application components consume shared tokens instead of arbitrary brand color literals.
@@ -331,7 +346,7 @@ The following files and directories are relevant to the rebrand. Verify them aga
 
 - **Confirmed:** product name `PMF Ops`; rebranding target `Nevaehni/OpsMaxx`; repository rename required.
 - **Proposed target slug:** `Nevaehni/pmf-ops`, consistent with the previously proposed package and CLI name. The GitHub lookup did not find an existing repository at this slug, but availability must be confirmed at rename time.
-- **Recommended:** circuit monogram logo, with connected terminal as an alternative; final logo selection is pending.
+- **Approved:** the Ops Gear symbol (section 3.2), built on PM Factory's gear.
 - **Proposed:** tagline, dark-mode default, extended palette, typography, layout tokens, and technical identifiers in this document.
 - **Reference:** PM Factory's public website supplies the corporate teal; all other theme values are proposed product-specific extensions rather than official corporate brand guidelines.
 - **Scope:** this document specifies the design and repository rename requirements. It does not represent a completed repository rename or rebrand, a security review, name/trademark clearance, or an approved production release.

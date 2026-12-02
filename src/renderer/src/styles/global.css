@@ -140,6 +140,13 @@ button {
   font-weight: 650;
   letter-spacing: -0.01em;
 }
+/* The PMF Ops symbol, at the size the 16 to 32 px master is drawn for. */
+.brand-mark {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
 /* "PMF Ops": two words, one space, two colours (design spec, section 3.1). */
 .wordmark {
   font-size: var(--fs-lg);

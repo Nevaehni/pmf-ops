@@ -733,6 +733,13 @@ function appIcon(): string | undefined {
   return existsSync(p) ? p : undefined
 }
 
+// The notification-area image: the symbol drawn for 16 to 32 px, whose prompt
+// stays readable there where the full icon's would blur.
+function trayIcon(): string | undefined {
+  const p = join(__dirname, '../../resources/tray.png')
+  return existsSync(p) ? p : appIcon()
+}
+
 function createWindow(): void {
   // Re-arm the rule engine, because closing the window disarmed it.
   //
@@ -1047,7 +1054,7 @@ ipcMain.handle('window:isMaximized', () => mainWindow?.isMaximized() ?? false)
 
 /** The tray icon follows the two preferences that need it. */
 function refreshTray(): void {
-  syncTray(startupPrefs(), () => mainWindow, () => app.quit(), appIcon())
+  syncTray(startupPrefs(), () => mainWindow, () => app.quit(), trayIcon())
 }
 ipcMain.handle('window:trayPrefs', () => {
   const p = startupPrefs()
