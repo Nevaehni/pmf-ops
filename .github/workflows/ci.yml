@@ -11,8 +11,13 @@ on:
 permissions:
   contents: read
 
+# Upstream's checks. A fork runs none of them: PMF Ops releases straight from a
+# push to main through fork-release.yml, which builds and publishes, and a
+# private fork pays for every runner minute. Each job carries the same `if`.
+
 jobs:
   check:
+    if: github.repository == 'OpsMaxx/OpsMaxx'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -144,6 +149,7 @@ jobs:
   # "Testing strategy", for what that leaves unverified and why.
   pack:
     name: Pack ${{ matrix.os }}
+    if: github.repository == 'OpsMaxx/OpsMaxx'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -254,6 +260,7 @@ jobs:
   # because it ran.
   winget:
     name: Validate winget manifests
+    if: github.repository == 'OpsMaxx/OpsMaxx'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
