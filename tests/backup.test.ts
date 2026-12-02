@@ -53,6 +53,7 @@ const WRITES_TO_USERDATA = [
   'opsmaxx-ai-audit.jsonl',
   'opsmaxx-ai-policy.json',
   'opsmaxx-backup-targets.json',
+  'opsmaxx-command-history.jsonl',
   'opsmaxx-credproxy-audit.jsonl',
   'opsmaxx-credproxy.json',
   'opsmaxx-data.json',

@@ -47,6 +47,9 @@ export interface TerminalTransport {
   // offer that would be meaningless for a local shell. Absent means "there is
   // nothing to edit", not "we did not look".
   serverId?: string
+  // Where typed commands are recorded for the History view
+  // (shared/commandHistory.ts). Absent means none are, as for a container.
+  historyTarget?: string
   connect(sessionId: string, cols: number, rows: number): Promise<void>
   write(sessionId: string, data: string): void
   resize(sessionId: string, cols: number, rows: number): void
@@ -144,6 +147,7 @@ export function sshTransport(
     subtitle: `${server.username}@${server.host}:${server.port}`,
     endpoint: `${server.host}:${server.port}`,
     serverId: server.id,
+    historyTarget: `server:${server.id}`,
     connect: (sessionId, cols, rows) =>
       // A credential kept in the vault is unreadable while the vault is
       // locked. Rather than failing with instructions to go and unlock it and
@@ -323,6 +327,7 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
     title: shell.label,
     subtitle: shell.path,
     endpoint: shell.path,
+    historyTarget: `local:${shell.id}`,
     connect: (sessionId, cols, rows) =>
       Promise.resolve(api()?.connect({ sessionId, shellId: shell.id, cwd, cols, rows })),
     write: (id, d) => api()?.write(id, d),

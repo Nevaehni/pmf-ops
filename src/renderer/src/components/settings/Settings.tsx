@@ -280,6 +280,8 @@ const SETTING_INDEX: SettingEntry[] = [
     descKey: 'settingsPage.index.clickToMove.desc',
     aliases: 'mouse click cursor position move caret cmux'
   },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.historyClear.title', descKey: 'settingsPage.terminal.historyClear.desc', aliases: 'delete commands history forget' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontFamily.title', descKey: 'settingsPage.terminal.fontFamily.desc', aliases: 'typeface monospace' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontSize.title', descKey: 'settingsPage.index.fontSize.desc', aliases: 'zoom bigger smaller text size' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.cursorBlink.title', descKey: 'settingsPage.terminal.cursorBlink.desc', aliases: 'caret' },
@@ -1141,6 +1143,27 @@ export function Settings(): React.JSX.Element {
                 checked={settings.closeTabOnShellExit !== false}
                 onChange={(v) => setSettings({ closeTabOnShellExit: v })}
               />
+              <SettingSwitch
+                label={t('settingsPage.terminal.history.title')}
+                desc={t('settingsPage.terminal.history.desc')}
+                checked={settings.commandHistory !== false}
+                onChange={(v) => setSettings({ commandHistory: v })}
+              />
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.terminal.historyClear.title')}</div>
+                  <div className="s-desc">{t('settingsPage.terminal.historyClear.desc')}</div>
+                </div>
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    if (window.confirm(t('settingsPage.terminal.historyClear.confirm')))
+                      void window.opsmaxx?.commandHistory?.clear()
+                  }}
+                >
+                  {t('settingsPage.terminal.historyClear.button')}
+                </button>
+              </div>
               <div className="setting-row">
                 <div className="s-info">
                   <div className="s-title">{t('settingsPage.terminal.fontFamily.title')}</div>

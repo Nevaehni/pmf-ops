@@ -1,0 +1,58 @@
+// The commands typed into terminals, for the History view and the MCP tools
+// that read it. Shared by main (which stores and redacts) and the renderer
+// (which captures and shows).
+
+/** One command, as it was on screen when Enter was pressed. */
+export interface CommandEntry {
+  id: string
+  /** Epoch ms. */
+  at: number
+  /** `server:<id>` or `local:<shell id>`: the connection it ran on. */
+  target: string
+  command: string
+  /** The working directory the shell last reported, when it reported one. */
+  cwd?: string
+}
+
+export const MAX_COMMAND_ENTRIES = 5000
+export const MAX_COMMAND_AGE_MS = 90 * 86_400_000
+export const MAX_COMMAND_LENGTH = 4096
+
+const TARGET = /^(server|local):[A-Za-z0-9._:@-]{1,200}$/
+const ID = /^[A-Za-z0-9_-]{6,64}$/
+
+export function commandTarget(tab: { kind: string; serverId?: string; shellId?: string }): string | null {
+  if (tab.kind === 'ssh' && tab.serverId) return `server:${tab.serverId}`
+  if (tab.kind === 'local' && tab.shellId) return `local:${tab.shellId}`
+  return null
+}
+
+export function isCommandTarget(v: unknown): v is string {
+  return typeof v === 'string' && TARGET.test(v)
+}
+
+/** Rebuilt field by field, so nothing else rides along. Null when invalid. */
+export function sanitizeCommandEntry(raw: unknown): CommandEntry | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const r = raw as Record<string, unknown>
+  if (typeof r.id !== 'string' || !ID.test(r.id)) return null
+  if (typeof r.at !== 'number' || !Number.isFinite(r.at) || r.at <= 0) return null
+  if (!isCommandTarget(r.target)) return null
+  if (typeof r.command !== 'string') return null
+  const command = r.command.replace(/[\r\n]+/g, ' ').trim()
+  if (!command || command.length > MAX_COMMAND_LENGTH) return null
+  const entry: CommandEntry = { id: r.id, at: r.at, target: r.target, command }
+  if (typeof r.cwd === 'string' && r.cwd.length > 0 && r.cwd.length <= 1024) entry.cwd = r.cwd
+  return entry
+}
+
+/**
+ * Credentials typed on a command line, on top of the patterns every log gets.
+ * Shaped for flags, which the output rules do not look for.
+ */
+export function redactCommandLine(command: string): string {
+  return command
+    .replace(/(\s--?(?:password|passwd|pass|token|secret|api-?key|auth-token)(?:=|\s+))("[^"]*"|'[^']*'|\S+)/gi, '$1[REDACTED]')
+    .replace(/(\bsshpass\s+-p\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1[REDACTED]')
+    .replace(/(\s(?:-u|--user)[\s=]+[^:\s]+:)("[^"]*"|'[^']*'|\S+)/gi, '$1[REDACTED]')
+}

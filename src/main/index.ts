@@ -346,6 +346,13 @@ import {
   pruneHistory,
   removeHistory
 } from './services/httpHistory'
+import {
+  appendCommand,
+  clearCommandHistory,
+  commandHistorySealed,
+  listCommands,
+  pruneCommandHistory
+} from './services/commandHistory'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
 import { ServiceCheckRunner } from './services/serviceChecks'
 import * as cicd from './services/cicd/wiring'
@@ -1607,6 +1614,13 @@ ipcMain.handle('httpHistory:remove', (_e, id: unknown) => removeHistory(id))
 ipcMain.handle('httpHistory:clear', () => clearHistory())
 ipcMain.handle('httpHistory:sealed', () => historySealed())
 
+// Terminal command history: sealed with the keyring, or memory-only without
+// one, and redacted in main; see services/commandHistory.ts.
+ipcMain.handle('commandHistory:add', (_e, entry: unknown) => appendCommand(entry))
+ipcMain.handle('commandHistory:list', (_e, opts: unknown) => listCommands(opts))
+ipcMain.handle('commandHistory:clear', (_e, target: unknown) => clearCommandHistory(target))
+ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
+
 /**
  * One monitor check: the same transport, a compact answer.
  *
@@ -2112,6 +2126,11 @@ function startHistory(): void {
         pruneHistory()
       } catch (err) {
         console.error('[httpHistory] retention pass failed:', err)
+      }
+      try {
+        pruneCommandHistory()
+      } catch (err) {
+        console.error('[commandHistory] retention pass failed:', err)
       }
     }
     pass()

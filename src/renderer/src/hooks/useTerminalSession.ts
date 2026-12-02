@@ -15,6 +15,7 @@ import { resolveScheme, type TerminalScheme } from '../../../shared/terminalThem
 import { parseOsc133, parseOsc7 } from '../../../shared/shellIntegration'
 import { parseOsc52 } from '../../../shared/osc52'
 import { NO_PROMPT, applyMark, movementFor, isClickNotDrag, type PromptState } from '../lib/clickToMove'
+import { commandAtCursor, recordCommand } from '../lib/commandCapture'
 import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
@@ -704,7 +705,27 @@ export function useTerminalSession(
       setDead(englishT('hooks.terminalSession.closedWhy', { why: err instanceof Error ? err.message : String(err) }))
     })
 
-    const onInput = term.onData((d) => transport.write(sessionId, d))
+    const onInput = term.onData((d) => {
+      // Enter at a prompt: record the line before the shell sees the key, while
+      // the screen still shows it. See lib/commandCapture.ts for what is not.
+      if (d === '\r' && transport.historyTarget && useApp.getState().settings.commandHistory !== false) {
+        const buf = term.buffer.active
+        const command = commandAtCursor(
+          {
+            row: (n) => {
+              const line = buf.getLine(n)
+              return line ? { text: line.translateToString(false), wrapped: line.isWrapped } : null
+            }
+          },
+          buf.baseY + buf.cursorY,
+          promptRef.current,
+          term.cols,
+          buf.type === 'alternate'
+        )
+        if (command) recordCommand(transport.historyTarget, command, tabId ? useApp.getState().tabCwd[tabId] : undefined)
+      }
+      transport.write(sessionId, d)
+    })
 
     return () => {
       onInput.dispose()

@@ -24,6 +24,7 @@ import {
 } from './secrets'
 import { removeHistoryFiles } from './history'
 import { clearHistory as clearHttpHistory } from './httpHistory'
+import { clearCommandHistory } from './commandHistory'
 import { CRED_PROXY_AUDIT_FILE } from './credProxy'
 import { RULES_FILE } from '../../shared/rules'
 import { openTarget, sha256, type BackupTarget, type TargetDeps } from './backupTargets'
@@ -534,6 +535,9 @@ export const ALL_DATA_FILES = [
   // names and route ids, keyring-sealed and redacted, and still a record of
   // what this person called.
   'opsmaxx-http-history.jsonl',
+  // Terminal command history (services/commandHistory.ts): sealed, redacted,
+  // device-local, and a record of what this person typed.
+  'opsmaxx-command-history.jsonl',
   // FOUND BY DERIVING THE LIST RATHER THAN READING IT. Both of these were
   // written to userData and in neither list, so "delete everything" left them
   // on disk — the same failure the eleven named below were found in, and found
@@ -722,6 +726,7 @@ export function deleteAllData(closeHistory?: () => void): BackupResult {
   // 50th append's prune would write it straight back before the relaunch (or
   // after one that failed). This empties both, and every file beside it.
   step('the HTTP request history', () => clearHttpHistory())
+  step('the terminal command history', () => clearCommandHistory())
 
   if (failed.length > 0) {
     return { ok: false, error: mt('main.backup.deletePartial', { detail: failed.join('; ') }) }

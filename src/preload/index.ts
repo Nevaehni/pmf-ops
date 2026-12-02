@@ -16,6 +16,7 @@ import type { MachineGrant } from '../shared/machineGrants'
 import type { CredentialMoveResult } from '../shared/credentialShape'
 import type { HttpRequestSpec, HttpResult } from '../shared/httpClient'
 import type { HistoryEntry } from '../shared/httpHistory'
+import type { CommandEntry } from '../shared/commandHistory'
 import { socketBridge, type SocketIpc } from '../shared/httpSocket'
 import type { CheckResult, HttpCheck } from '../shared/httpMonitor'
 import type {
@@ -937,6 +938,13 @@ const api = {
    * or held in memory only when there is no real keyring. Main re-applies the
    * redaction to every entry it is handed.
    */
+  commandHistory: {
+    add: (entry: CommandEntry): Promise<CommandEntry | null> => ipcRenderer.invoke('commandHistory:add', entry),
+    list: (opts: { targets?: string[]; query?: string; limit?: number }): Promise<CommandEntry[]> =>
+      ipcRenderer.invoke('commandHistory:list', opts),
+    clear: (target?: string): Promise<void> => ipcRenderer.invoke('commandHistory:clear', target),
+    sealed: (): Promise<boolean> => ipcRenderer.invoke('commandHistory:sealed')
+  },
   httpHistory: {
     /** `workspaceId` keeps a page to that workspace's entries (see historyInWorkspace). */
     list: (opts: { limit: number; before?: number; query?: string; workspaceId?: string }): Promise<HistoryEntry[]> =>

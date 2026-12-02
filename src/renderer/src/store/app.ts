@@ -157,6 +157,8 @@ export interface AppSettings {
   sshAgentForwarding?: Record<string, string>
   /** Where forwarded keys come from: this computer's agent (default) or the
    *  vault's SSH keys. */
+  /** Record commands typed at a terminal prompt for the History view. On unless false. */
+  commandHistory?: boolean
   sshAgentForwardSource?: 'system' | 'vault'
   /** Per server, the keys to forward for each source: fingerprints for
    *  `system`, vault entry ids for `vault`. Absent or empty forwards all. */

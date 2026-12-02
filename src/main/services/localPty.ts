@@ -482,7 +482,8 @@ export async function localConnect(wc: WebContents, cfg: LocalConnectConfig): Pr
     }
     // One line per session start, to opsmaxx-local-sessions.jsonl — never the
     // AI audit log, which answers a different question. Nothing typed into the
-    // shell is recorded, here or anywhere.
+    // shell is recorded here; the History view's command record is separate,
+    // optional and sealed (services/commandHistory.ts).
     recordLocalSession({
       event: 'started',
       sessionId,

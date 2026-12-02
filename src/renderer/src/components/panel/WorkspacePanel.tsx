@@ -19,7 +19,8 @@ import {
   Monitor as MonitorIcon,
   HardDrive,
   Box,
-  Download
+  Download,
+  History
 } from 'lucide-react'
 import {
   MAX_PANES,
@@ -44,6 +45,7 @@ import { MonitorView } from './MonitorView'
 import { LOCAL_ID, LOCAL_NAME } from '../../../../shared/execTarget'
 import { MonitorStrip } from './MonitorStrip'
 import { SftpView } from './SftpView'
+import { HistoryView } from './HistoryView'
 import { RdpView } from '../rdp/RdpView'
 import type { PanelView, Server, Tab, TabView } from '../../types'
 import { useT } from '../../lib/i18n'
@@ -52,7 +54,8 @@ import type { MessageKey } from '../../../../shared/i18n'
 const VIEWS: { id: PanelView; labelKey: MessageKey; icon: React.ReactNode }[] = [
   { id: 'terminal', labelKey: 'panel.view.terminal', icon: <TerminalIcon size={14} /> },
   { id: 'monitor', labelKey: 'panel.view.monitor', icon: <Activity size={14} /> },
-  { id: 'files', labelKey: 'panel.view.files', icon: <FolderOpen size={14} /> }
+  { id: 'files', labelKey: 'panel.view.files', icon: <FolderOpen size={14} /> },
+  { id: 'history', labelKey: 'panel.view.history', icon: <History size={14} /> }
 ]
 
 // A single tab pane. Every view the user has opened (Terminal / Monitor /
@@ -119,6 +122,11 @@ function TabPane({
             <SftpView tabId={tab.id} />
           </div>
         )}
+        {visited.has('history') && (
+          <div style={paneStyle('history')}>
+            <HistoryView tabId={tab.id} target={`local:${tab.shellId}`} local visible={active && tab.view === 'history'} />
+          </div>
+        )}
       </>
     )
   }
@@ -161,6 +169,11 @@ function TabPane({
       {visited.has('files') && (
         <div style={paneStyle('files')}>
           <SftpView server={server} tabId={tab.id} />
+        </div>
+      )}
+      {server.sftpOnly !== true && visited.has('history') && (
+        <div style={paneStyle('history')}>
+          <HistoryView tabId={tab.id} target={`server:${server.id}`} local={false} visible={active && tab.view === 'history'} />
         </div>
       )}
     </>

@@ -60,9 +60,12 @@
 // vars or as argv elements — node-pty takes an args ARRAY, so a path passed as
 // `--init-file <path>` is never shell-parsed.
 //
-// Note what is deliberately absent: `633;E`, the command line itself. localPty
-// promises nothing typed into the shell is recorded, and a snippet that reports
-// command text is a keylogger with a friendly name.
+// Note what is deliberately absent: `633;E`, the command line itself. A
+// snippet that reports command text would record it from every shell, with no
+// say over what. The History view (shared/commandHistory.ts) records commands
+// instead from the screen, only at a prompt, only while its setting is on, and
+// redacted and sealed in main: a record the user asked for and can switch off
+// or clear, which this snippet could not offer.
 
 import type { LocalShellKind } from './local'
 

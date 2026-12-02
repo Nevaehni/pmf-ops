@@ -310,7 +310,7 @@ export interface DatabaseConn {
  * view is declared per kind, below, so the invalid combinations cannot be
  * written rather than being caught by guards someone has to remember.
  */
-export type PanelView = 'terminal' | 'monitor' | 'files'
+export type PanelView = 'terminal' | 'monitor' | 'files' | 'history'
 export type ActivityView =
   | 'connections'
   | 'databases'
@@ -411,7 +411,7 @@ export interface LocalTab extends TabBase {
    * instead of approximating one. See shared/localMetricsDarwin.ts and
    * shared/localMetricsWindows.ts.
    */
-  view: 'terminal' | 'files' | 'monitor'
+  view: 'terminal' | 'files' | 'monitor' | 'history'
 }
 
 /**

@@ -23,6 +23,12 @@ The terminal, the shell on this machine, the command palette and every keyboard 
 Double-click the empty space after the last tab to open another terminal on that tab's
 connection (this computer's default shell when no tab is open).
 
+**History.** The **History** tab, beside Terminal, Monitor and Files, lists the commands you
+ran on that connection, newest first, with when. Hover a row to copy it or run it again in the
+tab's terminal. A command with a redacted part is typed without Enter so you can fill it in.
+Turn recording off, or clear it, in **Settings → Terminal**. What is and is not recorded is in
+[SECURITY.md](../SECURITY.md).
+
 **SSH agent forwarding.** Edit a connection and select **Forward SSH agent** to let programs
 in its terminal use your local SSH agent. You can keep **Password** as the login method.
 Load your key into your local agent, then run `ssh-add -l` remotely to check which identities
