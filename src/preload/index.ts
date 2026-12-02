@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AddyLink } from '../shared/addyLink'
-import type { Locale } from '../shared/i18n'
 import type { IpcRendererEvent } from 'electron'
 import type { AutoStartSettings, AutoStartState } from '../shared/autostart'
 import type { UnitDraft, UserUnitsReading } from '../shared/userUnits'
@@ -331,7 +330,14 @@ export interface AddyRevocation {
   cleared?: boolean
 }
 
+const FORMAT_LOCALE_ARG = '--opsmaxx-format-locale='
+
 const api = {
+  /** The locale dates, times and numbers are shown in: English, laid out the
+   *  way this computer lays them out (`en-NL`). Worked out in main from the
+   *  OS's regional format; see `regionalEnglish` there. */
+  formatLocale:
+    process.argv.find((a) => a.startsWith(FORMAT_LOCALE_ARG))?.slice(FORMAT_LOCALE_ARG.length) ?? 'en-US',
   platform: (): Promise<NodeJS.Platform> => ipcRenderer.invoke('app:platform'),
   /** This machine's hostname, as the OS reports it. */
   hostname: (): Promise<string> => ipcRenderer.invoke('app:hostname'),
@@ -683,11 +689,6 @@ const api = {
   diagnostics: {
     text: (crash?: DiagnosticsCrash | null): Promise<string> =>
       ipcRenderer.invoke('diagnostics:text', crash ?? null)
-  },
-  /** The language to render the first frame in, and the OS's languages for
-   *  resolving "Match system" after that. See `i18n:boot` in main. */
-  i18n: {
-    boot: (): Promise<{ locale: Locale; system: string[] }> => ipcRenderer.invoke('i18n:boot')
   },
   /**
    * The other half of a bug report: what the app DID.

@@ -1,7 +1,7 @@
 # Contributing to OpsMaxx
 
-Thanks for considering a contribution. Bug reports, documentation, translations
-and code are all welcome, and you do not need to be an Electron expert to help.
+Thanks for considering a contribution. Bug reports, documentation and code are all
+welcome, and you do not need to be an Electron expert to help.
 
 ## Getting set up
 
@@ -210,7 +210,7 @@ lists what is already planned, and the roadmap is kept there.
   button toasts that there is nothing to reset. Each wants the real controls its
   page name promises.
 - **Accessibility.** Keyboard navigation and screen-reader labels.
-- **Documentation and translations.**
+- **Documentation.**
 
 ## Licence
 

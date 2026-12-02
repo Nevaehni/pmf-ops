@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { headline } from '../src/renderer/src/components/vpn/useVpnProfiles'
-import { applyLanguage, t } from '../src/renderer/src/lib/i18n'
+import { t } from '../src/renderer/src/lib/i18n'
 import { describeVpnError } from '../src/main/services/vpn/errors'
 
 describe('the toast says something', () => {
@@ -43,24 +43,16 @@ describe('the toast says something', () => {
     expect(headline('  No response from the server  ')).toBe('No response from the server')
   })
 
-  it('says the sentence in the user\'s language, matched by its code rather than its words', async () => {
-    // Main composes the text in English, because an agent reads the same
-    // result; the screen says it again from the catalog.
-    await applyLanguage('en-XA')
-    try {
-      const said = t('main.vpn.error.port-in-use', { detail: '' })
-      expect(said).not.toBe('The local port is already in use.')
-      expect(headline(describeVpnError('port-in-use', 'Port 1080 on 127.0.0.1.'), 'port-in-use')).toBe(said)
-      // The internal non-message is still recognised, and still gives way.
-      expect(headline(describeVpnError('internal', 'The socket path is too long.'), 'internal')).toBe(
-        'The socket path is too long.'
-      )
-      expect(headline('Something went wrong inside OpsMaxx.', 'internal')).toBe(
-        t('main.vpn.error.internal', { detail: '' })
-      )
-    } finally {
-      await applyLanguage('en')
-    }
+  it('says the catalog sentence for a code, and the internal non-message still gives way', () => {
+    expect(headline(describeVpnError('port-in-use', 'Port 1080 on 127.0.0.1.'), 'port-in-use')).toBe(
+      t('main.vpn.error.port-in-use', { detail: '' })
+    )
+    expect(headline(describeVpnError('internal', 'The socket path is too long.'), 'internal')).toBe(
+      'The socket path is too long.'
+    )
+    expect(headline('Something went wrong inside OpsMaxx.', 'internal')).toBe(
+      t('main.vpn.error.internal', { detail: '' })
+    )
   })
 })
 

@@ -2,6 +2,11 @@ appId: com.opsmaxx.app
 productName: OpsMaxx
 copyright: Copyright © 2026 OpsMaxx contributors
 
+# OpsMaxx is English only, so of Chromium's own strings only the English ones
+# ship: the other 54 languages are about 46 MB unpacked. Main also starts
+# Chromium with --lang=en-US, which keeps a development run the same.
+electronLanguages: [en]
+
 publish:
   provider: github
   owner: OpsMaxx
@@ -149,6 +154,10 @@ nsis:
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: OpsMaxx
+  # English only, like the app. By default the installer is multi-language and
+  # follows the Windows display language.
+  multiLanguageInstaller: false
+  installerLanguages: [en_US]
   # Adds the CLI launcher's folder to the user's PATH on install — see the
   # script itself for why it deliberately does not undo that on uninstall.
   include: build/installer.nsh
@@ -253,15 +262,6 @@ mac:
     NSRemovableVolumesUsageDescription: >-
       OpsMaxx needs access to removable volumes so that commands you run in a
       local terminal can read and write files on external drives.
-  # The same four prompts in the languages the app speaks. macOS reads
-  # <lang>.lproj/InfoPlist.strings from Contents/Resources and picks the user's
-  # language; the folder names are the ones Electron already ships, so this
-  # adds a file to each rather than a second Chinese localization. Merged with
-  # the top-level extraResources above, not instead of it.
-  extraResources:
-    - from: build/locales
-      to: .
-      filter: ['*.lproj/InfoPlist.strings']
   # The tunnel engines under Resources/bin are Mach-O executables and arm64
   # macOS refuses to run an unsigned one at all. electron-builder discovers and
   # signs nested binaries, and they are spawned as separate processes rather
@@ -307,10 +307,6 @@ linux:
     entry:
       Name: OpsMaxx
       Comment: SSH, SFTP, tunnels and databases in one place
-      Comment[de]: SSH, SFTP, Tunnel und Datenbanken an einem Ort
-      Comment[es]: SSH, SFTP, túneles y bases de datos en un solo lugar
-      Comment[fr]: SSH, SFTP, tunnels et bases de données réunis au même endroit
-      Comment[zh_CN]: SSH、SFTP、隧道和数据库集于一处
       Categories: Development;Utility;
       Terminal: 'false'
   target:

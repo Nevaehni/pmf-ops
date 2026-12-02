@@ -69,7 +69,7 @@ import {
   parseLocalConnect,
   syncLocalTerminalEnabled
 } from './services/localGate'
-import { currentLocale, installIpcErrorLocalization, mt, syncLanguage } from './services/locale'
+import { mt, regionalEnglish } from './services/locale'
 import { LocalizedError } from '../shared/i18n'
 import {
   sftpConnect,
@@ -588,9 +588,6 @@ import { forgetSession as forgetOAuthSession, listPendingConsents, approveConsen
 // because moving a handler into a feature module is how it would quietly stop
 // being true. services/debugLog.ts has the rest of the reasoning, including why
 // the arguments are never recorded.
-// Before the debug tap: installed second, the tap sits nearer each handler and
-// records an error as English, before this one translates it for the screen.
-installIpcErrorLocalization()
 installIpcDebugTap()
 
 // The screenshot demo, and only in a development build. `import.meta.env.DEV`
@@ -631,6 +628,12 @@ if (isWSL()) {
   app.commandLine.appendSwitch('disable-gpu')
   app.commandLine.appendSwitch('disable-dev-shm-usage')
 }
+
+// Chromium in English. Left to itself it takes the OS's display language for
+// its own text (form validation, built-in controls) and for the renderer's
+// default locale, and the app is English only. Dates and numbers still follow
+// the computer: the window gets English for the computer's region below.
+app.commandLine.appendSwitch('lang', 'en-US')
 
 // Content-Security-Policy applied via response headers.
 // Dev needs inline/eval for the Vite dev server + React fast-refresh; prod is strict.
@@ -715,7 +718,10 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.mjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: false,
+      // English laid out the way this computer writes dates and numbers; the
+      // preload hands it on as `formatLocale`. See lib/regionalFormat.ts.
+      additionalArguments: [`--opsmaxx-format-locale=${regionalEnglish(app.getSystemLocale())}`]
     }
   })
 
@@ -6062,16 +6068,6 @@ ipcMain.on('debug:event', (_e, kind: unknown, message: unknown, stack: unknown) 
   })
 })
 
-// ---- Language ----
-// Asked once, before the renderer's first render, so the first frame is
-// already in the right language rather than English for a moment. The OS list
-// comes back too: the renderer resolves "Match system" itself after that, from
-// the same list main uses.
-ipcMain.handle('i18n:boot', () => {
-  const system = app.getPreferredSystemLanguages()
-  return { locale: currentLocale(system), system }
-})
-
 // ---- Data persistence ----
 ipcMain.handle('data:load', () => {
   // The renderer reads the file to reload what sync wrote, so from here what
@@ -6090,7 +6086,6 @@ ipcMain.handle('data:save', (_e, incoming: unknown) => {
   // local.connect() directly and never read it. So main keeps its own copy,
   // refreshed from the same blob, and every local:* handler consults that.
   syncLocalTerminalEnabled(data)
-  syncLanguage(data, app.getPreferredSystemLanguages(), installMenu)
   // Turning the switch off has to end what it already allowed. A local Files
   // session is keyed at connect and every later call carries only that key, so
   // an open session would otherwise keep answering reads and writes for as long
@@ -6503,9 +6498,6 @@ function quitTeardown(): void {
 // The window is frameless, so no menu bar is drawn — but an application menu
 // still has to exist for the clipboard accelerators (Ctrl/Cmd+C, V, X, A) to
 // reach focused inputs. Without it, copy and paste silently do nothing.
-//
-// Every item carries its own label because Electron's role labels are English
-// whatever the language. Rebuilt by syncLanguage when the language changes.
 function installMenu(): void {
   const isMac = process.platform === 'darwin'
   const menu = Menu.buildFromTemplate([
@@ -6685,8 +6677,6 @@ app.whenReady().then(() => {
   // shell before its first data:save, so main reads the persisted setting itself
   // rather than starting from a default it would later have to correct.
   syncLocalTerminalEnabled(boot)
-  // The menu was just built in English; this rebuilds it once the pack loads.
-  syncLanguage(boot, app.getPreferredSystemLanguages(), installMenu)
   // The Files view's local half reads and writes arbitrary paths, and the vault,
   // the access policy and the audit log are all files under this directory —
   // every constraint this app advertises is enforced by one of them. Told once

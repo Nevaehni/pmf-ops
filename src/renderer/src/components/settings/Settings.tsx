@@ -94,14 +94,7 @@ import { toast } from '../../store/toast'
 import { Switch } from '../common/Switch'
 import { useT, t as currentT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
-import {
-  LOCALES,
-  LOCALE_NAMES,
-  PSEUDO_LOCALE,
-  englishT,
-  parseLanguagePref,
-  type MessageKey
-} from '../../../../shared/i18n'
+import { englishT, type MessageKey } from '../../../../shared/i18n'
 
 // The OpsMaxx pair first, the classic pair after. Labelled rather than
 // capitalised, because "OpsMaxx" is not what capitalising "opsmaxx" gives.
@@ -243,12 +236,6 @@ const SETTING_INDEX: SettingEntry[] = [
     titleKey: 'settingsPage.vault.touchId.title',
     descKey: 'settingsPage.index.touchId.desc',
     aliases: 'biometrics touchid fingerprint face id unlock'
-  },
-  {
-    section: 'appearance',
-    titleKey: 'settings.language.title',
-    descKey: 'settingsPage.index.language.desc',
-    aliases: 'language locale translation chinese french spanish german 中文 français español deutsch'
   },
   { section: 'appearance', titleKey: 'settingsPage.appearance.compact.title', descKey: 'settingsPage.index.compact.desc', aliases: 'dense spacing compact size' },
   // Terminal
@@ -1033,28 +1020,6 @@ export function Settings(): React.JSX.Element {
                     </button>
                   ))}
                 </div>
-              </div>
-              <div className="setting-row">
-                <div className="s-info">
-                  <div className="s-title">{t('settings.language.title')}</div>
-                  <div className="s-desc">{t('settings.language.desc')}</div>
-                </div>
-                <select
-                  className="select"
-                  style={{ width: 220 }}
-                  value={parseLanguagePref(settings.language)}
-                  onChange={(e) => setSettings({ language: parseLanguagePref(e.target.value) })}
-                >
-                  <option value="system">{t('settings.language.system')}</option>
-                  {/* Each in its own language, never translated: someone who
-                      cannot read the current one is looking for theirs. */}
-                  {LOCALES.map((l) => (
-                    <option key={l} value={l}>
-                      {LOCALE_NAMES[l]}
-                    </option>
-                  ))}
-                  {import.meta.env.DEV && <option value={PSEUDO_LOCALE}>{LOCALE_NAMES[PSEUDO_LOCALE]}</option>}
-                </select>
               </div>
               <AutoStartSetting />
               <SettingSwitch

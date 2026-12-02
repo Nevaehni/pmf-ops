@@ -15,7 +15,22 @@ docgov:
 
 ## Status
 
-proposed
+Proposed; withdrawn in part on 2026-12-02. OpsMaxx is English only. The Simplified Chinese,
+French, Spanish and German packs are removed, along with the language setting, OS-language
+detection (`i18n:boot`), the pseudo-locale `en-XA`, the IPC tap that re-said a
+`LocalizedError` in the user's language, the translated macOS permission prompts and Linux
+menu comments, and the tests that held the other packs and the rail labels to English.
+
+Chromium runs in English too: main starts it with `--lang=en-US`, `electronLanguages: [en]`
+ships only its English strings, and the Windows installer is English only. Dates, times and
+numbers keep the computer's layout and time zone: the renderer formats them in English for
+the OS's regional format (`regionalEnglish` in `src/main/services/locale.ts`, applied by
+`src/renderer/src/lib/regionalFormat.ts`), so a Dutch system shows `02/12/2026, 14:30:00`.
+
+What still stands: `src/shared/i18n.ts` with `en.json` as the one string table, `MessageKey`
+type-checking every key, and the `st()`, `mt()`, `englishT` and `LocalizedError` routes, all
+of which produce English. The rest of this record describes the multi-language design as it
+was proposed.
 
 ## Context
 

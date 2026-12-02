@@ -136,7 +136,7 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md) — do not open a 
 ## Contributing
 
 
-Contributions are very welcome, whether that is code, documentation, a bug report or a translation. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the architecture overview and development workflow, and please follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are very welcome, whether that is code, documentation or a bug report. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the architecture overview and development workflow, and please follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Good first issues are labelled [`good first issue`](https://github.com/OpsMaxx/OpsMaxx/labels/good%20first%20issue).
 
