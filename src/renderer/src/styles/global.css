@@ -6386,6 +6386,36 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
+/* The three first-run roles: wider cards, each saying what it puts on the rail. */
+.setup-roles {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin-top: var(--sp-3);
+}
+.setup-roles .setup-persona {
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-3);
+}
+.setup-roles .setup-persona-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.setup-role-check {
+  color: var(--accent-ink);
+  flex-shrink: 0;
+}
+.setup-role-shows {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  line-height: 1.45;
+}
+.setup-note {
+  margin: var(--sp-4) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
 
 /* No page padding of its own any more: it sits inside `.setup-step`, which has
    it. */

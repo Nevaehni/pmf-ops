@@ -4,246 +4,110 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { SetupCard } from '../src/renderer/src/components/onboarding/SetupCard'
-import { SETUP_QUESTIONS } from '../src/renderer/src/components/onboarding/setupQuestions'
-import { englishT } from '../src/shared/i18n'
 import { useApp } from '../src/renderer/src/store/app'
 import { useOnboarding } from '../src/renderer/src/store/onboarding'
-import { useUpdater } from '../src/renderer/src/store/updater'
-import { MODULES, moduleEnabled } from '../src/shared/modules'
+import { MODULES, defaultModuleState, moduleEnabled } from '../src/shared/modules'
 
 /**
- * The first run, as a wizard.
+ * The first run: one screen, three roles.
  *
- * `tests/setupQuestions.test.ts` pins the DATA: that the default answers name
- * only modules that read. These pin the SCREENS, which is where that guarantee
- * can now be lost without the data changing — the card used to commit on one
- * keystroke and now commits on the sixth, and every assertion below exists
- * because some plausible change to the stepping would break it silently.
+ * tests/setupQuestions.test.ts pins what each role turns on. These pin the
+ * screen: that it asks only the one thing, that Default is what a reader who
+ * presses Enter gets, and that it says the choice can be changed and where.
  */
-
-const SCREENS = SETUP_QUESTIONS.length + 2
 
 beforeEach(() => {
   useOnboarding.setState({ setupOpen: true, open: false })
+  useApp.getState().setSettings({ modules: defaultModuleState(), hiddenRail: [] })
 })
-
-function pressEnter(times: number): void {
-  for (let i = 0; i < times; i++) fireEvent.keyDown(window, { key: 'Enter' })
-}
 
 /** What a no-read commit is allowed to have turned on. */
 function expectReadOnlyDefaults(): void {
   const modules = useApp.getState().settings.modules
   expect(moduleEnabled(modules, 'docker')).toBe(true)
-  expect(moduleEnabled(modules, 'kubernetes')).toBe(true)
   for (const m of MODULES) {
     if (m.surface === 'operate') expect(moduleEnabled(modules, m.id)).toBe(false)
   }
   expect(moduleEnabled(modules, 'inventory')).toBe(false)
   expect(moduleEnabled(modules, 'posture')).toBe(false)
+  expect(useApp.getState().settings.hiddenRail).toEqual([])
 }
 
-describe('committing without reading', () => {
-  it('still turns on nothing that writes to a server', () => {
-    // The whole point of the conversion. Six Enters have to land where one used
-    // to; anyone who "helpfully" makes Enter mean Yes fails here.
+describe('the first screen', () => {
+  it('offers exactly three roles, with Default chosen', () => {
     render(<SetupCard />)
-    pressEnter(SCREENS)
+    const roles = screen.getAllByRole('radio')
+    expect(roles.map((r) => r.querySelector('.setup-persona-title')?.textContent)).toEqual([
+      'Software engineer',
+      'Network engineer',
+      'Default'
+    ])
+    expect(roles[2].getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('says what each role puts on the rail', () => {
+    render(<SetupCard />)
+    const [software, network, all] = screen.getAllByRole('radio').map((r) => r.querySelector('.setup-role-shows')?.textContent ?? '')
+    expect(software).toBe('Connections · Databases · Tunnels & VPN · HTTP Client · Docker · Sync · Vault · Chat · AI & MCP')
+    expect(network).toBe('Connections · Databases · Tunnels & VPN · Monitoring · Operations · Vault · Chat · AI & MCP')
+    expect(all).toBe('Everything')
+  })
+
+  it('says it is not permanent, and where to change it', () => {
+    render(<SetupCard />)
+    expect(document.body.textContent).toMatch(/not permanent/i)
+    expect(document.body.textContent).toContain('Settings › Modules')
+  })
+
+  it('takes focus on the question, so Enter answers it', () => {
+    render(<SetupCard />)
+    expect(document.activeElement?.id).toBe('setup-title')
+  })
+})
+
+describe('committing', () => {
+  it('commits Default on Enter, with nothing that writes to a server', () => {
+    render(<SetupCard />)
+    fireEvent.keyDown(window, { key: 'Enter' })
     expect(useOnboarding.getState().setupOpen).toBe(false)
     expectReadOnlyDefaults()
   })
 
-  it('lets Escape commit from the very first screen', () => {
-    // Escape now accepts the defaults for four questions the user never saw. It
-    // is safe for exactly one reason: those defaults only ever read.
+  it('commits Default on Escape too', () => {
     render(<SetupCard />)
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(useOnboarding.getState().setupOpen).toBe(false)
     expectReadOnlyDefaults()
   })
 
-  it('does not let a held Enter run the whole card', () => {
+  it('applies the role picked, rail and modules, and opens the walkthrough', async () => {
     render(<SetupCard />)
-    for (let i = 0; i < SCREENS; i++) fireEvent.keyDown(window, { key: 'Enter', repeat: true })
-    expect(useOnboarding.getState().setupOpen).toBe(true)
+    await userEvent.click(screen.getByRole('radio', { name: /Software engineer/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Get started|Start/ }))
+    const s = useApp.getState().settings
+    expect(s.hiddenRail).toEqual(['monitor', 'operations'])
+    expect(moduleEnabled(s.modules, 'docker')).toBe(true)
+    expect(moduleEnabled(s.modules, 'kubernetes')).toBe(false)
+    expect(useOnboarding.getState().setupOpen).toBe(false)
+    expect(useOnboarding.getState().open).toBe(true)
   })
 
-  it('commits nothing before the last screen', () => {
-    const before = useApp.getState().settings.modules
+  it('turns on the Operations tools only for the role that asked for Operations', async () => {
     render(<SetupCard />)
-    pressEnter(SCREENS - 1)
-    expect(useOnboarding.getState().setupOpen).toBe(true)
-    expect(useApp.getState().settings.modules).toBe(before)
-  })
-})
-
-describe('one question per screen', () => {
-  it('opens on the role question, not the modules', () => {
-    render(<SetupCard />)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you do?')
-    for (const q of SETUP_QUESTIONS) expect(screen.queryByText(englishT(q.questionKey))).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: /Network engineer/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Get started|Start/ }))
+    const s = useApp.getState().settings
+    expect(s.hiddenRail).toEqual(['http'])
+    expect(moduleEnabled(s.modules, 'broadcast')).toBe(true)
+    expect(moduleEnabled(s.modules, 'inventory')).toBe(true)
   })
 
-  it('shows exactly one question at a time', () => {
+  it('Skip leaves with Default and no walkthrough', async () => {
     render(<SetupCard />)
-    pressEnter(1)
-    const showing = SETUP_QUESTIONS.filter((q) => screen.queryByText(englishT(q.questionKey)) !== null)
-    expect(showing).toHaveLength(1)
-    expect(showing[0].id).toBe(SETUP_QUESTIONS[0].id)
-  })
-
-  it('states the cost of every answer on its own screen', () => {
-    // The security disclosure. Fails if anyone later tucks `cost` into a
-    // `title=` attribute or behind a <details>, which is the shape of change
-    // that makes a wizard feel tidier and the product less honest.
-    render(<SetupCard />)
-    for (const q of SETUP_QUESTIONS) {
-      pressEnter(1)
-      expect(screen.getByText(englishT(q.costKey))).toBeTruthy()
-    }
-  })
-
-  it('says where you are', () => {
-    render(<SetupCard />)
-    expect(screen.getByText(`Step 1 of ${SCREENS}`)).toBeTruthy()
-    pressEnter(1)
-    expect(screen.getByText(`Step 2 of ${SCREENS}`)).toBeTruthy()
-  })
-
-  it('moves focus to each new question', () => {
-    render(<SetupCard />)
-    pressEnter(1)
-    expect(document.activeElement?.textContent).toBe(englishT(SETUP_QUESTIONS[0].questionKey))
-  })
-})
-
-describe('answering', () => {
-  it('records the answer when Enter activates the button rather than the heading', () => {
-    // A focused button fires its own click on Enter, so the window-level handler
-    // has to stand down and let the native activation through. Without that
-    // guard the keystroke advances the screen first, the question remounts, and
-    // the click then lands on a detached node -- the user pressed Enter on "No"
-    // and moved on, and their No was never recorded.
-    //
-    // Fired as the two raw events a browser fires. `userEvent.keyboard` cannot
-    // reproduce it: it re-reads focus between the keydown and the click, and by
-    // then the component has moved focus to the next heading.
-    render(<SetupCard />)
-    pressEnter(1)
-    const no = screen.getByRole('radio', { name: 'No' })
-    fireEvent.keyDown(no, { key: 'Enter' })
-    fireEvent.click(no)
-    // One screen on, and the answer went with it.
-    expect(screen.queryByText(englishT(SETUP_QUESTIONS[1].questionKey))).toBeTruthy()
-    pressEnter(SCREENS - 2)
-    expect(moduleEnabled(useApp.getState().settings.modules, 'docker')).toBe(false)
-  })
-
-  it('comes back with the answer intact', async () => {
-    const user = userEvent.setup()
-    render(<SetupCard />)
-    pressEnter(1)
-    await user.click(screen.getByRole('radio', { name: 'No' }))
-    await user.click(screen.getByRole('button', { name: /Back/ }))
-    expect(screen.getByRole('radio', { name: 'No' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByRole('radio', { name: 'Yes' }).getAttribute('aria-checked')).toBe('false')
-  })
-
-  it('records an answer changed on the way through', async () => {
-    const user = userEvent.setup()
-    render(<SetupCard />)
-    pressEnter(1)
-    // Question one is `containers`, preselected true. Answer no.
-    await user.click(screen.getByRole('radio', { name: 'No' }))
-    pressEnter(SCREENS - 2)
-    expect(moduleEnabled(useApp.getState().settings.modules, 'docker')).toBe(false)
-  })
-})
-
-describe('the review screen', () => {
-  it('lists every answer and goes back to the one you click', async () => {
-    const user = userEvent.setup()
-    render(<SetupCard />)
-    pressEnter(SCREENS - 1)
-    for (const q of SETUP_QUESTIONS) expect(screen.getByText(englishT(q.questionKey))).toBeTruthy()
-    await user.click(screen.getByText(englishT(SETUP_QUESTIONS[2].questionKey)))
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      englishT(SETUP_QUESTIONS[2].questionKey)
-    )
-  })
-})
-
-describe('preferences nobody opened', () => {
-  it('writes none of them', () => {
-    // The trap at the top of setupQuestions.ts: `AppSettings` is persisted
-    // wholesale, so a value written here outranks a later change to the default
-    // for the life of the install. `setupPatch` is unit-tested; this proves the
-    // WIZARD never hands it a materialised default on its way past.
-    const before = useApp.getState().settings
-    const updatesBefore = useUpdater.getState().prefs
-    render(<SetupCard />)
-    pressEnter(SCREENS)
-    const after = useApp.getState().settings
-    for (const k of [
-      'compactDensity',
-      'fleetSamplingEnabled',
-      'fleetSamplingIntervalMs',
-      'resourceAlertsEnabled',
-      'resourceAlertThreshold'
-    ] as const) {
-      expect(after[k]).toBe(before[k])
-    }
-    expect(useUpdater.getState().prefs).toBe(updatesBefore)
-  })
-
-  it('writes none of them when the role screen is skipped', async () => {
-    const user = userEvent.setup()
-    const before = useApp.getState().settings.fleetSamplingEnabled
-    render(<SetupCard />)
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    pressEnter(SCREENS - 1)
-    expect(useApp.getState().settings.fleetSamplingEnabled).toBe(before)
-  })
-})
-
-describe('personas', () => {
-  it('fill the questions ahead and their one preference', async () => {
-    const user = userEvent.setup()
-    render(<SetupCard />)
-    await user.click(screen.getByRole('button', { name: /SRE \/ on-call/ }))
-    // Still on the role screen: picking one fills in four questions the user has
-    // not seen, and skipping off the screen would hide the only thing it did.
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What do you do?')
-    pressEnter(1)
-    expect(screen.getByRole('radio', { name: 'Yes' }).getAttribute('aria-checked')).toBe('true')
-    pressEnter(SCREENS - 1)
-    const modules = useApp.getState().settings.modules
-    expect(moduleEnabled(modules, 'inventory')).toBe(true)
-    expect(useApp.getState().settings.fleetSamplingEnabled).toBe(true)
-  })
-})
-
-describe('Skip setup', () => {
-  it('is on every screen, and leaves with the read-only defaults and no walkthrough', async () => {
-    const user = userEvent.setup()
-    render(<SetupCard />)
-    for (let i = 0; i < SCREENS - 1; i++) {
-      expect(screen.getByRole('button', { name: 'Skip setup' })).toBeTruthy()
-      pressEnter(1)
-    }
-    expect(screen.getByRole('button', { name: 'Skip setup' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Skip setup' }))
+    await userEvent.click(screen.getByRole('radio', { name: /Network engineer/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Skip/ }))
     expect(useOnboarding.getState().setupOpen).toBe(false)
     expect(useOnboarding.getState().open).toBe(false)
     expectReadOnlyDefaults()
-    expect(localStorage.getItem('pmf-ops.onboarding.setup')).toBe('1')
-    expect(localStorage.getItem('pmf-ops.onboarding.seen')).toBe('1')
-  })
-
-  it('says what each question adds and what to keep in mind', () => {
-    render(<SetupCard />)
-    pressEnter(1)
-    expect(screen.getByText('Adds:')).toBeTruthy()
-    expect(screen.getByText('Keep in mind:')).toBeTruthy()
   })
 })

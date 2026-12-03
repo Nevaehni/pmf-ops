@@ -158,6 +158,8 @@ export interface AppSettings {
   sshAgentForwarding?: Record<string, string>
   /** Where forwarded keys come from: this computer's agent (default) or the
    *  vault's SSH keys. */
+  /** Fixed rail destinations the person hid (lib/rail.ts). Absent: all shown. */
+  hiddenRail?: string[]
   /** Which local CLI the terminal's AI command helper runs. Claude Code unless 'codex'. */
   aiCommandEngine?: 'claude' | 'codex'
   /** The model and reasoning effort asked of each CLI; absent means its default. */

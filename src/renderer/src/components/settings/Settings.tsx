@@ -1,3 +1,4 @@
+import { RAIL_ITEMS, hiddenRailItems, railShown } from '../../lib/rail'
 import { useCallback, useEffect, useState } from 'react'
 import { ENGINES, ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
 import type { DebugStatus } from '../../../../shared/debug'
@@ -1445,6 +1446,29 @@ export function Settings(): React.JSX.Element {
                   their own icon in the activity bar, because switching one off here
                   makes a rail icon disappear, which is a bigger visible change than
                   any other row on this page and should not be buried among them. */}
+              {/* What the rail shows, first: it is what the first run's role
+                  chose, and the card sends people here to change it. Hiding a
+                  destination only takes its button off the rail; the command
+                  palette still opens it. */}
+              <div className="settings-group">
+                <h3 className="settings-group-title">{t('settingsPage.modules.rail.label')}</h3>
+                <div className="settings-group-detail">{t('settingsPage.modules.rail.detail')}</div>
+                {RAIL_ITEMS.map((r) => (
+                  <div className="setting-row" key={r.id}>
+                    <div className="s-info">
+                      <div className="s-title">{t(r.labelKey)}</div>
+                    </div>
+                    <Switch
+                      checked={railShown(settings.hiddenRail, r.id)}
+                      label={t(r.labelKey)}
+                      onChange={(v) => {
+                        const hidden = hiddenRailItems(settings.hiddenRail).filter((x) => x !== r.id)
+                        setSettings({ hiddenRail: v ? hidden : [...hidden, r.id] })
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
               {MODULE_GROUPS.map((g) => {
                 const rows = MODULES.filter(g.match)
                 if (rows.length === 0) return null
