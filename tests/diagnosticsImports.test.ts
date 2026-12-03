@@ -51,7 +51,10 @@ const SEED_FILES = [
   join(ROOT, 'src/shared/diagnostics.ts'),
   join(ROOT, 'src/main/services/diagnostics.ts'),
   join(ROOT, 'src/main/services/debugLog.ts'),
-  join(ROOT, 'src/main/services/debugBundle.ts')
+  join(ROOT, 'src/main/services/debugBundle.ts'),
+  // The .zip the bug report is saved as, and the writer it is made with.
+  join(ROOT, 'src/main/services/bugBundle.ts'),
+  join(ROOT, 'src/main/services/zipWriter.ts')
 ]
 
 /**

@@ -105,9 +105,8 @@ import {
   recordUiAction,
   syncDebugLog
 } from './services/debugLog'
-import { buildDebugBundle, saveDebugBundle } from './services/debugBundle'
-import { createIssue, ghRunner } from './services/bugIssue'
-import { errors, issueBody, parseTrace, suggestTitle, timeline } from '../shared/bugTimeline'
+import { buildDebugBundle, revealBugBundle, saveBugBundle } from './services/debugBundle'
+import { errors, parseTrace, timeline } from '../shared/bugTimeline'
 import { mayOpenExternally } from '../shared/externalUrl'
 import { approvalTarget } from '../shared/approvalRisk'
 import type { DiagnosticsCrash } from '../shared/diagnostics'
@@ -6562,14 +6561,13 @@ ipcMain.handle('diagnostics:text', (_e, crash?: DiagnosticsCrash | null) =>
 // There is no `debug:set`. The toggle is a renderer setting, so it arrives on
 // data:save like every other one, and `syncDebugLog` owns the transition.
 ipcMain.handle('debug:status', () => debugStatus())
-ipcMain.handle('debug:build', () =>
-  buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
+// The bug report bundle: built here from the trace on disk, saved where the
+// person chooses, never sent. See services/bugBundle.ts for what is in it.
+ipcMain.handle('debug:saveBundle', (_e, req: unknown) =>
+  saveBugBundle(req, { webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
 )
-ipcMain.handle('debug:save', (_e, text: unknown) =>
-  typeof text === 'string'
-    ? saveDebugBundle(text)
-    : Promise.resolve({ ok: false as const, error: 'Nothing to save.' })
-)
+// Only the bundle this run saved: the renderer names no path.
+ipcMain.handle('debug:revealBundle', () => revealBugBundle())
 ipcMain.handle('debug:delete', () => deleteDebugLog())
 // A bug report drafted by the user's own Claude Code or Codex, tool-less,
 // from their description and the same bundle the dialog shows. Nothing is
@@ -6582,29 +6580,6 @@ ipcMain.handle('debug:aiDraft', async (_e, req: unknown) => {
   const readable = ['[steps]', ...timeline(events), '', '[errors]', ...errors(events), '', bundle.text].join('\n')
   const draft = await draftBugReport(req, readable)
   return draft.ok ? { ok: true as const, draft: redactOutput(draft.draft), bundle } : { ...draft, bundle }
-})
-// The bug report as a GitHub issue, through the person's own `gh` sign-in; see
-// services/bugIssue.ts. The body is rebuilt here from the same trace the
-// window previewed (the recording is stopped before this is offered), so what
-// is posted is what was shown.
-ipcMain.handle('debug:createIssue', async (_e, req: unknown) => {
-  const r = (typeof req === 'object' && req !== null ? req : {}) as Record<string, unknown>
-  const description = typeof r.description === 'string' ? r.description.slice(0, 20_000) : ''
-  const draft = typeof r.draft === 'string' ? r.draft.slice(0, 20_000) : null
-  const bundle = buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
-  const events = parseTrace(bundle.trace ?? [])
-  const title = typeof r.title === 'string' && r.title.trim() ? r.title : suggestTitle(description, events)
-  const parts = { description, draft, version: bundle.version, os: bundle.os, events, bundleText: bundle.text }
-  const full = `${issueBody({ ...parts, bundleText: '' })}\n\n${bundle.text}`
-  return createIssue(
-    {
-      title,
-      body: issueBody(parts),
-      fullReport: full,
-      rebuild: (gistUrl) => issueBody({ ...parts, fullReportUrl: gistUrl })
-    },
-    ghRunner(resolveLoginPath)
-  )
 })
 // What the person did, from the window. `on` for the same reasons as below.
 ipcMain.on('debug:action', (_e, action: unknown) => recordUiAction(action))

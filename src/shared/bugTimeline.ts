@@ -1,6 +1,6 @@
 // The bug report's readable half: the recorded trace as a timeline of what the
 // person did and what the app did in answer, plus the errors pulled out on
-// their own. Pure, so the issue body is tested without a window or GitHub.
+// their own. Pure, so the report is tested without a window.
 //
 // The trace (main/services/debugLog.ts) is JSON lines. Three kinds matter here:
 //
@@ -173,65 +173,64 @@ export function suggestTitle(description: string, events: TraceEvent[]): string 
   return page ? `Something went wrong in ${page}` : 'Bug report'
 }
 
-/** GitHub refuses an issue body over 65,536 characters. */
-export const ISSUE_BODY_LIMIT = 60_000
-
 const fence = (text: string): string => {
   const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((m) => m.length))
   const f = '`'.repeat(longest + 1)
   return `${f}text\n${text}\n${f}`
 }
 
-export interface IssueParts {
+export interface ReportParts {
+  title: string
+  /** What does not work, in the reporter's words. */
   description: string
-  /** The user's own AI's summary, when they asked for one. */
+  /** What they expected instead. */
+  expected?: string
+  /** The reporter's own AI's summary, when they asked for one. */
   draft?: string | null
   version: string
   os: string
+  /** `process.platform`, arch and OS release, e.g. "win32 x64 10.0.22631". */
+  platform?: string
+  generatedAt?: string
+  /** The recording. Empty when there is none or it was left out. */
   events: TraceEvent[]
-  /** The diagnostics block and raw trace: services/debugBundle.ts's text. */
-  bundleText: string
-  /** Where the full report is, when it did not fit (a secret gist). */
-  fullReportUrl?: string | null
+  /** Why there are no steps: never recorded, or left out by the reporter. */
+  recording: 'included' | 'none' | 'excluded'
+  /** The other files in the bundle, with a line saying what each one is. */
+  files?: { name: string; about: string }[]
 }
 
 /**
- * The issue body, in Markdown. The person's words first, then the steps, the
- * errors, and the raw report folded away. Cut to fit GitHub's limit from the
- * END of the raw report, which is the part a linked full copy replaces.
+ * The readable half of the bug report bundle (report.md), in Markdown: the
+ * person's words first, then where it ran, the errors and the recorded steps,
+ * and last a list of the other files in the bundle. The raw trace is a file of
+ * its own, so nothing here has to be cut to fit anything.
  */
-export function issueBody(p: IssueParts): string {
+export function reportMarkdown(p: ReportParts): string {
   const steps = timeline(p.events)
   const errs = errors(p.events)
-  const head = [
-    '### What went wrong',
-    p.description.trim() || '_Not described: the recording below shows it._',
+  const where = `**PMF Ops** ${p.version} · **OS** ${p.os}${p.platform ? ` (${p.platform})` : ''}`
+  const out = [
+    `# ${p.title.replace(/\s+/g, ' ').trim() || 'Bug report'}`,
     '',
-    `**Version** ${p.version} · **OS** ${p.os} · **Reported from** the bug button in PMF Ops`,
+    `${where}${p.generatedAt ? ` · **Prepared** ${p.generatedAt}` : ''}`,
+    '',
+    '## What does not work',
+    p.description.trim() || '_Not described: the recorded steps below show it._',
     ''
   ]
-  if (p.draft) head.push('### Summary (drafted by the reporter’s own AI)', p.draft.trim(), '')
-  if (errs.length) head.push('### Errors', ...errs.map((e) => `- ${e.replace(/\n/g, ' ')}`), '')
-  head.push(
-    '### Steps (recorded)',
-    steps.length ? fence(steps.join('\n')) : '_Nothing was recorded: debug mode was not on._',
+  if (p.expected?.trim()) out.push('## What I expected instead', p.expected.trim(), '')
+  if (p.draft?.trim()) out.push('## Summary (written by the reporter’s own AI)', p.draft.trim(), '')
+  if (errs.length) out.push('## Errors', ...errs.map((e) => `- ${e.replace(/\n/g, ' ')}`), '')
+  out.push(
+    '## Steps (recorded)',
+    steps.length
+      ? fence(steps.join('\n'))
+      : p.recording === 'excluded'
+        ? '_The reporter chose not to include the recording._'
+        : '_Nothing was recorded._',
     ''
   )
-  if (p.fullReportUrl) head.push(`The full report, with every traced event, is in [this secret gist](${p.fullReportUrl}).`, '')
-  const top = head.join('\n')
-  const room = ISSUE_BODY_LIMIT - top.length - 400
-  let raw = p.bundleText
-  let cut = false
-  if (raw.length > room) {
-    raw = raw.slice(0, Math.max(0, room))
-    cut = true
-  }
-  const details = [
-    '<details><summary>Diagnostics and raw trace</summary>',
-    '',
-    fence(raw + (cut ? '\n… cut to fit GitHub’s limit' : '')),
-    '',
-    '</details>'
-  ].join('\n')
-  return `${top}\n${details}\n`
+  if (p.files?.length) out.push('## In this bundle', ...p.files.map((f) => `- \`${f.name}\`: ${f.about}`), '')
+  return out.join('\n')
 }

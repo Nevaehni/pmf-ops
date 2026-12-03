@@ -186,10 +186,41 @@ export const SHOTS: Shot[] = [
       await p.sleep(2_000)
     }
   },
+  // The bug report panel, in the three recording states. The fields must be in
+  // the same place in all three: comparing these shots is how that is checked.
+  {
+    name: 'bug-report',
+    focus: '.bug-panel',
+    async run(p) {
+      await p.click('.status-bug')
+      await p.waitFor('.bug-panel textarea')
+      // A DOM click does not focus a textarea; focus it, then type.
+      await p.js(`document.querySelector('.bug-panel textarea')?.focus()`)
+      await p.text('The tunnel list stays empty after unlocking the vault')
+    }
+  },
+  {
+    name: 'bug-report-recording',
+    focus: '.bug-panel',
+    async run(p) {
+      await tap(p, 'Start recording', '.bug-panel', true)
+      await section(p, 'Tunnels')
+      await p.sleep(2_500)
+    }
+  },
+  {
+    name: 'bug-report-recorded',
+    focus: '.bug-panel',
+    async run(p) {
+      await tap(p, 'Stop', '.bug-panel', true)
+      await p.sleep(1_000)
+    }
+  },
   {
     name: 'approval',
     focus: '.modal',
     async run(p) {
+      await p.js(`document.querySelector('.bug-panel button[aria-label="Close"]')?.click()`)
       raiseDemoApproval()
       await p.sleep(3_000)
     }

@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { dialog } from 'electron'
-import { buildDebugBundle, reportOs, saveDebugBundle } from '../src/main/services/debugBundle'
+import { dialog, shell } from 'electron'
+import { buildDebugBundle, reportOs, revealBugBundle, saveBugBundle } from '../src/main/services/debugBundle'
+import { readZip } from './setup/readZip'
 import {
   debugRecord,
   deleteDebugLog,
@@ -85,16 +86,28 @@ describe('what the report carries', () => {
 })
 
 describe('what the save actually reports', () => {
-  const target = join(tmpdir(), `pmf-ops-report-test-${process.pid}.txt`)
+  const target = join(tmpdir(), `pmf-ops-report-test-${process.pid}.zip`)
+  const REQ = { title: '', description: 'Tunnels vanish', expected: '', draft: null, include: { recording: true } }
 
-  it('writes the file and returns the path it wrote', async () => {
+  it('writes the bundle as a zip and returns the path it wrote', async () => {
     rmSync(target, { force: true })
-    vi.spyOn(dialog, 'showSaveDialog').mockResolvedValue({ canceled: false, filePath: target })
+    syncDebugLog({ settings: { debugLogEnabled: true } })
+    debugRecord('ipc', { ch: 'ssh:connect', ms: 12, ok: false, error: 'ECONNREFUSED' })
+    syncDebugLog({ settings: { debugLogEnabled: false } })
+    const ask = vi.spyOn(dialog, 'showSaveDialog').mockResolvedValue({ canceled: false, filePath: target })
 
-    const res = await saveDebugBundle('report body')
+    const res = await saveBugBundle(REQ, PROBES)
 
-    expect(res).toEqual({ ok: true, path: target })
-    expect(readFileSync(target, 'utf8')).toBe('report body')
+    expect(res).toMatchObject({ ok: true, path: target, name: basename(target), title: 'Tunnels vanish', os: reportOs() })
+    // Offered as a .zip, named by date, in the downloads folder.
+    const opts = ask.mock.calls[0].at(-1) as { defaultPath: string; filters: { extensions: string[] }[] }
+    expect(opts.defaultPath).toMatch(/pmf-ops-bug-report-\d{4}-\d{2}-\d{2}-\d{4}\.zip$/)
+    expect(opts.filters[0].extensions).toEqual(['zip'])
+    const files = readZip(readFileSync(target))
+    expect([...files.keys()]).toEqual(['report.md', 'diagnostics.txt', 'debug-log.jsonl'])
+    expect(files.get('report.md')?.toString('utf8')).toContain('Tunnels vanish')
+    expect(files.get('diagnostics.txt')?.toString('utf8')).toContain(DIAGNOSTICS_HEADING)
+    expect(files.get('debug-log.jsonl')?.toString('utf8')).toContain('ssh:connect')
   })
 
   it('writes it 0600, because it holds hostnames', async () => {
@@ -102,7 +115,7 @@ describe('what the save actually reports', () => {
     rmSync(target, { force: true })
     vi.spyOn(dialog, 'showSaveDialog').mockResolvedValue({ canceled: false, filePath: target })
 
-    await saveDebugBundle('report body')
+    await saveBugBundle(REQ, PROBES)
 
     expect(statSync(target).mode & 0o777).toBe(0o600)
   })
@@ -111,9 +124,9 @@ describe('what the save actually reports', () => {
     rmSync(target, { force: true })
     vi.spyOn(dialog, 'showSaveDialog').mockResolvedValue({ canceled: true, filePath: '' })
 
-    const res = await saveDebugBundle('report body')
+    const res = await saveBugBundle(REQ, PROBES)
 
-    // The path this replaced returned `true` whenever nothing threw, so a
+    // An earlier save path returned `true` whenever nothing threw, so a
     // cancelled save was reported to the user as a file in their downloads
     // folder that did not exist. A boolean could not tell the two apart; this
     // shape has to.
@@ -124,12 +137,26 @@ describe('what the save actually reports', () => {
   it('reports why when the write fails', async () => {
     vi.spyOn(dialog, 'showSaveDialog').mockResolvedValue({
       canceled: false,
-      filePath: join(tmpdir(), 'no-such-directory-here', 'report.txt')
+      filePath: join(tmpdir(), 'no-such-directory-here', 'report.zip')
     })
 
-    const res = await saveDebugBundle('report body')
+    const res = await saveBugBundle(REQ, PROBES)
 
     expect(res.ok).toBe(false)
     expect(res.ok === false && 'error' in res ? res.error : '').toBeTruthy()
+  })
+
+  it('shows the saved file in its folder, and only that file', async () => {
+    rmSync(target, { force: true })
+    vi.spyOn(dialog, 'showSaveDialog').mockResolvedValue({ canceled: false, filePath: target })
+    const reveal = vi.spyOn(shell, 'showItemInFolder')
+    await saveBugBundle(REQ, PROBES)
+
+    expect(revealBugBundle()).toBe(true)
+    expect(reveal).toHaveBeenCalledWith(target)
+
+    // Moved or deleted since: says so rather than opening a folder on nothing.
+    rmSync(target, { force: true })
+    expect(revealBugBundle()).toBe(false)
   })
 })

@@ -271,23 +271,21 @@ export function StatusBar(): React.JSX.Element {
 /**
  * Report a bug, from the status bar.
  *
- * Its state is the report's: spinning while the user's AI gathers
- * information, a dot when a report waits for review, and a red dot while a
- * recording runs, so whatever was started stays visible wherever the user is.
+ * Its state is the report's: spinning while the report is being prepared,
+ * and a red dot while a recording runs, so whatever was started stays visible
+ * wherever the user is.
  */
 function BugButton(): React.JSX.Element {
   const t = useT()
   const phase = useBugReport((s) => s.phase)
   const open = useBugReport((s) => s.open && !s.minimized)
   const recording = useApp((s) => s.settings.debugLogEnabled === true)
-  const busy = phase === 'preparing' || phase === 'sending'
+  const busy = phase === 'preparing'
   const label = busy
     ? t('layout.status.reportBugGathering')
-    : phase === 'ready'
-      ? t('layout.status.reportBugReady')
-      : recording
-        ? t('layout.activity.reportBugRecording')
-        : t('layout.status.reportBug')
+    : recording
+      ? t('layout.activity.reportBugRecording')
+      : t('layout.status.reportBug')
   return (
     <button
       className="item status-bug"
@@ -297,9 +295,7 @@ function BugButton(): React.JSX.Element {
       onClick={() => (open ? useBugReport.getState().hide() : reportBug())}
     >
       {busy ? <Loader2 size={12} className="spin" /> : <Bug size={12} />}
-      {(recording || phase === 'ready') && (
-        <span className={recording ? 'status-dot-badge danger' : 'status-dot-badge'} aria-hidden />
-      )}
+      {recording && <span className="status-dot-badge danger" aria-hidden />}
     </button>
   )
 }

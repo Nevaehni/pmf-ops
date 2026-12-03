@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { ISSUE_BODY_LIMIT, errors, issueBody, parseTrace, suggestTitle, timeline, type TraceEvent } from '../src/shared/bugTimeline'
+import { errors, parseTrace, reportMarkdown, suggestTitle, timeline, type TraceEvent } from '../src/shared/bugTimeline'
 
 // "Record, do the thing, Stop" has to be a report a maintainer can act on
 // without asking what was clicked. These pin that the recording reads as what
-// the person did and what the app answered, and that it always fits an issue.
+// the person did and what the app answered, in a report anyone can read.
 
 const at = (s: number): string => new Date(Date.UTC(2026, 0, 1, 10, 0, s)).toISOString()
 const ev = (s: number, fields: Record<string, unknown>): TraceEvent => ({ t: at(s), event: 'ui', ...fields }) as TraceEvent
@@ -74,30 +74,33 @@ describe('errors and the title', () => {
   })
 })
 
-describe('the issue body', () => {
-  const parts = { description: '', version: '1.2.3', os: 'Windows', events: RECORDING, bundleText: 'diag' }
+describe('the report', () => {
+  const parts = { title: 'Tunnels vanish', description: '', version: '1.2.3', os: 'Windows', events: RECORDING, recording: 'included' as const }
 
   it('works without a description, and leads with what went wrong', () => {
-    const body = issueBody(parts)
-    expect(body).toContain('_Not described: the recording below shows it._')
-    expect(body.indexOf('### Errors')).toBeLessThan(body.indexOf('### Steps'))
-    expect(body.indexOf('### Steps')).toBeLessThan(body.indexOf('<details>'))
-    expect(body).toContain('**Version** 1.2.3')
+    const md = reportMarkdown(parts)
+    expect(md).toMatch(/^# Tunnels vanish\n/)
+    expect(md).toContain('_Not described: the recorded steps below show it._')
+    expect(md.indexOf('## What does not work')).toBeLessThan(md.indexOf('## Errors'))
+    expect(md.indexOf('## Errors')).toBeLessThan(md.indexOf('## Steps'))
+    expect(md).toContain('**PMF Ops** 1.2.3')
   })
 
-  it('always fits GitHub’s limit, cutting the raw part and saying so', () => {
-    const body = issueBody({ ...parts, bundleText: 'x'.repeat(200_000) })
-    expect(body.length).toBeLessThanOrEqual(ISSUE_BODY_LIMIT)
-    expect(body).toContain('cut to fit')
-    expect(body).toContain('### Steps')
+  it('has expected-instead and the AI summary only when they were given', () => {
+    expect(reportMarkdown(parts)).not.toContain('## What I expected instead')
+    expect(reportMarkdown(parts)).not.toContain('## Summary')
+    const md = reportMarkdown({ ...parts, expected: 'They stay', draft: 'A summary' })
+    expect(md).toContain('## What I expected instead\nThey stay')
+    expect(md).toContain('A summary')
+  })
+
+  it('says why there are no steps', () => {
+    expect(reportMarkdown({ ...parts, events: [], recording: 'none' })).toContain('_Nothing was recorded._')
+    expect(reportMarkdown({ ...parts, events: [], recording: 'excluded' })).toContain('chose not to include')
   })
 
   it('cannot be broken out of its code block by backticks in the trace', () => {
-    const body = issueBody({ ...parts, bundleText: 'a ```` b' })
-    expect(body).toContain('`````text')
-  })
-
-  it('links the full report when there is one', () => {
-    expect(issueBody({ ...parts, fullReportUrl: 'https://gist.github.com/abc' })).toContain('(https://gist.github.com/abc)')
+    const md = reportMarkdown({ ...parts, events: [ev(0, { a: 'click', target: 'button "a ```` b"' })] })
+    expect(md).toContain('`````text')
   })
 })

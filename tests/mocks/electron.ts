@@ -28,7 +28,9 @@ export const app = {
 
 // The updater opens the releases page here when a platform cannot self-install.
 export const shell = {
-  openExternal: async (_url: string): Promise<void> => undefined
+  openExternal: async (_url: string): Promise<void> => undefined,
+  // The bug report's Show in folder. Spied on by debugBundle.test.ts.
+  showItemInFolder: (_path: string): void => undefined
 }
 
 // What was last written, so a test can read back what a dialog copied.
