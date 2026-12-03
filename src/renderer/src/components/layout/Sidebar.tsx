@@ -63,7 +63,7 @@ export function Sidebar(): React.JSX.Element | null {
     [width, setWidth]
   )
 
-  if (activity === 'settings' || activity === 'ai' || collapsed) return null
+  if (activity === 'settings' || activity === 'ai' || activity === 'chat' || collapsed) return null
 
   // What the header says. Three cases share `activity === 'monitor'`: the
   // Operations rail, a promoted module's own destination, and Monitoring itself.

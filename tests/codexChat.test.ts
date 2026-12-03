@@ -1,0 +1,228 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { spawn } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { CodexChat, approvalAnswer, buildRequest, overridesFor, type CodexChatDeps } from '../src/main/services/codexChat'
+import { CHAT_MCP_SERVER_KEY, CHAT_TOKEN_ENV, type ChatEvent } from '../src/shared/codexChat'
+
+// The Chat tab's engine. What matters most is what the window CANNOT do: every
+// setting that touches safety (folder, sandbox, approvals, which MCP servers
+// load) is main's, and the window's params cannot override it.
+
+const FAKE = join(__dirname, 'fixtures', 'fake-codex-app-server.mjs')
+const CWD = '/home/u/.config/PMF Ops/chat'
+
+describe('buildRequest', () => {
+  it('fixes the folder, sandbox and approval policy of a new conversation', () => {
+    const r = buildRequest(
+      { method: 'thread/start', params: { model: 'gpt-5', sandbox: 'danger-full-access', approvalPolicy: 'never', cwd: '/' } },
+      CWD
+    )
+    expect(r.method).toBe('thread/start')
+    expect(r.params).toMatchObject({ cwd: CWD, sandbox: 'read-only', approvalPolicy: 'on-request', model: 'gpt-5' })
+    expect(typeof r.params.developerInstructions).toBe('string')
+  })
+
+  it('fixes them again on resume, so an old conversation gets no more than a new one', () => {
+    const r = buildRequest({ method: 'thread/resume', params: { threadId: 'abc-123', sandbox: 'danger-full-access' } }, CWD)
+    expect(r.params).toMatchObject({ threadId: 'abc-123', cwd: CWD, sandbox: 'read-only', approvalPolicy: 'on-request', excludeTurns: true })
+  })
+
+  it('lets a turn carry only text, a model and an effort', () => {
+    const r = buildRequest(
+      {
+        method: 'turn/start',
+        params: { threadId: 't-1', text: 'hello', model: 'gpt-5', effort: 'high', sandboxPolicy: { type: 'dangerFullAccess' }, cwd: '/' }
+      },
+      CWD
+    )
+    expect(r.params).toEqual({
+      threadId: 't-1',
+      input: [{ type: 'text', text: 'hello', text_elements: [] }],
+      model: 'gpt-5',
+      effort: 'high'
+    })
+  })
+
+  it('drops a model or effort of an unexpected shape', () => {
+    const r = buildRequest({ method: 'turn/start', params: { threadId: 't-1', text: 'x', model: 'a b; rm -rf', effort: 'turbo' } }, CWD)
+    expect(r.params).not.toHaveProperty('model')
+    expect(r.params).not.toHaveProperty('effort')
+  })
+
+  it('lists only the chat folder’s conversations', () => {
+    const r = buildRequest({ method: 'thread/list', params: { searchTerm: 'disk' } }, CWD)
+    expect(r.params).toMatchObject({ cwd: CWD, searchTerm: 'disk' })
+  })
+
+  it('refuses a method the chat does not offer, and a bad thread id', () => {
+    expect(() => buildRequest({ method: 'command/exec', params: { command: ['rm', '-rf', '/'] } }, CWD)).toThrow()
+    expect(() => buildRequest({ method: 'fs/writeFile', params: {} }, CWD)).toThrow()
+    expect(() => buildRequest({ method: 'thread/archive', params: { threadId: '../x' } }, CWD)).toThrow()
+    expect(() => buildRequest({ method: 'turn/start', params: { threadId: 't', text: '   ' } }, CWD)).toThrow()
+  })
+
+  it('starts a sign-in only with ChatGPT, never with a key the window supplies', () => {
+    const r = buildRequest({ method: 'account/login/start', params: { type: 'apiKey', apiKey: 'sk-x' } }, CWD)
+    expect(r.params).toEqual({ type: 'chatgpt' })
+  })
+})
+
+describe('overridesFor', () => {
+  it('attaches PMF Ops by URL and token variable, with no quotes and no token', () => {
+    const args = overridesFor(51234, '', ['pmf-ops'])
+    expect(args).toEqual([
+      '-c',
+      `mcp_servers.${CHAT_MCP_SERVER_KEY}.url=http://127.0.0.1:51234/mcp`,
+      '-c',
+      `mcp_servers.${CHAT_MCP_SERVER_KEY}.bearer_token_env_var=${CHAT_TOKEN_ENV}`
+    ])
+    for (const a of args) expect(a).not.toMatch(/["' ]/)
+  })
+
+  it('switches off a PMF Ops entry the user’s own config holds, and only one it holds', () => {
+    const config = '[mcp_servers.pmf-ops]\ncommand = "x"\n\n[mcp_servers."old-name"]\ncommand = "y"\n'
+    const args = overridesFor(null, config, ['pmf-ops', 'old-name', 'never-written'])
+    expect(args).toEqual(['-c', 'mcp_servers.pmf-ops.enabled=false', '-c', 'mcp_servers.old-name.enabled=false'])
+  })
+
+  it('does not mistake a longer key for ours', () => {
+    expect(overridesFor(null, '[mcp_servers.pmf-ops-other]\ncommand = "x"\n', ['pmf-ops'])).toEqual([])
+  })
+})
+
+describe('approvalAnswer', () => {
+  it('passes the four decisions for the two approvals the window shows', () => {
+    expect(approvalAnswer('item/commandExecution/requestApproval', 'accept')).toEqual({ decision: 'accept' })
+    expect(approvalAnswer('item/fileChange/requestApproval', 'decline')).toEqual({ decision: 'decline' })
+  })
+  it('refuses anything else', () => {
+    expect(approvalAnswer('item/commandExecution/requestApproval', { acceptWithExecpolicyAmendment: {} })).toBeNull()
+    expect(approvalAnswer('item/permissions/requestApproval', 'accept')).toBeNull()
+  })
+})
+
+// ---- Against a real process ------------------------------------------------
+
+const running: CodexChat[] = []
+afterEach(() => {
+  for (const c of running.splice(0)) c.stop()
+})
+
+function make(over: Partial<CodexChatDeps> = {}, flags: string[] = []): { chat: CodexChat; events: ChatEvent[]; released: string[] } {
+  const events: ChatEvent[] = []
+  const released: string[] = []
+  const deps: CodexChatDeps = {
+    cwd: mkdtempSync(join(tmpdir(), 'chat-test-')),
+    resolvePath: async () => process.env.PATH ?? '',
+    readUserConfig: () => '',
+    pmfOpsKeys: ['pmf-ops'],
+    connectPmfOps: async () => ({ port: 4242, token: 'tok-secret', sessionId: 'sess-chat' }),
+    releasePmfOps: (id) => released.push(id),
+    emit: (e) => events.push(e),
+    platform: 'linux',
+    // Run the fixture with node, passing the service's own arguments through.
+    spawnImpl: ((_program: string, args: readonly string[], opts: object) =>
+      spawn(process.execPath, [FAKE, ...flags, ...args], opts as never)) as unknown as typeof spawn,
+    ...over
+  }
+  const chat = new CodexChat(deps)
+  running.push(chat)
+  return { chat, events, released }
+}
+
+const seen = (events: ChatEvent[], method: string): Record<string, unknown> | undefined =>
+  events
+    .filter((e): e is Extract<ChatEvent, { kind: 'notification' }> => e.kind === 'notification' && e.method === 'fake/seen')
+    .map((e) => e.params as Record<string, unknown>)
+    .find((p) => p.method === method)
+
+describe('CodexChat', () => {
+  it('starts Codex with PMF Ops attached and the token only in its environment', async () => {
+    const { chat, events } = make()
+    const s = await chat.start()
+    expect(s).toEqual({ state: 'ready', sessionId: 'sess-chat' })
+    const init = seen(events, 'initialize')!
+    expect(init.tokenSet).toBe(true)
+    expect(JSON.stringify(init.argv)).toContain(`mcp_servers.${CHAT_MCP_SERVER_KEY}.url=http://127.0.0.1:4242/mcp`)
+    expect(JSON.stringify(init.argv)).not.toContain('tok-secret')
+  })
+
+  it('still starts, without PMF Ops, when there is no session, and says why', async () => {
+    const { chat, events } = make({ connectPmfOps: async () => ({ error: 'MCP is off' }) })
+    expect(await chat.start()).toEqual({ state: 'ready', sessionId: null, pmfOpsError: 'MCP is off' })
+    expect(seen(events, 'initialize')!.tokenSet).toBe(false)
+    expect(JSON.stringify(seen(events, 'initialize')!.argv)).not.toContain(CHAT_MCP_SERVER_KEY)
+  })
+
+  it('reports a Codex that is not installed as missing, and ends the session it made', async () => {
+    const enoent = (() => {
+      const child = spawn('definitely-not-a-real-program-xyz', [])
+      return child
+    }) as unknown as typeof spawn
+    const { chat, released } = make({ spawnImpl: enoent })
+    expect(await chat.start()).toEqual({ state: 'missing' })
+    expect(released).toEqual(['sess-chat'])
+  })
+
+  it('reports a failed start and ends the session', async () => {
+    const { chat, released } = make({}, ['--fail-init'])
+    const s = await chat.start()
+    expect(s.state).toBe('failed')
+    expect(released).toEqual(['sess-chat'])
+  })
+
+  it('streams a turn to the window', async () => {
+    const { chat, events } = make()
+    const started = await chat.call({ method: 'thread/start', params: {} })
+    expect(started).toMatchObject({ ok: true })
+    const turn = await chat.call({ method: 'turn/start', params: { threadId: 'thread-1', text: 'hello' } })
+    expect(turn).toMatchObject({ ok: true })
+    await vi.waitFor(() => expect(events.some((e) => e.kind === 'notification' && e.method === 'turn/completed')).toBe(true))
+    expect(seen(events, 'thread/start')!.params).toMatchObject({ sandbox: 'read-only', approvalPolicy: 'on-request' })
+  })
+
+  it('shows an approval to the window, sends back its answer once, and refuses requests it does not handle', async () => {
+    const { chat, events } = make()
+    await chat.call({ method: 'turn/start', params: { threadId: 'thread-1', text: 'approve' } })
+    await vi.waitFor(() => expect(events.some((e) => e.kind === 'request')).toBe(true))
+    const req = events.find((e): e is Extract<ChatEvent, { kind: 'request' }> => e.kind === 'request')!
+    expect(req.method).toBe('item/commandExecution/requestApproval')
+    // Only one request reached the window: the other was answered by main.
+    expect(events.filter((e) => e.kind === 'request')).toHaveLength(1)
+    await vi.waitFor(() =>
+      expect(events.some((e) => e.kind === 'notification' && e.method === 'fake/answer' && (e.params as { error: unknown }).error)).toBe(true)
+    )
+
+    expect(chat.respond(req.id, 'rm -rf')).toBe(false)
+    expect(chat.respond(req.id, 'accept')).toBe(true)
+    expect(chat.respond(req.id, 'accept')).toBe(false)
+    expect(chat.respond('no-such-id', 'accept')).toBe(false)
+    await vi.waitFor(() =>
+      expect(
+        events.some(
+          (e) =>
+            e.kind === 'notification' &&
+            e.method === 'fake/answer' &&
+            JSON.stringify((e.params as { result: unknown }).result) === JSON.stringify({ decision: 'accept' })
+        )
+      ).toBe(true)
+    )
+  })
+
+  it('ends the PMF Ops session when it stops', async () => {
+    const { chat, released } = make()
+    await chat.start()
+    chat.stop()
+    expect(released).toEqual(['sess-chat'])
+    expect(chat.getStatus()).toEqual({ state: 'stopped' })
+    expect(chat.sessionId()).toBeNull()
+  })
+
+  it('refuses a call the chat does not offer without starting anything', async () => {
+    const { chat, events } = make()
+    expect(await chat.call({ method: 'command/exec', params: {} })).toMatchObject({ ok: false })
+    expect(events).toEqual([])
+  })
+})

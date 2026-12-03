@@ -156,7 +156,7 @@ export interface CreateSessionInput {
   groupId: string | null
   groupName: string
   ttlMinutes: number | null // null = no expiration
-  kind?: 'oauth' | 'relay'
+  kind?: 'oauth' | 'relay' | 'chat'
   /** Absent: see initialMode(). */
   mode?: SessionMode
 }

@@ -5,6 +5,7 @@ import {
   Activity,
   KeyRound,
   Bot,
+  MessageSquare,
   Globe,
   Settings,
   PanelLeftClose,
@@ -52,6 +53,7 @@ export const ACTIVITY_ITEMS: {
   { id: 'http', icon: <Globe size={20} />, labelKey: 'layout.activity.http', railKey: 'layout.activity.httpRail' },
   { id: 'monitor', icon: <Activity size={20} />, labelKey: 'layout.activity.monitor', railKey: 'layout.activity.monitorRail' },
   { id: 'vault', icon: <KeyRound size={20} />, labelKey: 'layout.activity.vault' },
+  { id: 'chat', icon: <MessageSquare size={20} />, labelKey: 'layout.activity.chat', railKey: 'layout.activity.chatRail' },
   { id: 'ai', icon: <Bot size={20} />, labelKey: 'layout.activity.ai' }
 ]
 

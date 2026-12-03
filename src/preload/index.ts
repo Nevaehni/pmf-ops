@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { ChatApprovalDecision, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus } from '../shared/codexChat'
 import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
 import type {
@@ -984,6 +985,22 @@ const api = {
       | { ok: true; models: { id: string; name: string; description?: string; efforts: string[]; defaultEffort?: string }[] }
       | { ok: false; error: string }
     > => ipcRenderer.invoke('aiCommand:models', engine, fresh)
+  },
+  /** The Chat tab: the user's own Codex. See services/codexChat.ts. */
+  codexChat: {
+    status: (): Promise<{ status: ChatStatus; mode: ChatSessionMode }> => ipcRenderer.invoke('codexChat:status'),
+    start: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:start'),
+    restart: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:restart'),
+    call: (call: ChatCall): Promise<ChatCallResult> => ipcRenderer.invoke('codexChat:call', call),
+    respond: (id: number | string, decision: ChatApprovalDecision): Promise<boolean> =>
+      ipcRenderer.invoke('codexChat:respond', id, decision),
+    setMode: (mode: ChatSessionMode): Promise<{ ok: boolean; mode: ChatSessionMode }> =>
+      ipcRenderer.invoke('codexChat:setMode', mode),
+    onEvent: (fn: (e: ChatEvent) => void): (() => void) => {
+      const h = (_e: IpcRendererEvent, ev: ChatEvent): void => fn(ev)
+      ipcRenderer.on('codexChat:event', h)
+      return () => ipcRenderer.removeListener('codexChat:event', h)
+    }
   },
   commandHistory: {
     add: (entry: CommandEntry): Promise<CommandEntry | null> => ipcRenderer.invoke('commandHistory:add', entry),

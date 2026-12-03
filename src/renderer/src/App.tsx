@@ -53,6 +53,7 @@ const httpView = deferredView(() =>
 const vaultView = deferredView(() =>
   import('./components/vault/VaultView').then((m) => m.VaultView)
 )
+const chatView = deferredView(() => import('./components/chat/ChatPanel').then((m) => m.ChatPanel))
 const aiView = deferredView(() => import('./components/ai/AiPanel').then((m) => m.AiPanel))
 const settingsView = deferredView(() =>
   import('./components/settings/Settings').then((m) => m.Settings)
@@ -62,9 +63,10 @@ const DatabaseWorkspace = databasesView.View
 const TunnelsView = tunnelsView.View
 const HttpWorkbench = httpView.View
 const VaultView = vaultView.View
+const ChatPanel = chatView.View
 const AiPanel = aiView.View
 const Settings = settingsView.View
-const DEFERRED_VIEWS = [monitorView, databasesView, tunnelsView, httpView, vaultView, aiView, settingsView]
+const DEFERRED_VIEWS = [monitorView, databasesView, tunnelsView, httpView, vaultView, chatView, aiView, settingsView]
 
 // The connections panel stays mounted whatever the active view is: unmounting
 // it would tear down every live terminal, so switching to Databases and back
@@ -126,6 +128,7 @@ function MainArea(): React.JSX.Element {
         </div>
       )}
       {activity === 'vault' && <VaultView />}
+      {activity === 'chat' && <ChatPanel />}
       {activity === 'ai' && <AiPanel />}
       {activity === 'settings' && <Settings />}
     </>
