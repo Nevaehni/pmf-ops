@@ -1,0 +1,80 @@
+/* Grouping servers on the Monitoring overview: the Move to group button on a
+   card, its menu, and the line that explains what groups are for. */
+
+.card-drag {
+  position: relative;
+}
+.card-drag .mg-move {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  opacity: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  transition: opacity 0.12s;
+}
+.card-drag:hover .mg-move,
+.card-drag:focus-within .mg-move,
+.card-drag .mg-move:focus-visible {
+  opacity: 1;
+}
+
+.mg-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  padding: var(--sp-1);
+}
+.mg-menu-title {
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.mg-menu-check {
+  display: inline-flex;
+  width: 16px;
+  color: var(--accent);
+}
+.mg-menu-new {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  border-top: 1px solid var(--border-subtle);
+}
+.mg-menu-new .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* What groups are for, said where the servers are. */
+.mg-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  background: var(--bg-card);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+}
+.mg-hint .grow {
+  flex: 1;
+}
+.mg-head .mg-note {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
+/* One line under the tab strip: what the tab you are on is for. */
+.monitor-purpose {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

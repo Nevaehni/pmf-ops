@@ -18,7 +18,11 @@ import { bridgeHas } from '../../lib/bridge'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
 import type { MonitorGroup, Server } from '../../types'
-import { AlertsPanel } from './AlertsPanel'
+import type { MessageKey } from '../../../../shared/i18n'
+import { AlertsPanel, type AlertsView } from './AlertsPanel'
+import { firingCount, useAlertChecks, watchAlertChecks } from '../../store/alertChecks'
+import { MoveToGroup } from './MoveToGroup'
+import './monitorGroups.css'
 import { useAlerts } from '../../store/alerts'
 import { FleetHealth } from './FleetHealth'
 import { summariseFleetHealth } from '../../../../shared/hostHealth'
@@ -34,7 +38,6 @@ import { CapacityPanel } from './CapacityPanel'
 import { LogTailPanel } from './LogTailPanel'
 import { CronPanel } from './CronPanel'
 import { ServicesPanel } from './ServicesPanel'
-import { RulesPanel } from './RulesPanel'
 import { ChangeLogPanel } from './ChangeLogPanel'
 import { AddyPanel } from '../addy/AddyPanel'
 import {
@@ -70,6 +73,27 @@ const MAX_STRIP_TABS = 8
 // What is being dragged, and where it would land. Cards and groups share one
 // drag state because a card can be dropped on a group header and a group can
 // be dropped between groups — keeping two would let both highlight at once.
+/**
+ * What each tab is for, in one line under the strip. The panels' own (i)
+ * explains how; this says why you would be here at all.
+ */
+const PURPOSE: Partial<Record<'overview' | 'alerts' | ModuleId, MessageKey>> = {
+  overview: 'monitor.purpose.overview',
+  alerts: 'monitor.purpose.alerts',
+  fleetSearch: 'monitor.purpose.fleetSearch',
+  inventory: 'monitor.purpose.inventory',
+  access: 'monitor.purpose.access',
+  capacity: 'monitor.purpose.capacity',
+  changeLog: 'monitor.purpose.changeLog',
+  drift: 'monitor.purpose.drift',
+  posture: 'monitor.purpose.posture',
+  httpChecks: 'monitor.purpose.httpChecks',
+  netTools: 'monitor.purpose.netTools',
+  logTail: 'monitor.purpose.logTail',
+  cron: 'monitor.purpose.cron',
+  services: 'monitor.purpose.services'
+}
+
 type Drag = { kind: 'card'; id: string } | { kind: 'group'; id: string } | null
 type DropAt = { groupId: string; index: number } | null
 
@@ -83,10 +107,15 @@ function GroupSection({
   setDrag,
   setDropAt,
   setGroupDrop,
-  commit
+  commit,
+  bare = false
 }: {
   group: MonitorGroup
   index: number
+  /** Only the Ungrouped bucket exists: no header, the cards alone. A header
+   *  reading "Ungrouped" over every server says nothing but "you have not done
+   *  something", without saying what or why. */
+  bare?: boolean
   cards: Server[]
   drag: Drag
   dropAt: DropAt
@@ -130,6 +159,7 @@ function GroupSection({
 
   return (
     <section className={clsx('monitor-group', groupDrop === index && 'group-dragover')}>
+      {!bare && (
       <div
         className={clsx('mg-head', draggingCard && dropAt?.groupId === group.id && 'dragover')}
         draggable={!group.system && !renaming}
@@ -177,9 +207,10 @@ function GroupSection({
             }}
           />
         ) : (
-          <span className="mg-name">{group.name}</span>
+          <span className="mg-name">{group.system ? t('monitor.groups.ungrouped') : group.name}</span>
         )}
         <span className="count">{cards.length}</span>
+        {group.system && cards.length > 0 && <span className="mg-note">{t('monitor.groups.ungroupedNote')}</span>}
         <span className="grow" />
         {!group.system && !renaming && (
           <button
@@ -194,8 +225,9 @@ function GroupSection({
           </button>
         )}
       </div>
+      )}
 
-      {!group.collapsed && (
+      {(bare || !group.collapsed) && (
         <div
           className="monitor"
           onDragOver={(e) => {
@@ -235,6 +267,7 @@ function GroupSection({
                 }}
               >
                 <ServerMonitorCard server={s} onOpen={() => openServer(s.id, 'monitor')} />
+                <MoveToGroup serverId={s.id} serverName={s.name} />
               </div>
             </div>
           ))}
@@ -270,7 +303,17 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
   // A disabled module is one more branch, not a new mechanism — the same way
   // the activity bar and viewbar already hide what does not apply.
   const modules = useApp((s) => s.settings.modules)
-  const alertCount = useAlerts((s) => Object.keys(s.active).length)
+  const builtinAlertCount = useAlerts((s) => Object.keys(s.active).length)
+  // Alert rules a person wrote count on the same badge: the tab says whether
+  // anything is firing, not which mechanism noticed.
+  const ruleChecks = useAlertChecks((s) => s.checks)
+  const activeWs = useApp((s) => s.activeWorkspaceId)
+  useEffect(() => watchAlertChecks(), [])
+  const alertCount = builtinAlertCount + firingCount(ruleChecks, activeWs)
+  // Which view of the Alerts tab is showing. The old Rules tab is the
+  // Automations view now; `monitorTab: 'rules'` (a deep link, a saved session,
+  // the command palette) still lands on it.
+  const [alertsView, setAlertsView] = useState<AlertsView>('now')
 
   // Sub-navigation, added after looking at the composite rather than at each
   // panel on its own.
@@ -365,7 +408,9 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
     [modules, rulesArmed]
   )
   const tabs = useMemo<ModuleDef[]>(
-    () => enabledRead.filter((m) => !isPromotedModule(m.id)),
+    // Rules are the Automations view of the Alerts tab, not a tab of their own:
+    // "what happens when something fires" is looked for where things fire.
+    () => enabledRead.filter((m) => !isPromotedModule(m.id) && m.id !== 'rules'),
     [enabledRead]
   )
   // The read modules a person has NOT switched on, so the strip can say they
@@ -396,11 +441,16 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
   // `enabledRead` rather than `tabs`, for the reason given above: a promoted tab
   // is legitimately active even though it never appears in the strip.
   const activeTab =
-    tab === 'overview' ||
+    tab === 'rules'
+      ? 'alerts'
+      : tab === 'overview' ||
     tab === 'alerts' ||
     (!isOperateModule(tab) && enabledRead.some((t) => t.id === tab))
       ? tab
       : 'overview'
+  const automationsOn = moduleEnabled(modules, 'rules') || rulesArmed
+  const shownAlertsView: AlertsView = tab === 'rules' ? 'automations' : alertsView
+  const purposeKey = PURPOSE[activeTab]
   const show = (id: 'overview' | 'alerts' | ModuleId): React.CSSProperties | undefined =>
     activeTab === id ? undefined : { display: 'none' }
 
@@ -627,7 +677,14 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
             </div>
           </div>
           <span className="spacer" />
-          <button className="btn ghost" onClick={() => addMonitorGroup(t('monitor.fleet.newGroupName'))}>
+          <button
+            className="btn ghost"
+            title={t('monitor.groups.why')}
+            onClick={() => {
+              addMonitorGroup(t('monitor.fleet.newGroupName'))
+              setTab('overview')
+            }}
+          >
             <FolderPlus size={14} /> {t('monitor.fleet.newGroup')}
           </button>
         </div>
@@ -751,6 +808,7 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
             </div>
           )}
         </div>
+        {purposeKey && <div className="monitor-purpose">{t(purposeKey)}</div>}
           </>
         )}
       </div>
@@ -760,7 +818,14 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
           unmounted would re-read it on every visit while the chip that sent you
           here already knew the answer. */}
       <div style={show('alerts')}>
-        <AlertsPanel />
+        <AlertsPanel
+          view={shownAlertsView}
+          onViewChange={(v) => {
+            setAlertsView(v)
+            if (tab === 'rules') setTab('alerts')
+          }}
+          automations={automationsOn ? { moduleOff: !moduleEnabled(modules, 'rules') } : null}
+        />
       </div>
 
       {moduleEnabled(modules, 'fleetSearch') && (
@@ -821,11 +886,6 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
       {moduleEnabled(modules, 'services') && (
         <div style={show('services')}>
           <ServicesPanel servers={servers} />
-        </div>
-      )}
-      {(moduleEnabled(modules, 'rules') || rulesArmed) && (
-        <div style={show('rules')}>
-          <RulesPanel servers={servers} moduleOff={!moduleEnabled(modules, 'rules')} />
         </div>
       )}
       {moduleEnabled(modules, 'changeLog') && (
@@ -907,8 +967,21 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
           setGroupDrop(null)
         }}
       >
+        {/* Groups are optional, so until there is one the wall is just the
+            cards, with one line saying what a group would buy you and how to
+            make one. */}
+        {!groups.some((g) => !g.system) && servers.length > 1 && (
+          <div className="mg-hint">
+            <FolderPlus size={14} className="faint" />
+            <span className="grow">{t('monitor.groups.hint')}</span>
+            <button className="btn sm" onClick={() => addMonitorGroup(t('monitor.fleet.newGroupName'))}>
+              {t('monitor.fleet.newGroup')}
+            </button>
+          </div>
+        )}
         {groups.map((g, i) => (
           <GroupSection
+            bare={g.system === true && !groups.some((x) => !x.system)}
             key={g.id}
             group={g}
             index={i}

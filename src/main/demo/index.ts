@@ -139,7 +139,11 @@ function prepareForCapture(outdir: string): void {
       setTimeout(() => {
         void import('./capture').then(async ({ runCapture }) => {
           const { SHOTS } = await import('./shots')
-          await runCapture(outdir, SHOTS, '.app')
+          // PMF_OPS_DEMO_ONLY=fleet,monitor- walks only the shots whose names
+          // start with one of those, for checking one screen without the lot.
+          const only = (process.env.PMF_OPS_DEMO_ONLY ?? '').split(',').filter(Boolean)
+          const walk = only.length ? SHOTS.filter((s) => only.some((o) => s.name.startsWith(o))) : SHOTS
+          await runCapture(outdir, walk, '.app')
         })
       }, 6_000)
     })

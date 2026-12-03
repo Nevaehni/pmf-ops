@@ -61,7 +61,8 @@ on**, and an upgrade never switches a module on for an install that did not alre
 | **Firewall rules** | The rules themselves rather than a count of them — off by default, behind its own consent, never stored, and unreadable by an agent at any setting |
 | **Configuration drift** | What changed on a server since the last time you looked |
 | **Capacity trends** | Where disk and memory are heading, from history already collected |
-| **Rules** | "When this fires, run that" — with the run needing the same approval it would need by hand |
+| **Alert rules** | Alert on a metric, new log lines matching text or a regex, or a command's exit code, output or number, on a server, group, tag, folder or the whole fleet — with a one-sentence preview and Test now. Built in, no module to enable |
+| **Automations** | "When this fires, run that" — with the run needing the same approval it would need by hand |
 | **Cron** | Read and edit crontabs, planned against the server and written through approval |
 | **Runbooks** | On an alert, what was run the last three times it fired on that server |
 | **CI/CD** | Jenkins, GitLab and GitHub Actions pipelines, run history and the log of the step that failed, beside the server the run changed. Read-only: nothing on the tab starts, re-runs or cancels a build. Off by default for a reason the other read modules do not have — enabling it polls a third party's API on a timer with a long-lived token you hand over, and what it renders is written by whoever opened the merge request |

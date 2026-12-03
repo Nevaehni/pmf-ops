@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app } from 'electron'
+import { ALERT_CHECKS_FILE, ALERT_CHECKS_VERSION, type AlertCheck, type AlertChecksFile } from '../../shared/alertChecks'
 import { loadData, saveData } from '../services/store'
 import { createGroup, saveGroup, listGroups } from '../services/policyStore'
 import { wsLockSet } from '../services/wslock'
@@ -28,6 +32,9 @@ import {
  */
 export async function seedDemoProfile(): Promise<void> {
   if (loadData() !== null) return
+  // Before the first await: the alert-rule engine starts in the main
+  // whenReady handler, which runs after this one's synchronous part.
+  seedAlertRules()
 
   const groups = (['db', 'prod', 'jump', 'staging'] as const).map((g) => ({
     id: `mg-demo-${g}`,
@@ -105,7 +112,16 @@ export async function seedDemoProfile(): Promise<void> {
         drift: true,
         inventory: true,
         capacity: true,
-        fleetSearch: true
+        fleetSearch: true,
+        // Every Monitoring tab, so the capture can show each one.
+        access: true,
+        changeLog: true,
+        rules: true,
+        services: true,
+        httpChecks: true,
+        netTools: true,
+        logTail: true,
+        cron: true
       }
     },
     tabs: [],
@@ -257,4 +273,96 @@ export function raiseDemoApproval(): void {
     toolName: 'execute_command',
     intent: 'Pick up the new TLS certificate that certbot renewed an hour ago.'
   }).catch(() => undefined)
+}
+
+/**
+ * A few alert rules, so Monitoring > Alerts shows the feature in use: one that
+ * fires on the database group (pg-primary's disk is at 68%), one log match on
+ * the production tag, a paused one, and one an agent proposed that waits for
+ * review. Written straight to the engine's file, in its own format.
+ */
+function seedAlertRules(): void {
+  const now = Date.now()
+  const user = { kind: 'user' } as const
+  const rule = (r: Omit<AlertCheck, 'workspaceId' | 'createdAt' | 'updatedAt' | 'author' | 'needsReview'> & Partial<AlertCheck>): AlertCheck => ({
+    workspaceId: WS_ACME,
+    createdAt: now - 6 * 86_400_000,
+    updatedAt: now - 6 * 86_400_000,
+    author: user,
+    needsReview: false,
+    ...r
+  })
+  const file: AlertChecksFile = {
+    v: ALERT_CHECKS_VERSION,
+    checks: [
+      rule({
+        id: 'ac-demo-dbdisk',
+        name: 'Database disk filling',
+        enabled: true,
+        target: { kind: 'group', groupId: 'mg-demo-db' },
+        spec: { type: 'metric', metric: 'disk', op: 'above', value: 65, forChecks: 1 },
+        intervalSec: 300
+      }),
+      rule({
+        id: 'ac-demo-nginx5xx',
+        name: 'nginx upstream errors',
+        enabled: true,
+        target: { kind: 'tag', tag: 'production' },
+        spec: {
+          type: 'log',
+          source: 'file',
+          target: '/var/log/nginx/error.log',
+          match: { mode: 'regex', pattern: 'upstream (timed out|prematurely closed)', caseSensitive: false },
+          minMatches: 5
+        },
+        intervalSec: 60
+      }),
+      rule({
+        id: 'ac-demo-load',
+        name: 'Staging load',
+        enabled: false,
+        target: { kind: 'group', groupId: 'mg-demo-staging' },
+        spec: { type: 'metric', metric: 'load', op: 'above', value: 2, forChecks: 3 },
+        intervalSec: 900
+      }),
+      rule({
+        id: 'ac-demo-pgready',
+        name: 'PostgreSQL accepting connections',
+        enabled: false,
+        target: { kind: 'group', groupId: 'mg-demo-db' },
+        spec: { type: 'command', command: 'pg_isready -q', condition: { kind: 'exit-nonzero' }, timeoutSec: 20 },
+        intervalSec: 300,
+        author: { kind: 'agent', name: 'Claude Code' },
+        needsReview: true,
+        createdAt: now - 20 * 60_000,
+        updatedAt: now - 20 * 60_000
+      })
+    ],
+    state: {},
+    events: [
+      {
+        at: now - 26 * 3_600_000,
+        checkId: 'ac-demo-nginx5xx',
+        checkName: 'nginx upstream errors',
+        serverId: 'srv-demo-api2',
+        serverName: 'api-02',
+        event: 'resolved',
+        detail: 'No matching lines since the last check.'
+      },
+      {
+        at: now - 27 * 3_600_000,
+        checkId: 'ac-demo-nginx5xx',
+        checkName: 'nginx upstream errors',
+        serverId: 'srv-demo-api2',
+        serverName: 'api-02',
+        event: 'raised',
+        detail: '14 new lines match upstream (timed out|prematurely closed).'
+      }
+    ]
+  }
+  try {
+    writeFileSync(join(app.getPath('userData'), ALERT_CHECKS_FILE), JSON.stringify(file))
+  } catch (err) {
+    console.error('[demo] could not seed alert rules:', err)
+  }
 }

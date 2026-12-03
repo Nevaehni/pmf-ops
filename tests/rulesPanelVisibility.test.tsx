@@ -11,6 +11,11 @@ import type { Server } from '../src/renderer/src/types'
 /**
  * The Rules tab survives its own module switch while rules are still armed.
  *
+ * Rules are now the Automations view of the Alerts tab (renamed, and moved
+ * beside the alert rules, because a person looking for "what happens when this
+ * fires" looks where things fire). The property is the same: the view stays
+ * while anything is armed.
+ *
  * THE DEFECT. The module toggle hides panels; it does not stop the rule engine,
  * which sweeps in the main process and reads no module state at all. So
  * switching Rules off in Settings hid the only screen that lists what is armed
@@ -71,10 +76,10 @@ function withRules(armed: boolean): void {
     servers: [SERVER],
     settings: { ...st.settings, modules: { ...defaultModuleState(), rules: false } }
   }))
-  useNav.setState({ monitorTab: 'overview', fleetRail: 'monitor' })
+  useNav.setState({ monitorTab: 'alerts', fleetRail: 'monitor' })
 }
 
-const rulesTab = (): HTMLElement | null => screen.queryByRole('button', { name: 'Rules' })
+const rulesTab = (): HTMLElement | null => screen.queryByRole('tab', { name: 'Automations' })
 
 beforeEach(() => {
   stubBridge({})
@@ -93,7 +98,7 @@ describe('Rules with its module switched off', () => {
     // armed rules should see exactly what it asked for.
     withRules(false)
     render(<FleetMonitor />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Now/ })).toBeTruthy())
     expect(rulesTab(), 'the tab stayed after the last rule was disarmed').toBeNull()
   })
 
@@ -116,8 +121,8 @@ describe('Rules with its module switched off', () => {
     await waitFor(() => expect(rulesTab()).toBeTruthy())
     const offPopovers = [...container.querySelectorAll('.mon-pop')]
     for (const pop of offPopovers) {
-      expect(pop.textContent ?? '', 'Rules is listed as off while it is on screen').not.toMatch(
-        /^Rules$/m
+      expect(pop.textContent ?? '', 'Automations is listed as off while it is on screen').not.toMatch(
+        /^Automations$/m
       )
     }
   })
@@ -128,9 +133,20 @@ describe('Rules with its module switched off', () => {
       servers: [SERVER],
       settings: { ...st.settings, modules: { ...defaultModuleState(), rules: true } }
     }))
-    useNav.setState({ monitorTab: 'overview', fleetRail: 'monitor' })
+    useNav.setState({ monitorTab: 'alerts', fleetRail: 'monitor' })
     render(<FleetMonitor />)
     await waitFor(() => expect(rulesTab()).toBeTruthy())
     expect(screen.queryByText(/switched off in Settings, but the rules below/i)).toBeNull()
+  })
+})
+
+describe('the old Rules tab, as a destination', () => {
+  it('lands a saved or linked Rules tab on the Automations view of Alerts', async () => {
+    withRules(true)
+    useNav.setState({ monitorTab: 'rules', fleetRail: 'monitor' })
+    render(<FleetMonitor />)
+    await waitFor(() => expect(rulesTab()?.getAttribute('aria-selected')).toBe('true'))
+    // And it is not a tab of its own in the strip any more.
+    expect(screen.queryByRole('button', { name: 'Rules' })).toBeNull()
   })
 })
