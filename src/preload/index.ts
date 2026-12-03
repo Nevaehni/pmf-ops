@@ -989,7 +989,9 @@ const api = {
     ): Promise<
       | { ok: true; models: { id: string; name: string; description?: string; efforts: string[]; defaultEffort?: string }[] }
       | { ok: false; error: string }
-    > => ipcRenderer.invoke('aiCommand:models', engine, fresh)
+    > => ipcRenderer.invoke('aiCommand:models', engine, fresh),
+    /** Which of the supported CLIs this computer has on its PATH. */
+    engines: (fresh?: boolean): Promise<{ claude: boolean; codex: boolean }> => ipcRenderer.invoke('aiCommand:engines', fresh)
   },
   /** The Chat tab: the user's own Codex. See services/codexChat.ts. */
   codexChat: {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bug, ChevronDown, ChevronUp, CircleAlert, ExternalLink, Loader2, Minus, Square, X, Circle, Check } from 'lucide-react'
 import { useApp } from '../../store/app'
+import { ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
 import { reportBody, reportText, useBugReport, type BugPosition } from '../../store/bugReport'
 import { toast } from '../../store/toast'
 import { ISSUE_REPO_LABEL, issueUrl } from '../../lib/reportBug'
@@ -29,7 +30,11 @@ export function BugReportPanel(): React.JSX.Element | null {
   const t = useT()
   const r = useBugReport()
   const recordingOn = useApp((s) => s.settings.debugLogEnabled === true)
-  const engine = useApp((s) => (s.settings.aiCommandEngine === 'codex' ? 'Codex' : 'Claude Code'))
+  const engine = ENGINE_LABEL[useEngine()]
+  const loadEngines = useAiEngines((s) => s.load)
+  useEffect(() => {
+    if (r.open) void loadEngines()
+  }, [r.open, loadEngines])
   const box = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(Date.now())
   const [events, setEvents] = useState<number | null>(null)

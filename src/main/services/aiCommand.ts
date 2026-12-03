@@ -18,9 +18,9 @@
 // click, and it is typed without Enter.
 
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { accessSync, constants as fsConstants, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { resolveLoginPath } from './localExec'
 
 export type CommandEngine = 'claude' | 'codex'
@@ -182,6 +182,60 @@ function removeDir(dir: string): void {
   if (!attempt()) setTimeout(attempt, 5_000).unref()
 }
 
+// ---------------------------------------------------------------------------
+// Which CLIs this computer has
+// ---------------------------------------------------------------------------
+// Looked up on the login PATH, the one runLocalAgent starts them from, without
+// starting either: a file named `claude` or `codex` (with a Windows extension
+// on Windows) that this account may run. Cheap enough to ask each time the
+// command bar opens, and cached briefly so opening and closing it does not
+// re-walk the PATH.
+
+export const ENGINES: readonly CommandEngine[] = ['claude', 'codex']
+export type InstalledEngines = Record<CommandEngine, boolean>
+
+const ENGINE_CACHE_MS = 30_000
+let engineCache: { at: number; value: Promise<InstalledEngines> } | null = null
+
+/** Is `name` a program in one of `dirs`? Pure apart from the file checks. */
+export function onPath(
+  name: string,
+  pathValue: string,
+  platform: NodeJS.Platform = process.platform,
+  pathext = process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD'
+): boolean {
+  const win = platform === 'win32'
+  const exts = win ? ['', ...pathext.split(';').filter(Boolean).map((e) => e.toLowerCase())] : ['']
+  for (const dir of pathValue.split(win ? ';' : delimiter)) {
+    if (!dir) continue
+    for (const ext of exts) {
+      const file = join(dir.replace(/^"|"$/g, ''), name + ext)
+      try {
+        if (!statSync(file).isFile()) continue
+        if (win) {
+          if (ext) return true
+          continue
+        }
+        accessSync(file, fsConstants.X_OK)
+        return true
+      } catch {
+        /* not here */
+      }
+    }
+  }
+  return false
+}
+
+export function installedEngines(fresh = false): Promise<InstalledEngines> {
+  if (!fresh && engineCache && Date.now() - engineCache.at < ENGINE_CACHE_MS) return engineCache.value
+  const value = resolveLoginPath().then((path) => ({
+    claude: onPath('claude', path),
+    codex: onPath('codex', path)
+  }))
+  engineCache = { at: Date.now(), value }
+  return value
+}
+
 export const engineName = (engine: CommandEngine): string => (engine === 'claude' ? 'Claude Code' : 'Codex')
 
 /**
@@ -228,7 +282,7 @@ export async function runLocalAgent(
       child.stdin?.end(stdin)
     })
     const name = engineName(engine)
-    if (out.missing) return { ok: false, error: `${name} was not found. Install it, or choose the other one in Settings, Terminal.` }
+    if (out.missing) return { ok: false, error: `${name} was not found. Install it, or choose another one next to the question.` }
     let reply = out.stdout
     if (engine === 'codex') {
       try {

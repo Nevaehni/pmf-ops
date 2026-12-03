@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ENGINES, ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
 import type { DebugStatus } from '../../../../shared/debug'
 import type { AutoStartSettings, AutoStartState } from '../../../../shared/autostart'
 import { UnlockVaultButton } from '../common/UnlockVaultButton'
@@ -456,11 +457,34 @@ export function searchSettings(query: string): (SettingEntry & { title: string }
  * terminal's font family. Every control in here now writes to the store; a new
  * one that does not is a bug, not a placeholder.
  */
-/** Product names, which are not translated. */
-const AI_ENGINES: ['claude' | 'codex', string][] = [
-  ['claude', 'Claude Code'],
-  ['codex', 'Codex']
-]
+/**
+ * Which CLI answers. Defaults to one that is installed; one that is not found
+ * stays choosable (it may be installed later) but says so.
+ */
+function AiEngineSelect(): React.JSX.Element {
+  const t = useT()
+  const engine = useEngine()
+  const installed = useAiEngines((s) => s.installed)
+  const load = useAiEngines((s) => s.load)
+  const setSettings = useApp((s) => s.setSettings)
+  useEffect(() => {
+    void load()
+  }, [load])
+  return (
+    <select
+      className="select"
+      style={{ width: 220 }}
+      value={engine}
+      onChange={(e) => setSettings({ aiCommandEngine: e.target.value === 'codex' ? 'codex' : 'claude' })}
+    >
+      {ENGINES.map((id) => (
+        <option key={id} value={id}>
+          {installed && !installed[id] ? t('settingsPage.terminal.aiEngine.notInstalled', { engine: ENGINE_LABEL[id] }) : ENGINE_LABEL[id]}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 function SettingSwitch({
   label,
@@ -1198,18 +1222,7 @@ export function Settings(): React.JSX.Element {
                   <div className="s-title">{t('settingsPage.terminal.aiEngine.title')}</div>
                   <div className="s-desc">{t('settingsPage.terminal.aiEngine.desc')}</div>
                 </div>
-                <select
-                  className="select"
-                  style={{ width: 220 }}
-                  value={settings.aiCommandEngine === 'codex' ? 'codex' : 'claude'}
-                  onChange={(e) => setSettings({ aiCommandEngine: e.target.value === 'codex' ? 'codex' : 'claude' })}
-                >
-                  {AI_ENGINES.map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <AiEngineSelect />
               </div>
               <AiModelPicker />
               <SettingSwitch

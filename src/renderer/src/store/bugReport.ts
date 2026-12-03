@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useApp } from './app'
+import { currentEngine } from './aiEngines'
 import { toast } from './toast'
 import { t } from '../lib/i18n'
 import { noteStartingPage } from '../lib/actionTrace'
@@ -142,7 +143,7 @@ export const useBugReport = create<BugReportState>((set, get) => ({
     let draft: string | null = null
     let aiError: string | null = null
     if (get().useAi && api?.aiDraft) {
-      const engine = useApp.getState().settings.aiCommandEngine === 'codex' ? 'codex' : 'claude'
+      const engine = currentEngine()
       const choice = useApp.getState().settings.aiCommandChoice?.[engine] ?? {}
       const r = await api.aiDraft({ engine, description: get().description, ...choice }).catch((err: unknown) => ({
         ok: false as const,

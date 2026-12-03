@@ -6863,9 +6863,19 @@ body.popout-window {
   font: inherit;
   padding: var(--sp-1) 0;
 }
-.ai-command-engine {
-  color: var(--text-muted);
-  white-space: nowrap;
+/* Engine, model and effort, under the question: chosen here, not only in
+   Settings, and kept for next time. */
+.ai-command-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.ai-command-controls .select {
+  height: 26px;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  min-width: 0;
 }
 .ai-command-note {
   color: var(--text-muted);
