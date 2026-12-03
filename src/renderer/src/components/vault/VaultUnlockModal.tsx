@@ -9,6 +9,7 @@ import { useBioRecheck } from '../../hooks/useBioRecheck'
 import { VAULT_MIN_PASSWORD, vaultPinValid } from '../../../../shared/vault'
 import { useT } from '../../lib/i18n'
 import { PinInput } from './PinInput'
+import { CapsLockHint } from '../common/CapsLockHint'
 
 const BIO_LABEL: Record<string, string> = {
   'touch-id': 'Touch ID',
@@ -322,6 +323,7 @@ export function VaultUnlockModal(): React.JSX.Element | null {
         </button>
       </div>
       )}
+      <CapsLockHint />
 
       {pinOn && !creating && !checking && (
         <button

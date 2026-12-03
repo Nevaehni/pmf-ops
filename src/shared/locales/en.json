@@ -629,6 +629,7 @@
   "palette.reportBug": "Report a bug",
   "palette.reportBugSub": "Saves and copies your diagnostics and opens the issue form",
   "palette.openSettings": "Open Settings",
+  "palette.whatsNew": "What's new in this version",
   "palette.placeholder": "Search servers, databases, settings, actions…",
   "palette.noResults": "No results for “{{query}}”",
   "ui.reportBug.cancelled": "Report not saved, you cancelled the dialog.",
@@ -8927,5 +8928,6 @@
   "whatsNew.onGithub": "Open on GitHub",
   "whatsNew.close": "Close",
   "settings.updatePanel.whatsNew": "What's new in this version",
-  "settings.updatePanel.allReleases": "All release notes"
+  "settings.updatePanel.allReleases": "All release notes",
+  "common.capsLockOn": "Caps Lock is on"
 }

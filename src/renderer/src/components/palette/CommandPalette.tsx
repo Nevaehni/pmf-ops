@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
+import { useWhatsNew } from '../../store/whatsNew'
 import {
+  Sparkles,
   Search,
   Server as ServerIcon,
   Network,
@@ -294,6 +296,17 @@ export function CommandPalette(): React.JSX.Element {
         sub: t('palette.reportBugSub'),
         icon: <Bug size={16} />,
         run: () => void reportBug()
+      },
+      {
+        id: 'a-whatsnew',
+        group: t('palette.group.actions'),
+        title: t('palette.whatsNew'),
+        icon: <Sparkles size={16} />,
+        run: () =>
+          void window.pmfOps
+            ?.getVersion?.()
+            .then((v) => v && useWhatsNew.getState().show(null, v))
+            .catch(() => {})
       },
       { id: 'a-set', group: t('common.settings'), title: t('palette.openSettings'), icon: <Settings size={16} />, run: () => store.setActivity('settings') }
     ]
