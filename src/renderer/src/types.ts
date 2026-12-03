@@ -320,6 +320,7 @@ export type ActivityView =
   | 'http'
   | 'monitor'
   | 'vault'
+  | 'chat'
   | 'ai'
   | 'settings'
 

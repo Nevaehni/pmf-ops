@@ -1,0 +1,280 @@
+// The Chat tab: a conversation with the user's own Codex, run as
+// `codex app-server`, with PMF Ops attached to it as an MCP server.
+//
+// No key passes through PMF Ops. Codex signs in with the user's own ChatGPT
+// account (or whatever it is already signed in with), keeps the conversations
+// itself and answers on stdio in JSON-RPC. Main owns the process and decides
+// every setting that touches safety (working folder, sandbox, approval policy,
+// which MCP servers load); the window only says what to ask and shows what
+// comes back. See src/main/services/codexChat.ts.
+//
+// The protocol types here are the subset this app reads, written from the
+// bindings `codex app-server generate-ts` prints. Codex adds fields often and
+// renames rarely, so everything is read loosely: an unknown item type is shown
+// as a plain line rather than breaking the conversation.
+
+/** Where the Codex process is. */
+export type ChatStatus =
+  | { state: 'stopped' }
+  | { state: 'starting' }
+  | { state: 'ready'; sessionId: string | null; pmfOpsError?: string }
+  | { state: 'missing' }
+  | { state: 'failed'; error: string }
+
+/** What main forwards from Codex to the window. */
+export type ChatEvent =
+  | { kind: 'status'; status: ChatStatus }
+  | { kind: 'notification'; method: string; params: unknown }
+  /** Codex is waiting on an answer from the person: an approval. */
+  | { kind: 'request'; id: number | string; method: string; params: unknown }
+
+/** The requests the window may make. Main fills in everything else. */
+export type ChatCall =
+  | { method: 'account/read' }
+  | { method: 'account/login/start' }
+  | { method: 'model/list' }
+  | { method: 'mcpServerStatus/list' }
+  | { method: 'thread/list'; params: { cursor?: string | null; searchTerm?: string | null } }
+  | { method: 'thread/start'; params: { model?: string | null; effort?: string | null } }
+  | { method: 'thread/resume'; params: { threadId: string } }
+  | { method: 'thread/turns/list'; params: { threadId: string; cursor?: string | null } }
+  | { method: 'thread/archive'; params: { threadId: string } }
+  | { method: 'thread/name/set'; params: { threadId: string; name: string } }
+  | { method: 'turn/start'; params: { threadId: string; text: string; model?: string | null; effort?: string | null } }
+  | { method: 'turn/interrupt'; params: { threadId: string; turnId: string } }
+
+export type ChatCallResult = { ok: true; result: unknown } | { ok: false; error: string }
+
+/** Approval requests the window answers. Anything else main declines itself. */
+export const CHAT_APPROVAL_METHODS = ['item/commandExecution/requestApproval', 'item/fileChange/requestApproval'] as const
+export type ChatApprovalMethod = (typeof CHAT_APPROVAL_METHODS)[number]
+export type ChatApprovalDecision = 'accept' | 'acceptForSession' | 'decline' | 'cancel'
+export const CHAT_APPROVAL_DECISIONS: readonly ChatApprovalDecision[] = ['accept', 'acceptForSession', 'decline', 'cancel']
+
+/** The access profiles the chat can run PMF Ops under. Bypass is left to AI & MCP. */
+export const CHAT_SESSION_MODES = ['readOnly', 'ask', 'auto'] as const
+export type ChatSessionMode = (typeof CHAT_SESSION_MODES)[number]
+export const DEFAULT_CHAT_SESSION_MODE: ChatSessionMode = 'ask'
+
+export function isChatSessionMode(v: unknown): v is ChatSessionMode {
+  return (CHAT_SESSION_MODES as readonly unknown[]).includes(v)
+}
+
+/** The key PMF Ops is attached under in the chat's Codex, and so the prefix of
+ *  its tools there. Not `pmf-ops`, because the user's own Codex config may
+ *  already hold an entry by that name, written by Connect an agent, with a
+ *  different session behind it; the chat switches that one off for itself. */
+export const CHAT_MCP_SERVER_KEY = 'pmf-ops-chat'
+
+/** The variable the chat's Codex reads PMF Ops's bearer token from. */
+export const CHAT_TOKEN_ENV = 'PMF_OPS_CHAT_TOKEN'
+
+// --- The protocol, as read here --------------------------------------------
+
+export interface ChatThread {
+  id: string
+  preview: string
+  name: string | null
+  createdAt: number
+  updatedAt: number
+  model: string | null
+  status?: { type: string }
+}
+
+export interface ChatUserInput {
+  type: string
+  text?: string
+}
+
+/** One entry in a conversation. `type` decides which other fields are there. */
+export type ChatItem =
+  | { type: 'userMessage'; id: string; content: ChatUserInput[] }
+  | { type: 'agentMessage'; id: string; text: string }
+  | { type: 'reasoning'; id: string; summary: string[]; content?: string[] }
+  | { type: 'plan'; id: string; text: string }
+  | {
+      type: 'commandExecution'
+      id: string
+      command: string
+      cwd?: string
+      status: string
+      aggregatedOutput: string | null
+      exitCode: number | null
+    }
+  | { type: 'fileChange'; id: string; changes: { path: string; kind?: unknown; diff?: string }[]; status: string }
+  | {
+      type: 'mcpToolCall'
+      id: string
+      server: string
+      tool: string
+      status: string
+      arguments: unknown
+      result: { content?: unknown[]; structuredContent?: unknown } | null
+      error: { message: string } | null
+    }
+  | { type: 'webSearch'; id: string; query?: string }
+  | { type: 'contextCompaction'; id: string }
+  | { type: 'other'; id: string; original: string }
+
+export interface ChatTurn {
+  id: string
+  items: ChatItem[]
+  status: 'inProgress' | 'completed' | 'interrupted' | 'failed'
+  error: { message: string } | null
+}
+
+export interface ChatAccount {
+  /** Signed in at all. */
+  signedIn: boolean
+  /** "ChatGPT", "API key", ...: what Codex is signed in with. */
+  method: string | null
+  email: string | null
+  plan: string | null
+}
+
+export interface ChatModel {
+  id: string
+  name: string
+  efforts: string[]
+  defaultEffort?: string
+  isDefault?: boolean
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
+
+export function readThread(raw: unknown): ChatThread | null {
+  const t = obj(raw)
+  const id = str(t.id)
+  if (!id) return null
+  return {
+    id,
+    preview: str(t.preview) ?? '',
+    name: str(t.name),
+    createdAt: typeof t.createdAt === 'number' ? t.createdAt : 0,
+    updatedAt: typeof t.updatedAt === 'number' ? t.updatedAt : typeof t.createdAt === 'number' ? t.createdAt : 0,
+    model: str(t.model),
+    ...(t.status && typeof obj(t.status).type === 'string' ? { status: { type: String(obj(t.status).type) } } : {})
+  }
+}
+
+export function readItem(raw: unknown): ChatItem | null {
+  const i = obj(raw)
+  const id = str(i.id)
+  const type = str(i.type)
+  if (!id || !type) return null
+  switch (type) {
+    case 'userMessage':
+      return {
+        type,
+        id,
+        content: Array.isArray(i.content)
+          ? i.content.map((c) => ({ type: str(obj(c).type) ?? 'unknown', ...(str(obj(c).text) !== null ? { text: str(obj(c).text)! } : {}) }))
+          : []
+      }
+    case 'agentMessage':
+      return { type, id, text: str(i.text) ?? '' }
+    case 'reasoning':
+      return {
+        type,
+        id,
+        summary: Array.isArray(i.summary) ? i.summary.filter((s): s is string => typeof s === 'string') : [],
+        content: Array.isArray(i.content) ? i.content.filter((s): s is string => typeof s === 'string') : []
+      }
+    case 'plan':
+      return { type, id, text: str(i.text) ?? '' }
+    case 'commandExecution':
+      return {
+        type,
+        id,
+        command: str(i.command) ?? '',
+        ...(str(i.cwd) ? { cwd: str(i.cwd)! } : {}),
+        status: str(i.status) ?? 'inProgress',
+        aggregatedOutput: str(i.aggregatedOutput),
+        exitCode: typeof i.exitCode === 'number' ? i.exitCode : null
+      }
+    case 'fileChange':
+      return {
+        type,
+        id,
+        changes: Array.isArray(i.changes)
+          ? i.changes
+              .map((c) => obj(c))
+              .filter((c) => typeof c.path === 'string')
+              .map((c) => ({ path: String(c.path), kind: c.kind, ...(str(c.diff) !== null ? { diff: str(c.diff)! } : {}) }))
+          : [],
+        status: str(i.status) ?? 'inProgress'
+      }
+    case 'mcpToolCall': {
+      const result = i.result === null || i.result === undefined ? null : obj(i.result)
+      const error = i.error === null || i.error === undefined ? null : { message: str(obj(i.error).message) ?? '' }
+      return {
+        type,
+        id,
+        server: str(i.server) ?? '',
+        tool: str(i.tool) ?? '',
+        status: str(i.status) ?? 'inProgress',
+        arguments: i.arguments ?? null,
+        result: result
+          ? {
+              ...(Array.isArray(result.content) ? { content: result.content } : {}),
+              ...(result.structuredContent !== undefined ? { structuredContent: result.structuredContent } : {})
+            }
+          : null,
+        error
+      }
+    }
+    case 'webSearch':
+      return { type, id, ...(str(i.query) ? { query: str(i.query)! } : {}) }
+    case 'contextCompaction':
+      return { type, id }
+    default:
+      return { type: 'other', id, original: type }
+  }
+}
+
+export function readTurn(raw: unknown): ChatTurn | null {
+  const t = obj(raw)
+  const id = str(t.id)
+  if (!id) return null
+  const status = str(t.status)
+  return {
+    id,
+    items: Array.isArray(t.items) ? t.items.map(readItem).filter((x): x is ChatItem => x !== null) : [],
+    status: status === 'completed' || status === 'interrupted' || status === 'failed' ? status : 'inProgress',
+    error: t.error ? { message: str(obj(t.error).message) ?? '' } : null
+  }
+}
+
+export function readAccount(raw: unknown): ChatAccount {
+  const r = obj(raw)
+  const a = r.account === null || r.account === undefined ? null : obj(r.account)
+  if (!a) return { signedIn: false, method: null, email: null, plan: null }
+  const type = str(a.type)
+  const method =
+    type === 'chatgpt' ? 'ChatGPT' : type === 'apiKey' ? 'API key' : type === 'amazonBedrock' ? 'Amazon Bedrock' : type === 'gcp' ? 'Google Cloud' : type
+  return { signedIn: true, method, email: str(a.email), plan: str(a.planType) }
+}
+
+/** `model/list`, read loosely: the shape has moved between Codex versions. */
+export function readModels(raw: unknown): ChatModel[] {
+  const r = obj(raw)
+  const list = Array.isArray(r.data) ? r.data : Array.isArray(r.models) ? r.models : []
+  return list
+    .map((m) => obj(m))
+    .filter((m) => m.hidden !== true)
+    .map((m) => {
+      const id = String(m.model ?? m.id ?? '')
+      const efforts = (Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts : [])
+        .map((e) => (typeof e === 'string' ? e : String(obj(e).reasoningEffort ?? obj(e).effort ?? '')))
+        .filter(Boolean)
+      return {
+        id,
+        name: str(m.displayName) ?? id,
+        efforts,
+        ...(str(m.defaultReasoningEffort) ? { defaultEffort: str(m.defaultReasoningEffort)! } : {}),
+        ...(m.isDefault === true ? { isDefault: true } : {})
+      }
+    })
+    .filter((m) => /^[A-Za-z0-9._:/-]{1,100}$/.test(m.id))
+}

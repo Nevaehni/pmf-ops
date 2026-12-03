@@ -457,8 +457,12 @@ export interface McpAgentSession {
    *            what is actually enforced is the KIND OF CREDENTIAL, not the
    *            kind of client. That is the only version of this that a server
    *            can check rather than take a client's word for.
+   * `chat`   — the Chat tab's own Codex. Made when the chat starts and deleted
+   *            when it stops; its bearer lives only in memory and in that
+   *            Codex's environment. One left by a crash is deleted on the next
+   *            start, which is what the kind is for.
    */
-  kind?: 'oauth' | 'relay'
+  kind?: 'oauth' | 'relay' | 'chat'
   /** The session's profile (SessionMode). Absent reads as `custom` -- the
    *  access group alone -- which is how every session before profiles behaved.
    *  Set only by the human, over IPC. Read it with sessionModeOf(). */

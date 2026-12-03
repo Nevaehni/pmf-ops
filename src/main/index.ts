@@ -372,7 +372,7 @@ import {
   shouldHideOnMinimize,
   syncTray
 } from './services/tray'
-import { localExec, type LocalExecResult } from './services/localExec'
+import { localExec, resolveLoginPath, type LocalExecResult } from './services/localExec'
 import { setShellIntegrationRoot } from './services/shellIntegrationFiles'
 import { localMetricsForget, localMetricsSample } from './services/localMetrics'
 import {
@@ -579,8 +579,12 @@ import {
   claudeDesktopRunning,
   writeClaudeCodeConfig,
   writeClaudeDesktopConfig,
-  writeCodexConfig
+  writeCodexConfig,
+  codexConfigPath
 } from './services/clientConfig'
+import { CodexChat } from './services/codexChat'
+import { isChatSessionMode, DEFAULT_CHAT_SESSION_MODE, type ChatSessionMode } from '../shared/codexChat'
+import { MCP_SERVER_KEY, LEGACY_MCP_SERVER_KEYS } from '../shared/mcpClientKeys'
 import {
   setAgentServerCreator,
   setAgentConfigWriter,
@@ -1679,6 +1683,89 @@ ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
 // tool-less in an empty folder; see services/aiCommand.ts.
 ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
 ipcMain.handle('aiCommand:models', (_e, engine: unknown, fresh: unknown) => listModels(engine, fresh === true))
+
+// The Chat tab: the user's own Codex as `codex app-server`, with PMF Ops
+// attached as an MCP server under a session of its own; see
+// services/codexChat.ts. Started when the tab first asks for something.
+//
+// The chat's session is made here rather than in the service because the
+// rules for it are this file's: which workspaces a session may reach (none that
+// is locked and not unlocked this run, as for an alert handed to an agent),
+// and the MCP server being on at all. Each start makes a fresh session and each
+// stop deletes it, so its token lives only in this process and in Codex's
+// environment. One left behind by a crash is removed on the next start.
+const CHAT_AGENT_NAME = 'Codex (PMF Ops chat)'
+let chatMode: ChatSessionMode = DEFAULT_CHAT_SESSION_MODE
+const codexChat = new CodexChat({
+  cwd: join(app.getPath('userData'), 'chat'),
+  resolvePath: resolveLoginPath,
+  readUserConfig: () => (existsSync(codexConfigPath()) ? readFileSync(codexConfigPath(), 'utf8') : ''),
+  pmfOpsKeys: [MCP_SERVER_KEY, ...LEGACY_MCP_SERVER_KEYS],
+  connectPmfOps: async () => {
+    for (const s of listSessions()) {
+      if (s.kind === 'chat') {
+        clearSessionElevations(s.id)
+        deleteSession(s.id)
+      }
+    }
+    if (!getMcpConfig().enabled) setMcpConfig({ enabled: true })
+    if (!mcpServerStatus().running) {
+      const started = await startMcpServer()
+      if (!started.ok) return { error: started.error ?? 'The MCP server did not start.' }
+    }
+    const port = mcpServerStatus().port
+    if (!port) return { error: 'The MCP server did not start.' }
+    const locked = wsLockIds()
+    const workspaces = listCachedWorkspaces()
+      .filter((w) => !locked.includes(w.id) || wsUnlockedThisRun.has(w.id))
+      .map((w) => ({ id: w.id, name: w.name }))
+    const { session, token } = createSession({
+      agentName: CHAT_AGENT_NAME,
+      workspaces,
+      groupId: null,
+      groupName: sessionModeLabel(chatMode, undefined, englishT),
+      ttlMinutes: null,
+      kind: 'chat',
+      mode: chatMode
+    })
+    return { port, token, sessionId: session.id }
+  },
+  releasePmfOps: (id) => {
+    clearSessionElevations(id)
+    deleteSession(id)
+  },
+  emit: (e) => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
+  }
+})
+ipcMain.handle('codexChat:status', () => ({ status: codexChat.getStatus(), mode: chatMode }))
+ipcMain.handle('codexChat:start', () => codexChat.start())
+ipcMain.handle('codexChat:restart', () => {
+  codexChat.stop()
+  return codexChat.start()
+})
+ipcMain.handle('codexChat:call', async (_e, call: unknown) => {
+  const r = await codexChat.call(call)
+  // Codex answers a sign-in with the page to open; it listens for the
+  // browser's return itself. Only an https page is opened.
+  const method = (call as { method?: unknown } | null)?.method
+  if (r.ok && method === 'account/login/start') {
+    const url = (r.result as { authUrl?: unknown } | null)?.authUrl
+    if (typeof url === 'string' && /^https:\/\//.test(url)) void shell.openExternal(url)
+  }
+  return r
+})
+ipcMain.handle('codexChat:respond', (_e, id: unknown, decision: unknown) => codexChat.respond(id, decision))
+// The profile the chat's PMF Ops session runs under. Applied to the running
+// session at once, and to the next one the chat makes.
+ipcMain.handle('codexChat:setMode', (_e, mode: unknown) => {
+  if (!isChatSessionMode(mode)) return { ok: false, mode: chatMode }
+  chatMode = mode
+  const id = codexChat.sessionId()
+  // As aiMcp:setSessionMode: Read only also refuses what is already queued.
+  if (id && setSessionMode(id, mode) && mode === 'readOnly') denyPendingForSession(id)
+  return { ok: true, mode: chatMode }
+})
 
 // Popped-out terminal windows, by frame name. Keep on top is set from the
 // window's own toolbar.
@@ -6829,6 +6916,8 @@ app.on('before-quit', (e) => {
 })
 
 function quitTeardown(): void {
+  // Codex, and the PMF Ops session it was given.
+  codexChat.stop()
   // Before sshDisposeAll, not after: both of these hold pooled connections and
   // should hand their references back while the pool is still there to take
   // them. The comments were also the wrong way round — each now sits above what

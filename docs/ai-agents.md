@@ -254,6 +254,26 @@ under **Active Sessions** and create a new one rather than hunting for it:
 
 [← Back to the README](../README.md)
 
+### The Chat tab
+
+The **Chat** tab is a conversation with Codex inside PMF Ops. It runs the Codex CLI you have
+installed (`npm install -g @openai/codex`) as `codex app-server`, signed in with your own
+ChatGPT account. PMF Ops never asks for or stores an API key.
+
+- **Connected without setup.** Opening the tab turns on the MCP server if it is off, and gives
+  Codex its own session, listed as *Codex (PMF Ops chat)*. The token reaches Codex only in its
+  environment, never on its command line. An entry for PMF Ops in your own Codex config is
+  switched off for this process, so the chat does not connect twice.
+- **One profile.** The *PMF Ops access* menu sets the session's profile: Read only, Ask or
+  Auto. Read only also declines anything that is waiting for your approval.
+- **Its own shell is read-only.** Codex runs in a read-only sandbox in a folder of its own under
+  PMF Ops's data folder, and asks before running anything that needs more. You answer in the
+  conversation: once, for the rest of the chat, or decline.
+- **Locked workspaces stay out.** The session covers the workspaces unlocked when the chat
+  started. Unlock another one later and restart the chat for it to be included.
+
+Conversations are Codex's own, so they also appear in `codex resume` when run from that folder.
+
 ## Handing an alert to an agent
 
 **Ask AI**, on a failed unit or full disk in Fleet health and on an alert card in the Alerts
