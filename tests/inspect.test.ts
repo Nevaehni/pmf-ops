@@ -238,6 +238,10 @@ describe("passthrough parity with the sidecar", () => {
       );
       expect(out).toContain("ok");
     },
+    // Longer than the go command's own limit above: on a cold CI runner the
+    // first `go test` compiles the whole sidecar, which has taken over the
+    // suite's 120 s default and failed a release run while go was still busy.
+    240_000,
   );
 });
 
