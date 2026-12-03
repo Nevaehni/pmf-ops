@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useApp } from './app'
-import { isOperateModule, type ModuleId, type OperateModuleId } from '../../../shared/modules'
+import { isOperateModule, moduleEnabled, type ModuleId, type OperateModuleId } from '../../../shared/modules'
+import { operationsTabForModule, type OperationsTab } from '../lib/operationsTabs'
 import type { LogPriority } from '../../../shared/logtail'
 import type { MessageKey } from '../../../shared/i18n'
 
@@ -84,10 +85,10 @@ export const SETTINGS_SECTIONS = Object.keys(SETTINGS_SECTION_LABEL_KEYS) as Set
  *  this file exists to stop. `openMonitor` sorts it out instead. */
 export type MonitorTab = 'overview' | 'alerts' | ModuleId
 
-/** Which panel of Operations is showing. Only `operate` modules live here, and
- *  the union is narrow on purpose: there is no such thing as an Operations tab
- *  for a read-only module, so it must not be possible to name one. */
-export type OperationsTab = OperateModuleId
+/** Which tab of Operations is showing: the Overview, or one task. Every task
+ *  tab belongs to an `operate` module (see lib/operationsTabs.ts), so there is
+ *  still no way to name an Operations tab for a read-only module. */
+export type { OperationsTab }
 
 /**
  * Which of the two fleet destinations the main area is showing.
@@ -174,7 +175,7 @@ export interface JobComposerJump {
  * One union rather than a field per consumer, unlike `logTailJump` and
  * `jobComposerJump` above. Those two are consumed by one panel each and were
  * added years apart; these three arrive on the SAME rail, are cleared by the
- * same rule, and two of them land on sub-tabs of one module — so a panel has to
+ * same rule, and two of them land on tabs of one module — so a panel has to
  * check the kind whichever way this is stored, and three near-identical fields
  * would only spread that check out.
  *
@@ -274,10 +275,9 @@ export const useNav = create<NavState>((set) => ({
   settingsSection: 'appearance',
   settingsJump: null,
   monitorTab: 'overview',
-  // Broadcast rather than patch, because it is the cheaper thing to land on:
-  // an empty command box does nothing until it is filled in, where the patch
-  // planner starts computing a plan against the estate the moment it is shown.
-  operationsTab: 'broadcast',
+  // The Overview, which says what every operation is for and has its switch.
+  // A person who has picked a tab since comes back to that one.
+  operationsTab: 'overview',
   fleetRail: 'monitor',
   logTailJump: null,
   jobComposerJump: null,
@@ -383,9 +383,23 @@ export function openMonitor(tab: MonitorTab): void {
   useApp.getState().setActivity('monitor')
 }
 
-/** Open Operations on a particular panel. */
-export function openOperations(tab: OperationsTab): void {
-  useNav.setState({ operationsTab: tab, fleetRail: 'operations' })
+/**
+ * Open Operations on a particular tab, or on where a module's controls are.
+ *
+ * `cicdTrigger` has no tab here: its buttons are on the CI/CD page beside the
+ * runs. When both it and CI/CD are on, that is where this goes; otherwise the
+ * Overview, which has its switch.
+ */
+export function openOperations(tab: OperationsTab | OperateModuleId): void {
+  if (tab === 'cicdTrigger') {
+    const modules = useApp.getState().settings.modules
+    if (moduleEnabled(modules, 'cicdTrigger') && moduleEnabled(modules, 'cicd')) {
+      openMonitor('cicd')
+      return
+    }
+  }
+  const next = tab === 'cicdTrigger' ? operationsTabForModule(tab) : tab
+  useNav.setState({ operationsTab: next, fleetRail: 'operations' })
   useApp.getState().setActivity('monitor')
 }
 
@@ -409,11 +423,9 @@ export function openKeyRevoke(fingerprint: string): void {
 /**
  * Open the crontab editor with a job filled in, on one server.
  *
- * `jobs` rather than a tab of its own — the editor is a sub-tab there, for the
- * reason written on the sub-tab strip in OperationsView. Routing to the parent
- * module and letting the jump's `kind` pick the sub-tab keeps `OperationsTab` a
- * union of module ids: a nav pointer that could name a sub-tab of a module that
- * is switched off is a pointer at nothing.
+ * The Schedules tab belongs to the `jobs` module. If that is off, Operations
+ * shows its Overview with the switch for it, and the jump waits in nav for the
+ * editor to mount.
  */
 export function openCronEdit(draft: {
   serverId: string
@@ -423,17 +435,17 @@ export function openCronEdit(draft: {
   input?: string
 }): void {
   useNav.setState({
-    operationsTab: 'jobs',
+    operationsTab: 'schedule',
     fleetRail: 'operations',
     operationsJump: { kind: 'cron-edit', ...draft, nonce: nextNonce() }
   })
   useApp.getState().setActivity('monitor')
 }
 
-/** Open the unit installer against one server. Same shape, same sub-tab rule. */
+/** Open the unit installer against one server. Same shape, same module rule. */
 export function openUnitInstall(serverId: string): void {
   useNav.setState({
-    operationsTab: 'jobs',
+    operationsTab: 'install',
     fleetRail: 'operations',
     operationsJump: { kind: 'unit-install', serverId, nonce: nextNonce() }
   })

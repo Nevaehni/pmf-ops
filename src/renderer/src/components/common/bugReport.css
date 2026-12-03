@@ -1,0 +1,281 @@
+/* The bug report panel: a small window floating over the app, bottom right by
+   default and draggable by its header. Above dialogs, so Stop stays reachable
+   while reproducing something inside one; under the palette and approvals.
+
+   One layout for every recording state: the recording strip has a fixed
+   height and the footer is always there, so starting or stopping a recording
+   moves nothing. */
+.bug-panel {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: calc(var(--statusbar-h) + var(--sp-3));
+  z-index: var(--z-menu);
+  width: 440px;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  max-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.bug-panel.minimized {
+  width: 260px;
+}
+.bug-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: grab;
+  user-select: none;
+  font-weight: 600;
+}
+.bug-panel.minimized .bug-panel-head {
+  border-bottom: 0;
+}
+.bug-panel-head:active {
+  cursor: grabbing;
+}
+.bug-panel-title {
+  white-space: nowrap;
+}
+.bug-panel-spacer {
+  flex: 1;
+}
+.bug-panel-mini {
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+.bug-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+}
+.bug-panel-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.bug-foot-note {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+.bug-foot-note.danger {
+  color: var(--danger);
+}
+.bug-panel-foot .btn {
+  flex: none;
+  gap: 6px;
+}
+
+.bug-intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.bug-muted {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.bug-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A labelled field. The label is the same weight for every field, so the
+   order reads top to bottom: what, expected, steps, what goes in. */
+.bug-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.bug-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.bug-field textarea {
+  height: auto;
+  resize: vertical;
+  padding-block: var(--sp-2);
+  line-height: 1.4;
+}
+
+/* The recording strip. Fixed height, one row, in every state. */
+.bug-rec {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 44px;
+  margin-top: var(--sp-1);
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.bug-rec.on {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.bug-rec-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-sm);
+}
+.bug-rec .btn {
+  flex: none;
+  gap: 6px;
+}
+.bug-rec-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.bug-rec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--bg-hover);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.bug-rec-chip > svg {
+  flex: none;
+}
+.bug-rec-done {
+  color: var(--ok);
+}
+.bug-rec-chip > .bug-num {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bug-rec-chip.live {
+  background: var(--danger-soft);
+  font-weight: 500;
+}
+.bug-rec-chip.live .bug-rec-dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* What goes into the bundle. */
+.bug-contents {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+  min-width: 0;
+}
+.bug-contents legend {
+  padding: 0 var(--sp-1);
+}
+.bug-contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.bug-contents li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 20px;
+}
+/* The fixed rows: a tick where the toggles have a checkbox, so both line up. */
+.bug-locked {
+  flex: none;
+  width: 13px;
+  margin: 0 1px;
+  color: var(--ok);
+}
+.bug-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+}
+.bug-check input {
+  margin: 0;
+}
+.bug-check.off {
+  color: var(--text-muted);
+  cursor: default;
+}
+.bug-never {
+  margin: var(--sp-3) 0 0;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Saved. */
+.bug-saved-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.bug-saved-icon {
+  flex: none;
+  color: var(--ok);
+}
+.bug-saved-text {
+  min-width: 0;
+}
+.bug-saved-title {
+  font-weight: 600;
+  font-size: var(--fs-lg);
+}
+.bug-saved-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.bug-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+.bug-next-lead {
+  font-weight: 600;
+}
+.bug-saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.bug-saved-actions .btn {
+  gap: 6px;
+}

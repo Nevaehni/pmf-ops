@@ -73,7 +73,7 @@ const PANELS: [string, string, () => React.JSX.Element][] = [
   ['Capacity trends', 'Capacity trends', () => <CapacityPanel servers={SERVERS} />],
   ['Change log', 'Change log', () => <ChangeLogPanel servers={SERVERS} />],
   ['Scheduled jobs', 'Scheduled jobs', () => <CronPanel servers={SERVERS} />],
-  ['Rules', 'Rules', () => <RulesPanel servers={SERVERS} />],
+  ['Automations', 'Automations', () => <RulesPanel servers={SERVERS} />],
   ['Server services', 'Server services', () => <ServicesPanel servers={SERVERS} />],
   ['Jobs', 'Jobs', () => <JobsPanel servers={SERVERS} />],
   ['Run a command', 'Run a command', () => <BroadcastPanel servers={SERVERS} />],

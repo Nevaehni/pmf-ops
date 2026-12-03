@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useClickOutside } from '../../hooks/useClickOutside'
+import { useApp } from '../../store/app'
 import './primitives.css'
 
 export interface PopoverProps {
@@ -36,7 +37,9 @@ export function placePopover(
  * A floating panel against an anchor rect: a portal at `--z-popover`, closed
  * by Escape or a press outside it. It does not move focus in, because some
  * popovers (the variable card) open on hover; when it closes with focus inside
- * it, focus goes back to whatever had it when it opened.
+ * it, focus goes back to whatever had it when it opened. Going to another
+ * page closes it too: the page it belongs to stays mounted, hidden, and a
+ * shortcut or the command palette changes page without a press outside.
  */
 export function Popover({
   anchor,
@@ -69,6 +72,13 @@ function PopoverBody({
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   useClickOutside(ref, onClose)
+  const activity = useApp((s) => s.activity)
+  const openedOn = useRef(activity)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => {
+    if (activity !== openedOn.current) closeRef.current()
+  }, [activity])
   const [[x, y], setPos] = useState<[number, number]>([anchor.left, anchor.bottom + 4])
   useLayoutEffect(() => {
     const r = ref.current!.getBoundingClientRect()

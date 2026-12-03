@@ -711,6 +711,29 @@ export async function saveResponse(
   return chosen.filePath
 }
 
+/**
+ * Save an exported collection where the user picks, starting in Documents.
+ * The renderer hands over text and a suggested name; the path is never its
+ * to name. Resolves to the path, or null when dismissed.
+ */
+export async function saveCollectionExport(
+  win: BrowserWindow | null,
+  suggestedName: unknown,
+  text: unknown
+): Promise<string | null> {
+  if (typeof text !== 'string' || text.length > MAX_SPEC_FILE_BYTES) throw new Error('An export is text, up to 32 MiB.')
+  const defaultPath = join(app.getPath('documents'), safeFileName(suggestedName))
+  const options = {
+    title: mt('main.httpClient.exportTitle'),
+    defaultPath,
+    filters: [{ name: 'JSON', extensions: ['json'] }]
+  }
+  const chosen = await (win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options))
+  if (chosen.canceled || !chosen.filePath) return null
+  writeFileSync(chosen.filePath, text, 'utf8')
+  return chosen.filePath
+}
+
 async function pickFile(
   win: BrowserWindow | null,
   title: string,
@@ -760,7 +783,8 @@ export async function chooseBodyFile(
 }
 
 /**
- * An OpenAPI description from disk: its basename and its text, never the path.
+ * A file to import (an OpenAPI description, or a Postman or Hoppscotch
+ * export): its basename and its text, never the path.
  * Nothing re-reads the file later, and `importedFrom` keeps only the name, so
  * the renderer has no use for where it lives.
  */
@@ -768,7 +792,7 @@ export async function chooseSpecFile(
   win: BrowserWindow | null
 ): Promise<{ name: string; text: string } | { error: string } | null> {
   const path = await pickFile(win, mt('main.httpClient.chooseSpecTitle'), [
-    { name: 'OpenAPI', extensions: ['json', 'yaml', 'yml'] },
+    { name: 'Postman, Hoppscotch, OpenAPI', extensions: ['json', 'yaml', 'yml'] },
     { name: mt('main.httpClient.allFiles'), extensions: ['*'] }
   ])
   if (!path) return null

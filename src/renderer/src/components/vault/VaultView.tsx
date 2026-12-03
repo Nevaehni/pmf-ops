@@ -888,6 +888,7 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
             ))
           )}
         </select>
+        <div className="vault-field-tools">
         {!isNew && (
         <button
           className="btn sm danger"
@@ -907,6 +908,7 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
           <Trash2 size={13} />
         </button>
         )}
+        </div>
       </div>
 
       {isVpn && (
@@ -996,18 +998,22 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
       )}
       <div className="vault-field">
         <span className="vault-label">{t('vault.editor.workspace')}</span>
-        <select
-          className="input"
-          value={entry.workspaceId ?? ''}
-          onChange={(e) => set({ workspaceId: e.target.value || undefined })}
-        >
-          <option value="">{t('vault.editor.sharedOption')}</option>
-          {workspaces.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name}
-            </option>
-          ))}
-        </select>
+        <div className="row" style={{ gap: 6 }}>
+          <select
+            className="input"
+            style={{ flex: 1, minWidth: 0 }}
+            value={entry.workspaceId ?? ''}
+            onChange={(e) => set({ workspaceId: e.target.value || undefined })}
+          >
+            <option value="">{t('vault.editor.sharedOption')}</option>
+            {workspaces.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+          <div className="vault-field-tools" aria-hidden />
+        </div>
       </div>
 
       <Row
@@ -1228,7 +1234,7 @@ function Multiline({
         readOnly={masked || readOnly}
         onChange={(e) => onChange(e.target.value)}
       />
-      <div className="col" style={{ gap: 4 }}>
+      <div className="vault-field-tools">
         {secret && (
           <button className="icon-btn sm" title={t('vault.editor.reveal')} onClick={onReveal}>
             {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -1273,14 +1279,16 @@ function Row({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      {secret && (
-        <button className="icon-btn sm" title={t('vault.editor.reveal')} onClick={onReveal}>
-          {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+      <div className="vault-field-tools">
+        {secret && (
+          <button className="icon-btn sm" title={t('vault.editor.reveal')} onClick={onReveal}>
+            {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+        )}
+        <button className="icon-btn sm" title={t('vault.editor.copyLabel', { label: label.toLowerCase() })} onClick={() => copy(label, value)}>
+          <Copy size={14} />
         </button>
-      )}
-      <button className="icon-btn sm" title={t('vault.editor.copyLabel', { label: label.toLowerCase() })} onClick={() => copy(label, value)}>
-        <Copy size={14} />
-      </button>
+      </div>
       </div>
     </div>
   )

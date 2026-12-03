@@ -53,7 +53,11 @@ export const ALERT_KINDS = [
   // minute. The logging feature could tail and search; neither NOTICES, and a
   // host that starts writing errors at three in the morning is one nobody is
   // watching the journal for.
-  'error-rate'
+  'error-rate',
+  // An alert rule a person wrote in Monitoring > Alerts (shared/alertChecks.ts).
+  // Wire-only: those rules keep their own state and history, so it is not a
+  // store kind, and no automation rule can trigger on it.
+  'custom-alert'
 ] as const
 export type AlertKind = (typeof ALERT_KINDS)[number]
 

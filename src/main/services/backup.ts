@@ -594,6 +594,10 @@ export const ALL_DATA_FILES = [
   // Managed long-running processes: command lines, hosts and the vault entries
   // they resolve at start time.
   'pmf-ops-processes.json',
+  // The chat's "/" menu: the names and descriptions of the user's own Codex
+  // skills, cached. Read again from Codex when it is gone, but what the user
+  // wrote all the same.
+  'pmf-ops-chat-commands.json',
   // Where backups go, how often, and which vault entries unlock the
   // destinations. No credential is in it — see backupTargets.ts — but the
   // endpoints, buckets and remote paths of every place this estate's secrets
@@ -623,6 +627,11 @@ export const ALL_DATA_DIRS = [
   // other than this one — a "delete everything" that left them would leave
   // exactly the kind of thing somebody would expect it to remove.
   'addy-transfers',
+  // The chat's working folder, and in it `attachments/`: every image the user
+  // pasted or dropped into a Codex conversation, kept for a month so Codex can
+  // read it. Screenshots of servers and dashboards, whatever was on screen.
+  // Codex keeps its own conversations in its own home folder, not here.
+  'chat',
   // The inspector's certificate authority, public half: the CERTIFICATE — the
   // one the user may have installed into the OS trust store, so a wipe that
   // leaves it behind leaves the artefact that matching trust decision points at

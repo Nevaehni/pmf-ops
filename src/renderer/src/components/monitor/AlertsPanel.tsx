@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, BookOpen, CheckCircle2, ChevronRight, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { BellOff, BookOpen, CheckCircle2, ChevronRight, Pause, Pencil, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { useApp, useWorkspaceServers } from '../../store/app'
 import { disambiguateServerNames } from '../../../../shared/serverNames'
 import { useFleetStatus } from '../../store/fleetStatus'
@@ -39,6 +39,14 @@ import { useT, t as currentT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import type { MessageKey } from '../../../../shared/i18n'
 import { AskAgentDialog } from './AskAgentDialog'
+import { Tabs } from '../common/Tabs'
+import { Switch } from '../common/Switch'
+import { AlertRuleEditor } from './AlertRuleEditor'
+import { AlertRulesList } from './AlertRulesList'
+import { RulesPanel } from './RulesPanel'
+import { alertChecksBridge, useAlertChecks, watchAlertChecks } from '../../store/alertChecks'
+import type { AlertCheckView } from '../../../../shared/alertChecks'
+import './alertRules.css'
 
 // The alert inbox — roadmap item 19b.
 //
@@ -506,8 +514,45 @@ function OutstandingCard({
   )
 }
 
-export function AlertsPanel(): React.JSX.Element {
+/** Which part of the Alerts tab is showing. "Automations" are the older
+ *  rules that DO something when a condition holds; they live here because a
+ *  person looking for "what happens when" looks on this tab. */
+export type AlertsView = 'now' | 'rules' | 'automations'
+
+export function AlertsPanel({
+  view: viewProp,
+  onViewChange,
+  automations
+}: {
+  view?: AlertsView
+  onViewChange?: (v: AlertsView) => void
+  /** Present when the Automations view is available (the module is on, or a
+   *  rule is still armed). */
+  automations?: { moduleOff: boolean } | null
+} = {}): React.JSX.Element {
   const t = useT()
+  const [ownView, setOwnView] = useState<AlertsView>('now')
+  const requested = viewProp ?? ownView
+  const view: AlertsView = requested === 'automations' && !automations ? 'now' : requested
+  const setView = (v: AlertsView): void => {
+    setOwnView(v)
+    onViewChange?.(v)
+  }
+  const [windowComposer, setWindowComposer] = useState(false)
+  const [editing, setEditing] = useState<{ existing?: AlertCheckView; preset?: Parameters<typeof AlertRuleEditor>[0]['preset'] } | null>(null)
+  const workspaceId = useApp((s) => s.activeWorkspaceId)
+  const allChecks = useAlertChecks((s) => s.checks)
+  const checkEvents = useAlertChecks((s) => s.events)
+  useEffect(() => watchAlertChecks(), [])
+  const checks = useMemo(() => allChecks.filter((c) => c.workspaceId === workspaceId), [allChecks, workspaceId])
+  const checkFiring = useMemo(
+    () =>
+      checks
+        .filter((c) => c.enabled && !c.needsReview)
+        .flatMap((check) => check.hosts.filter((h) => h.status === 'firing').map((host) => ({ check, host }))),
+    [checks]
+  )
+  const reviewCount = checks.filter((c) => c.needsReview).length
   const active = useAlerts((s) => s.active)
   const samplerStatus = useFleetStatus((s) => s.status)
   const samplingEnabled = useApp((s) => s.settings.fleetSamplingEnabled)
@@ -634,97 +679,57 @@ export function AlertsPanel(): React.JSX.Element {
     setRunbookOpen(true)
   }
 
-  return (
-    <div className="bc-panel alerts">
-      {/* ---------------------------------------------------------------
-          The header. A title, a one-line count, and the coverage verdict —
-          nothing that needs reading twice. Everything that used to be here
-          instead is under "How alerting works" below, in full.
-          --------------------------------------------------------------- */}
-      <div className="alerts-head">
-        <AlertTriangle size={16} className={outstanding.length > 0 ? 'warn' : 'faint'} />
-        <div className="grow">
-          <div className="alerts-title">{t('monitor.alerts.title')}</div>
-          <div className="alerts-sub">
-            {outstanding.length === 0
-              ? t('monitor.alerts.sub.none')
-              : t('monitor.alerts.sub.outstanding', { count: outstanding.length })}{' '}
-            {rows === null ? '' : t('monitor.alerts.sub.recorded', { count: rows.length })}
-          </div>
-        </div>
-        <span className={clsx('chip', chip.tone)} title={alertCoverageLines(samplerStatus?.running, samplingEnabled)[0].text}>
-          {t(chip.labelKey)}
+  const openNew = (preset?: 'metric' | 'log' | 'command'): void =>
+    setEditing({
+      preset:
+        preset === 'log'
+          ? { type: 'log', logTarget: '/var/log/syslog', logMatch: { mode: 'regex', pattern: 'error|fail', caseSensitive: false } }
+          : preset === 'command'
+            ? { type: 'command', command: 'systemctl is-active nginx', condKind: 'exit-nonzero' }
+            : preset === 'metric'
+              ? { type: 'metric' }
+              : undefined
+    })
+  // Alert-rule events for the servers in this workspace, newest first.
+  const history = useMemo(() => {
+    const ids = new Set(servers.map((x) => x.id))
+    return checkEvents.filter((e) => ids.has(e.serverId))
+  }, [checkEvents, servers])
+
+  const windowBlock =
+    live !== null ? (
+      <div className="alerts-banner alerts-banner-live" style={{ flexWrap: 'wrap', gap: 6 }}>
+        <span className="grow">
+          {(() => {
+            const scope =
+              live.serverCount === 1
+                ? t('monitor.alerts.window.alertsOnOneServer', { count: live.alertCount })
+                : t('monitor.alerts.window.alertsOnServers', { count: live.alertCount, servers: live.serverCount })
+            return (
+              <Trans
+                i18nKey="monitor.alerts.window.live"
+                values={{
+                  what: live.all ? t('monitor.alerts.window.everything', { what: scope }) : scope,
+                  time: new Date(live.until).toLocaleTimeString(),
+                  remaining: remainingText(live.until, now)
+                }}
+                components={{ b: <b /> }}
+              />
+            )
+          })()}
         </span>
-        <button className="btn ghost sm" onClick={read} disabled={reading}>
-          <RefreshCw size={12} /> {t('common.refresh')}
+        <button
+          className="btn"
+          onClick={() => {
+            for (const a of outstanding) {
+              if (a.snoozedUntil !== undefined && a.snoozedUntil > now) unsnoozeAlert(a.serverId, a.kind)
+            }
+          }}
+        >
+          {t('monitor.alerts.window.end')}
         </button>
       </div>
-
-      {/* Not folded away with the rest of the prose, and not for symmetry: this
-          one is a live state with a control attached, and the state is "the
-          feature you are looking at is off". */}
-      {!alertsEnabled && (
-        <div className="alerts-banner">
-          <span className="grow">{t('monitor.alerts.disabled')}</span>
-          <button className="btn ghost sm" onClick={() => openSettings('monitoring')}>
-            {t('monitor.alerts.monitoringSettings')}
-          </button>
-        </div>
-      )}
-
-      {/* Item 44's maintenance window. A window is a standing authorisation to
-          be silent across an estate, so it is human-only and it says what it
-          does NOT stop as prominently as what it does. */}
-      <div className="alerts-section-head">
-        <span className="alerts-heading">{t('monitor.alerts.window.heading')}</span>
-      </div>
-      {/* An OPEN window replaces the composer. It used to render byte-identical
-          to no window at all — same dropdown, same empty reason field, same
-          "Open a window" button — so the one piece of state on this page that
-          can lose you a production outage was the one piece of state the page
-          did not show. Derived from which alerts are actually silenced rather
-          than from a stored flag, so it cannot claim a window is open after the
-          snoozes have expired. */}
-      {live !== null ? (
-        <div className="alerts-banner alerts-banner-live" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <span className="grow">
-            {(() => {
-              const scope =
-                live.serverCount === 1
-                  ? t('monitor.alerts.window.alertsOnOneServer', { count: live.alertCount })
-                  : t('monitor.alerts.window.alertsOnServers', {
-                      count: live.alertCount,
-                      servers: live.serverCount
-                    })
-              return (
-                <Trans
-                  i18nKey="monitor.alerts.window.live"
-                  values={{
-                    what: live.all ? t('monitor.alerts.window.everything', { what: scope }) : scope,
-                    time: new Date(live.until).toLocaleTimeString(),
-                    remaining: remainingText(live.until, now)
-                  }}
-                  components={{ b: <b /> }}
-                />
-              )
-            })()}
-          </span>
-          <button
-            className="btn"
-            onClick={() => {
-              // Every silenced alert, not only the ones a window opened: the
-              // banner says "silenced", so ending it has to mean what it says.
-              for (const a of outstanding) {
-                if (a.snoozedUntil !== undefined && a.snoozedUntil > now) {
-                  unsnoozeAlert(a.serverId, a.kind)
-                }
-              }
-            }}
-          >
-            {t('monitor.alerts.window.end')}
-          </button>
-        </div>
-      ) : (
+    ) : windowComposer ? (
       <div className="alerts-banner" style={{ flexWrap: 'wrap', gap: 6 }}>
         {windowPlan === null ? (
           <>
@@ -752,17 +757,16 @@ export function AlertsPanel(): React.JSX.Element {
               className="btn"
               disabled={servers.length === 0}
               onClick={() => {
-                const w = {
-                  serverIds: servers.map((x) => x.id),
-                  until: Date.now() + windowHours * 3_600_000,
-                  note: windowNote
-                }
+                const w = { serverIds: servers.map((x) => x.id), until: Date.now() + windowHours * 3_600_000, note: windowNote }
                 const c = checkMaintenanceWindow(w)
                 setWindowPlan(c.ok ? { w, text: describeMaintenanceWindow(w, servers.map((x) => x.name)) } : null)
                 setWindowError(c.ok ? null : c.reason)
               }}
             >
               {t('monitor.alerts.window.open')}
+            </button>
+            <button className="btn ghost" onClick={() => setWindowComposer(false)}>
+              {t('common.cancel')}
             </button>
           </>
         ) : (
@@ -776,6 +780,7 @@ export function AlertsPanel(): React.JSX.Element {
                 const n = openMaintenanceWindow(windowPlan.w)
                 setWindowPlan(null)
                 setWindowNote('')
+                setWindowComposer(false)
                 setWindowError(n === 0 ? t('monitor.alerts.window.notOpened') : null)
               }}
             >
@@ -787,270 +792,368 @@ export function AlertsPanel(): React.JSX.Element {
           </>
         )}
       </div>
-      )}
-      {windowError && <div className="alerts-quiet-line warn">{windowError}</div>}
+    ) : null
 
-      {/* ---------------------------------------------------------------
-          Outstanding. The page.
-          --------------------------------------------------------------- */}
-      <div className="alerts-section-head">
-        <span className="alerts-heading">{t('monitor.alerts.outstanding.heading')}</span>
-        {outstanding.length > 0 && <span className="chip warn">{outstanding.length}</span>}
-        {/* The count alone read the same whether the fleet was announcing or
-            silent. */}
-        {live !== null && (
-          <span className="chip">
-            {live.all
-              ? t('monitor.alerts.outstanding.allSilenced')
-              : t('monitor.alerts.outstanding.silenced', { count: live.alertCount })}
-          </span>
+  const thresholdsFold = (
+    <details className="disclosure alerts-fold" data-testid="alerts-thresholds">
+      <summary className="disclosure-head">
+        <ChevronRight size={14} className="chev" />
+        <SlidersHorizontal size={13} />
+        {t('monitor.alerts.thresholds.summary')}
+      </summary>
+      <div className="disclosure-body">
+        <div className="s-desc">{t('monitor.alerts.thresholds.desc', { threshold: globalThreshold })}</div>
+        {servers.length === 0 && !hydrated ? (
+          <div className="alerts-quiet-line">{t('monitor.alerts.thresholds.readingServers')}</div>
+        ) : servers.length === 0 ? (
+          <div className="alerts-quiet-line">{t('monitor.alerts.thresholds.noServers')}</div>
+        ) : (
+          <table className="mini-table">
+            <tbody>
+              {servers.map((srv) => {
+                const override = perHost[srv.id]
+                return (
+                  <tr key={srv.id}>
+                    <td className="strong">{serverLabels.get(srv.id) ?? srv.name}</td>
+                    <td>
+                      <input
+                        className="input"
+                        style={{ width: 72 }}
+                        type="number"
+                        min={THRESHOLD_MIN}
+                        max={THRESHOLD_MAX}
+                        placeholder={String(globalThreshold)}
+                        value={draft[srv.id] ?? (override === undefined ? '' : String(override))}
+                        aria-label={t('monitor.alerts.thresholds.inputAria', { server: srv.name })}
+                        onChange={(e) => typeThreshold(srv.id, e.target.value)}
+                        onBlur={() => blurThreshold(srv.id)}
+                      />
+                    </td>
+                    <td className="faint">
+                      {override === undefined
+                        ? t('monitor.alerts.thresholds.usingDefault', { threshold: globalThreshold })
+                        : t('monitor.alerts.thresholds.alertsAt', { threshold: hostThreshold(globalThreshold, perHost, srv.id) })}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </details>
+  )
+
+  const firingTotal = outstanding.length + checkFiring.length
+
+  return (
+    <div className="bc-panel alerts">
+      <div className="alerts-toolbar">
+        <Tabs
+          ariaLabel={t('monitor.alerts.title')}
+          active={view}
+          onChange={(id) => setView(id as AlertsView)}
+          tabs={[
+            { id: 'now', label: t('monitor.alerts.view.now'), count: firingTotal, dot: firingTotal > 0 ? 'problem' : undefined },
+            { id: 'rules', label: t('monitor.alerts.view.rules'), count: checks.length, dot: reviewCount > 0 ? 'problem' : undefined },
+            ...(automations ? [{ id: 'automations', label: t('monitor.alerts.view.automations') }] : [])
+          ]}
+        />
+        <span className="grow" />
+        <span className={clsx('chip', chip.tone)} title={alertCoverageLines(samplerStatus?.running, samplingEnabled)[0].text}>
+          {t(chip.labelKey)}
+        </span>
+        {live === null && (
+          <button
+            className={clsx('btn ghost sm', windowComposer && 'active')}
+            title={t('monitor.alerts.window.intro')}
+            onClick={() => {
+              setWindowComposer((v) => !v)
+              setView('now')
+            }}
+          >
+            <BellOff size={13} /> {t('monitor.alerts.window.button')}
+          </button>
+        )}
+        {/* Automations has its own New rule; two primaries side by side would
+            make a person choose between words that sound the same. */}
+        {view !== 'automations' && (
+          <button className="btn primary sm" onClick={() => openNew()}>
+            <Plus size={13} /> {t('monitor.alertRules.new')}
+          </button>
         )}
       </div>
 
-      {outstanding.length === 0 ? (
-        // A settled state, said as one. The screen that showed a grey
-        // half-sentence here made "everything is fine" look like "nothing
-        // loaded", which on an alerts page is the more expensive of the two to
-        // get wrong.
-        <div className="alerts-quiet">
-          <CheckCircle2 size={18} className="ok" />
-          <div>
-            <div className="alerts-quiet-title">{t('monitor.alerts.outstanding.quietTitle')}</div>
-            <div className="alerts-quiet-sub">{t('monitor.alerts.outstanding.quietSub')}</div>
-          </div>
-        </div>
-      ) : (
-        <ul className="alert-list">
-          {outstanding.map((a) => (
-            <OutstandingCard
-              key={`${a.serverId}:${a.kind}`}
-              a={a}
-              now={now}
-              hostLabel={serverLabels.get(a.serverId) ?? a.serverName}
-              onRunbook={() => openRunbookFor(a.kind, a.serverId)}
-            />
-          ))}
-        </ul>
-      )}
-
-      {/* ---------------------------------------------------------------
-          How alerting works. Every paragraph that used to lead this screen,
-          verbatim, one chevron away.
-          --------------------------------------------------------------- */}
-      <details className="disclosure alerts-fold" data-testid="alerts-how-it-works">
-        <summary className="disclosure-head">
-          <ChevronRight size={14} className="chev" />
-          {t('monitor.alerts.how.summary')}
-        </summary>
-        <div className="disclosure-body">
-          {/* Coverage, per kind, because the kinds are not produced by the same
-              thing. The first line is the settings screen's own sentence from the
-              same function — not a paraphrase, because alertCoverage.ts exists
-              because that claim was once made from the SWITCH rather than from
-              whether the sampler is actually looping, and a second copy of the
-              wording here is how that comes back.
-
-              The lines after it are the correction. Of the five kinds this item
-              added, only host-unreachable rides the sampler: job-failed rides
-              jobs.onProgress, tunnel-down a ten-second poll, and db-alarm and
-              db-watch exist only because a person opened the Databases page. A
-              panel that showed the sampler's sentence alone claimed background
-              coverage for two kinds that have none at all. */}
-          {alertCoverageLines(samplerStatus?.running, samplingEnabled).map((line) => (
-            <div className="s-desc" key={line.source} data-testid={`alert-coverage-${line.source}`}>
-              <b>{line.kinds.map((k) => LABEL[k]).join(', ')}.</b> {line.text}
+      {view === 'now' && (
+        <>
+          {/* Not folded away: this is a live state with a control attached,
+              and the state is "the feature you are looking at is off". */}
+          {!alertsEnabled && (
+            <div className="alerts-banner">
+              <span className="grow">{t('monitor.alerts.disabled')}</span>
+              <button className="btn ghost sm" onClick={() => setView('rules')}>
+                {t('monitor.alerts.builtin.manage')}
+              </button>
             </div>
-          ))}
+          )}
+          {windowBlock}
+          {windowError && <div className="alerts-quiet-line warn">{windowError}</div>}
+          {reviewCount > 0 && (
+            <div className="alerts-banner">
+              <span className="grow">{t('monitor.alertRules.reviewBanner', { count: reviewCount })}</span>
+              <button className="btn sm" onClick={() => setView('rules')}>
+                {t('monitor.alertRules.reviewOpen')}
+              </button>
+            </div>
+          )}
 
-          {/* Said here rather than left as an absence somebody has to notice.
-              Outstanding is built from the status-bar chips, and a database verdict
-              deliberately holds none: notableDbEvents records alarm and watch and
-              never records ok, so nothing in the store can say a database
-              recovered, and a chip that could never come down would point at a
-              screen that disagreed with it. They are in the history below, and
-              there is nothing to snooze because nothing repeats. */}
-          <div className="s-desc">
-            <Trans i18nKey="monitor.alerts.how.dbVerdicts" components={{ b: <b /> }} />
+          <div className="alerts-section-head">
+            <span className="alerts-heading">{t('monitor.alerts.outstanding.heading')}</span>
+            {firingTotal > 0 && <span className="chip warn">{firingTotal}</span>}
+            {live !== null && (
+              <span className="chip">
+                {live.all
+                  ? t('monitor.alerts.outstanding.allSilenced')
+                  : t('monitor.alerts.outstanding.silenced', { count: live.alertCount })}
+              </span>
+            )}
           </div>
 
-          {/* The pending period, said out loud.
-              A rule that silently delays alerts is indistinguishable from one
-              that has broken, and the person most likely to notice the delay is
-              the one about to file a bug about it. The numbers come from the
-              table that enforces them, so the sentence cannot drift from the
-              behaviour. */}
-          <div className="s-desc" data-testid="alert-dwell">
-            <Trans
-              i18nKey="monitor.alerts.how.dwell"
-              values={{ count: dwellMinutes, samples: DWELL_MIN_SAMPLES }}
-              components={{ b: <b /> }}
-            />
-          </div>
-
-          {/* The two actions on a card, in the words their own tooltips use.
-              Written down once here so the buttons themselves do not have to
-              carry an explanation each. */}
-          <div className="s-desc">
-            <Trans i18nKey="monitor.alerts.how.snoozing" components={{ b: <b /> }} />
-          </div>
-        </div>
-      </details>
-
-      {/* ---------------------------------------------------------------
-          Runbook — roadmap item 28. The note is the small half; the list under
-          it is what was actually run the last three times this fired, read out
-          of the job history rather than typed by anybody — which is why it
-          cannot go stale. Everything else about documentation belongs in a wiki
-          that this app should link to rather than become.
-          --------------------------------------------------------------- */}
-      <details
-        className="disclosure alerts-fold"
-        data-testid="alerts-runbook"
-        open={runbookOpen}
-        onToggle={(e) => setRunbookOpen((e.currentTarget as HTMLDetailsElement).open)}
-      >
-        <summary className="disclosure-head">
-          <ChevronRight size={14} className="chev" />
-          <BookOpen size={13} />
-          {t('monitor.alerts.runbook.summary')}
-        </summary>
-        <div className="disclosure-body">
-          <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-            <select
-              className="input"
-              aria-label={t('monitor.alerts.runbook.kindAria')}
-              value={runbook.kind}
-              onChange={(e) =>
-                setRunbook((r) => ({ ...r, kind: e.target.value as StoreAlertKind }))
-              }
-            >
-              {STORE_ALERT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {LABEL[k]}
-                </option>
-              ))}
-            </select>
-            <select
-              className="input"
-              aria-label={t('monitor.alerts.runbook.serverAria')}
-              value={runbook.hostId ?? ''}
-              onChange={(e) => setRunbook((r) => ({ ...r, hostId: e.target.value || null }))}
-            >
-              <option value="">{t('monitor.alerts.runbook.everyServer')}</option>
-              {servers.map((srv) => (
-                <option key={srv.id} value={srv.id}>
-                  {serverLabels.get(srv.id) ?? srv.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <RunbookBody
-            key={`${runbook.kind}:${runbook.hostId ?? ''}`}
-            kind={runbook.kind}
-            hostId={runbook.hostId}
-            hostName={servers.find((sv) => sv.id === runbook.hostId)?.name ?? runbook.hostId ?? ''}
-          />
-        </div>
-      </details>
-
-      {/* ---------------------------------------------------------------
-          Per-host thresholds. Configuration, not an alert — so it is not in
-          the alert flow any more. Folded, because a fleet is configured once
-          and read every day.
-          --------------------------------------------------------------- */}
-      <details className="disclosure alerts-fold" data-testid="alerts-thresholds">
-        <summary className="disclosure-head">
-          <ChevronRight size={14} className="chev" />
-          <SlidersHorizontal size={13} />
-          {t('monitor.alerts.thresholds.summary')}
-        </summary>
-        <div className="disclosure-body">
-          <div className="s-desc">
-            {t('monitor.alerts.thresholds.desc', { threshold: globalThreshold })}
-          </div>
-          {servers.length === 0 && !hydrated ? (
-            // Same reason as the capacity panel: saved servers arrive from an
-            // await, so an empty list at launch is "not read yet", not "none".
-            // Only the empty branch waits -- a list with something in it needs
-            // no confirmation.
-            <div className="alerts-quiet-line">{t('monitor.alerts.thresholds.readingServers')}</div>
-          ) : servers.length === 0 ? (
-            <div className="alerts-quiet-line">{t('monitor.alerts.thresholds.noServers')}</div>
+          {firingTotal === 0 ? (
+            <div className="alerts-quiet">
+              <CheckCircle2 size={18} className="ok" />
+              <div className="grow">
+                <div className="alerts-quiet-title">{t('monitor.alerts.outstanding.quietTitle')}</div>
+                <div className="alerts-quiet-sub">{t('monitor.alerts.outstanding.quietSub')}</div>
+                {checks.length === 0 && <div className="alerts-quiet-sub">{t('monitor.alerts.outstanding.quietSubNoRules')}</div>}
+              </div>
+              {checks.length === 0 && (
+                <button className="btn sm" onClick={() => openNew()}>
+                  <Plus size={13} /> {t('monitor.alertRules.new')}
+                </button>
+              )}
+            </div>
           ) : (
-            <table className="mini-table">
+            <ul className="alert-list">
+              {outstanding.map((a) => (
+                <OutstandingCard
+                  key={`${a.serverId}:${a.kind}`}
+                  a={a}
+                  now={now}
+                  hostLabel={serverLabels.get(a.serverId) ?? a.serverName}
+                  onRunbook={() => openRunbookFor(a.kind, a.serverId)}
+                />
+              ))}
+              {checkFiring.map(({ check, host }) => (
+                <li key={`${check.id}:${host.serverId}`} className="alert-card" data-testid="firing-rule">
+                  <div className="alert-card-head">
+                    <span className="alert-kind">{check.name}</span>
+                    <span className="alert-host">{serverLabels.get(host.serverId) ?? host.serverName}</span>
+                    {host.detail && <span className="alert-reading">{host.detail}</span>}
+                    <span className="alert-since">{t('monitor.alerts.card.since', { when: when(host.since ?? now, now) })}</span>
+                  </div>
+                  {host.sample && host.sample.length > 0 && <pre className="ar-sample">{host.sample.join('\n')}</pre>}
+                  <div className="alert-actions">
+                    <button
+                      className="btn sm"
+                      onClick={() => void alertChecksBridge()?.setEnabled?.(check.id, false).then(() => useAlertChecks.getState().refresh())}
+                    >
+                      <Pause size={12} /> {t('monitor.alertRules.pause')}
+                    </button>
+                    <button className="btn ghost sm" onClick={() => setEditing({ existing: check })}>
+                      <Pencil size={12} /> {t('monitor.alertRules.editRule')}
+                    </button>
+                    <span className="alert-rule-why">{check.summary}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <details className="disclosure alerts-fold" data-testid="alerts-how-it-works">
+            <summary className="disclosure-head">
+              <ChevronRight size={14} className="chev" />
+              {t('monitor.alerts.how.summary')}
+            </summary>
+            <div className="disclosure-body">
+              {/* Coverage, per kind, because the kinds are not produced by the
+                  same thing. The first line is the settings screen's own
+                  sentence from the same function, never a paraphrase. */}
+              {alertCoverageLines(samplerStatus?.running, samplingEnabled).map((line) => (
+                <div className="s-desc" key={line.source} data-testid={`alert-coverage-${line.source}`}>
+                  <b>{line.kinds.map((k) => LABEL[k]).join(', ')}.</b> {line.text}
+                </div>
+              ))}
+              <div className="s-desc">
+                <Trans i18nKey="monitor.alerts.how.dbVerdicts" components={{ b: <b /> }} />
+              </div>
+              <div className="s-desc" data-testid="alert-dwell">
+                <Trans
+                  i18nKey="monitor.alerts.how.dwell"
+                  values={{ count: dwellMinutes, samples: DWELL_MIN_SAMPLES }}
+                  components={{ b: <b /> }}
+                />
+              </div>
+              <div className="s-desc">
+                <Trans i18nKey="monitor.alerts.how.snoozing" components={{ b: <b /> }} />
+              </div>
+              <div className="s-desc">{t('monitor.alerts.how.rules')}</div>
+            </div>
+          </details>
+
+          <details
+            className="disclosure alerts-fold"
+            data-testid="alerts-runbook"
+            open={runbookOpen}
+            onToggle={(e) => setRunbookOpen((e.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary className="disclosure-head">
+              <ChevronRight size={14} className="chev" />
+              <BookOpen size={13} />
+              {t('monitor.alerts.runbook.summary')}
+            </summary>
+            <div className="disclosure-body">
+              <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                <select
+                  className="input"
+                  aria-label={t('monitor.alerts.runbook.kindAria')}
+                  value={runbook.kind}
+                  onChange={(e) => setRunbook((r) => ({ ...r, kind: e.target.value as StoreAlertKind }))}
+                >
+                  {STORE_ALERT_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="input"
+                  aria-label={t('monitor.alerts.runbook.serverAria')}
+                  value={runbook.hostId ?? ''}
+                  onChange={(e) => setRunbook((r) => ({ ...r, hostId: e.target.value || null }))}
+                >
+                  <option value="">{t('monitor.alerts.runbook.everyServer')}</option>
+                  {servers.map((srv) => (
+                    <option key={srv.id} value={srv.id}>
+                      {serverLabels.get(srv.id) ?? srv.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <RunbookBody
+                key={`${runbook.kind}:${runbook.hostId ?? ''}`}
+                kind={runbook.kind}
+                hostId={runbook.hostId}
+                hostName={servers.find((sv) => sv.id === runbook.hostId)?.name ?? runbook.hostId ?? ''}
+              />
+            </div>
+          </details>
+
+          {/* History. The durable half, so it stays on the page rather than
+              behind a chevron. */}
+          <div className="alerts-section-head">
+            <span className="alerts-heading">{t('monitor.alerts.history.heading')}</span>
+            <span className="grow" />
+            <button className="btn ghost sm" onClick={read} disabled={reading}>
+              <RefreshCw size={12} /> {t('common.refresh')}
+            </button>
+          </div>
+          {failed && <div className="alerts-banner">{t('monitor.alerts.history.unreadable')}</div>}
+          {rows === null && !failed && history.length === 0 ? (
+            <div className="alerts-quiet-line">{t('monitor.alerts.history.reading')}</div>
+          ) : (rows ?? []).length === 0 && history.length === 0 ? (
+            !failed && <div className="alerts-quiet-line">{t('monitor.alerts.history.empty')}</div>
+          ) : (
+            // One timeline: your alert rules' events and the built-in alerts',
+            // newest first, in the same columns.
+            <table className="mini-table alerts-history" data-testid="alert-history">
               <tbody>
-                {servers.map((srv) => {
-                  const override = perHost[srv.id]
-                  return (
-                    <tr key={srv.id}>
-                      <td className="strong">{serverLabels.get(srv.id) ?? srv.name}</td>
-                      <td>
-                        <input
-                          className="input"
-                          style={{ width: 72 }}
-                          type="number"
-                          min={THRESHOLD_MIN}
-                          max={THRESHOLD_MAX}
-                          placeholder={String(globalThreshold)}
-                          value={draft[srv.id] ?? (override === undefined ? '' : String(override))}
-                          aria-label={t('monitor.alerts.thresholds.inputAria', { server: srv.name })}
-                          onChange={(e) => typeThreshold(srv.id, e.target.value)}
-                          onBlur={() => blurThreshold(srv.id)}
-                        />
-                      </td>
-                      <td className="faint">
-                        {override === undefined
-                          ? t('monitor.alerts.thresholds.usingDefault', { threshold: globalThreshold })
-                          : t('monitor.alerts.thresholds.alertsAt', {
-                              threshold: hostThreshold(globalThreshold, perHost, srv.id)
-                            })}
-                      </td>
-                    </tr>
-                  )
-                })}
+                {[
+                  ...history.slice(0, 50).map((e, i) => ({
+                    at: e.at,
+                    row: (
+                      <tr key={`r:${e.at}:${e.checkId}:${e.serverId}:${i}`} data-testid="rule-history">
+                        <td className={clsx('alerts-event', e.event === 'raised' ? 'warn' : 'ok')}>
+                          {t(e.event === 'raised' ? 'monitor.alerts.event.raised' : 'monitor.alerts.event.resolved')}
+                        </td>
+                        <td className="strong">{e.checkName}</td>
+                        <td>{e.serverName}</td>
+                        <td className="faint">{e.detail}</td>
+                        <td className="faint">{when(e.at, now)}</td>
+                      </tr>
+                    )
+                  })),
+                  ...(rows ?? []).slice(0, LIMIT).map((row, i) => ({
+                    at: row.at,
+                    row: (
+                      <tr key={`b:${row.at}:${row.serverId}:${row.kind}:${i}`}>
+                        <td className={clsx('alerts-event', EVENT_CLASS[row.event])}>{t(EVENT_WORD[row.event])}</td>
+                        <td className="strong">{LABEL[row.kind]}</td>
+                        <td>{row.serverName || row.serverId}</td>
+                        <td className="faint">{rowSubject(row)}</td>
+                        <td className="faint">{when(row.at, now)}</td>
+                      </tr>
+                    )
+                  }))
+                ]
+                  .sort((a, b) => b.at - a.at)
+                  .map((x) => x.row)}
               </tbody>
             </table>
           )}
-        </div>
-      </details>
+          {rows !== null && rows.length > LIMIT && (
+            <div className="alerts-meta" style={{ marginTop: 4 }}>
+              {t('monitor.alerts.history.truncated', { limit: LIMIT, total: rows.length })}
+            </div>
+          )}
+        </>
+      )}
 
-      {/* ---------------------------------------------------------------
-          History. The durable half — the reason this panel exists at all —
-          so it stays on the page rather than behind a chevron.
-          --------------------------------------------------------------- */}
-      <div className="alerts-section-head">
-        <span className="alerts-heading">{t('monitor.alerts.history.heading')}</span>
-      </div>
-      {failed ? (
-        <div className="alerts-banner">
-          {t('monitor.alerts.history.unreadable')}
-        </div>
-      ) : rows === null ? (
-        <div className="alerts-quiet-line">{t('monitor.alerts.history.reading')}</div>
-      ) : rows.length === 0 ? (
-        <div className="alerts-quiet-line">{t('monitor.alerts.history.empty')}</div>
-      ) : (
-        <table className="mini-table alerts-history">
-          <tbody>
-            {rows.slice(0, LIMIT).map((row, i) => (
-              <tr key={`${row.at}:${row.serverId}:${row.kind}:${i}`}>
-                <td className={clsx('alerts-event', EVENT_CLASS[row.event])}>
-                  {t(EVENT_WORD[row.event])}
-                </td>
-                <td className="strong">{LABEL[row.kind]}</td>
-                <td>{row.serverName || row.serverId}</td>
-                <td className="faint">{rowSubject(row)}</td>
-                <td className="faint">{when(row.at, now)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {view === 'rules' && (
+        <>
+          <div className="alerts-section-head">
+            <span className="alerts-heading">{t('monitor.alertRules.heading')}</span>
+            {checks.length > 0 && <span className="chip">{checks.length}</span>}
+          </div>
+          <div className="alerts-section-sub">{t('monitor.alertRules.headingSub')}</div>
+          <AlertRulesList checks={checks} onEdit={(c) => setEditing({ existing: c })} onNew={openNew} />
+
+          {/* The built-in alerts, with their own switch and lines, beside the
+              rules a person wrote: everything that decides whether something
+              rings is on this view. */}
+          <div className="alerts-section-head">
+            <span className="alerts-heading">{t('monitor.alerts.builtin.heading')}</span>
+          </div>
+          <div className="ar-builtin">
+            <div className="ar-builtin-head">
+              <Switch
+                checked={alertsEnabled}
+                label={t('monitor.alerts.builtin.switch')}
+                onChange={(v) => useApp.getState().setSettings({ resourceAlertsEnabled: v })}
+              />
+              <div className="grow">
+                <div className="strong">{alertsEnabled ? t('monitor.alerts.builtin.on') : t('monitor.alerts.builtin.off')}</div>
+                <div className="faint">{t('monitor.alerts.builtin.list', { threshold: globalThreshold })}</div>
+              </div>
+              <button className="btn ghost sm" onClick={() => openSettings('monitoring')}>
+                {t('monitor.alerts.monitoringSettings')}
+              </button>
+            </div>
+            {thresholdsFold}
+          </div>
+        </>
       )}
-      {rows !== null && rows.length > LIMIT && (
-        <div className="alerts-meta" style={{ marginTop: 4 }}>
-          {t('monitor.alerts.history.truncated', { limit: LIMIT, total: rows.length })}
+
+      {/* Mounted while available and hidden otherwise, like every other panel
+          on this screen: it reads the armed rules on mount, and its list is
+          the only control that disarms them. */}
+      {automations && (
+        <div style={view === 'automations' ? undefined : { display: 'none' }}>
+          <RulesPanel servers={servers} moduleOff={automations.moduleOff} />
         </div>
       )}
+
+      {editing && <AlertRuleEditor existing={editing.existing} preset={editing.preset} onClose={() => setEditing(null)} />}
     </div>
   )
 }

@@ -121,8 +121,7 @@ host usually names it, and no pattern can reliably tell a hostname from any othe
 crash screen shows you the whole report before it copies anything: read it first, and once you
 have pasted it, delete any line you would rather not post. **Copy diagnostics** itself writes
 nothing to disk — the button puts the text on your clipboard, and you decide where it goes. The
-bug icon in the status bar files a GitHub issue or saves a file, and shows you the report before
-it does either; see below.
+bug icon in the status bar saves a fuller report as a `.zip` you send yourself; see below.
 
 ### What is debug mode?
 
@@ -133,26 +132,32 @@ matters.
 
 It all happens on the **bug icon in the status bar**, which is on screen whatever you have open.
 Press it and a small report panel opens in the bottom-right corner. It is not a dialog: it stays
-there while you keep working, you can drag it anywhere, minimise it or close it. Choose **Start
-recording**, make the problem happen again, and press **Stop**. That is a complete report:
-typing a description is optional, because the recording says what you clicked and typed, which
-pages and dialogs you opened, what the app told you and what failed. If you tick the box, your
-own Claude Code or Codex writes a short summary of it first.
+there while you keep working, you can drag it anywhere, minimise it or close it.
 
-The panel then shows a title, written from the last error if you did not write one, the number of
-recorded steps and errors, and a **Preview** of exactly what will be posted. **Create issue**
-files it on [the issue tracker](https://github.com/Nevaehni/pmf-ops/issues) with your own
-GitHub CLI (`gh`), so PMF Ops never holds a GitHub token. Without `gh`, or with `gh` signed out,
-the panel says which (`gh auth login` fixes the second), and **Save & open form** writes the
-same report to a text file and opens the issue form with your version, operating system and
-title filled in, so you can attach it yourself. A report too long for an issue goes into a
-**secret gist** first, linked from the issue: a secret gist is unlisted, but anybody with the
-link can read it.
+1. Say **what does not work**, and optionally what you expected instead.
+2. Under **Steps to reproduce**, press **Start recording**, make the problem happen again, and
+   press **Stop**. The strip then shows how many events were recorded and for how long, with
+   **Re-record** and **Discard**. The fields above it stay where they are and keep what you typed.
+3. Check **What goes into the bundle**. Your description, the app version, OS and platform and
+   the diagnostics block are always in it. The recording can be left out, and if you tick the
+   box, your own Claude Code or Codex writes a short summary into the report first.
+4. Press **Prepare report…** and choose where to save the `.zip`.
 
-**The issue is public.** Read the preview before you press the button.
+The panel then says what to do next: **send the file to the maintainer**. **Show in folder** opens
+it in your file manager, and **Open a new issue on GitHub** opens [the issue
+form](https://github.com/Nevaehni/pmf-ops/issues) in your browser with your version, operating
+system and a title filled in, so you can drag the file into it. PMF Ops never posts anything and
+needs no GitHub account or token. **Issues on GitHub are public**, so open the `.zip` and check it
+before you attach it there.
 
-Restarting PMF Ops while it is recording is fine; the recording survives it, and starting a new
-one clears the old.
+A recording alone is a complete report: typing a description is optional, because the recording
+says what you clicked and typed, which pages and dialogs you opened, what the app told you and what
+failed. Restarting PMF Ops while it is recording is fine; the recording survives it, and starting
+a new one clears the old.
+
+**What is in the `.zip`.** `report.md`: your words, the version, OS and platform, the errors and
+the recorded steps as a readable timeline. `diagnostics.txt`: the block described above.
+`debug-log.jsonl`: the full recording, when there is one and you left it in.
 
 **What is in it.** What you did: clicks and keys by the name of the control, the page you were
 on, and what you typed into ordinary fields such as a host or a search box. Never what you typed
@@ -167,12 +172,14 @@ are absent by construction rather than by filtering. Secret-shaped strings (toke
 **What is not filtered out.** Hostnames, IP addresses, usernames, file paths and command text,
 in errors and in what you typed into ordinary fields. An error that failed to reach a machine
 usually names it, and no rule can reliably tell a hostname from an ordinary word. That is
-precisely why the panel shows the whole report before it sends or saves it.
+precisely why the panel says so, and why you send the file yourself. Vault contents, passwords,
+keys and tokens are never in it: the recording never held them, and every file in the `.zip` is
+passed through the same secret redaction again when it is built.
 
 **Where it lives.** One file in the app's own data folder, readable only by your user account,
-capped at 8 MB. Nothing leaves your computer until you press **Create issue** (which posts it
-with your own `gh`) or save the report and attach it yourself. Settings → Advanced shows its size
-and has a **Delete** button; filing a bug report does not remove it.
+capped at 8 MB. Nothing leaves your computer unless you send the saved `.zip` to someone. The
+report panel's **Discard** deletes it, and so does the **Delete** button in Settings → Advanced,
+which also shows its size; saving a bug report does not remove it.
 
 ### Does it work offline?
 

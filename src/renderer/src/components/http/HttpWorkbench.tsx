@@ -23,7 +23,7 @@ import { CollectionTab } from './collection/CollectionTab'
 import { EnvironmentsTab } from './env/EnvironmentsTab'
 import { EnvironmentPicker } from './env/EnvironmentPicker'
 import { SaveRequestDialog } from './dialogs/SaveRequestDialog'
-import { ImportDialog } from './dialogs/ImportDialog'
+import { ImportDialog, setPendingImport } from './dialogs/ImportDialog'
 import { SetVariableDialog } from './dialogs/SetVariableDialog'
 import {
   HTTP_FIX_EVENT,
@@ -117,7 +117,10 @@ export function HttpWorkbench(): React.JSX.Element {
     }
     const onCommand = (e: Event): void => {
       const { tabId, command } = (e as CustomEvent<HttpCommandDetail>).detail ?? {}
-      if (command === 'import-curl') useHttp.getState().openImport()
+      if (command === 'import-curl') {
+        setPendingImport({ source: 'paste' })
+        useHttp.getState().openImport()
+      }
       else if (tabId && command === 'copy-curl') void copyCurl(tabId)
       else if (tabId && command === 'copy-curl-secrets') setCurlSecrets(tabId)
       else return

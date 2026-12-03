@@ -3,7 +3,7 @@ import { ServerCog } from 'lucide-react'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
-import { openMonitor, useNav } from '../../store/nav'
+import { openMonitor, openServiceJob, useNav } from '../../store/nav'
 import {
   checkUnitDraft,
   renderUnitFile,
@@ -13,6 +13,7 @@ import {
 import type { Server } from '../../types'
 import { PanelShell } from '../monitor/PanelShell'
 import { withVaultUnlock } from '../../lib/withVaultUnlock'
+import './operations.css'
 
 // Installing a `systemd --user` unit — the write half of what used to be one
 // Monitoring tab.
@@ -25,13 +26,17 @@ import { withVaultUnlock } from '../../lib/withVaultUnlock'
 // a machine — New service — is here, on the rail whose standing banner says
 // everything in it changes servers.
 //
-// A SUB-TAB OF JOBS rather than a module of its own. Jobs already owns this
-// vocabulary: `serviceStep.ts` is one of its files and it starts, stops,
+// Its own tab (Operations › Services), turned on by the Jobs module. Jobs owns
+// this vocabulary: `serviceStep.ts` is one of its files and it starts, stops,
 // restarts, enables and disables units, and `openServiceJob` already routes a
 // unit action from the failed-unit list into that composer. Installing the unit
 // is the missing first verb of the same sentence, not a new subject. Giving it
-// a top-level tab would say it is a different kind of thing from starting one,
-// which is not true of anything except the order they happen in.
+// a module of its own would say it is a different kind of thing from starting
+// one, which is not true of anything except the order they happen in.
+//
+// After an install the result offers the next verbs, start and disable, which
+// open the job composer on this same page with the unit filled in. A unit that
+// was enabled here can be disabled from here.
 //
 // One server at a time, as before: "install this on all of them" is not a thing
 // to make easy.
@@ -45,7 +50,13 @@ export function UnitInstallPanel({ servers }: { servers: Server[] }): React.JSX.
     execStart: '',
     restart: 'on-failure'
   })
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [result, setResult] = useState<{
+    ok: boolean
+    text: string
+    /** What was installed, so the follow-up buttons name it even after the
+     *  form has been edited. */
+    unit?: { serverId: string; name: string }
+  } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const jump = useNav((s) => s.operationsJump)
@@ -99,7 +110,11 @@ export function UnitInstallPanel({ servers }: { servers: Server[] }): React.JSX.
         t('operations.unit.vaultReason', { unit: draft.name, server: target.name }),
         () => w({ cfg: target }, draft)
       )
-      setResult({ ok: res.ok === true, text: res.output ?? res.error ?? t('operations.unit.noAnswer') })
+      setResult({
+        ok: res.ok === true,
+        text: res.output ?? res.error ?? t('operations.unit.noAnswer'),
+        unit: res.ok === true ? { serverId: target.id, name: draft.name } : undefined
+      })
     } finally {
       setBusy(false)
     }
@@ -137,47 +152,57 @@ export function UnitInstallPanel({ servers }: { servers: Server[] }): React.JSX.
         </select>
       }
     >
-      <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-        <input
-          className="input"
-          placeholder="worker.service"
-          aria-label={t('operations.unit.nameLabel')}
-          value={draft.name}
-          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-        />
-        <input
-          className="input"
-          placeholder={t('operations.unit.descriptionPlaceholder')}
-          aria-label={t('operations.unit.descriptionLabel')}
-          value={draft.description}
-          onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-        />
-        <input
-          className="input mono"
-          placeholder="/usr/local/bin/worker --queue main"
-          aria-label="ExecStart"
-          value={draft.execStart}
-          onChange={(e) => setDraft({ ...draft, execStart: e.target.value })}
-        />
-        <select
-          className="input"
-          aria-label={t('operations.unit.restartLabel')}
-          value={draft.restart}
-          onChange={(e) => setDraft({ ...draft, restart: e.target.value as UnitRestart })}
-        >
-          <option value="on-failure">{t('operations.unit.restart.onFailure')}</option>
-          <option value="always">{t('operations.unit.restart.always')}</option>
-          <option value="no">{t('operations.unit.restart.no')}</option>
-        </select>
+      {/* Labelled fields rather than placeholders alone: a placeholder is gone
+          the moment somebody types, and with it the only word saying which box
+          was the command. */}
+      <div className="ops-form">
+        <label className="field">
+          <span className="field-label">{t('operations.unit.nameLabel')}</span>
+          <input
+            className="input"
+            placeholder="worker.service"
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">{t('operations.unit.restartLabel')}</span>
+          <select
+            className="input"
+            value={draft.restart}
+            onChange={(e) => setDraft({ ...draft, restart: e.target.value as UnitRestart })}
+          >
+            <option value="on-failure">{t('operations.unit.restart.onFailure')}</option>
+            <option value="always">{t('operations.unit.restart.always')}</option>
+            <option value="no">{t('operations.unit.restart.no')}</option>
+          </select>
+        </label>
+        <label className="field wide">
+          <span className="field-label">{t('operations.unit.descriptionLabel')}</span>
+          <input
+            className="input"
+            placeholder={t('operations.unit.descriptionPlaceholder')}
+            value={draft.description}
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+          />
+        </label>
+        <label className="field wide">
+          <span className="field-label">{t('operations.unit.commandLabel')}</span>
+          <input
+            className="input mono"
+            placeholder="/usr/local/bin/worker --queue main"
+            aria-label="ExecStart"
+            value={draft.execStart}
+            onChange={(e) => setDraft({ ...draft, execStart: e.target.value })}
+          />
+        </label>
 
         {/* The exact bytes, before they are written. A file is about to appear
             on a machine nobody is looking at, and "trust me" is not a preview. */}
         {check.ok ? (
-          <pre className="mono" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
-            {renderUnitFile(draft)}
-          </pre>
+          <pre className="mono ops-form-preview">{renderUnitFile(draft)}</pre>
         ) : (
-          <div className="s-note state-unknown">{check.reason}</div>
+          <div className="s-note state-unknown field wide">{check.reason}</div>
         )}
       </div>
 
@@ -185,12 +210,27 @@ export function UnitInstallPanel({ servers }: { servers: Server[] }): React.JSX.
         <div className={clsx('panel-note', result.ok ? '' : 'is-alarm')}>
           <span className="mono">{result.text}</span>
           {result.ok && (
-            <>
-              {' '}
+            <span className="ops-result-actions">
+              {result.unit && (
+                <>
+                  <button
+                    className="btn sm"
+                    onClick={() => openServiceJob(result.unit!.serverId, 'start', result.unit!.name)}
+                  >
+                    {t('operations.unit.startNow')}
+                  </button>
+                  <button
+                    className="btn ghost sm"
+                    onClick={() => openServiceJob(result.unit!.serverId, 'disable', result.unit!.name)}
+                  >
+                    {t('operations.unit.disableAgain')}
+                  </button>
+                </>
+              )}
               <button className="btn ghost sm" onClick={() => openMonitor('services')}>
                 {t('operations.unit.seeSupervised')}
               </button>
-            </>
+            </span>
           )}
         </div>
       )}

@@ -10,6 +10,7 @@ import type { DbKind } from '../../../../shared/db'
 import { saveDatabaseEdit } from '../../store/dbEditor'
 import { flushSave, saveSoon } from '../../store/persist'
 import { nameKey } from '../../../../shared/workspace'
+import { normalizeTags } from '../../lib/serverTags'
 import type { Hop, TunnelKind } from '../../types'
 import { t } from '../../lib/i18n'
 
@@ -84,6 +85,8 @@ type ConfigRequest =
   | { kind: 'folder.add'; workspaceId: string; name: string; parentId: string | null }
   | { kind: 'folder.rename'; folderId: string; name: string }
   | { kind: 'vault.add'; workspaceId: string; entry: VaultAdd }
+  | { kind: 'server.tags'; serverId: string; tags: string[] }
+  | { kind: 'monitorGroup.assign'; serverId: string; groupId: string | null; newGroupName?: string }
 
 /** main/services/agentConfigWrite.ts AgentVaultEntry, already validated there. */
 interface VaultAdd {
@@ -600,6 +603,73 @@ export function AgentConfigWatcher(): null {
               toast(t('ai.agentConfig.workspaceRenamed', { from: before.name, name }), 'ok')
               await saved()
               api?.replyConfigWrite?.(id, { ok: true, id: req.workspaceId })
+              return
+            }
+            case 'server.tags': {
+              const before = useApp.getState().servers.find((s) => s.id === req.serverId)
+              if (!before) throw new Error('That server no longer exists.')
+              checkUnlocked(before.workspaceId)
+              const tags = normalizeTags(Array.isArray(req.tags) ? req.tags.filter((x) => typeof x === 'string') : [])
+              // Not updateServer: that retires every live connection to the
+              // server, which is right for a new address and wrong for a label.
+              useApp.setState((st) => ({
+                servers: st.servers.map((x) => (x.id === req.serverId ? { ...x, tags } : x))
+              }))
+              toast(t('ai.agentConfig.serverTagged', { name: before.name, tags: tags.join(', ') || t('common.none').toLowerCase() }), 'ok')
+              await saved()
+              api?.replyConfigWrite?.(id, { ok: true, id: req.serverId })
+              return
+            }
+            case 'monitorGroup.assign': {
+              const srv = useApp.getState().servers.find((s) => s.id === req.serverId)
+              if (!srv) throw new Error('That server no longer exists.')
+              checkUnlocked(srv.workspaceId)
+              const ws = srv.workspaceId
+              const groups = useApp.getState().monitorGroups.filter((g) => g.workspaceId === ws)
+              let targetId: string | null
+              let created: string | null = null
+              if (req.newGroupName !== undefined) {
+                const name = nameOf(req.newGroupName)
+                const existing = groups.find((g) => !g.system && nameKey(g.name) === nameKey(name))
+                if (existing) targetId = existing.id
+                else {
+                  created = `mg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+                  targetId = created
+                }
+              } else if (req.groupId === null) {
+                targetId = groups.find((g) => g.system)?.id ?? null
+              } else {
+                const g = groups.find((x) => x.id === req.groupId)
+                if (!g) throw new Error('That group no longer exists.')
+                targetId = g.id
+              }
+              // The server's own workspace only, by id, so nothing here can
+              // reach a group anywhere else.
+              useApp.setState((st) => {
+                const base = created
+                  ? [
+                      ...st.monitorGroups,
+                      { id: created, workspaceId: ws, name: nameOf(req.newGroupName), collapsed: false, serverIds: [] }
+                    ]
+                  : st.monitorGroups
+                return {
+                  monitorGroups: base.map((g) => {
+                    if (g.workspaceId !== ws) return g
+                    const without = g.serverIds.filter((x) => x !== req.serverId)
+                    return g.id === targetId ? { ...g, serverIds: [...without, req.serverId] } : { ...g, serverIds: without }
+                  })
+                }
+              })
+              const groupName = useApp.getState().monitorGroups.find((g) => g.id === targetId)
+              toast(
+                t('ai.agentConfig.serverGrouped', {
+                  name: srv.name,
+                  group: groupName && !groupName.system ? groupName.name : t('monitor.groups.ungrouped')
+                }),
+                'ok'
+              )
+              await saved()
+              api?.replyConfigWrite?.(id, { ok: true, id: targetId ?? undefined })
               return
             }
             case 'vault.add': {

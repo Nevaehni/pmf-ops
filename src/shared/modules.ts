@@ -82,10 +82,10 @@ export type ModuleSurface = 'read' | 'operate'
  * stayed where it was and the WRITE moved on its own:
  *
  *  - revoking a key became `keyRevoke`, an operate module of its own;
- *  - writing a crontab and installing a unit became sub-tabs of `jobs`, whose
- *    subject is already "make this server run something" — see the sub-tab
- *    strip in OperationsView for the argument, which is per case rather than
- *    per convenience.
+ *  - writing a crontab and installing a unit became part of `jobs`, whose
+ *    subject is already "make this server run something". Each has its own
+ *    Operations tab (Schedules, Services) that the `jobs` switch turns on;
+ *    see src/renderer/src/lib/operationsTabs.ts.
  *
  * Each read panel keeps a pointer at where its write went, because a control
  * that simply vanishes reads as a feature that broke.
@@ -183,12 +183,12 @@ export const MODULES: ModuleDef[] = [
     surface: 'operate',
     labelKey: 'modules.keyRevoke.label',
     detailKey: 'modules.keyRevoke.detail',
-    // A module of its own rather than a sub-tab, and the case is different from
+    // A module of its own rather than part of Jobs, and the case is different from
     // the other two splits.
     //
     // Cron editing and unit installation both answer "make this server run
     // something", which is already the Jobs tab's sentence, so they became
-    // sub-tabs of it. Nothing in Operations has a sentence this fits under.
+    // part of it. Nothing in Operations has a sentence this fits under.
     // Broadcast is "one command, many hosts"; patch is "packages, in waves";
     // jobs is "composed work, in waves". Filing a key revocation under any of
     // them would classify it by MECHANISM — it does fan out — where every tab

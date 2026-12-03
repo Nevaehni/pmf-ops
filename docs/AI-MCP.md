@@ -53,8 +53,8 @@ another MCP client. For the short pitch and the security summary, see the
 
 ## The MCP server
 
-`src/main/services/mcpServer.ts` registers **65 tools** — 57 core, plus the 8-tool CI/CD set at
-the end of the table. `tests/localTerminalNotExposed.test.ts` holds the same 65 as a reviewed
+`src/main/services/mcpServer.ts` registers **74 tools** — 66 core, plus the 8-tool CI/CD set at
+the end of the table. `tests/localTerminalNotExposed.test.ts` holds the same 74 as a reviewed
 whitelist, so a new tool cannot appear on the bridge without a diff somebody reads.
 
 | Tool | Capability gating it | What it returns |
@@ -119,6 +119,15 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `backup_status` | `backupRead`, resolved on the **workspace** | Every backup destination and how late each is against its own schedule. Destinations and kinds, never their credentials. It cannot run a backup or restore one at any setting |
 | `describe_capabilities` | — **the one tool that is not gated** | What this session may do on a server, with the sentence the user was shown when they granted it, plus what is absent by design. Gating "what am I allowed to do" is how an agent discovers the boundary by tripping over it |
 | `list_alerts` | `fleetRead`, resolved on the **workspace** | Alerts already raised in the last 30 days for the servers this session can see, newest first. The store is read page by page until enough of those match, so other workspaces' alerts cannot crowd them out. It says what *happened*; it does not rank hosts by exposure |
+| `list_alert_checks` | `fleetRead`, resolved on the **workspace** | The alert rules in Monitoring > Alerts: each one's condition in a sentence, status (ok, firing, error, paused, review), when it last checked and fired, which servers are firing or erroring now, and the recent raised and resolved events. Host rows and events only for servers the session can see |
+| `create_alert_check` | `manageServers`, on the workspace | **Proposes** an alert rule: a metric threshold, a log match (new lines of a file or systemd unit, text or regex, like `tail -F \| grep`), or a command check (exit code, output text or regex, or the first number printed against a threshold), on named servers, a monitoring group, a tag, a folder or every server. **Saved paused and marked for review**: nothing on the bridge turns it on. Every server the target means must be one the session can see, and a destructive command is refused before anyone is asked |
+| `update_alert_check` | `manageServers`, on the workspace | Changes a rule. Changing what it watches, where, or how often **pauses it for review again**; a rename alone does not |
+| `pause_alert_check` | `manageServers`, on the workspace | Pauses a rule. There is no resume tool, and the engine refuses an agent's resume: only a person turns a rule on |
+| `delete_alert_check` | `manageServers`, evaluated like `remove_server` (an allow still asks under Confirm risky actions), **never cached** | Deletes a rule and its history |
+| `test_alert_check` | Per server, as the direct call it stands in for: `serverMetrics` for a metric rule; `readFiles` with the path rules for a log rule (read **without sudo**); a command rule through `execute_command`'s gate, one approval per server | Runs a rule once, now, on at most 20 servers, and says where it would fire and why, with up to five matching lines. Records nothing and notifies nobody. Works on a rule still waiting for review |
+| `list_server_groups` | `viewServer`, resolved on the **workspace** | The monitoring groups with their servers (Ungrouped last) and every tag in use |
+| `set_server_group` | `manageServers` on that server | Moves a server into a monitoring group, creating the group if needed, or back to Ungrouped |
+| `set_server_tags` | `manageServers` on that server | Replaces a server's tags (lowercase, at most 8). Written without retiring the server's live connections |
 | `compose_status` | `containers` | The same container read, grouped by compose project and service. A container the runtime could not attribute is listed as ungrouped, never guessed at |
 | `list_images` | `containers` | Images present, with dangling layers marked as dangling rather than named `<none>`. What exists, not what it costs — there is no disk-usage tool here at any setting |
 | `get_config_drift` | `fleetRead`, checked per server | Which of **one** named server's watched files changed in the last `days` (default 7, at most 90), and when, compared with **that server's own earlier reads**. The baseline is the history store: the probe keeps two hashes and a read status per file as facts, and every change is an event. Secret-shaped text is redacted before hashing, so a changed password shows as a change without either value. A file that could not be read is *not compared*, never *unchanged* |
@@ -227,6 +236,29 @@ profile, on a workspace that is not Protected.
 frp's per-proxy status table. It never reports an endpoint, a key, or a listener's bind address —
 the cached shape it reads from does not contain them at all (`CachedVpn`, `mcpDataCache.ts`), so a
 future template string cannot leak one by accident.
+
+### Alert rules and server groups
+
+An agent can set up monitoring, and the shape of that power is deliberate. An alert rule runs on
+its own timer after the session that wrote it has ended, so revoking the session, denying every
+pending approval or stopping the bridge leaves it exactly where it was: the argument
+`tests/jobsNotExposed.test.ts` makes about jobs and automation rules. So an agent **proposes**:
+
+- `create_alert_check` saves the rule **paused, marked for review**, with the agent's name on it.
+  `update_alert_check` puts a rule back in review whenever what it watches, where, or how often
+  changes. The approval dialog says so in those words.
+- Only a person turns a rule on, with **Approve and start** in Monitoring > Alerts > Alert rules.
+  `AlertCheckEngine.setEnabled` refuses an agent's resume, so this holds whatever the profile,
+  Bypass included, and there is no resume tool to call.
+- What remains is safe to leave with an agent: reading rules and their history, a one-shot
+  `test_alert_check` that is gated per server like the call it stands in for and finishes before it
+  returns, pausing (which only takes power away) and deleting (asked like `remove_server`).
+- The tool names avoid the word *rule* on purpose: these are not the automation rules, which act
+  when an alert fires and stay off this bridge.
+
+Monitoring groups and tags are labels in PMF Ops's own records. They sort the Monitoring page and
+can be a rule's target, and grant and restrict nothing. `set_server_group` and `set_server_tags`
+are written by the renderer, like the folder tools.
 
 ### CI/CD
 

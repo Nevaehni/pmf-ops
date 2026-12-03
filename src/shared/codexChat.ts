@@ -13,6 +13,8 @@
 // renames rarely, so everything is read loosely: an unknown item type is shown
 // as a plain line rather than breaking the conversation.
 
+import type { ChatCommandsSnapshot } from './chatCommands'
+
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
 
@@ -30,6 +32,8 @@ export type ChatEvent =
   | { kind: 'notification'; method: string; params: unknown }
   /** Codex is waiting on an answer from the person: an approval. */
   | { kind: 'request'; id: number | string; method: string; params: unknown }
+  /** The "/" menu's list changed, or started or stopped being refreshed. */
+  | { kind: 'commands'; commands: ChatCommandsSnapshot }
 
 /** The requests the window may make. Main fills in everything else. */
 export type ChatCall =
@@ -59,8 +63,22 @@ export type ChatCall =
       }
     }
   | { method: 'turn/interrupt'; params: { threadId: string; turnId: string } }
+  /** The "/usage" built-in: the account's rate limits. */
+  | { method: 'account/rateLimits/read' }
+  /** The "/compact" built-in: Codex summarises the conversation so far. */
+  | { method: 'thread/compact/start'; params: { threadId: string } }
 
-export type ChatCallResult = { ok: true; result: unknown } | { ok: false; error: string }
+/** `code` is the JSON-RPC error code, when Codex gave one. */
+export type ChatCallResult = { ok: true; result: unknown } | { ok: false; error: string; code?: number }
+
+/**
+ * Codex does not know this method at all: an older (or newer) Codex. Codex
+ * answers a method it has never heard of with "Invalid request: unknown variant
+ * `...`"; JSON-RPC's own code for it is -32601.
+ */
+export function isMethodNotFound(r: ChatCallResult): boolean {
+  return !r.ok && (r.code === -32601 || /unknown variant|method not found/i.test(r.error))
+}
 
 /** Approval requests the window answers. Anything else main declines itself. */
 export const CHAT_APPROVAL_METHODS = ['item/commandExecution/requestApproval', 'item/fileChange/requestApproval'] as const
@@ -219,7 +237,8 @@ export interface ChatUserInput {
 
 /** One entry in a conversation. `type` decides which other fields are there. */
 export type ChatItem =
-  | { type: 'userMessage'; id: string; content: ChatUserInput[] }
+  /** `pending`: sent, not yet echoed back by Codex. Never set by readItem. */
+  | { type: 'userMessage'; id: string; content: ChatUserInput[]; pending?: boolean }
   | { type: 'agentMessage'; id: string; text: string }
   | { type: 'reasoning'; id: string; summary: string[]; content?: string[] }
   | { type: 'plan'; id: string; text: string }
@@ -245,6 +264,8 @@ export type ChatItem =
     }
   | { type: 'webSearch'; id: string; query?: string }
   | { type: 'contextCompaction'; id: string }
+  /** Not Codex's: the "/usage" card, added by the window. */
+  | { type: 'usage'; id: string; usage: ChatUsage }
   | { type: 'other'; id: string; original: string }
 
 export interface ChatTurn {
@@ -252,6 +273,34 @@ export interface ChatTurn {
   items: ChatItem[]
   status: 'inProgress' | 'completed' | 'interrupted' | 'failed'
   error: { message: string } | null
+  /** Made by the window (a "/usage" card), not a turn Codex knows: never forked from or sent. */
+  local?: boolean
+}
+
+/** One usage window, as account/rateLimits/read gives it. */
+export interface ChatUsageWindow {
+  usedPercent: number
+  /** How long the window is, in minutes, when Codex says. */
+  windowMinutes: number | null
+  /** When it resets, in epoch seconds, when Codex says. */
+  resetsAt: number | null
+}
+
+export interface ChatUsageLimit {
+  id: string | null
+  name: string | null
+  primary: ChatUsageWindow | null
+  secondary: ChatUsageWindow | null
+  credits: { hasCredits: boolean; unlimited: boolean; balance: string | null } | null
+  plan: string | null
+  /** Why usage is blocked, e.g. rate_limit_reached, when it is. */
+  reached: string | null
+}
+
+export interface ChatUsage {
+  limits: ChatUsageLimit[]
+  /** Whether ordinary usage is allowed; null when Codex does not say. */
+  allowed: boolean | null
 }
 
 export interface ChatAccount {
@@ -388,6 +437,37 @@ export function readAccount(raw: unknown): ChatAccount {
   const method =
     type === 'chatgpt' ? 'ChatGPT' : type === 'apiKey' ? 'API key' : type === 'amazonBedrock' ? 'Amazon Bedrock' : type === 'gcp' ? 'Google Cloud' : type
   return { signedIn: true, method, email: str(a.email), plan: str(a.planType) }
+}
+
+function readWindow(raw: unknown): ChatUsageWindow | null {
+  const w = obj(raw)
+  if (typeof w.usedPercent !== 'number' || !Number.isFinite(w.usedPercent)) return null
+  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  return { usedPercent: Math.max(0, Math.min(100, Math.round(w.usedPercent))), windowMinutes: num(w.windowDurationMins), resetsAt: num(w.resetsAt) }
+}
+
+function readLimit(raw: unknown): ChatUsageLimit | null {
+  const l = obj(raw)
+  const primary = readWindow(l.primary)
+  const secondary = readWindow(l.secondary)
+  const c = l.credits === null || l.credits === undefined ? null : obj(l.credits)
+  const credits = c ? { hasCredits: c.hasCredits === true, unlimited: c.unlimited === true, balance: str(c.balance) } : null
+  if (!primary && !secondary && !credits) return null
+  return { id: str(l.limitId), name: str(l.limitName), primary, secondary, credits, plan: str(l.planType), reached: str(l.rateLimitReachedType) }
+}
+
+/**
+ * `account/rateLimits/read`, read loosely: every metered limit when Codex lists
+ * them by id, else its single-bucket view. A limit with nothing to show is left out.
+ */
+export function readUsage(raw: unknown): ChatUsage {
+  const r = obj(raw)
+  const byId = Object.values(obj(r.rateLimitsByLimitId)).map(readLimit).filter((l): l is ChatUsageLimit => l !== null)
+  const single = readLimit(r.rateLimits)
+  return {
+    limits: byId.length ? byId : single ? [single] : [],
+    allowed: typeof r.ordinaryUsageAllowed === 'boolean' ? r.ordinaryUsageAllowed : null
+  }
 }
 
 /** `model/list`, read loosely: the shape has moved between Codex versions. */

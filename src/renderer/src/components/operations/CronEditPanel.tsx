@@ -31,12 +31,11 @@ import { PanelShell } from '../monitor/PanelShell'
 // destination they were on says nothing in it writes to a server, and a
 // contract with an exception in it is not a contract.
 //
-// A SUB-TAB OF JOBS RATHER THAN A MODULE OF ITS OWN, and the argument is on the
-// sub-tab strip in OperationsView: Jobs' subject is already "make this server
-// run something", and a crontab is that sentence with "every day at three" in
-// it. The alternative — a fourth top-level Operations tab for one form — buys
-// nothing and costs the property the rail is built on, which is that the
-// dangerous side of the app is small enough to hold in your head.
+// Its own tab (Operations › Schedules) but not a module of its own: the Jobs
+// module turns it on. Jobs' subject is already "make this server run
+// something", and a crontab is that sentence with "every day at three" in it.
+// The tab is named by the task so a person looking for "edit a crontab" sees
+// it in the strip.
 //
 // Nothing here builds a command. The panel sends the change it wants, main
 // reads the crontab, works out the exact bytes and hands them back to be

@@ -3,11 +3,13 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readCodexSkills } from '../src/shared/chatCommands'
 import { CodexChat, approvalAnswer, buildRequest, overridesFor, saveAttachment, type CodexChatDeps } from '../src/main/services/codexChat'
 import {
   CHAT_MCP_SERVER_KEY,
   CHAT_SESSION_MODES,
   CHAT_TOKEN_ENV,
+  isMethodNotFound,
   isOwnToolApproval,
   ownToolApprovalAnswer,
   readElicitation,
@@ -69,6 +71,18 @@ describe('buildRequest', () => {
     expect(() => buildRequest({ method: 'fs/writeFile', params: {} }, CWD)).toThrow()
     expect(() => buildRequest({ method: 'thread/archive', params: { threadId: '../x' } }, CWD)).toThrow()
     expect(() => buildRequest({ method: 'turn/start', params: { threadId: 't', text: '   ' } }, CWD)).toThrow()
+  })
+
+  it('reads the usage limits with no params, and compacts only the conversation named', () => {
+    expect(buildRequest({ method: 'account/rateLimits/read', params: { anything: 1 } } as never, CWD)).toEqual({
+      method: 'account/rateLimits/read',
+      params: {}
+    })
+    expect(buildRequest({ method: 'thread/compact/start', params: { threadId: 'thread-1', extra: true } } as never, CWD)).toEqual({
+      method: 'thread/compact/start',
+      params: { threadId: 'thread-1' }
+    })
+    expect(() => buildRequest({ method: 'thread/compact/start', params: { threadId: '../x' } }, CWD)).toThrow()
   })
 
   it('starts a sign-in only with ChatGPT, never with a key the window supplies', () => {
@@ -271,6 +285,24 @@ describe('CodexChat', () => {
     expect(released).toEqual(['sess-chat'])
   })
 
+  it('passes /usage and /compact through to Codex', async () => {
+    const { chat, events } = make()
+    const usage = await chat.call({ method: 'account/rateLimits/read' })
+    expect(usage).toMatchObject({ ok: true, result: { rateLimits: { planType: 'pro' } } })
+    expect(await chat.call({ method: 'thread/compact/start', params: { threadId: 'thread-1' } })).toMatchObject({ ok: true })
+    expect(seen(events, 'thread/compact/start')!.params).toEqual({ threadId: 'thread-1' })
+  })
+
+  it('hands back the error code of a method this Codex does not know, so it can be stopped being offered', async () => {
+    const { chat } = make({}, ['--old-codex'])
+    const r = await chat.call({ method: 'account/rateLimits/read' })
+    expect(r).toMatchObject({ ok: false, code: -32600 })
+    expect(isMethodNotFound(r)).toBe(true)
+    // An ordinary failure is not mistaken for one.
+    expect(isMethodNotFound({ ok: false, error: 'Not signed in', code: -32603 })).toBe(false)
+    expect(isMethodNotFound({ ok: false, error: 'whatever', code: -32601 })).toBe(true)
+  })
+
   it('streams a turn to the window', async () => {
     const { chat, events } = make()
     const started = await chat.call({ method: 'thread/start', params: {} })
@@ -342,6 +374,19 @@ describe('CodexChat', () => {
     expect(released).toEqual(['sess-chat'])
     expect(chat.getStatus()).toEqual({ state: 'stopped' })
     expect(chat.sessionId()).toBeNull()
+  })
+
+  it("reads Codex's version and skills for the / menu, from main only and only once Codex runs", async () => {
+    const { chat, events } = make()
+    expect(await chat.listSkills()).toEqual({ ok: false, error: 'Codex is not running.' })
+    await chat.start()
+    expect(chat.providerVersion()).toBe('0.173.0')
+    const r = await chat.listSkills()
+    expect(r).toMatchObject({ ok: true })
+    expect(readCodexSkills((r as { result: unknown }).result).map((c) => c.insert)).toEqual(['$fake-skill '])
+    // Asked for the chat's own folder, and not a call the window can make.
+    expect(seen(events, 'skills/list')!.params).toEqual({ cwds: [expect.stringContaining('chat-test-')] })
+    expect(await chat.call({ method: 'skills/list', params: {} })).toEqual({ ok: false, error: 'That request is not available to the chat.' })
   })
 
   it('refuses a call the chat does not offer without starting anything', async () => {

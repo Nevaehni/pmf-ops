@@ -300,11 +300,11 @@ describe('the stylesheet behind a row', () => {
 
   // Inside a folder the indent cut "prod" to "pr…". The name gives way, down
   // to 6ch; a chip never does (RowTags drops it into "+N" instead), and only a
-  // tag longer than 9ch is ellipsized.
+  // tag longer than 11ch ("production" fits whole) is ellipsized.
   it('shortens the name and never squeezes a tag chip', () => {
     const chip = rule('.tree-row .chip')
     expect(chip).toMatch(/flex:\s*none/)
-    expect(chip).toMatch(/max-width:\s*9ch/)
+    expect(chip).toMatch(/max-width:\s*11ch/)
     expect(chip).toMatch(/text-overflow:\s*ellipsis/)
     const label = rule('.tree-row .label')
     expect(label).toMatch(/flex:\s*1 1 auto/)

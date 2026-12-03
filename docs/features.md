@@ -28,7 +28,7 @@ Everything PMF Ops does, what it replaces, and the shapes of work it was built f
 | **frp** | Publish a local port through an frp server, with a per-proxy confirmation naming exactly what becomes reachable. Uses an frpc you install (0.62.0 or newer) — PMF Ops does not ship it, because antivirus flags it |
 | **Traffic inspector** | Read the HTTP and HTTPS a machine is actually making — a Burp- or Fiddler-style proxy with one-click certificate install, terminals and SSH sessions routed automatically, and a host that pins its certificate named rather than silently missing |
 | **SSH & databases over VPN** | Point a server or a database at a VPN profile and it is brought up, waited for, and torn down with the session |
-| **HTTP client** | REST, WebSocket and GraphQL requests sent from this machine, through a server's SSH connection or over a VPN — a service bound to a server's loopback is one request away. Collections, environments with a production confirm, cURL and OpenAPI import, and Copy as cURL with credentials masked. [How to use it](08-user/guides/http-client.md) |
+| **HTTP client** | REST, WebSocket and GraphQL requests sent from this machine, through a server's SSH connection or over a VPN — a service bound to a server's loopback is one request away. Collections, environments with a production confirm, import from Postman (straight from your account), Hoppscotch, OpenAPI and cURL, export as a Postman collection, and Copy as cURL with credentials masked. [How to use it](08-user/guides/http-client.md) |
 | **Databases** | PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse — with an interactive shell per engine |
 | **Databases over SSH** | Reach a database that is only routable from a bastion |
 | **Vault** | AES-256-GCM encrypted store for URLs, logins, API keys and free-form key/value pairs |
@@ -37,7 +37,7 @@ Everything PMF Ops does, what it replaces, and the shapes of work it was built f
 | **Connection export and import** | Export chosen workspaces' servers, databases and tunnels, with their credentials sealed under a passphrase if you want them, and merge them into another machine without duplicating what is already there. [How it merges](workspaces.md#export-and-import-connections) |
 | **Host key verification** | Trust-on-first-use, with a hard stop when a key changes |
 | **Rebindable shortcuts** | Every shortcut is remappable per context, with conflict detection and export/import |
-| **Chat** | A chat tab for Codex, signed in with your own ChatGPT account and no API key, already connected to PMF Ops under the profile you pick. Earlier conversations are kept and searchable, PMF Ops approvals appear in the conversation, and Codex asks before it runs a command on this computer. Attach images and files, edit sent messages, copy, export or delete. Needs the Codex CLI installed |
+| **Chat** | A chat tab for Codex, signed in with your own ChatGPT account and no API key, already connected to PMF Ops under the profile you pick. Earlier conversations are kept and searchable, PMF Ops approvals appear in the conversation, and Codex asks before it runs a command on this computer. Attach images and files, edit sent messages, copy, export or delete. Type `/` for your Codex skills, as Codex reports them. Needs the Codex CLI installed |
 | **AI & MCP** | Let Claude Code, Claude Desktop, Codex and other MCP clients operate your servers — scoped by access group, with human approval on sensitive actions |
 
 Fleet operations — <kbd>Ctrl</kbd>+<kbd>M</kbd>. Most of these are optional **modules** in
@@ -52,6 +52,7 @@ on**, and an upgrade never switches a module on for an install that did not alre
 | **Run one command everywhere** | Broadcast across selected servers with a confirmation naming exactly what runs where, per-server results, and a job that survives the app being closed. Save a job's steps as a template to reuse them — templates never remember servers, agents cannot read them, and they stay on this machine: they are not synced or included in a backup |
 | **Log tailing** | Follow a file across many servers at once, in one pane |
 | **Fleet search** | Search across what has already been collected, without touching a server |
+| **Containers** | Docker and Kubernetes on one page, one entry in the activity bar, with a switch between the two. Pick a host on the left and it is read; the list shows what is healthy and what needs attention at a glance. Every container row has its logs, start or restart, stop or remove, and inspect, and a running one a shell; every pod row has its logs, a describe-and-events diagnosis and one command to run. The host, context and namespace you last used are remembered |
 | **Docker** | Containers, images and volumes with honest per-item sizes, and reclaim by id against exactly what the preview showed — never a blind `prune` |
 | **Compose** | Read a project's services, their state and their drift from the file on disk |
 | **Kubernetes** | Workloads, cordon, drain and exec — drain refuses seven ways and treats a read that did not answer as a refusal in itself |
@@ -61,7 +62,8 @@ on**, and an upgrade never switches a module on for an install that did not alre
 | **Firewall rules** | The rules themselves rather than a count of them — off by default, behind its own consent, never stored, and unreadable by an agent at any setting |
 | **Configuration drift** | What changed on a server since the last time you looked |
 | **Capacity trends** | Where disk and memory are heading, from history already collected |
-| **Rules** | "When this fires, run that" — with the run needing the same approval it would need by hand |
+| **Alert rules** | Alert on a metric, new log lines matching text or a regex, or a command's exit code, output or number, on a server, group, tag, folder or the whole fleet — with a one-sentence preview and Test now. Built in, no module to enable |
+| **Automations** | "When this fires, run that" — with the run needing the same approval it would need by hand |
 | **Cron** | Read and edit crontabs, planned against the server and written through approval |
 | **Runbooks** | On an alert, what was run the last three times it fired on that server |
 | **CI/CD** | Jenkins, GitLab and GitHub Actions pipelines, run history and the log of the step that failed, beside the server the run changed. Read-only: nothing on the tab starts, re-runs or cancels a build. Off by default for a reason the other read modules do not have — enabling it polls a third party's API on a timer with a long-lived token you hand over, and what it renders is written by whoever opened the merge request |

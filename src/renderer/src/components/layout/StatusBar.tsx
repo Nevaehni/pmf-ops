@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { GitBranch, Wifi, WifiOff, Inbox, AlertTriangle, ShieldAlert, Bug, Loader2 } from 'lucide-react'
+import { SquareTerminal, Wifi, WifiOff, Inbox, AlertTriangle, ShieldAlert, Bug, Loader2 } from 'lucide-react'
 import { useBugReport } from '../../store/bugReport'
 import { reportBug } from '../../lib/reportBug'
 import { useApp } from '../../store/app'
@@ -102,6 +102,7 @@ export function StatusBar(): React.JSX.Element {
   const t = useT()
   const ws = useApp((s) => s.activeWorkspace())
   const tabs = useApp((s) => s.tabs)
+  const wsTabs = tabs.filter((tab) => tab.workspaceId === ws.id)
   const backupDirty = useApp((s) => s.settings.backupDirty)
   const paused = useBackupRuns((s) => s.paused)
   /**
@@ -125,10 +126,25 @@ export function StatusBar(): React.JSX.Element {
         <span className="ws-dot" style={{ background: colorVar[ws.color], color: colorVar[ws.color] }} />
         <span>{ws.name}</span>
       </div>
-      <div className="item">
-        <GitBranch size={12} />
-        <span>{t('layout.status.sessions', { count: tabs.length })}</span>
-      </div>
+      {/* The open terminal, RDP and container tabs of this workspace. Mostly
+          useful away from Connections, where the tab bar is not on screen:
+          the click takes you back to them. Hidden when there are none, since
+          "0 open tabs" says nothing worth the room. */}
+      {wsTabs.length > 0 && (
+        <button
+          type="button"
+          className="item"
+          title={t('layout.status.tabsTitle', { list: wsTabs.map((tab) => tab.title).join('\n') })}
+          onClick={() => {
+            const app = useApp.getState()
+            app.setActivity('connections')
+            if (!wsTabs.some((tab) => tab.id === app.activeTabId)) app.setActiveTab(wsTabs[0].id)
+          }}
+        >
+          <SquareTerminal size={12} aria-hidden />
+          <span>{t('layout.status.tabs', { count: wsTabs.length })}</span>
+        </button>
+      )}
       <div className="spacer" />
       {/* First of the warning chips, ahead of the alert count and the backup
           warning, because it is the only one with a deadline on it. A host at
@@ -255,23 +271,21 @@ export function StatusBar(): React.JSX.Element {
 /**
  * Report a bug, from the status bar.
  *
- * Its state is the report's: spinning while the user's AI gathers
- * information, a dot when a report waits for review, and a red dot while a
- * recording runs, so whatever was started stays visible wherever the user is.
+ * Its state is the report's: spinning while the report is being prepared,
+ * and a red dot while a recording runs, so whatever was started stays visible
+ * wherever the user is.
  */
 function BugButton(): React.JSX.Element {
   const t = useT()
   const phase = useBugReport((s) => s.phase)
   const open = useBugReport((s) => s.open && !s.minimized)
   const recording = useApp((s) => s.settings.debugLogEnabled === true)
-  const busy = phase === 'preparing' || phase === 'sending'
+  const busy = phase === 'preparing'
   const label = busy
     ? t('layout.status.reportBugGathering')
-    : phase === 'ready'
-      ? t('layout.status.reportBugReady')
-      : recording
-        ? t('layout.activity.reportBugRecording')
-        : t('layout.status.reportBug')
+    : recording
+      ? t('layout.activity.reportBugRecording')
+      : t('layout.status.reportBug')
   return (
     <button
       className="item status-bug"
@@ -281,9 +295,7 @@ function BugButton(): React.JSX.Element {
       onClick={() => (open ? useBugReport.getState().hide() : reportBug())}
     >
       {busy ? <Loader2 size={12} className="spin" /> : <Bug size={12} />}
-      {(recording || phase === 'ready') && (
-        <span className={recording ? 'status-dot-badge danger' : 'status-dot-badge'} aria-hidden />
-      )}
+      {recording && <span className="status-dot-badge danger" aria-hidden />}
     </button>
   )
 }

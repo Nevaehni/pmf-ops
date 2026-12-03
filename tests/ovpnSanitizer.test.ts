@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import {
   emitOvpnConfig,
   escapeOvpnValue,
+  DEFAULT_ROUTE_PULL_FILTERS,
   OVPN_PULL_FILTER_REJECTS,
   OVPN_REJECT_RULES,
   ovpnArgs,
@@ -414,14 +415,22 @@ describe('ovpnArgs', () => {
 
   it('makes split tunnelling a fact rather than a claim (E13)', () => {
     const off = argsFor(false)
+    for (const f of DEFAULT_ROUTE_PULL_FILTERS) expect(pullFilters(off)).toContainEqual(['ignore', f])
     expect(pullFilters(off)).toContainEqual(['ignore', 'redirect-gateway'])
-    expect(off).toContain('--route-nopull')
+    expect(pullFilters(off)).toContainEqual(['ignore', 'route 0.0.0.0 '])
+    expect(pullFilters(off)).toContainEqual(['ignore', 'route 128.0.0.0 '])
 
     const on = argsFor(true)
-    expect(pullFilters(on)).not.toContainEqual(['ignore', 'redirect-gateway'])
-    expect(on).not.toContain('--route-nopull')
+    for (const f of DEFAULT_ROUTE_PULL_FILTERS) expect(pullFilters(on)).not.toContainEqual(['ignore', f])
     // The reject list is unconditional either way.
     for (const f of OVPN_PULL_FILTER_REJECTS) expect(pullFilters(on)).toContainEqual(['reject', f])
+  })
+
+  it('keeps the routes a split-tunnel server pushes, and its DNS', () => {
+    // `--route-nopull` dropped every pushed route and the pushed DNS servers
+    // with them, so a server that lists its own networks connected and carried
+    // nothing. Only the default route is the user's to give away.
+    for (const redirect of [false, true]) expect(argsFor(redirect)).not.toContain('--route-nopull')
   })
 
   it('has openvpn dial us, on a socket or a loopback port', () => {

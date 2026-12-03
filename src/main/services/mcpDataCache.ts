@@ -75,6 +75,21 @@ export interface CachedServer {
    * name - and never a token or a key, because there are none to hold.
    */
   cloud?: CloudTarget
+  /** The server's tags and folder, for resolving an alert rule's target.
+   *  Organisation only: neither grants or restricts anything. */
+  tags?: string[]
+  folderId?: string | null
+}
+
+/** A Monitoring group: a named set of servers shown together on the Overview
+ *  and usable as an alert rule's target. Organisation only, like folders. */
+export interface CachedMonitorGroup {
+  id: string
+  workspaceId: string
+  name: string
+  serverIds: string[]
+  /** The Ungrouped bucket the app maintains itself. */
+  system: boolean
 }
 
 export interface CachedDatabase {
@@ -168,6 +183,7 @@ export interface CachedFolder {
 }
 
 interface DataShape {
+  monitorGroups?: unknown
   workspaces?: unknown
   folders?: unknown
   servers?: unknown
@@ -270,6 +286,8 @@ function parseServers(raw: unknown): CachedServer[] {
         os: asString(s.os, 'Linux'),
         route: parseRoute(s.route),
         vpnProfileId: typeof s.vpnProfileId === 'string' ? s.vpnProfileId : null,
+        tags: Array.isArray(s.tags) ? s.tags.filter((t): t is string => typeof t === 'string') : [],
+        folderId: typeof s.folderId === 'string' ? s.folderId : null,
         ...(rdp ? { rdp } : {}),
         ...(isValidCloudTarget(s.cloud) ? { cloud: s.cloud } : {})
       }
@@ -437,6 +455,21 @@ let databases: CachedDatabase[] = []
 let tunnels: CachedTunnel[] = []
 let vpns: CachedVpn[] = []
 let cicdConnections: CachedCicdConnection[] = []
+let monitorGroups: CachedMonitorGroup[] = []
+
+function parseMonitorGroups(raw: unknown): CachedMonitorGroup[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter(isRecord)
+    .filter((g) => typeof g.id === 'string' && typeof g.workspaceId === 'string')
+    .map((g) => ({
+      id: g.id as string,
+      workspaceId: g.workspaceId as string,
+      name: asString(g.name, g.id as string),
+      serverIds: Array.isArray(g.serverIds) ? g.serverIds.filter((x): x is string => typeof x === 'string') : [],
+      system: g.system === true
+    }))
+}
 
 export function refreshMcpDataCache(data?: unknown): void {
   const raw = (data ?? loadData()) as DataShape | null
@@ -449,6 +482,13 @@ export function refreshMcpDataCache(data?: unknown): void {
   tunnels = parseTunnels(raw?.tunnels)
   vpns = parseVpns(raw?.vpns)
   cicdConnections = parseCicdConnections(raw?.cicdConnections)
+  monitorGroups = parseMonitorGroups(raw?.monitorGroups)
+}
+
+export function listCachedMonitorGroups(workspaceId?: string | string[]): CachedMonitorGroup[] {
+  if (workspaceId === undefined) return monitorGroups
+  const ids = Array.isArray(workspaceId) ? workspaceId : [workspaceId]
+  return monitorGroups.filter((g) => ids.includes(g.workspaceId))
 }
 
 // Same scoping rule as servers: a session only ever sees what is inside the

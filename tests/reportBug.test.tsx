@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { stubBridge } from './setup/renderer'
 import { ActivityBar } from '../src/renderer/src/components/layout/ActivityBar'
@@ -13,87 +13,64 @@ import { ISSUES_BASE, ISSUE_TEMPLATE, issueUrl } from '../src/renderer/src/lib/r
 import { useApp } from '../src/renderer/src/store/app'
 import { useToasts } from '../src/renderer/src/store/toast'
 
-// Then it became a dialog that covered the app and would not go on without a
-// description, even after a recording had captured everything. It is now a
-// floating panel: record, do the thing, Stop, Create issue.
+// The bug report is a floating panel: describe it, record it happening, and
+// Prepare report saves a .zip the person sends to the maintainer. No GitHub
+// account or token is involved, and nothing is sent from the app.
 //
-// Reporting a bug was seven steps across two applications, and step one was
-// knowing to look in Settings > Advanced. Then it became one silent click that
-// wrote a file into the downloads folder nobody had agreed to and claimed the
-// file had been saved whenever nothing had thrown -- including every time the
-// user cancelled the save dialog.
-//
-// So what is asserted here is the CONSENT and the HONESTY, not just the effect:
-// nothing is written and no browser opens until the user has had the text on
-// screen and pressed the button under it, and what the app then says about the
-// file is what actually happened to it.
-
-const TRACE = [
-  JSON.stringify({ t: '2026-01-01T10:00:00.000Z', event: 'ui', a: 'nav', to: 'tunnels' }),
-  JSON.stringify({ t: '2026-01-01T10:00:01.000Z', event: 'ui', a: 'click', target: 'button "Unlock"', where: 'tunnels' }),
-  JSON.stringify({ t: '2026-01-01T10:00:02.000Z', event: 'ipc', ch: 'tunnels:list', ok: false, ms: 12, error: 'vault is locked' })
-]
-
-const BUNDLE = {
-  text: 'PMF Ops bug report\nversion: 0.36.12\n\n[trace]\n  {"event":"ipc"}\n',
-  version: '0.36.12',
-  os: 'macOS' as const,
-  events: 3,
-  truncated: false,
-  trace: TRACE,
-  recording: false
-}
+// What is asserted here is the CONSENT and the HONESTY as well as the effect:
+// nothing is written until the person presses Prepare report and picks a place
+// in the save dialog, and what the panel then says about the file is what
+// actually happened to it. And the layout: recording must not move, hide or
+// empty any field (it used to swap the whole form out on Stop, description
+// included).
 
 type SaveResult =
-  | { ok: true; path: string }
+  | { ok: true; path: string; name: string; title: string; version: string; os: 'Windows' | 'macOS' | 'Linux' }
   | { ok: false; cancelled: true }
   | { ok: false; error: string }
 
-type DraftResult = ({ ok: true; draft: string } | { ok: false; error: string }) & { bundle: typeof BUNDLE }
+type DraftResult = { ok: true; draft: string } | { ok: false; error: string }
 
-type IssueResult =
-  | { ok: true; url: string; number: number | null; gistUrl: string | null }
-  | { ok: false; reason: 'no-gh' | 'signed-out' | 'failed'; error: string }
+const SAVED: SaveResult = {
+  ok: true,
+  path: '/Users/x/Downloads/pmf-ops-bug-report-2026-12-03-1412.zip',
+  name: 'pmf-ops-bug-report-2026-12-03-1412.zip',
+  title: 'Tunnels vanish after unlocking the vault',
+  version: '0.36.12',
+  os: 'macOS'
+}
 
-/** The debug slice the panel uses, with every half recorded.
- *
- *  `build: null` stands for a report that cannot be collected: an old preload
- *  with no `build` method, or a collector in main that threw. */
-function stub(
-  opts: {
-    save?: SaveResult
-    build?: typeof BUNDLE | null
-    draft?: DraftResult
-    issue?: IssueResult
-  } = {}
-): {
+/** The debug slice the panel uses, with every call recorded. `bytes` is what
+ *  the trace on disk weighs while nothing is recording. */
+function stub(opts: { save?: SaveResult; draft?: DraftResult; bytes?: number; noSave?: boolean } = {}): {
   saveFn: ReturnType<typeof vi.fn>
-  buildFn: ReturnType<typeof vi.fn>
   draftFn: ReturnType<typeof vi.fn>
-  issueFn: ReturnType<typeof vi.fn>
+  revealFn: ReturnType<typeof vi.fn>
+  deleteFn: ReturnType<typeof vi.fn>
   open: ReturnType<typeof vi.fn>
 } {
-  const build = opts.build === undefined ? BUNDLE : opts.build
-  const buildFn = vi.fn().mockResolvedValue(build)
-  const saveFn = vi.fn().mockResolvedValue(opts.save ?? { ok: true, path: '/Users/x/Downloads/pmf-ops-bug-report-2026-01-01.txt' })
-  const draftFn = vi.fn().mockResolvedValue(opts.draft ?? { ok: true, draft: 'Summary\nThe tunnel list is empty after unlock.', bundle: BUNDLE })
-  const issueFn = vi
-    .fn()
-    .mockResolvedValue(opts.issue ?? { ok: true, url: 'https://github.com/Nevaehni/pmf-ops/issues/42', number: 42, gistUrl: null })
+  const saveFn = vi.fn().mockResolvedValue(opts.save ?? SAVED)
+  const draftFn = vi.fn().mockResolvedValue({ ...(opts.draft ?? { ok: true, draft: 'Summary\nThe tunnel list is empty after unlock.' }), bundle: {} })
+  const revealFn = vi.fn().mockResolvedValue(true)
+  const deleteFn = vi.fn().mockResolvedValue(undefined)
+  const status = vi.fn(() => {
+    const enabled = useApp.getState().settings.debugLogEnabled === true
+    return Promise.resolve({ enabled, startedAt: enabled ? '2026-12-03T14:00:00.000Z' : null, events: 7, bytes: enabled ? 900 : (opts.bytes ?? 0), truncated: false, dropped: 0 })
+  })
   stubBridge({
     debug: {
-      ...(build === null ? { build: vi.fn().mockRejectedValue(new Error('collector threw')) } : { build: buildFn }),
-      save: saveFn,
+      ...(opts.noSave ? {} : { saveBundle: saveFn }),
+      revealBundle: revealFn,
       aiDraft: draftFn,
-      createIssue: issueFn,
-      status: vi.fn().mockResolvedValue({ enabled: true, events: 7 }),
+      delete: deleteFn,
+      status,
       action: vi.fn(),
       event: vi.fn()
     }
   })
   const open = vi.fn().mockReturnValue(null)
   vi.spyOn(window, 'open').mockImplementation(open as unknown as typeof window.open)
-  return { saveFn, buildFn, draftFn, issueFn, open }
+  return { saveFn, draftFn, revealFn, deleteFn, open }
 }
 
 const messages = (): string[] => useToasts.getState().toasts.map((t) => t.message)
@@ -104,9 +81,11 @@ beforeEach(() => {
   useApp.getState().setModal(null)
   useApp.getState().setSettings({ debugLogEnabled: false })
   useBugReport.getState().reset()
+  useBugReport.setState({ recorded: null, recordingSince: null })
   useBugReport.getState().hide()
   useBugReport.getState().setMinimized(false)
   useBugReport.getState().setUseAi(false)
+  useBugReport.getState().setIncludeRecording(true)
 })
 
 describe('the bug button opens the report panel', () => {
@@ -132,7 +111,7 @@ describe('the bug button opens the report panel', () => {
   })
 
   it('opens the panel, not a dialog, and writes nothing on the press itself', async () => {
-    const { saveFn, issueFn, open } = stub()
+    const { saveFn, open } = stub()
     render(<StatusBar />)
 
     await userEvent.click(button())
@@ -141,7 +120,6 @@ describe('the bug button opens the report panel', () => {
     // Not a modal: the app behind it stays usable while the person reproduces.
     expect(useApp.getState().modal).toBeNull()
     expect(saveFn).not.toHaveBeenCalled()
-    expect(issueFn).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
   })
 
@@ -159,10 +137,25 @@ describe('the bug button opens the report panel', () => {
   })
 })
 
-describe('record, do the thing, stop: nothing has to be typed', () => {
-  beforeEach(() => useBugReport.getState().show())
+const describeBox = (): HTMLTextAreaElement => screen.getByRole('textbox', { name: /What does not work/ }) as HTMLTextAreaElement
+const expectedBox = (): HTMLTextAreaElement => screen.getByRole('textbox', { name: /What did you expect/ }) as HTMLTextAreaElement
+const strip = (): HTMLElement => document.querySelector('.bug-rec') as HTMLElement
+const prepareButton = (): HTMLElement => screen.getByRole('button', { name: /Prepare report/ })
 
-  const createButton = (): HTMLElement => screen.getByRole('button', { name: /Create issue/ })
+/** Every label and control in the form, in order: the layout, as text. */
+function layout(): string[] {
+  const body = document.querySelector('.bug-panel-body') as HTMLElement
+  const out: string[] = []
+  for (const el of body.querySelectorAll('.bug-label, textarea, .bug-rec, .bug-contents li, .bug-never')) {
+    out.push(el.matches('textarea') ? `textarea:${(el as HTMLTextAreaElement).placeholder}` : el.matches('.bug-rec') ? 'strip' : el.matches('.bug-contents li') ? 'row' : (el.textContent ?? ''))
+  }
+  const foot = document.querySelector('.bug-panel-foot') as HTMLElement
+  out.push(...[...foot.querySelectorAll('button')].map((b) => `button:${b.textContent?.trim()}`))
+  return out
+}
+
+describe('the form', () => {
+  beforeEach(() => useBugReport.getState().show())
 
   it('is a region that floats, with close and minimise, not a dialog', async () => {
     stub()
@@ -176,144 +169,254 @@ describe('record, do the thing, stop: nothing has to be typed', () => {
     expect(useBugReport.getState().open).toBe(false)
   })
 
-  it('starts the recording from here, without sending anyone to Settings', async () => {
+  it('asks for no GitHub token, account or CLI', () => {
     stub()
     render(<BugReportPanel />)
-
-    await userEvent.click(screen.getByRole('button', { name: /Start recording/ }))
-
-    await waitFor(() => expect(useApp.getState().settings.debugLogEnabled).toBe(true))
-    expect(useApp.getState().modal).toBeNull()
-    // The panel stays open while the person reproduces.
-    expect(useBugReport.getState().open).toBe(true)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/gh auth|GitHub CLI|sign in|personal access/i)
+    expect(document.querySelector('input[type="password"]')).toBeNull()
+    expect(text).toMatch(/Nothing is sent from the app/)
   })
 
-  it('stops the recording and builds the report on Stop, with an empty description', async () => {
-    const { buildFn, draftFn } = stub()
-    useApp.getState().setSettings({ debugLogEnabled: true })
+  it('has Cancel to the left of the primary action, as every dialog does', () => {
+    stub()
     render(<BugReportPanel />)
+    const buttons = [...(document.querySelector('.bug-panel-foot') as HTMLElement).querySelectorAll('button')]
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Cancel', 'Prepare report…'])
+    expect(buttons[1].className).toMatch(/primary/)
+  })
 
-    const stop = screen.getAllByRole('button', { name: /Stop/ })[0]
-    expect(stop.hasAttribute('disabled')).toBe(false)
-    await userEvent.click(stop)
+  it('says what goes into the bundle, and that secrets never do', () => {
+    stub()
+    render(<BugReportPanel />)
+    const box = document.querySelector('.bug-contents') as HTMLElement
+    expect(within(box).getByText(/What goes into the bundle/)).toBeTruthy()
+    expect(box.textContent).toMatch(/app version, OS and platform/)
+    expect(box.textContent).toMatch(/Never included: vault contents, passwords, keys or tokens/)
+    // Nothing recorded yet: the recording row is there, off, and the strip above
+    // it says why. It does not change size when a recording appears.
+    const rec = within(box).getByRole('checkbox', { name: /Recorded steps/ }) as HTMLInputElement
+    expect(rec.disabled).toBe(true)
+    expect(strip().textContent).toMatch(/Not recorded yet/)
+  })
+})
 
-    await waitFor(() => expect(createButton()).toBeTruthy())
+describe('recording does not change the form', () => {
+  beforeEach(() => useBugReport.getState().show())
+
+  it('keeps the description visible, editable and filled before, during and after a recording', async () => {
+    stub()
+    render(<BugReportPanel />)
+    const before = layout()
+
+    await userEvent.type(describeBox(), 'Tunnels vanish')
+    await userEvent.type(expectedBox(), 'They stay')
+    expect(strip().dataset.state).toBe('none')
+
+    await userEvent.click(within(strip()).getByRole('button', { name: /Start recording/ }))
+    await waitFor(() => expect(strip().dataset.state).toBe('recording'))
+    expect(useApp.getState().settings.debugLogEnabled).toBe(true)
+    expect(describeBox().value).toBe('Tunnels vanish')
+    expect(describeBox().disabled).toBe(false)
+    await userEvent.type(describeBox(), ' after unlock')
+    expect(layout()).toEqual(before)
+
+    await userEvent.click(within(strip()).getByRole('button', { name: /^Stop$/ }))
+    await waitFor(() => expect(strip().dataset.state).toBe('recorded'))
     expect(useApp.getState().settings.debugLogEnabled).toBe(false)
-    expect(buildFn).toHaveBeenCalled()
+    // The bug this replaces: Stop swapped the form for a review screen and the
+    // description was gone.
+    expect(describeBox().value).toBe('Tunnels vanish after unlock')
+    expect(expectedBox().value).toBe('They stay')
+    expect(describeBox().disabled).toBe(false)
+    await userEvent.type(describeBox(), '!')
+    expect(useBugReport.getState().description).toBe('Tunnels vanish after unlock!')
+    expect(layout()).toEqual(before)
+  })
+
+  it('shows a red dot, the timer and Stop while recording, then a chip with Re-record and Discard', async () => {
+    const { deleteFn } = stub()
+    render(<BugReportPanel />)
+    await userEvent.click(within(strip()).getByRole('button', { name: /Start recording/ }))
+
+    await waitFor(() => expect(strip().textContent).toMatch(/Recording 0:0\d · 7 events/))
+    expect(strip().querySelector('.bug-rec-dot')).toBeTruthy()
+    // Only one Stop: the strip's. Nothing else on the form became a Stop button.
+    expect(screen.getAllByRole('button', { name: /^Stop$/ })).toHaveLength(1)
+
+    await userEvent.click(within(strip()).getByRole('button', { name: /^Stop$/ }))
+    await waitFor(() => expect(strip().textContent).toMatch(/Recorded · 7 events · 0:0\d/))
+    expect(within(strip()).getByRole('button', { name: /Re-record/ })).toBeTruthy()
+    // And the recording row in the checklist is on.
+    expect((screen.getByRole('checkbox', { name: /Recorded steps/ }) as HTMLInputElement).checked).toBe(true)
+
+    await userEvent.click(within(strip()).getByRole('button', { name: /Discard/ }))
+    await waitFor(() => expect(strip().dataset.state).toBe('none'))
+    expect(deleteFn).toHaveBeenCalled()
+  })
+
+  it('Re-record throws the old recording away and starts a new one', async () => {
+    const { deleteFn } = stub()
+    useBugReport.setState({ recorded: { events: 12, ms: 5000 } })
+    render(<BugReportPanel />)
+    expect(strip().textContent).toMatch(/Recorded · 12 events · 0:05/)
+
+    await userEvent.click(within(strip()).getByRole('button', { name: /Re-record/ }))
+
+    await waitFor(() => expect(strip().dataset.state).toBe('recording'))
+    expect(deleteFn).toHaveBeenCalled()
+    expect(useApp.getState().settings.debugLogEnabled).toBe(true)
+  })
+
+  it('finds a recording left on disk from earlier', async () => {
+    stub({ bytes: 4096 })
+    useBugReport.getState().hide()
+    useBugReport.getState().show()
+    render(<BugReportPanel />)
+    await waitFor(() => expect(strip().dataset.state).toBe('recorded'))
+    expect(strip().textContent).toMatch(/7 events/)
+  })
+})
+
+describe('Prepare report saves a .zip', () => {
+  beforeEach(() => useBugReport.getState().show())
+
+  it('stops the recording, builds the bundle with what was typed, and says what to do next', async () => {
+    const { saveFn, draftFn, revealFn, open } = stub()
+    useApp.getState().setSettings({ debugLogEnabled: true })
+    useBugReport.setState({ recordingSince: Date.now() - 3000 })
+    render(<BugReportPanel />)
+    await userEvent.type(describeBox(), 'Tunnels vanish after unlocking the vault')
+    await userEvent.type(expectedBox(), 'They stay')
+
+    await userEvent.click(prepareButton())
+
+    await waitFor(() => expect(saveFn).toHaveBeenCalledTimes(1))
+    expect(useApp.getState().settings.debugLogEnabled).toBe(false)
+    expect(saveFn.mock.calls[0][0]).toEqual({
+      title: '',
+      description: 'Tunnels vanish after unlocking the vault',
+      expected: 'They stay',
+      draft: null,
+      include: { recording: true }
+    })
     // The AI is opt-in.
     expect(draftFn).not.toHaveBeenCalled()
-    // A title is written from what the recording caught.
-    expect(useBugReport.getState().title).toMatch(/vault is locked/)
-    expect(document.body.textContent).toMatch(/1 error/)
-  })
 
-  it('shows the exact issue body before anything is posted, and says it is public', async () => {
-    const { issueFn } = stub()
-    useBugReport.getState().setDescription('Tunnels vanish after unlocking the vault')
-    render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
-    await waitFor(() => expect(createButton()).toBeTruthy())
+    await waitFor(() => expect(document.body.textContent).toContain('Report saved'))
+    expect(document.body.textContent).toContain('pmf-ops-bug-report-2026-12-03-1412.zip')
+    expect(document.body.textContent).toContain('Send this file to the maintainer.')
 
-    await userEvent.click(screen.getByRole('button', { name: /Preview/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Show in folder/ }))
+    expect(revealFn).toHaveBeenCalled()
 
-    const said = document.body.textContent ?? ''
-    expect(said).toContain('Tunnels vanish after unlocking the vault')
-    expect(said).toContain('clicked button "Unlock"')
-    expect(said).toContain('tunnels:list FAILED')
-    expect(said).toMatch(/public/i)
-    expect(issueFn).not.toHaveBeenCalled()
-  })
-
-  it('files the issue on Create issue and links to it', async () => {
-    const { issueFn, saveFn } = stub()
-    render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
-    await waitFor(() => expect(createButton()).toBeTruthy())
-
-    await userEvent.click(createButton())
-
-    await waitFor(() => expect(issueFn).toHaveBeenCalledTimes(1))
-    expect(issueFn.mock.calls[0][0]).toMatchObject({ description: '', draft: null })
-    expect((issueFn.mock.calls[0][0] as { title: string }).title).toMatch(/vault is locked/)
-    await waitFor(() => expect(screen.getByRole('link', { name: /Open issue/ }).getAttribute('href')).toBe('https://github.com/Nevaehni/pmf-ops/issues/42'))
-    expect(saveFn).not.toHaveBeenCalled()
-  })
-
-  it('drafts with the person’s own AI only when they ask for it', async () => {
-    const { draftFn, issueFn } = stub()
-    useBugReport.getState().setUseAi(true)
-    useBugReport.getState().setDescription('Tunnels vanish')
-    render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
-    await waitFor(() => expect(createButton()).toBeTruthy())
-    expect(draftFn).toHaveBeenCalledWith({ engine: 'claude', description: 'Tunnels vanish' })
-
-    await userEvent.click(createButton())
-    await waitFor(() => expect(issueFn).toHaveBeenCalled())
-    expect(issueFn.mock.calls[0][0]).toMatchObject({ draft: 'Summary\nThe tunnel list is empty after unlock.' })
-  })
-
-  it('still sends the diagnostics when the AI cannot draft', async () => {
-    stub({ draft: { ok: false, error: 'Claude Code was not found.', bundle: BUNDLE } })
-    useBugReport.getState().setUseAi(true)
-    render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
-
-    await waitFor(() => expect(document.body.textContent).toMatch(/Claude Code was not found/))
-    expect(createButton().hasAttribute('disabled')).toBe(false)
-  })
-
-  it('says how to sign in when the GitHub CLI is signed out, and offers the form instead', async () => {
-    const { saveFn, open } = stub({ issue: { ok: false, reason: 'signed-out', error: 'not logged in' } })
-    render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
-    await waitFor(() => expect(createButton()).toBeTruthy())
-    await userEvent.click(createButton())
-
-    await waitFor(() => expect(document.body.textContent).toContain('gh auth login'))
-
-    await userEvent.click(screen.getByRole('button', { name: /Save .*open/i }))
-    await waitFor(() => expect(saveFn).toHaveBeenCalled())
-    const written = saveFn.mock.calls[0][0] as string
-    expect(written).toContain(BUNDLE.text.split('\n')[0])
-    expect(written).toContain('clicked button "Unlock"')
+    // Token-free: GitHub's own form in the browser, prefilled, no body.
+    await userEvent.click(screen.getByRole('button', { name: /Open a new issue on GitHub/ }))
     const url = new URL(open.mock.calls[0][0] as string)
-    expect(url.searchParams.get('title')).toMatch(/vault is locked/)
+    expect(url.origin + url.pathname).toBe(ISSUES_BASE)
+    expect(url.searchParams.get('title')).toBe(SAVED.ok ? SAVED.title : '')
+    expect(url.searchParams.get('version')).toBe('0.36.12')
+    expect(url.searchParams.get('body')).toBeNull()
   })
 
-  it('says CANCELLED when the user cancels the save dialog, and opens no browser', async () => {
-    const { open } = stub({ save: { ok: false, cancelled: true } })
+  it('Back to report keeps everything; Done clears it and closes', async () => {
+    stub()
     render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
-    await waitFor(() => expect(createButton()).toBeTruthy())
+    await userEvent.type(describeBox(), 'Tunnels vanish')
+    await userEvent.click(prepareButton())
+    await waitFor(() => expect(document.body.textContent).toContain('Report saved'))
 
-    await userEvent.click(screen.getByRole('button', { name: /Save .*open/i }))
+    await userEvent.click(screen.getByRole('button', { name: /Back to report/ }))
+    expect(describeBox().value).toBe('Tunnels vanish')
+
+    await userEvent.click(prepareButton())
+    await waitFor(() => expect(document.body.textContent).toContain('Report saved'))
+    await userEvent.click(screen.getByRole('button', { name: /^Done$/ }))
+    expect(useBugReport.getState().open).toBe(false)
+    expect(useBugReport.getState().description).toBe('')
+  })
+
+  it('leaves the recording out when it is unticked', async () => {
+    const { saveFn } = stub()
+    useBugReport.setState({ recorded: { events: 3, ms: 1000 } })
+    render(<BugReportPanel />)
+    await userEvent.click(screen.getByRole('checkbox', { name: /Recorded steps/ }))
+    await userEvent.click(prepareButton())
+    await waitFor(() => expect(saveFn).toHaveBeenCalled())
+    expect(saveFn.mock.calls[0][0]).toMatchObject({ include: { recording: false } })
+  })
+
+  it('says CANCELLED when the save dialog is cancelled, and keeps the form as it was', async () => {
+    stub({ save: { ok: false, cancelled: true } })
+    render(<BugReportPanel />)
+    await userEvent.type(describeBox(), 'Tunnels vanish')
+
+    await userEvent.click(prepareButton())
 
     await waitFor(() => expect(messages()[0]).toMatch(/cancelled/i))
-    expect(open).not.toHaveBeenCalled()
+    expect(document.body.textContent).not.toContain('Report saved')
+    expect(describeBox().value).toBe('Tunnels vanish')
   })
 
-  it('says why when the write fails', async () => {
-    const { open } = stub({ save: { ok: false, error: 'EACCES: permission denied' } })
+  it('says why when the write fails, in the footer', async () => {
+    stub({ save: { ok: false, error: 'EACCES: permission denied' } })
     render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
-    await waitFor(() => expect(createButton()).toBeTruthy())
 
-    await userEvent.click(screen.getByRole('button', { name: /Save .*open/i }))
+    await userEvent.click(prepareButton())
 
-    await waitFor(() => expect(messages()[0]).toMatch(/EACCES/))
-    expect(open).not.toHaveBeenCalled()
+    await waitFor(() => expect((document.querySelector('.bug-panel-foot') as HTMLElement).textContent).toMatch(/EACCES/))
+    expect(document.body.textContent).not.toContain('Report saved')
   })
 
-  it('cannot send when the report could not be collected', async () => {
-    stub({ build: null })
+  it('says so when the app cannot build a report at all', async () => {
+    stub({ noSave: true })
     render(<BugReportPanel />)
-    await userEvent.click(screen.getByRole('button', { name: /Prepare/ }))
+    await userEvent.click(prepareButton())
+    await waitFor(() => expect(document.body.textContent).toMatch(/could not be built/i))
+  })
 
-    await waitFor(() => expect(document.body.textContent).toMatch(/could not be collected/i))
-    // There is deliberately no fallback text to send: a report that claims to
-    // be one and is not is worse than none.
-    expect(screen.queryByRole('button', { name: /Create issue/ })).toBeNull()
+  it('has the person’s own AI write a summary only when they ask for it', async () => {
+    const { draftFn, saveFn } = stub()
+    useBugReport.getState().setUseAi(true)
+    render(<BugReportPanel />)
+    await userEvent.type(describeBox(), 'Tunnels vanish')
+    await userEvent.type(expectedBox(), 'They stay')
+
+    await userEvent.click(prepareButton())
+
+    await waitFor(() => expect(saveFn).toHaveBeenCalled())
+    expect(draftFn).toHaveBeenCalledWith({ engine: 'claude', description: 'Tunnels vanish\n\nExpected instead: They stay' })
+    expect(saveFn.mock.calls[0][0]).toMatchObject({ draft: 'Summary\nThe tunnel list is empty after unlock.' })
+  })
+
+  it('still saves the report when the AI cannot write its summary, and says so', async () => {
+    const { saveFn } = stub({ draft: { ok: false, error: 'Claude Code was not found.' } })
+    useBugReport.getState().setUseAi(true)
+    render(<BugReportPanel />)
+    await userEvent.click(prepareButton())
+
+    await waitFor(() => expect(document.body.textContent).toContain('Report saved'))
+    expect(saveFn.mock.calls[0][0]).toMatchObject({ draft: null })
+    expect(document.body.textContent).toMatch(/Claude Code was not found/)
+  })
+})
+
+describe('the store', () => {
+  it('keeps the description through start, stop, discard and a cancelled save', async () => {
+    stub({ save: { ok: false, cancelled: true } })
+    const s = useBugReport.getState
+    s().setDescription('Tunnels vanish')
+    s().startRecording()
+    expect(s().description).toBe('Tunnels vanish')
+    await act(() => s().stopRecording())
+    expect(s().recorded).toEqual({ events: 7, ms: expect.any(Number) })
+    expect(s().description).toBe('Tunnels vanish')
+    await act(() => s().prepare())
+    expect(s().phase).toBe('editing')
+    expect(s().description).toBe('Tunnels vanish')
+    await act(() => s().discardRecording())
+    expect(s().recorded).toBeNull()
+    expect(s().description).toBe('Tunnels vanish')
   })
 })
 

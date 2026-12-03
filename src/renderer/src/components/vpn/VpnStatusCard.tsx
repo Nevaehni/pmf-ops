@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Check, Copy, ExternalLink } from 'lucide-react'
+import { AlertTriangle, Check, Copy, ExternalLink, Info } from 'lucide-react'
 import { WG_HANDSHAKE_STALE_SEC } from '../../../../shared/vpn'
 import type {
   FrpProxyStatus,
@@ -74,6 +74,7 @@ export function degradedReason(kind: VpnKind, status: VpnStatus | undefined): st
     }
     return tr('vpn.status.noTraffic')
   }
+  if (status?.fullTunnelIgnored?.otherRoutes === 0) return tr('vpn.status.fullTunnelIgnored')
   // Connected, with a WireGuard handshake old enough that nothing is crossing.
   return tr('vpn.status.staleHandshake', { seconds: WG_HANDSHAKE_STALE_SEC })
 }
@@ -90,6 +91,9 @@ export function vpnHealth(status: VpnStatus | undefined): VpnHealth {
   if (status.kind === 'wireguard' && !isHandshakeFresh(status.stats?.lastHandshakeSec)) {
     return 'degraded'
   }
+  // Connected, to a server whose only route was the default one, which this
+  // profile ignored: up, and carrying nothing. It used to be green.
+  if (status.fullTunnelIgnored?.otherRoutes === 0) return 'degraded'
   return 'ok'
 }
 
@@ -183,9 +187,12 @@ function Item({ k, v }: { k: string; v: string }): React.JSX.Element {
 interface VpnStatusCardProps {
   profile: VpnProfile
   status: VpnStatus | undefined
+  /** Asks before letting this server have the default route. Absent where
+   *  the card is shown without a way to act on it. */
+  onAllowFullTunnel?: () => void
 }
 
-export function VpnStatusCard({ profile, status }: VpnStatusCardProps): React.JSX.Element {
+export function VpnStatusCard({ profile, status, onAllowFullTunnel }: VpnStatusCardProps): React.JSX.Element {
   const t = useT()
   const health = vpnHealth(status)
   const stats = status?.stats
@@ -307,7 +314,27 @@ export function VpnStatusCard({ profile, status }: VpnStatusCardProps): React.JS
         // used to get the amber chip and no sentence at all.
         <div className="row" style={{ gap: 6, color: 'var(--warn)', fontSize: 12 }}>
           <AlertTriangle size={13} />
-          <span>{degradedReason(profile.spec.kind, status)}</span>
+          <span className="grow">{degradedReason(profile.spec.kind, status)}</span>
+          {status?.fullTunnelIgnored && onAllowFullTunnel && (
+            <button className="btn sm" onClick={onAllowFullTunnel}>
+              {t('vpn.status.allowFullTunnel')}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* The same ignored default route, on a server that lists networks of
+          its own as well: the tunnel works, for those networks only. Said
+          once, plainly, because it is not what the server meant. */}
+      {health === 'ok' && status?.fullTunnelIgnored && status.fullTunnelIgnored.otherRoutes !== 0 && (
+        <div className="row" style={{ gap: 6, color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
+          <Info size={13} />
+          <span className="grow">{t('vpn.status.fullTunnelIgnoredPartial')}</span>
+          {onAllowFullTunnel && (
+            <button className="btn sm" onClick={onAllowFullTunnel}>
+              {t('vpn.status.allowFullTunnel')}
+            </button>
+          )}
         </div>
       )}
 

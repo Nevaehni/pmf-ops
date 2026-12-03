@@ -5,7 +5,8 @@ hard about it. It began as sixteen items and grew to thirty-two as the work foun
 had not; the next section says where all of them now stand, and the rest of this document is kept
 because the reasoning behind an ordering outlives the ordering. **Items 33–48 were added on 5 Sep
 from a gap audit** — thirty operational areas checked task by task against the code at 0.15.2 —
-and they are the section to read if the question is "what do we build next".
+and they are the section to read if the question is "what do we build next". **Items 49–55 were
+added on 3 Dec from a usability review** and list what that pass found but did not build.
 
 Written after 0.8.0, and maintained since: 0.9.0 through 0.9.3 shipped
 nine of the sixteen, and 0.9.4 through 0.9.7 were stability releases, and this document keeps their write-ups rather than deleting them, because the
@@ -187,6 +188,96 @@ by reading the code.
 against a live local endpoint, but nobody has yet turned background checking on with fifteen hosts
 behind bastions and watched what happens to connection count, bastion load or battery. That is the
 decision item 16 flagged and it needs a real fleet to answer.
+
+## The usability pass — 3 Dec 2026
+
+Items 49–55 come from a usability review rather than a gap audit. The question this time was not
+"what can't it do" but "can somebody who has never seen it find out what a page is for, and finish
+a task without bouncing between pages". The review rebuilt the pages that failed that test, and
+what was built is in the release notes, not here:
+
+- Monitoring: one Alerts tab with your own alert rules (metric, log match, command check) on a
+  server, group, tag, folder or the whole estate, plus "Move to group" on every card.
+- Operations: an Overview that says what each operation does, and turns it on and off.
+- Docker and Kubernetes: merged into one Containers page.
+- HTTP client: import from Postman and Hoppscotch, sorting, filtering and dragging collections,
+  and export as a Postman collection.
+- Report a bug: saves a .zip to send to the maintainer instead of needing a GitHub token.
+- Chat: a `/` menu with Codex's skills, `/usage` and `/compact`.
+
+What follows is what that pass found and deliberately did not build, because each piece is bigger
+than an afternoon. Sizes are rough, in the same sense as the rest of this document.
+
+### 49. HTTP client: the testing tools around a request
+
+| | Why | Size |
+|---|---|---|
+| **Webhook catcher** | A local listener in main with a path per endpoint and a request log in the sidebar (headers, body, "replay as a request"). The existing SSH reverse tunnel or frp gives it a public URL, so a third party's webhook can be pointed at it. A fixed response and an HMAC check make it a real test target. | 2–3 days |
+| **Mail catcher** | A Mailpit-style SMTP sink in main on 127.0.0.1:1025, with a list, an HTML, text and source view, attachments and a cap on what is kept. The smaller step first: a "Mailpit" connection type that opens a server's own Mailpit UI through a tunnel. | 1 day for the connection type, 3–5 days for the sink |
+| **Pre-request and test scripts** | Every Postman import reports them as dropped today. They need a sandbox, which is most of the work. | 1–2 weeks |
+| **Collection runner** | Run a folder or collection in order, with a results table. Worth most once tests exist. | 2–3 days |
+| **Mock server** | Serve saved responses from a local port. | 2–3 days |
+| **More auth types** | OAuth 2.0 (medium), Digest (small), AWS SigV4 (small to medium). | — |
+| **Insomnia v4/v5 import** | The format is already detected; the dialog says it is not supported yet. | 1 day |
+| **Smaller pieces** | Exporting environments and the Hoppscotch format; reordering collections by drag (needs a store action); tags on requests, plugging into the method-filter chips; re-import from Postman and remembering the chosen workspace. | small each |
+
+Hoppscotch **personal** collections cannot be read: its access-token API reaches team workspaces
+only. That is blocked on Hoppscotch, not on this app, and the import dialog says so.
+
+### 50. Alert rules: what an approved rule may grow into
+
+- A rule on "every server", a tag, a folder or a group is resolved again on every check, so it also
+  covers servers added later, including ones hidden from the agent that proposed it. Pin a rule's
+  target to what it resolved to when it was approved, or ask again when that grows. Small to medium,
+  and the first one to do.
+- Custom rules ignore maintenance windows, and when they fire they are counted on the Alerts tab but
+  not in the status bar's alert chip. Both should behave like the built-in alerts. Small.
+- A Monitoring overview grouped by folder or tag, not only by group. Medium.
+- Agent log tests never use sudo. Per-server permission for that would let an agent test a log rule
+  on a file only root can read. Small to medium.
+- An agent can propose a rule but never resume one. A "ask the person to resume" request in the
+  approval queue would close that loop without giving the agent the switch. Small.
+
+### 51. Operations: undo for what it installs
+
+| | Why | Size |
+|---|---|---|
+| **Uninstall a service** | Stop, disable and delete a unit, so installing one has a real undo. Today the page can start or disable it after installing, not remove it. | medium |
+| **Start a build switch on the CI/CD page** | The buttons live on CI/CD; the switch for them lives on Operations. | small |
+| **Recent runs in the sidebar** | Broadcasts, jobs and patch waves, instead of the server list the page borrows from Monitoring. | medium |
+| **A "running" badge on the overview cards** | Plus a confirmation before turning off an operation that has a run in progress, whose panel would otherwise unmount mid-run. | small to medium |
+
+### 52. Containers: the actions the merged page still lacks
+
+- An interactive shell in a pod (`kubectl exec -it` in a terminal tab). It needs its own session type
+  in main and its own consent model, as the container shell has. Medium.
+- Restart from a pod row through the workload that owns it. The pod read would need
+  `ownerReferences`. Small to medium.
+- Compose down for a project, with a confirmation. Small.
+- Scaling deployments and compose services. Medium.
+- Remembering the All / Needs attention filter and the open view for each mode. Small.
+
+### 53. Chat: a second provider
+
+- Claude Code as a chat provider beside Codex. Its commands would come from the Agent SDK
+  (`slash_commands` in the init message), and the `/` menu's catalog and cache are already keyed by
+  provider. Large.
+- A keyboard shortcut for New chat, in the shared shortcut registry. Small.
+- Sending a skill's path along with `$name` when two skills share a name. Small.
+
+### 54. Report a bug: what the bundle could carry
+
+- An optional window screenshot, skipped whenever the vault or a secret is on screen. It is left out
+  today because a capture could show vault contents, which the bundle promises never to include.
+  Medium.
+- A preview of `report.md` inside the panel. Small to medium.
+- Counting the events in the recording on disk, so "Earlier recording" is accurate after a restart.
+  Small.
+
+### 55. Translations
+
+Every string added in this pass exists in English only; other languages fall back to it. Whoever
+owns translations should pick these up. Size depends on the number of languages.
 
 ## The gap audit — 5 Sep, against 0.15.2
 

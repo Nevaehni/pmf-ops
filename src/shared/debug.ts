@@ -37,25 +37,39 @@ export interface DebugBundle {
 }
 
 /**
- * What actually happened to the file.
- *
- * Three outcomes and not a boolean, because the path this replaces returned
- * `true` whenever nothing threw and then told the user their report had been
- * saved to their downloads when they had cancelled the dialog. A caller that
- * cannot tell "cancelled" from "written" cannot describe either one.
+ * What the person chose to put in the bug report bundle
+ * (main/services/bugBundle.ts). The report itself (their words, the app
+ * version, OS and platform) and the diagnostics block are always in it; these
+ * are the optional parts.
  */
-export type SaveResult =
-  | { ok: true; path: string }
-  | { ok: false; cancelled: true }
-  | { ok: false; error: string }
+export interface BugBundleInclude {
+  /** The recorded steps and errors in the report, and the redacted debug log beside it. */
+  recording: boolean
+}
+
+export interface BugBundleRequest {
+  /** One line. Written from the description or the recording when empty. */
+  title: string
+  description: string
+  expected: string
+  /** The reporter's own AI's summary, when they asked for one. */
+  draft: string | null
+  include: BugBundleInclude
+}
 
 /**
- * What filing the report as a GitHub issue came to. `no-gh` and `signed-out`
- * are the two the window answers with "save it and open the form instead".
+ * What actually happened to the bundle: written (where, and the fields an
+ * issue form is prefilled with), cancelled, or why not.
+ *
+ * Three outcomes and not a boolean, because an earlier save path returned
+ * `true` whenever nothing threw and then told the user their report had been
+ * saved when they had cancelled the dialog. A caller that cannot tell
+ * "cancelled" from "written" cannot describe either one.
  */
-export type IssueResult =
-  | { ok: true; url: string; number: number | null; gistUrl: string | null }
-  | { ok: false; reason: 'no-gh' | 'signed-out' | 'failed'; error: string }
+export type BundleSaveResult =
+  | { ok: true; path: string; name: string; title: string; version: string; os: ReportOs }
+  | { ok: false; cancelled: true }
+  | { ok: false; error: string }
 
 /** One thing the person did, from the window to the trace. See renderer lib/actionTrace.ts. */
 export interface UiAction {

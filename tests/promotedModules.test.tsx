@@ -16,6 +16,8 @@ import {
 } from '../src/shared/modules'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isContainerMode } from '../src/renderer/src/lib/containers'
+import { useContainers } from '../src/renderer/src/store/containers'
 
 /**
  * Modules with their own activity-bar button.
@@ -104,10 +106,14 @@ describe('which modules are promoted', () => {
     // by main, which has no React — so they live in ActivityBar and this is what
     // keeps the two lists honest. A missing icon renders a button with nothing
     // in it, which is invisible on a 44px rail.
+    //
+    // Docker and Kubernetes share ONE entry, `containers`: they are the two
+    // modes of the Containers page and have one rail button between them.
     const src = readFileSync(SRC, 'utf8')
     for (const id of PROMOTED_MODULE_IDS) {
-      expect(src, `PROMOTED_ICONS is missing ${id}`).toMatch(new RegExp(`${id}: <`))
-      expect(src, `PROMOTED_TITLES is missing ${id}`).toMatch(new RegExp(`${id}: '`))
+      const key = isContainerMode(id) ? 'containers' : id
+      expect(src, `PROMOTED_ICONS is missing ${key}`).toMatch(new RegExp(`${key}: <`))
+      expect(src, `PROMOTED_TITLES is missing ${key}`).toMatch(new RegExp(`${key}: '`))
     }
   })
 
@@ -133,8 +139,10 @@ describe('the rail buttons', () => {
   it('shows a button for a promoted module that is on', () => {
     // docker, kubernetes and addy ship on; cicd and processes ship off.
     render(<ActivityBar />)
-    expect(screen.getByTitle(/^Docker/)).toBeTruthy()
-    expect(screen.getByTitle(/^Kubernetes/)).toBeTruthy()
+    // Docker and Kubernetes are one page, Containers, behind one button.
+    expect(screen.getAllByTitle(/^Containers/)).toHaveLength(1)
+    expect(screen.queryByTitle(/^Docker/)).toBeNull()
+    expect(screen.queryByTitle(/^Kubernetes/)).toBeNull()
     // The whole point of shipping it on: the feature had no nav entry at all,
     // so a fresh install must arrive with this button already there.
     expect(screen.getByTitle(/^Sync & devices/)).toBeTruthy()
@@ -165,7 +173,7 @@ describe('the rail buttons', () => {
     // Point 1. `openMonitor` keeps `activity === 'monitor'`, so FleetMonitor is
     // never unmounted and a running log tail survives the crossing.
     render(<ActivityBar />)
-    await userEvent.click(screen.getByTitle(/^Docker/))
+    await userEvent.click(screen.getByTitle(/^Containers/))
     expect(useNav.getState().monitorTab).toBe('docker')
     expect(useNav.getState().fleetRail).toBe('monitor')
     expect(useApp.getState().activity).toBe('monitor')
@@ -176,7 +184,7 @@ describe('the rail buttons', () => {
     // the `!onPromotedTab` guard the rail claimed both.
     useNav.setState({ monitorTab: 'docker', fleetRail: 'monitor' })
     render(<ActivityBar />)
-    expect(screen.getByTitle(/^Docker/).className).toContain('active')
+    expect(screen.getByTitle(/^Containers/).className).toContain('active')
     expect(screen.getByTitle(/^Monitoring/).className).not.toContain('active')
   })
 
@@ -184,7 +192,7 @@ describe('the rail buttons', () => {
     useNav.setState({ monitorTab: 'overview', fleetRail: 'monitor' })
     render(<ActivityBar />)
     expect(screen.getByTitle(/^Monitoring/).className).toContain('active')
-    expect(screen.getByTitle(/^Docker/).className).not.toContain('active')
+    expect(screen.getByTitle(/^Containers/).className).not.toContain('active')
   })
 
   it('leaves a promoted tab rather than sitting dead when Monitoring is pressed', async () => {
@@ -194,6 +202,37 @@ describe('the rail buttons', () => {
     render(<ActivityBar />)
     await userEvent.click(screen.getByTitle(/^Monitoring/))
     expect(useNav.getState().monitorTab).toBe('overview')
+  })
+
+  it('lights Containers in either mode', () => {
+    useNav.setState({ monitorTab: 'kubernetes', fleetRail: 'monitor' })
+    render(<ActivityBar />)
+    expect(screen.getByTitle(/^Containers/).className).toContain('active')
+  })
+
+  it('opens Containers on the mode last used', async () => {
+    useContainers.setState({ mode: 'kubernetes' })
+    render(<ActivityBar />)
+    await userEvent.click(screen.getByTitle(/^Containers/))
+    expect(useNav.getState().monitorTab).toBe('kubernetes')
+  })
+
+  it('keeps the button while only one of the two is on, and opens that one', async () => {
+    useContainers.setState({ mode: 'docker' })
+    useApp.setState((st) => ({
+      settings: { ...st.settings, modules: { ...st.settings.modules, docker: false, kubernetes: true } }
+    }))
+    render(<ActivityBar />)
+    await userEvent.click(screen.getByTitle(/^Containers/))
+    expect(useNav.getState().monitorTab).toBe('kubernetes')
+  })
+
+  it('shows no Containers button with both modules off', () => {
+    useApp.setState((st) => ({
+      settings: { ...st.settings, modules: { ...st.settings.modules, docker: false, kubernetes: false } }
+    }))
+    render(<ActivityBar />)
+    expect(screen.queryByTitle(/^Containers/)).toBeNull()
   })
 
   it('keeps Settings reachable however many icons are on the rail', () => {
@@ -229,13 +268,11 @@ describe('the rail buttons', () => {
     // All the promoted icons are inside it, so a cramped window scrolls them.
     expect(scroll!.querySelectorAll('button').length).toBeGreaterThanOrEqual(12)
 
-    // And the ones that must never scroll away are outside it. Report a bug
-    // moved to the status bar, which does not scroll at all; the sidebar
-    // toggle is the other fixed control on the rail.
+    // And the one that must never scroll away is outside it. Report a bug
+    // moved to the status bar and the sidebar toggle to the title bar, neither
+    // of which scrolls at all.
     const settings = screen.getByTitle(/^Settings/)
-    const toggle = screen.getByTitle(/the sidebar/)
     expect(scroll!.contains(settings), 'Settings can scroll out of reach').toBe(false)
-    expect(scroll!.contains(toggle), 'The sidebar toggle can scroll out of reach').toBe(false)
   })
 
   it('does not let the rail squash its buttons instead of scrolling', () => {

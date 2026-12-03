@@ -39,24 +39,6 @@ async function tap(p: Page, text: string, scope = 'body', startsWith = false): P
   await p.sleep(700)
 }
 
-/** Choose an option in the first <select> that has it. */
-async function pick(p: Page, option: string): Promise<void> {
-  const ok = await p.js<boolean>(`(() => {
-    for (const sel of document.querySelectorAll('select')) {
-      const o = [...sel.options].find((x) => x.textContent.trim() === ${JSON.stringify(option)})
-      if (!o) continue
-      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set
-      set.call(sel, o.value)
-      sel.dispatchEvent(new Event('input', { bubbles: true }))
-      sel.dispatchEvent(new Event('change', { bubbles: true }))
-      return true
-    }
-    return false
-  })()`)
-  if (!ok) throw new Error(`no select offers "${option}"`)
-  await p.sleep(500)
-}
-
 /** Type into whatever has focus, a line at a time, pressing Enter after each. */
 async function typeLines(p: Page, lines: string[]): Promise<void> {
   for (const line of lines) {
@@ -65,6 +47,124 @@ async function typeLines(p: Page, lines: string[]): Promise<void> {
     await p.sleep(600)
   }
 }
+
+
+/**
+ * Open a Monitoring tab by its label, from the strip or from behind `More`.
+ * Scrolls the page back to the top so every tab is framed the same way.
+ */
+async function monitorTab(p: Page, label: string): Promise<void> {
+  // A tab behind More is only in the DOM once the menu has rendered, so the
+  // menu is opened in one step and the tab looked for in the next.
+  const click = (orMore: boolean): Promise<string> =>
+    p.js<string>(`(() => {
+      const t = ${JSON.stringify(label)}
+      const strip = document.querySelector('.monitor-strip')
+      if (!strip) return 'none'
+      const b = [...strip.querySelectorAll('button')].find((x) => (x.textContent || '').trim().startsWith(t))
+      if (b) {
+        b.click()
+        document.querySelector('.content')?.scrollTo(0, 0)
+        return 'tab'
+      }
+      if (!${orMore}) return 'none'
+      const more = [...strip.querySelectorAll('button')].find((x) => (x.textContent || '').trim().startsWith('More'))
+      more?.click()
+      return more ? 'more' : 'none'
+    })()`)
+  let r = await click(true)
+  if (r === 'more') {
+    await p.sleep(300)
+    r = await click(false)
+  }
+  if (r !== 'tab') throw new Error(`no Monitoring tab "${label}"`)
+  await p.sleep(1_200)
+}
+
+/** Click a button by its visible text, inside `scope`. */
+async function clickText(p: Page, scope: string, text: string): Promise<void> {
+  const ok = await p.js<boolean>(`(() => {
+    const root = document.querySelector(${JSON.stringify(scope)}) || document
+    const b = [...root.querySelectorAll('button, [role=tab]')].find((x) => (x.textContent || '').trim().startsWith(${JSON.stringify(text)}))
+    if (b) b.click()
+    return !!b
+  })()`)
+  if (!ok) throw new Error(`no button "${text}"`)
+  await p.sleep(900)
+}
+
+/** One shot per Monitoring tab, so a change to the destination can be seen whole. */
+const MONITOR_TABS: [string, string][] = [
+  ['monitor-alerts', 'Alerts'],
+  ['monitor-logs', 'Live log tailing'],
+  ['monitor-checks', 'Service checks'],
+  ['monitor-search', 'Fleet-wide search'],
+  ['monitor-inventory', 'Inventory'],
+  ['monitor-capacity', 'Capacity'],
+  ['monitor-drift', 'Configuration drift'],
+  ['monitor-access', 'Fleet keys'],
+  ['monitor-cron', 'Scheduled jobs'],
+  ['monitor-services', 'Server services'],
+  ['monitor-changelog', 'Change log'],
+  ['monitor-net', 'Network tools'],
+  ['monitor-overview', 'Overview']
+]
+
+const MONITOR_SHOTS: Shot[] = [
+  ...MONITOR_TABS.map(([name, label]): Shot => ({
+    name,
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, label)
+    }
+  })),
+  {
+    name: 'monitor-alert-rules',
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Alerts')
+      await clickText(p, '.content', 'Alert rules')
+    }
+  },
+  {
+    name: 'monitor-alert-editor',
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Alerts')
+      await clickText(p, '.content', 'New alert rule')
+      await clickText(p, '.modal', 'Log match')
+    }
+  },
+  {
+    name: 'monitor-automations',
+    async run(p) {
+      // The editor shot leaves its dialog open.
+      await p.js<boolean>(`(() => {
+        const x = document.querySelector('.modal .close')
+        if (x) x.click()
+        return !!x
+      })()`)
+      await p.sleep(300)
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Alerts')
+      await clickText(p, '.content', 'Automations')
+    }
+  },
+  {
+    name: 'monitor-move-group',
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Overview')
+      const ok = await p.js<boolean>(`(() => {
+        const b = document.querySelector('.mg-move')
+        if (b) b.click()
+        return !!b
+      })()`)
+      if (!ok) throw new Error('no Move to group button')
+      await p.sleep(700)
+    }
+  }
+]
 
 export const SHOTS: Shot[] = [
   {
@@ -79,11 +179,12 @@ export const SHOTS: Shot[] = [
     name: 'posture',
     async run(p) {
       await section(p, 'Monitoring')
-      await tap(p, 'Security posture')
+      await monitorTab(p, 'Security posture')
       await tap(p, 'Check now')
       await p.sleep(8_000)
     }
   },
+  ...MONITOR_SHOTS,
   {
     name: 'terminal',
     async run(p) {
@@ -116,18 +217,19 @@ export const SHOTS: Shot[] = [
   {
     name: 'docker',
     async run(p) {
-      await section(p, 'Docker')
-      await pick(p, 'api-01')
-      await tap(p, 'Read containers')
+      await section(p, 'Containers')
+      await tap(p, 'Docker', '.ct-mode')
+      // Choosing a host is reading it: no Read button to press after.
+      await tap(p, 'api-01', '.sidebar')
       await p.sleep(3_000)
     }
   },
   {
     name: 'kubernetes',
     async run(p) {
-      await section(p, 'Kubernetes')
-      await pick(p, 'k8s-control')
-      await tap(p, 'Read cluster')
+      await section(p, 'Containers')
+      await tap(p, 'Kubernetes', '.ct-mode')
+      await tap(p, 'k8s-control', '.sidebar')
       await p.sleep(4_000)
     }
   },
@@ -140,6 +242,36 @@ export const SHOTS: Shot[] = [
       await p.text('https://api.example.com/v1/health')
       await tap(p, 'Send')
       await p.sleep(2_000)
+    }
+  },
+  {
+    name: 'http-collection',
+    async run(p) {
+      await section(p, 'HTTP Client')
+      await tap(p, 'Orders API', '.sidebar')
+      await tap(p, 'Orders', '.sidebar')
+      await tap(p, 'Create order', '.sidebar')
+      await tap(p, 'Send')
+      await p.sleep(2_000)
+    }
+  },
+  {
+    name: 'http-import',
+    focus: '.modal',
+    async run(p) {
+      await section(p, 'HTTP Client')
+      await tap(p, 'Import', '.sidebar')
+      await p.sleep(1_000)
+    }
+  },
+  {
+    name: 'http-import-postman',
+    focus: '.modal',
+    async run(p) {
+      await section(p, 'HTTP Client')
+      await tap(p, 'Import', '.sidebar')
+      await tap(p, 'Postman', '.modal')
+      await p.sleep(1_000)
     }
   },
   {
@@ -186,12 +318,76 @@ export const SHOTS: Shot[] = [
       await p.sleep(2_000)
     }
   },
+  // The bug report panel, in the three recording states. The fields must be in
+  // the same place in all three: comparing these shots is how that is checked.
+  {
+    name: 'bug-report',
+    focus: '.bug-panel',
+    async run(p) {
+      await p.click('.status-bug')
+      await p.waitFor('.bug-panel textarea')
+      // A DOM click does not focus a textarea; focus it, then type.
+      await p.js(`document.querySelector('.bug-panel textarea')?.focus()`)
+      await p.text('The tunnel list stays empty after unlocking the vault')
+    }
+  },
+  {
+    name: 'bug-report-recording',
+    focus: '.bug-panel',
+    async run(p) {
+      await tap(p, 'Start recording', '.bug-panel', true)
+      await section(p, 'Tunnels')
+      await p.sleep(2_500)
+    }
+  },
+  {
+    name: 'bug-report-recorded',
+    focus: '.bug-panel',
+    async run(p) {
+      await tap(p, 'Stop', '.bug-panel', true)
+      await p.sleep(1_000)
+    }
+  },
+  {
+    // A message just sent in a new chat, before Codex has echoed it back: it
+    // has to be on screen already, marked as sending. Without a Codex on PATH
+    // the tab shows its install page instead, and so do this shot and the next.
+    name: 'chat',
+    async run(p) {
+      await section(p, 'Chat')
+      await p.sleep(1_500)
+      await p.js(`document.querySelector('textarea.chat-input')?.focus()`)
+      await p.text('How full is the disk on db-02?')
+      await p.key('Return')
+      await p.sleep(300)
+    }
+  },
+  {
+    name: 'chat-commands',
+    async run(p) {
+      await p.sleep(5_000)
+      await p.js(`document.querySelector('textarea.chat-input')?.focus()`)
+      await p.text('/')
+      await p.sleep(500)
+    }
+  },
   {
     name: 'approval',
     focus: '.modal',
     async run(p) {
+      await p.js(`document.querySelector('.bug-panel button[aria-label="Close"]')?.click()`)
       raiseDemoApproval()
       await p.sleep(3_000)
+    }
+  },
+  {
+    name: 'operations',
+    async run(p) {
+      await section(p, 'Operations')
+      // Two operations on, so the Overview shows both states and the strip
+      // shows the tabs they bring.
+      await p.click('[data-testid="ops-on-broadcast"]')
+      await p.click('[data-testid="ops-on-jobs"]')
     }
   }
 ]

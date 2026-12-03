@@ -18,7 +18,8 @@ export {
   escapeOvpnValue,
   ovpnRejectRuleFor,
   OVPN_REJECT_RULES,
-  OVPN_PULL_FILTER_REJECTS
+  OVPN_PULL_FILTER_REJECTS,
+  DEFAULT_ROUTE_PULL_FILTERS
 } from './ovpn'
 export type { OvpnArgOptions, OvpnParseOptions, OvpnRejectRule } from './ovpn'
 

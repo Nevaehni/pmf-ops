@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { VpnErrorCode, VpnPrompt, VpnState, VpnStats, VpnStatus } from '../../../shared/vpn'
 import { VpnError, classifyEngineLine } from './errors'
+import { DEFAULT_ROUTE_PULL_FILTERS } from './parsers/ovpn'
 
 // A typed client for the OpenVPN management interface.
 //
@@ -224,6 +225,47 @@ export function parseManagementLine(line: string): OpenVpnEvent {
   return { type: 'other', raw }
 }
 
+// ------------------------------------------------------------ pushed routes
+
+/** What one openvpn log line says about the options the server pushed.
+ *
+ *  Both lines are openvpn's own, at verbosity 3 (`D_PUSH`), which is the level
+ *  the driver runs at:
+ *
+ *    PUSH: Received control message: 'PUSH_REPLY,route 10.0.0.0 255.0.0.0,…'
+ *    Pushed option removed by filter: 'redirect-gateway def1'
+ *
+ *  A long reply can arrive in several parts, so this reports one line's worth
+ *  and the caller adds them up. */
+export type PushLogFact =
+  | { type: 'reply'; routes: number }
+  | { type: 'default-route-ignored' }
+
+const PUSH_REPLY_LINE = /^PUSH: Received control message: '(PUSH_REPLY,.*)'\s*$/
+const FILTER_REMOVED_LINE = /^Pushed option removed by filter: '(.*)'\s*$/
+
+function isDefaultRoute(option: string): boolean {
+  return DEFAULT_ROUTE_PULL_FILTERS.some((f) => option.startsWith(f))
+}
+
+export function parsePushLogLine(text: string): PushLogFact | null {
+  const reply = PUSH_REPLY_LINE.exec(text)
+  if (reply) {
+    // Routes the pull-filters let through: one that matches them is ignored
+    // and never reaches the routing table, so it is not a network the tunnel
+    // carries.
+    const routes = reply[1]
+      .split(',')
+      .slice(1)
+      .map((o) => o.trim())
+      .filter((o) => /^route(-ipv6)? /.test(o) && !isDefaultRoute(o)).length
+    return { type: 'reply', routes }
+  }
+  const removed = FILTER_REMOVED_LINE.exec(text)
+  if (removed && isDefaultRoute(removed[1])) return { type: 'default-route-ignored' }
+  return null
+}
+
 // --------------------------------------------------------------------- class
 
 /** Read fresh on every prompt rather than captured once, because with
@@ -300,6 +342,12 @@ export class OpenVpnManagement {
   private credentialsRejected = false
 
   private lastCode: VpnErrorCode | null = null
+
+  // What the server pushed in the connection being negotiated now. Reset when
+  // a new attempt starts, because each one gets its own reply.
+  private pushReplySeen = false
+  private pushedRoutes = 0
+  private defaultRouteIgnored = false
 
   private readonly ready: Promise<void>
   private readyResolve: (() => void) | null = null
@@ -555,6 +603,13 @@ export class OpenVpnManagement {
       case 'log': {
         const code = classifyOpenVpnLine(event.text)
         if (code) this.lastCode = code
+        const push = parsePushLogLine(event.text)
+        if (push?.type === 'reply') {
+          this.pushReplySeen = true
+          this.pushedRoutes += push.routes
+        } else if (push?.type === 'default-route-ignored') {
+          this.defaultRouteIgnored = true
+        }
         return
       }
       case 'fatal':
@@ -580,8 +635,23 @@ export class OpenVpnManagement {
         remoteEndpoint: this.remoteEndpoint,
         sampledAt: Date.now()
       }
-      this.hooks.emit({ state: 'connected', since: Date.now(), stats: this.statsValue })
+      const fullTunnelIgnored = this.defaultRouteIgnored
+        ? { otherRoutes: this.pushReplySeen ? this.pushedRoutes : null }
+        : undefined
+      if (fullTunnelIgnored?.otherRoutes === 0) {
+        this.hooks.log(
+          'the server asked to carry all traffic and this profile does not allow that, so nothing is routed through the tunnel',
+          'app'
+        )
+      }
+      this.hooks.emit({ state: 'connected', since: Date.now(), stats: this.statsValue, fullTunnelIgnored })
       return
+    }
+
+    if (event.name === 'CONNECTING' || event.name === 'RECONNECTING') {
+      this.pushReplySeen = false
+      this.pushedRoutes = 0
+      this.defaultRouteIgnored = false
     }
 
     if (event.name === 'RECONNECTING') {

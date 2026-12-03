@@ -11,6 +11,7 @@ import {
   CircleCheck,
   CircleX,
   FileDiff,
+  Gauge,
   Globe,
   ListChecks,
   Loader2,
@@ -25,11 +26,14 @@ import {
   type ChatElicitationAnswer,
   type ChatItem,
   type ChatTurn,
+  type ChatUsage,
+  type ChatUsageWindow,
   type ChatUserInputAnswer
 } from '../../../../shared/codexChat'
 import { useT } from '../../lib/i18n'
+import { clsx } from '../../lib/format'
 import { useCodexChat, type ChatApproval } from '../../store/codexChat'
-import { activeTurn } from '../../lib/codexChatState'
+import { isBusy } from '../../lib/codexChatState'
 import { ChatMarkdown } from './ChatMarkdown'
 
 /** Copies text, and says so for a moment. */
@@ -56,10 +60,21 @@ export function CopyButton({ text, label }: { text: string; label?: string }): R
 }
 
 /** One of the person's messages: copy it, or rewrite it and send it again. */
-function UserMessage({ text, images, turnId }: { text: string; images: number; turnId: string | null }): React.JSX.Element {
+function UserMessage({
+  text,
+  images,
+  turnId,
+  pending = false
+}: {
+  text: string
+  images: number
+  turnId: string | null
+  /** Sent, and not yet taken up by Codex: shown as it is, without actions. */
+  pending?: boolean
+}): React.JSX.Element {
   const t = useT()
   const edit = useCodexChat((s) => s.edit)
-  const busy = useCodexChat((s) => s.editing || activeTurn(s.conversation) !== null)
+  const busy = useCodexChat((s) => s.editing || isBusy(s.conversation))
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(text)
   if (editing) {
@@ -99,6 +114,23 @@ function UserMessage({ text, images, turnId }: { text: string; images: number; t
       </div>
     )
   }
+  if (pending) {
+    return (
+      <div className="chat-msg user pending">
+        <div className="chat-bubble">
+          {images > 0 && (
+            <div className="chat-bubble-images">
+              <ImageIcon size={13} /> {t('chat.imagesAttached', { count: images })}
+            </div>
+          )}
+          {text}
+        </div>
+        <div className="chat-msg-status" role="status">
+          <Loader2 size={11} className="spin" /> {t('chat.sending')}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="chat-msg user">
       <div className="chat-bubble">
@@ -127,6 +159,69 @@ function UserMessage({ text, images, turnId }: { text: string; images: number; t
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+/** A usage window's length in words: "5-hour window", "1-week window". */
+function windowLabel(t: ReturnType<typeof useT>, minutes: number | null): string {
+  if (!minutes || minutes <= 0) return t('chat.usage.windowUnknown')
+  if (minutes % 10080 === 0) return t('chat.usage.windowWeeks', { count: minutes / 10080 })
+  if (minutes % 1440 === 0) return t('chat.usage.windowDays', { count: minutes / 1440 })
+  if (minutes % 60 === 0) return t('chat.usage.windowHours', { count: minutes / 60 })
+  return t('chat.usage.windowMinutes', { count: minutes })
+}
+
+/** The "/usage" card: Codex's rate limits as account/rateLimits/read gave them. */
+export function UsageCard({ usage }: { usage: ChatUsage }): React.JSX.Element {
+  const t = useT()
+  const plan = usage.limits.find((l) => l.plan)?.plan ?? null
+  const windowRow = (w: ChatUsageWindow, key: string): React.JSX.Element => (
+    <div className="chat-usage-window" key={key}>
+      <span>{windowLabel(t, w.windowMinutes)}</span>
+      <span
+        className={clsx('chat-usage-bar', w.usedPercent >= 90 ? 'bad' : w.usedPercent >= 70 && 'warn')}
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={w.usedPercent}
+        aria-label={windowLabel(t, w.windowMinutes)}
+      >
+        <span style={{ width: `${w.usedPercent}%` }} />
+      </span>
+      <span className="chat-usage-meta">
+        {t('chat.usage.used', { percent: w.usedPercent })}
+        {w.resetsAt ? ` · ${t('chat.usage.resets', { when: new Date(w.resetsAt * 1000).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }) })}` : ''}
+      </span>
+    </div>
+  )
+  return (
+    <div className="chat-usage" role="group" aria-label={t('chat.usage.title')}>
+      <div className="chat-usage-head">
+        <Gauge size={14} /> {t('chat.usage.title')}
+        {plan && <span className="chat-usage-plan">{t('chat.usage.plan', { plan })}</span>}
+      </div>
+      {usage.allowed === false && <div className="chat-usage-note bad">{t('chat.usage.blocked')}</div>}
+      {!usage.limits.length && <div className="chat-usage-note">{t('chat.usage.none')}</div>}
+      {usage.limits.map((l, n) => (
+        <div key={l.id ?? n} className="chat-usage-limit">
+          {usage.limits.length > 1 && <div className="chat-usage-limit-name">{l.name ?? l.id ?? t('chat.usage.limit')}</div>}
+          {l.primary && windowRow(l.primary, 'p')}
+          {l.secondary && windowRow(l.secondary, 's')}
+          {l.credits && (
+            <div className="chat-usage-note">
+              {l.credits.unlimited
+                ? t('chat.usage.creditsUnlimited')
+                : l.credits.balance
+                  ? t('chat.usage.credits', { balance: l.credits.balance })
+                  : !l.credits.hasCredits
+                    ? t('chat.usage.noCredits')
+                    : null}
+            </div>
+          )}
+          {l.reached && <div className="chat-usage-note bad">{t('chat.usage.reached', { reason: l.reached.replace(/_/g, ' ') })}</div>}
+        </div>
+      ))}
     </div>
   )
 }
@@ -197,7 +292,7 @@ export function ChatItemView({ item, turnId = null }: { item: ChatItem; turnId?:
         .filter(Boolean)
         .join('\n')
       const images = item.content.filter((c) => c.type === 'localImage' || c.type === 'image').length
-      return <UserMessage text={text} images={images} turnId={turnId} />
+      return <UserMessage text={text} images={images} turnId={item.pending ? null : turnId} pending={item.pending === true} />
     }
     case 'agentMessage':
       return item.text ? (
@@ -282,6 +377,8 @@ export function ChatItemView({ item, turnId = null }: { item: ChatItem; turnId?:
       return <Step icon={<Globe size={13} />} title={item.query ? t('chat.item.webSearchFor', { query: item.query }) : t('chat.item.webSearch')} />
     case 'contextCompaction':
       return <div className="chat-divider">{t('chat.item.compacted')}</div>
+    case 'usage':
+      return <UsageCard usage={item.usage} />
     default:
       return null
   }
@@ -290,13 +387,15 @@ export function ChatItemView({ item, turnId = null }: { item: ChatItem; turnId?:
 export function ChatTurnView({ turn }: { turn: ChatTurn }): React.JSX.Element {
   const t = useT()
   const firstUser = turn.items.findIndex((i) => i.type === 'userMessage')
+  // The pending message says "Sending…" itself; a second spinner says nothing more.
+  const sending = turn.items.some((i) => i.type === 'userMessage' && i.pending)
   return (
     <div className="chat-turn">
       {turn.items.map((i, n) => (
         // Only the turn's opening message can be edited: that is what a fork before the turn replaces.
         <ChatItemView key={i.id} item={i} turnId={n === firstUser ? turn.id : null} />
       ))}
-      {turn.status === 'inProgress' && (
+      {turn.status === 'inProgress' && !sending && (
         <div className="chat-working">
           <Loader2 size={13} className="spin" /> {t('chat.working')}
         </div>

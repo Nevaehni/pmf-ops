@@ -18,7 +18,7 @@ import type {
 } from '../src/shared/vpn'
 import type { ResolvedVpnSecrets, VpnDriverContext } from '../src/main/services/vpn/driver'
 import type { ElevatedProcess, ElevationRequest, Elevator } from '../src/main/services/vpn/elevation'
-import { emitOvpnConfig, OVPN_PULL_FILTER_REJECTS } from '../src/main/services/vpn/parsers'
+import { DEFAULT_ROUTE_PULL_FILTERS, emitOvpnConfig, OVPN_PULL_FILTER_REJECTS } from '../src/main/services/vpn/parsers'
 import { resetBinaryCache } from '../src/main/services/vpn/binaries'
 import { Supervisor } from '../src/main/services/vpn/supervisor'
 import {
@@ -318,10 +318,7 @@ describe('OpenVPN driver argv', () => {
       '--pull-filter',
       'reject',
       'setenv opt ',
-      '--pull-filter',
-      'ignore',
-      'redirect-gateway',
-      '--route-nopull',
+      ...DEFAULT_ROUTE_PULL_FILTERS.flatMap((f) => ['--pull-filter', 'ignore', f]),
       '--auth-nocache',
       '--verb',
       '3'
@@ -335,12 +332,12 @@ describe('OpenVPN driver argv', () => {
     await h.driver.stop(h.profile.id)
   })
 
-  it('drops --route-nopull only when the user asked for the default route', async () => {
+  it('stops ignoring the default route only when the user asked for it', async () => {
     const h = makeHarness({ spec: { redirectGateway: true }, fail: ['--tick-ms', '25'] })
     await h.driver.start(h.profile, h.ctx)
 
     expect(h.spawned[0].args).not.toContain('--route-nopull')
-    // The `ignore` filter goes with it; `reject` is unconditional.
+    // The `ignore` filters go; `reject` is unconditional.
     expect(h.spawned[0].args.join(' ')).not.toContain('--pull-filter ignore redirect-gateway')
     expect(h.spawned[0].args.join(' ')).toContain('--pull-filter reject script-security')
 

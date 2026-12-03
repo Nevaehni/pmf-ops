@@ -182,7 +182,7 @@ describe('the per-server threshold box', () => {
     // whoever opens one later to draw the wrong conclusion from.
     useApp.setState({ servers: [server] })
     useApp.getState().setSettings({ resourceAlertThresholds: {} })
-    render(<AlertsPanel />)
+    render(<AlertsPanel view="rules" />)
     const box = await screen.findByLabelText('CPU and memory threshold for web-1')
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
@@ -200,7 +200,7 @@ describe('the per-server threshold box', () => {
   it('clamps what is left in the box when the field is left', async () => {
     useApp.setState({ servers: [server] })
     useApp.getState().setSettings({ resourceAlertThresholds: {} })
-    render(<AlertsPanel />)
+    render(<AlertsPanel view="rules" />)
     const box = await screen.findByLabelText('CPU and memory threshold for web-1')
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await user.type(box, '8')
@@ -213,7 +213,7 @@ describe('the per-server threshold box', () => {
     // host, and the alert then fired five points below whatever it printed.
     useApp.setState({ servers: [server] })
     useApp.getState().setSettings({ resourceAlertThreshold: 80, resourceAlertThresholds: { s1: 90 } })
-    render(<AlertsPanel />)
+    render(<AlertsPanel view="rules" />)
     await waitFor(() => expect(screen.getByText('alerts at 90%')).toBeTruthy())
   })
 })
@@ -443,8 +443,10 @@ describe('the alert is the page', () => {
     render(<AlertsPanel />)
     const card = await screen.findByTestId('outstanding-alert')
     // Every explanatory block, in the order a person meets them. All four used
-    // to be above the alert.
-    for (const id of ['alerts-how-it-works', 'alerts-runbook', 'alerts-thresholds']) {
+    // to be above the alert. (Per-server thresholds are configuration and moved
+    // to the Alert rules view; see the fold test below.)
+    expect(screen.queryByTestId('alerts-thresholds')).toBeNull()
+    for (const id of ['alerts-how-it-works', 'alerts-runbook']) {
       const fold = screen.getByTestId(id)
       expect(
         card.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -594,7 +596,7 @@ describe('the explanation, kept but folded', () => {
         }
       ]
     })
-    render(<AlertsPanel />)
+    render(<AlertsPanel view="rules" />)
     const fold = (await screen.findByTestId('alerts-thresholds')) as HTMLDetailsElement
     expect(fold.open).toBe(false)
     // Folded, and still whole: the box and the paragraph explaining why disk,
@@ -643,6 +645,7 @@ describe('opening a maintenance window', () => {
   it('will not open without a reason somebody can read in three weeks', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(<AlertsPanel />)
+    await user.click(screen.getByText('Maintenance window'))
     await user.click(screen.getByText('Open a window'))
     expect(document.body.textContent).toContain('why it went quiet')
     expect(recorded).not.toHaveBeenCalled()
@@ -651,6 +654,7 @@ describe('opening a maintenance window', () => {
   it('says which servers go quiet, and what does NOT stop, before anything happens', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(<AlertsPanel />)
+    await user.click(screen.getByText('Maintenance window'))
     await user.type(screen.getByLabelText('What the window is for'), 'Kernel patching')
     await user.click(screen.getByText('Open a window'))
     // The confirmation names them and is explicit about the three things a
@@ -665,6 +669,7 @@ describe('opening a maintenance window', () => {
   it('writes an ordinary durable snooze per server per kind once confirmed', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(<AlertsPanel />)
+    await user.click(screen.getByText('Maintenance window'))
     await user.type(screen.getByLabelText('What the window is for'), 'Kernel patching')
     await user.click(screen.getByText('Open a window'))
     await user.click(screen.getByText('Confirm'))
@@ -680,6 +685,7 @@ describe('opening a maintenance window', () => {
   it('runs nothing when the operator backs out', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(<AlertsPanel />)
+    await user.click(screen.getByText('Maintenance window'))
     await user.type(screen.getByLabelText('What the window is for'), 'Kernel patching')
     await user.click(screen.getByText('Open a window'))
     await user.click(screen.getByText('Cancel'))

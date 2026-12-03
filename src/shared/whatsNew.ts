@@ -68,3 +68,124 @@ export function cleanReleaseNotes(body: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
+
+/** The sections scripts/release-notes.mjs writes, in the order it writes them. */
+export type ReleaseSectionKind = 'breaking' | 'feat' | 'fix' | 'improve' | 'other'
+
+const SECTION_KINDS: Record<string, ReleaseSectionKind> = {
+  'breaking changes': 'breaking',
+  'new features': 'feat',
+  fixes: 'fix',
+  improvements: 'improve',
+  'other changes': 'other'
+}
+
+export interface ReleaseNoteItem {
+  /** The commit scope as a label ("VPN", "Monitoring"), or empty. */
+  scope: string
+  title: string
+  /** Seven characters of the commit, when the notes link it. */
+  sha: string | null
+  url: string | null
+  /** The first paragraph of a feature commit's body, when it is prose. */
+  description: string | null
+  /** The list a feature commit's body opens with, when it is a list. */
+  bullets: string[]
+}
+
+export interface ReleaseNoteSection {
+  kind: ReleaseSectionKind
+  items: ReleaseNoteItem[]
+  /** Entries past the per-section cap, which the notes only count. */
+  more: number
+}
+
+export interface ParsedReleaseNotes {
+  sections: ReleaseNoteSection[]
+  /** The compare link at the end of the notes. */
+  changelogUrl: string | null
+}
+
+/** Undoes release-notes.mjs's escapeInline: the text is shown as text, not markdown. */
+function unescapeInline(s: string): string {
+  return s.replace(/\\([\\`*_<>[\]])/g, '$1').replace(/@\u200b/g, '@')
+}
+
+const ITEM_RE = /^- (?:\*\*(.+?):\*\* )?(.*?)(?: \(\[([0-9a-f]{7,40})\]\((https:\/\/[^)\s]+)\)\))?$/
+const MORE_RE = /^…and (\d+) more$/
+
+/**
+ * Reads notes written by scripts/release-notes.mjs (after cleanReleaseNotes)
+ * into sections and entries, so the dialog can lay each entry out as a title
+ * with its description under it instead of one run-on line.
+ *
+ * Null for anything that is not in that shape (a release written by hand, or
+ * by an older script): the dialog shows those as plain markdown instead.
+ */
+export function parseReleaseNotes(body: string): ParsedReleaseNotes | null {
+  const sections: ReleaseNoteSection[] = []
+  let changelogUrl: string | null = null
+  let section: ReleaseNoteSection | null = null
+  let item: ReleaseNoteItem | null = null
+
+  for (const raw of body.replace(/\r/g, '').split('\n')) {
+    const line = raw.trimEnd()
+    if (!line.trim()) continue
+    const heading = /^##\s+(.+)$/.exec(line)
+    if (heading) {
+      const kind = SECTION_KINDS[heading[1].trim().toLowerCase()]
+      if (!kind) return null
+      section = { kind, items: [], more: 0 }
+      sections.push(section)
+      item = null
+      continue
+    }
+    const changelog = /^\*\*Full changelog:\*\*\s+(https:\/\/\S+)$/.exec(line)
+    if (changelog) {
+      changelogUrl = changelog[1]
+      section = null
+      item = null
+      continue
+    }
+    // The summary sentence above the first section repeats the counts the
+    // sections show; anything else outside a section means an unknown shape.
+    if (!section) {
+      if (sections.length === 0 && !line.startsWith('-') && !line.startsWith('#')) continue
+      return null
+    }
+    if (line.startsWith('- ')) {
+      const more = MORE_RE.exec(line.slice(2).trim())
+      if (more) {
+        section.more += Number(more[1])
+        item = null
+        continue
+      }
+      const m = ITEM_RE.exec(line)
+      if (!m) return null
+      item = {
+        scope: m[1] ? unescapeInline(m[1]) : '',
+        title: unescapeInline(m[2].trim()),
+        sha: m[3] ? m[3].slice(0, 7) : null,
+        url: m[4] ?? null,
+        description: null,
+        bullets: []
+      }
+      section.items.push(item)
+      continue
+    }
+    if (/^\s+/.test(line) && item) {
+      const text = line.trim()
+      if (text.startsWith('- ')) item.bullets.push(unescapeInline(text.slice(2).trim()))
+      else item.description = item.description ? `${item.description} ${unescapeInline(text)}` : unescapeInline(text)
+      continue
+    }
+    return null
+  }
+  if (sections.length === 0 || sections.every((s) => s.items.length === 0)) return null
+  return { sections, changelogUrl }
+}
+
+/** How many entries a section stands for, counting the ones past the cap. */
+export function sectionCount(section: ReleaseNoteSection): number {
+  return section.items.length + section.more
+}

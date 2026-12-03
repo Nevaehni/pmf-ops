@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { ChatCommandsSnapshot } from '../shared/chatCommands'
 import type { ChatApprovalDecision, ChatElicitationAnswer, ChatUserInputAnswer, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus } from '../shared/codexChat'
 import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
@@ -16,6 +17,8 @@ import type { BackupAlarm } from '../shared/backup'
 import type { MachineGrant } from '../shared/machineGrants'
 import type { CredentialMoveResult } from '../shared/credentialShape'
 import type { HttpRequestSpec, HttpResult } from '../shared/httpClient'
+import type { PostmanAnswer, PostmanOp } from '../shared/postmanApi'
+import type { HoppscotchAnswer, HoppscotchOp } from '../shared/hoppscotchApi'
 import type { HistoryEntry } from '../shared/httpHistory'
 import type { CommandEntry } from '../shared/commandHistory'
 import { socketBridge, type SocketIpc } from '../shared/httpSocket'
@@ -34,7 +37,7 @@ import type {
 } from '../shared/cicd'
 import type { CredentialShape } from '../shared/credentialShape'
 import type { DiagnosticsCrash } from '../shared/diagnostics'
-import type { DebugBundle, DebugStatus, IssueResult, SaveResult, UiAction } from '../shared/debug'
+import type { BugBundleRequest, BundleSaveResult, DebugBundle, DebugStatus, UiAction } from '../shared/debug'
 import type { LocalTarget } from '../shared/execTarget'
 import type {
   SshConnectConfig,
@@ -92,6 +95,15 @@ import type { CronEntry, CronSourceReport } from '../shared/cron'
 import type { CapacityBridge, CapacityReport } from '../shared/capacity'
 import type { HostDrift } from '../shared/drift'
 import type { RuleDraftWire, RuleView, RulesBridge } from '../shared/rules'
+import type {
+  AlertCheckDraft,
+  AlertCheckEvent,
+  AlertCheckPatch,
+  AlertCheckSaveResult,
+  AlertCheckTestResult,
+  AlertCheckView,
+  AlertChecksBridge
+} from '../shared/alertChecks'
 import type {
   ManagedProcessView,
   ProcessDraft,
@@ -215,6 +227,7 @@ import type {
   VpnPublicKeyResult,
   VpnResult,
   VpnSpec,
+  VpnStartOptions,
   VpnStartResult,
   VpnStatus,
   VpnValidation,
@@ -727,26 +740,29 @@ const api = {
   /**
    * The other half of a bug report: what the app DID.
    *
-   * Unlike `diagnostics` above, this is NOT safe by construction. `build`
-   * returns the diagnostics block plus a trace of which internal operations ran
-   * and which failed, and a failure names what it failed to reach — hostnames,
-   * usernames, paths, the text of an error a server wrote. `redactOutput` takes
-   * the secrets out at the writer and cannot take a hostname out, so the
-   * renderer shows the whole thing before the user can do anything with it.
+   * Unlike `diagnostics` above, this is NOT safe by construction. The trace
+   * records which internal operations ran and which failed, and a failure names
+   * what it failed to reach — hostnames, usernames, paths, the text of an error
+   * a server wrote. `redactOutput` takes the secrets out at the writer and again
+   * when the bundle is built, and cannot take a hostname out, so the panel says
+   * so before the user saves anything.
    *
-   * There is no `copy` here on purpose. A report is SAVED: an attachment is
-   * inert, while pasted text renders as Markdown and is read by automation,
-   * which is the line docs/05-engineering/development/architecture-and-rules.md already draws for long logs. `save`
+   * There is no `copy` here on purpose. A report is SAVED, as a .zip the
+   * person sends on themselves: an attachment is inert, while pasted text
+   * renders as Markdown and is read by automation, which is the line
+   * docs/05-engineering/development/architecture-and-rules.md already draws for long logs. `saveBundle`
    * returns what actually happened — written, cancelled, or why not — because
-   * the path it replaces claimed success whenever nothing threw.
+   * an earlier save path claimed success whenever nothing threw.
    *
    * No `setEnabled` either: the toggle is an ordinary renderer setting and
    * reaches main on `data:save` like every other one.
    */
   debug: {
     status: (): Promise<DebugStatus> => ipcRenderer.invoke('debug:status'),
-    build: (): Promise<DebugBundle> => ipcRenderer.invoke('debug:build'),
-    save: (text: string): Promise<SaveResult> => ipcRenderer.invoke('debug:save', text),
+    /** Build the bug report .zip and ask where to save it. */
+    saveBundle: (req: BugBundleRequest): Promise<BundleSaveResult> => ipcRenderer.invoke('debug:saveBundle', req),
+    /** Show the bundle just saved in the file manager. False when there is none. */
+    revealBundle: (): Promise<boolean> => ipcRenderer.invoke('debug:revealBundle'),
     aiDraft: (req: {
       engine: 'claude' | 'codex'
       description: string
@@ -761,10 +777,7 @@ const api = {
     event: (kind: string, message: string, stack?: string): void =>
       ipcRenderer.send('debug:event', kind, message, stack),
     /** One thing the person did, while recording. Fire-and-forget like `event`. */
-    action: (a: UiAction): void => ipcRenderer.send('debug:action', a),
-    /** File the report as an issue with the person's own GitHub CLI. */
-    createIssue: (req: { title: string; description: string; draft: string | null }): Promise<IssueResult> =>
-      ipcRenderer.invoke('debug:createIssue', req)
+    action: (a: UiAction): void => ipcRenderer.send('debug:action', a)
   },
   /**
    * Cloud provider detection, sign-in state and resource discovery.
@@ -945,11 +958,23 @@ const api = {
      */
     chooseSpecFile: (): Promise<{ name: string; text: string } | { error: string } | null> =>
       ipcRenderer.invoke('http:chooseSpecFile'),
+    /**
+     * One read from the Postman API, with the key held by a vault entry. The
+     * key is read in main and sent to Postman only; it never comes back.
+     */
+    postman: (vaultEntryId: string, op: PostmanOp): Promise<PostmanAnswer> =>
+      ipcRenderer.invoke('http:postman', vaultEntryId, op),
+    /** One read from a Hoppscotch team workspace, with the token held by a vault entry. */
+    hoppscotch: (vaultEntryId: string, server: string, op: HoppscotchOp): Promise<HoppscotchAnswer> =>
+      ipcRenderer.invoke('http:hoppscotch', vaultEntryId, server, op),
     /** Abort this window's in-flight request named by `spec.requestId`. */
     cancel: (requestId: string): Promise<void> => ipcRenderer.invoke('http:cancel', requestId),
     /** Save response bytes, unmodified, where the user picks. Resolves to the path, or null if dismissed. */
     saveResponse: (suggestedName: string, bytes: ArrayBuffer): Promise<string | null> =>
       ipcRenderer.invoke('http:saveResponse', suggestedName, bytes),
+    /** Save an exported collection where the user picks. Resolves to the path, or null if dismissed. */
+    exportCollection: (suggestedName: string, text: string): Promise<string | null> =>
+      ipcRenderer.invoke('http:exportCollection', suggestedName, text),
     /**
      * Pick a request body file. The name is a basename; the path never crosses
      * the bridge. `{ error }` when the file is over the 32 MiB cap.
@@ -1001,6 +1026,8 @@ const api = {
   /** The Chat tab: the user's own Codex. See services/codexChat.ts. */
   codexChat: {
     status: (): Promise<{ status: ChatStatus; mode: ChatSessionMode }> => ipcRenderer.invoke('codexChat:status'),
+    /** The "/" menu's commands, from the cache; a fresh list follows as a 'commands' event. */
+    commands: (): Promise<ChatCommandsSnapshot> => ipcRenderer.invoke('codexChat:commands'),
     start: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:start'),
     restart: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:restart'),
     call: (call: ChatCall): Promise<ChatCallResult> => ipcRenderer.invoke('codexChat:call', call),
@@ -1328,6 +1355,24 @@ const api = {
       ipcRenderer.invoke('rules:enable', id, enabled),
     remove: (id: string): Promise<boolean> => ipcRenderer.invoke('rules:remove', id)
   } satisfies RulesBridge,
+  // The alert rules a person writes in Monitoring > Alerts. Main validates every
+  // draft itself (services/alertChecks.ts); nothing here is trusted.
+  alertChecks: {
+    list: (): Promise<AlertCheckView[]> => ipcRenderer.invoke('alertChecks:list'),
+    create: (draft: AlertCheckDraft): Promise<AlertCheckSaveResult> => ipcRenderer.invoke('alertChecks:create', draft),
+    update: (id: string, patch: AlertCheckPatch): Promise<AlertCheckSaveResult> =>
+      ipcRenderer.invoke('alertChecks:update', id, patch),
+    setEnabled: (id: string, enabled: boolean): Promise<boolean> => ipcRenderer.invoke('alertChecks:enable', id, enabled),
+    remove: (id: string): Promise<boolean> => ipcRenderer.invoke('alertChecks:remove', id),
+    test: (id: string): Promise<AlertCheckTestResult> => ipcRenderer.invoke('alertChecks:test', id),
+    testDraft: (draft: AlertCheckDraft): Promise<AlertCheckTestResult> => ipcRenderer.invoke('alertChecks:testDraft', draft),
+    events: (limit?: number): Promise<AlertCheckEvent[]> => ipcRenderer.invoke('alertChecks:events', limit),
+    onChanged: (cb: () => void): (() => void) => {
+      const h = (): void => cb()
+      ipcRenderer.on('alertChecks:changed', h)
+      return () => ipcRenderer.removeListener('alertChecks:changed', h)
+    }
+  } satisfies AlertChecksBridge,
   // Roadmap item 1 — supervised LOCAL processes.
   //
   // Eight channels and no subscription, deliberately. A crash-looping process
@@ -2015,7 +2060,8 @@ const api = {
     // report "stopped" over the top of an error.
     stop: (id: string, force = false): Promise<VpnResult> =>
       ipcRenderer.invoke('vpn:stop', id, force),
-    reload: (id: string): Promise<VpnResult> => ipcRenderer.invoke('vpn:reload', id),
+    reload: (id: string, opts?: VpnStartOptions): Promise<VpnResult> =>
+      ipcRenderer.invoke('vpn:reload', id, opts),
     validate: (spec: VpnSpec): Promise<VpnValidation> => ipcRenderer.invoke('vpn:validate', spec),
     /** `profileId` probes that stored profile's own engine path, if it has one. */
     probe: (kind: VpnKind, profileId?: string): Promise<VpnEngineInfo> =>

@@ -10,6 +10,7 @@ import type {
   VpnPrompt,
   VpnResult,
   VpnSpec,
+  VpnStartOptions,
   VpnStartResult,
   VpnStats,
   VpnStatus,
@@ -258,7 +259,15 @@ function enqueue<T>(id: string, fn: () => Promise<T>): Promise<T> {
   return task
 }
 
-export function vpnStart(id: string): Promise<VpnStartResult> {
+/** The profile one run uses: the saved one, with this start's options on top. */
+export function profileForRun(profile: VpnProfile, opts: VpnStartOptions): VpnProfile {
+  if (opts.fullTunnelOnce && profile.spec.kind === 'openvpn' && !profile.spec.redirectGateway) {
+    return { ...profile, spec: { ...profile.spec, redirectGateway: true } }
+  }
+  return profile
+}
+
+export function vpnStart(id: string, opts: VpnStartOptions = {}): Promise<VpnStartResult> {
   return enqueue(id, async () => {
     const current = bus.latest(id)
     if (current && current.state !== 'stopped' && current.state !== 'error') {
@@ -269,7 +278,7 @@ export function vpnStart(id: string): Promise<VpnStartResult> {
     if (!profile) {
       return { ok: false, error: 'That VPN profile no longer exists.', errorCode: 'config-invalid' }
     }
-    return doStart(profile)
+    return doStart(profileForRun(profile, opts))
   })
 }
 
@@ -374,7 +383,14 @@ async function doStart(profile: VpnProfile): Promise<VpnStartResult> {
   // Clear the previous failure explicitly: the emit spread carries `prev`
   // forward, so without this a retry reads "Starting…" beside the error it is
   // retrying.
-  emit(profile, { state: 'starting', since: Date.now(), restarts: 0, error: undefined, errorCode: undefined })
+  emit(profile, {
+    state: 'starting',
+    since: Date.now(),
+    restarts: 0,
+    error: undefined,
+    errorCode: undefined,
+    fullTunnelIgnored: undefined
+  })
 
   const ctx: VpnDriverContext = {
     runDir,
@@ -534,7 +550,7 @@ async function cleanup(id: string): Promise<void> {
 
 // -------------------------------------------------------------------- reload
 
-export async function vpnReload(id: string): Promise<VpnResult> {
+export async function vpnReload(id: string, opts: VpnStartOptions = {}): Promise<VpnResult> {
   const profile = vpnProfile(id)
   if (!profile) return { ok: false, error: 'That VPN profile no longer exists.', errorCode: 'config-invalid' }
   const driver = driverFor(profile.spec.kind)
@@ -546,7 +562,7 @@ export async function vpnReload(id: string): Promise<VpnResult> {
     // connection. For the others, restart is the honest answer.
     const stopped = await vpnStop(id)
     if (!stopped.ok) return stopped
-    return vpnStart(id)
+    return vpnStart(id, opts)
   }
   try {
     return await driver.reload(id, profile.spec as never)

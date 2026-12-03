@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { stubBridge } from './setup/renderer'
 import { KeyRevokePanel } from '../src/renderer/src/components/operations/KeyRevokePanel'
@@ -74,8 +74,45 @@ describe('the revoke screen names the gate that is actually shut', () => {
     expect(note.textContent).toMatch(/switched off/i)
     // The claim that was wrong. The build is not what is stopping this.
     expect(note.textContent).not.toMatch(/not enabled in this build/i)
-    // And a way to act on it, rather than the name of a setting to go hunting for.
-    expect(screen.getByRole('button', { name: /open the setting/i })).toBeTruthy()
+    // And the switch itself, rather than the name of a setting to go hunting for.
+    expect(screen.getByRole('button', { name: /allow revoking keys/i })).toBeTruthy()
+  })
+
+  it('turns the switch on in place, only after the risk has been stated and accepted', async () => {
+    accessBridge({ accessPlan: vi.fn() })
+    render(<KeyRevokePanel servers={SERVERS} />)
+    const allow = await screen.findByRole('button', { name: /allow revoking keys/i })
+
+    // Declined: nothing changes.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
+    await userEvent.click(allow)
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/locked out/i))
+    expect(useApp.getState().settings.accessWriteEnabled).toBe(false)
+
+    // Accepted: the gate opens, and the way back is on the same page.
+    confirm.mockReturnValueOnce(true)
+    await userEvent.click(allow)
+    expect(useApp.getState().settings.accessWriteEnabled).toBe(true)
+    await waitFor(() => expect(screen.queryByTestId('write-gated')).toBeNull())
+    const allowed = await screen.findByTestId('revoke-allowed')
+    await userEvent.click(within(allowed).getByRole('button', { name: /turn off/i }))
+    expect(useApp.getState().settings.accessWriteEnabled).toBe(false)
+    expect(await screen.findByTestId('write-gated')).toBeTruthy()
+    confirm.mockRestore()
+  })
+
+  it('offers to start collecting keys when nothing collects them', async () => {
+    // With Fleet keys and access off, nothing will ever fill this table, and
+    // sending the reader to Settings to find that out was the dead end.
+    stubBridge({ fleet: { access: vi.fn(async () => null), accessPlan: vi.fn() } })
+    useApp.setState({
+      settings: { ...useApp.getState().settings, modules: { ...useApp.getState().settings.modules, access: false } }
+    })
+    render(<KeyRevokePanel servers={SERVERS} />)
+    expect(await screen.findByTestId('revoke-not-collecting')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /turn on key collection/i }))
+    expect(useApp.getState().settings.modules?.access).toBe(true)
+    await waitFor(() => expect(screen.queryByTestId('revoke-not-collecting')).toBeNull())
   })
 
   it('blames the stale preload when that is the real reason', async () => {
@@ -85,7 +122,7 @@ describe('the revoke screen names the gate that is actually shut', () => {
     const note = await screen.findByTestId('write-gated')
     expect(note.textContent).toMatch(/restart pmf ops/i)
     // Not the operator's switch — turning it on would change nothing here.
-    expect(screen.queryByRole('button', { name: /open the setting/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /allow revoking keys/i })).toBeNull()
   })
 
   it('stops refusing once the operator turns the switch on', async () => {

@@ -105,9 +105,8 @@ import {
   recordUiAction,
   syncDebugLog
 } from './services/debugLog'
-import { buildDebugBundle, saveDebugBundle } from './services/debugBundle'
-import { createIssue, ghRunner } from './services/bugIssue'
-import { errors, issueBody, parseTrace, suggestTitle, timeline } from '../shared/bugTimeline'
+import { buildDebugBundle, revealBugBundle, saveBugBundle } from './services/debugBundle'
+import { errors, parseTrace, timeline } from '../shared/bugTimeline'
 import { mayOpenExternally } from '../shared/externalUrl'
 import { approvalTarget } from '../shared/approvalRisk'
 import type { DiagnosticsCrash } from '../shared/diagnostics'
@@ -340,8 +339,11 @@ import {
   guardNavigation,
   httpRequest,
   saveResponse,
+  saveCollectionExport,
   trackedHttpRequest
 } from './services/httpClient'
+import { postmanCall } from './services/postmanApi'
+import { hoppscotchCall } from './services/hoppscotchApi'
 import {
   appendHistory,
   clearHistory,
@@ -412,6 +414,7 @@ import type {
   VpnSpec,
   DiscoveredVpnProfile
 } from '../shared/vpn'
+import { readVpnStartOptions } from '../shared/vpn'
 import { externalEditOpen, externalEditStop, externalEditDisposeAll } from './services/extedit'
 import {
   backupExport,
@@ -522,8 +525,13 @@ import {
   listCachedServers,
   listCachedDatabases,
   getCachedServer,
-  serverToSshConfig
+  serverToSshConfig,
+  listCachedFolders,
+  listCachedMonitorGroups
 } from './services/mcpDataCache'
+import { AlertCheckEngine, setActiveAlertCheckEngine } from './services/alertChecks'
+import { ALERT_CHECKS_FILE } from '../shared/alertChecks'
+import type { AlertCheckDraft, AlertCheckPatch } from '../shared/alertChecks'
 import {
   listGroups,
   createGroup,
@@ -588,7 +596,9 @@ import {
   codexConfigPath
 } from './services/clientConfig'
 import { CodexChat } from './services/codexChat'
-import { isChatSessionMode, DEFAULT_CHAT_SESSION_MODE, type ChatSessionMode } from '../shared/codexChat'
+import { ChatCommandCatalog } from './services/chatCommands'
+import { isBuiltinMethod, readCodexSkills } from '../shared/chatCommands'
+import { isChatSessionMode, isMethodNotFound, DEFAULT_CHAT_SESSION_MODE, type ChatEvent, type ChatSessionMode } from '../shared/codexChat'
 import { MCP_SERVER_KEY, LEGACY_MCP_SERVER_KEYS } from '../shared/mcpClientKeys'
 import {
   setAgentServerCreator,
@@ -1667,6 +1677,9 @@ ipcMain.handle('http:cancel', (e, requestId: unknown) => cancelHttpRequest(e.sen
 ipcMain.handle('http:saveResponse', (e, suggestedName: unknown, bytes: unknown) =>
   saveResponse(BrowserWindow.fromWebContents(e.sender), suggestedName, bytes)
 )
+ipcMain.handle('http:exportCollection', (e, suggestedName: unknown, text: unknown) =>
+  saveCollectionExport(BrowserWindow.fromWebContents(e.sender), suggestedName, text)
+)
 ipcMain.handle('http:chooseBodyFile', (e) => chooseBodyFile(BrowserWindow.fromWebContents(e.sender)))
 ipcMain.handle('http:chooseCaFile', (e) => chooseCaFile(BrowserWindow.fromWebContents(e.sender)))
 
@@ -1758,10 +1771,39 @@ const codexChat = new CodexChat({
     deleteSession(id)
   },
   emit: (e) => {
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
+    sendChatEvent(e)
+    // The "/" menu: read once Codex is up (when the cached list is stale), and
+    // again when Codex says the user's skills changed.
+    if (e.kind === 'status' && e.status.state === 'ready') void chatCommands.refreshIfStale()
+    if (e.kind === 'notification' && e.method === 'skills/changed') {
+      chatCommands.invalidate()
+      void chatCommands.refreshIfStale()
+    }
   }
 })
+function sendChatEvent(e: ChatEvent): void {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
+}
+// The chat's "/" menu: Codex's skills, cached on disk per Codex version; see
+// services/chatCommands.ts.
+const chatCommandsFile = (): string => join(app.getPath('userData'), 'pmf-ops-chat-commands.json')
+const chatCommands = new ChatCommandCatalog({
+  provider: 'codex',
+  readFile: () => (existsSync(chatCommandsFile()) ? readFileSync(chatCommandsFile(), 'utf8') : null),
+  writeFile: (text) => writeFileSync(chatCommandsFile(), text, { mode: 0o600 }),
+  fetch: () => codexChat.listSkills(),
+  parse: readCodexSkills,
+  version: () => codexChat.providerVersion(),
+  ready: () => codexChat.getStatus().state === 'ready',
+  emit: (commands) => sendChatEvent({ kind: 'commands', commands })
+})
 ipcMain.handle('codexChat:status', () => ({ status: codexChat.getStatus(), mode: chatModeNow() }))
+// The cached list at once; a stale one is read again in the background and
+// arrives as a 'commands' event.
+ipcMain.handle('codexChat:commands', () => {
+  void chatCommands.refreshIfStale()
+  return chatCommands.snapshot()
+})
 ipcMain.handle('codexChat:attach', (_e, mime: unknown, bytes: unknown) => codexChat.attach(mime, bytes))
 // A conversation as Markdown, written where the person says.
 ipcMain.handle('codexChat:export', async (e, name: unknown, markdown: unknown) => {
@@ -1788,6 +1830,9 @@ ipcMain.handle('codexChat:restart', () => {
 })
 ipcMain.handle('codexChat:call', async (_e, call: unknown) => {
   const r = await codexChat.call(call)
+  // A built-in of the "/" menu that this Codex does not know is not offered again.
+  const called = (call as { method?: unknown } | null)?.method
+  if (isMethodNotFound(r) && isBuiltinMethod(called)) chatCommands.markUnsupported(called as string)
   // Codex answers a sign-in with the page to open; it listens for the
   // browser's return itself. Only an https page is opened.
   const method = (call as { method?: unknown } | null)?.method
@@ -2432,6 +2477,7 @@ async function closeLiveSessions(): Promise<void> {
   broadcast.disposeAll()
   jobRunner.disposeAll()
   ruleEngine.stop()
+  alertCheckEngine.stop()
   serviceChecks.dispose()
   cicd.dispose()
 
@@ -3722,6 +3768,90 @@ ipcMain.handle('rules:enable', (_e, id: string, enabled: boolean) =>
   ruleEngine.setEnabled(id, enabled === true)
 )
 ipcMain.handle('rules:remove', (_e, id: string) => ruleEngine.remove(id))
+
+// ---- Alert rules (Monitoring > Alerts) -----------------------------------
+//
+// The rules a person writes: a metric line, a log match or a command check, on
+// a server, a group, a tag, a folder or the workspace. Notification only; see
+// services/alertChecks.ts. Its own file, beside the automation rules' rather
+// than inside it, so the two engines never write one file.
+const ALERT_CHECKS_PATH = join(app.getPath('userData'), ALERT_CHECKS_FILE)
+
+const alertCheckEngine = new AlertCheckEngine({
+  now: () => Date.now(),
+  read: () => {
+    try {
+      if (existsSync(ALERT_CHECKS_PATH)) return JSON.parse(readFileSync(ALERT_CHECKS_PATH, 'utf8'))
+    } catch (err) {
+      console.error('[alert-checks] file unreadable, starting with none:', err)
+    }
+    return null
+  },
+  write: (file) => {
+    try {
+      atomicWriteFileSync(ALERT_CHECKS_PATH, JSON.stringify(file))
+    } catch (err) {
+      console.error('[alert-checks] save failed:', err)
+    }
+  },
+  newId: () => randomUUID(),
+  inventory: () => {
+    const workspaces = listCachedWorkspaces()
+    return {
+      servers: listCachedServers(),
+      groups: listCachedMonitorGroups().filter((g) => !g.system),
+      folders: workspaces.flatMap((w) => listCachedFolders(w.id))
+    }
+  },
+  exec: async (serverId, command, timeoutMs) => {
+    const server = getCachedServer(serverId)
+    if (!server) return { ok: false, code: null, stdout: '', stderr: '', error: 'this server is not in the workspace any more' }
+    const cfg = preparedSshTarget({ ...serverToSshConfig(server), sessionId: `alert:${serverId}` })
+    // allowPrompt false: nobody is at the keyboard for a background check, and
+    // a host-key question with nobody to answer it is a hang, not a check.
+    const r = await sshExec(cfg, command, timeoutMs, false)
+    return { ok: r.ok, code: r.code ?? null, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error }
+  },
+  metrics: async (serverId) => {
+    // The sampler's reading when it is fresh: a metric rule then costs no
+    // connection at all. Otherwise one probe, shared with the Fleet Monitor's
+    // own short-lived cache.
+    const cached = fleetCached(serverId)
+    if (cached?.entry.host && cached.entry.at && Date.now() - cached.entry.at < Math.max(2 * cached.intervalMs, 180_000)) {
+      return cached.entry.host
+    }
+    const server = getCachedServer(serverId)
+    if (!server) return new Error('this server is not in the workspace any more')
+    const r = await metricsSample(`alert:${serverId}`, preparedSshTarget(serverToSshConfig(server)), false)
+    return r.ok && r.data ? r.data : new Error(r.error || 'no reading')
+  },
+  notify: (check, ev) => {
+    const raised = ev.event === 'raised'
+    const title = raised ? `Alert: ${check.name}` : `Resolved: ${check.name}`
+    const body = `${ev.serverName}: ${ev.detail}`.slice(0, 240)
+    if (Notification.isSupported()) new Notification({ title, body, silent: false, icon: appIcon() }).show()
+    webhookNotify({
+      event: ev.event,
+      kind: 'custom-alert',
+      server: ev.serverName,
+      summary: `PMF Ops alert rule "${check.name}" ${raised ? 'fired' : 'cleared'} on ${ev.serverName}.`,
+      version: app.getVersion()
+    })
+  },
+  changed: () => mainWindow?.webContents.send('alertChecks:changed')
+})
+setActiveAlertCheckEngine(alertCheckEngine)
+
+ipcMain.handle('alertChecks:list', () => alertCheckEngine.list())
+ipcMain.handle('alertChecks:create', (_e, draft: AlertCheckDraft) => alertCheckEngine.create(draft))
+ipcMain.handle('alertChecks:update', (_e, id: string, patch: AlertCheckPatch) => alertCheckEngine.update(id, patch))
+ipcMain.handle('alertChecks:enable', (_e, id: string, enabled: boolean) =>
+  alertCheckEngine.setEnabled(id, enabled === true).ok
+)
+ipcMain.handle('alertChecks:remove', (_e, id: string) => alertCheckEngine.remove(id))
+ipcMain.handle('alertChecks:test', (_e, id: string) => alertCheckEngine.test(id))
+ipcMain.handle('alertChecks:testDraft', (_e, draft: AlertCheckDraft) => alertCheckEngine.test(draft))
+ipcMain.handle('alertChecks:events', (_e, limit?: number) => alertCheckEngine.history(typeof limit === 'number' ? limit : 200))
 
 ipcMain.handle('jobs:list', (_e, limit?: number) => jobRunner.list(limit))
 ipcMain.handle('jobs:get', (_e, jobId: string) => jobRunner.get(jobId))
@@ -5916,6 +6046,15 @@ ipcMain.handle('backup:dumpDatabase', async (_e, destinationId: string, database
  * (capped); the renderer gets the basename and the text, never the path.
  */
 ipcMain.handle('http:chooseSpecFile', (e) => chooseSpecFile(BrowserWindow.fromWebContents(e.sender)))
+// The import dialog's Postman source. The renderer names a vault entry and a
+// read; main reads the key and sends it to Postman's API only. See
+// services/postmanApi.ts.
+ipcMain.handle('http:postman', (_e, vaultEntryId: unknown, op: unknown) => postmanCall(vaultEntryId, op))
+// The same for a Hoppscotch team workspace: a personal access token, a server
+// (the cloud's or a self-hosted one) and a collection or environment id.
+ipcMain.handle('http:hoppscotch', (_e, vaultEntryId: unknown, server: unknown, op: unknown) =>
+  hoppscotchCall(vaultEntryId, server, op)
+)
 
 ipcMain.handle('backup:chooseDirectory', async () => {
   const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
@@ -6014,7 +6153,9 @@ ipcMain.handle('vpn:start', async (e, id: string) => {
   return vpnStart(id)
 })
 ipcMain.handle('vpn:stop', (_e, id: string, force?: boolean) => vpnStop(id, { force }))
-ipcMain.handle('vpn:reload', (_e, id: string) => vpnReload(id))
+// The renderer's only route to `fullTunnelOnce`: the card's "Only this time",
+// after the user confirmed it. The MCP bridge has no handle on these options.
+ipcMain.handle('vpn:reload', (_e, id: string, opts?: unknown) => vpnReload(id, readVpnStartOptions(opts)))
 ipcMain.handle('vpn:validate', (_e, spec: VpnSpec) => vpnValidate(spec))
 ipcMain.handle('vpn:probe', (_e, kind: VpnKind, profileId?: unknown) =>
   vpnProbe(kind, typeof profileId === 'string' ? profileId : undefined)
@@ -6559,14 +6700,13 @@ ipcMain.handle('diagnostics:text', (_e, crash?: DiagnosticsCrash | null) =>
 // There is no `debug:set`. The toggle is a renderer setting, so it arrives on
 // data:save like every other one, and `syncDebugLog` owns the transition.
 ipcMain.handle('debug:status', () => debugStatus())
-ipcMain.handle('debug:build', () =>
-  buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
+// The bug report bundle: built here from the trace on disk, saved where the
+// person chooses, never sent. See services/bugBundle.ts for what is in it.
+ipcMain.handle('debug:saveBundle', (_e, req: unknown) =>
+  saveBugBundle(req, { webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
 )
-ipcMain.handle('debug:save', (_e, text: unknown) =>
-  typeof text === 'string'
-    ? saveDebugBundle(text)
-    : Promise.resolve({ ok: false as const, error: 'Nothing to save.' })
-)
+// Only the bundle this run saved: the renderer names no path.
+ipcMain.handle('debug:revealBundle', () => revealBugBundle())
 ipcMain.handle('debug:delete', () => deleteDebugLog())
 // A bug report drafted by the user's own Claude Code or Codex, tool-less,
 // from their description and the same bundle the dialog shows. Nothing is
@@ -6579,29 +6719,6 @@ ipcMain.handle('debug:aiDraft', async (_e, req: unknown) => {
   const readable = ['[steps]', ...timeline(events), '', '[errors]', ...errors(events), '', bundle.text].join('\n')
   const draft = await draftBugReport(req, readable)
   return draft.ok ? { ok: true as const, draft: redactOutput(draft.draft), bundle } : { ...draft, bundle }
-})
-// The bug report as a GitHub issue, through the person's own `gh` sign-in; see
-// services/bugIssue.ts. The body is rebuilt here from the same trace the
-// window previewed (the recording is stopped before this is offered), so what
-// is posted is what was shown.
-ipcMain.handle('debug:createIssue', async (_e, req: unknown) => {
-  const r = (typeof req === 'object' && req !== null ? req : {}) as Record<string, unknown>
-  const description = typeof r.description === 'string' ? r.description.slice(0, 20_000) : ''
-  const draft = typeof r.draft === 'string' ? r.draft.slice(0, 20_000) : null
-  const bundle = buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
-  const events = parseTrace(bundle.trace ?? [])
-  const title = typeof r.title === 'string' && r.title.trim() ? r.title : suggestTitle(description, events)
-  const parts = { description, draft, version: bundle.version, os: bundle.os, events, bundleText: bundle.text }
-  const full = `${issueBody({ ...parts, bundleText: '' })}\n\n${bundle.text}`
-  return createIssue(
-    {
-      title,
-      body: issueBody(parts),
-      fullReport: full,
-      rebuild: (gistUrl) => issueBody({ ...parts, fullReportUrl: gistUrl })
-    },
-    ghRunner(resolveLoginPath)
-  )
 })
 // What the person did, from the window. `on` for the same reasons as below.
 ipcMain.on('debug:action', (_e, action: unknown) => recordUiAction(action))
@@ -7284,6 +7401,7 @@ app.whenReady().then(() => {
   // engine's first sweep sets its watermark to "now" and acts on nothing
   // behind it, so starting it early cannot replay a backlog.
   ruleEngine.start()
+  alertCheckEngine.start()
   createWindow()
   installMenu()
   // After the window, so the icon's menu has something to show.
