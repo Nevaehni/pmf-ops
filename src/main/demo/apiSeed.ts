@@ -29,7 +29,10 @@ function http(id: string, name: string, method: string, url: string, extra: Json
 
 const folder = (id: string, name: string, items: Json[]): Json => ({ kind: 'folder', id, name, items })
 
-export const DEMO_API_COLLECTIONS: Json[] = [
+// Built on call, never at import: index.ts imports the demo statically, and a
+// production build keeps any module-level call it cannot prove pure, which
+// would put these names in the shipped bundle (tests/demoMode.test.ts).
+export const demoApiCollections = (): Json[] => [
   {
     version: 2,
     id: 'col_demo_orders',
@@ -100,7 +103,7 @@ export const DEMO_API_COLLECTIONS: Json[] = [
   }
 ]
 
-export const DEMO_API_WORKSPACE: Json = {
+export const demoApiWorkspace = (): Json => ({
   version: 2,
   environments: [
     {
@@ -122,4 +125,4 @@ export const DEMO_API_WORKSPACE: Json = {
   ],
   activeEnvironment: { [WS_ACME]: 'env_demo_staging' },
   globals: {}
-}
+})
