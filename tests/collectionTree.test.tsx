@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { useRef, useState } from 'react'
-import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { defaults, type ApiCollectionV2, type HttpRequest, type Id } from '../src/shared/apiModel'
 import { useApi } from '../src/renderer/src/store/api'
@@ -175,6 +175,17 @@ describe('CollectionTree', () => {
     expect(names()).toEqual(['httpbin', 'admin', 'Remove user'])
   })
 
+  it('exports a collection as a Postman collection where the user picks', async () => {
+    seed()
+    const exportCollection = vi.fn(async () => '/home/me/httpbin.postman_collection.json')
+    stubBridge({ http: { exportCollection } })
+    render(<Harness />)
+    fireEvent.contextMenu(item('httpbin'))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Export as Postman collection…' }))
+    expect(exportCollection).toHaveBeenCalledWith('httpbin.postman_collection.json', expect.stringContaining('"name": "Remove user"'))
+    await waitFor(() => expect(useToasts.getState().toasts.at(-1)?.message).toBe('Exported httpbin.'))
+  })
+
   it('moves a folder with Move to…', async () => {
     seed()
     render(<Harness />)
@@ -306,7 +317,7 @@ describe('tree menus (§2.6)', () => {
   it('collection row', () => {
     expect(labels(collectionMenu(c, a))).toEqual([
       'New HTTP request', 'New WebSocket', 'New GraphQL request', 'New folder', '—',
-      'Open collection settings', 'Rename', 'Duplicate', '—', 'Delete collection…'
+      'Open collection settings', 'Rename', 'Duplicate', 'Export as Postman collection…', '—', 'Delete collection…'
     ])
     expect(labels(collectionMenu({ ...c, importedFrom: { kind: 'openapi', url: 'u', at: 't' } }, a))).toContain('Re-import from OpenAPI…')
   })

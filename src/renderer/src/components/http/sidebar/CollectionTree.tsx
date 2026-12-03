@@ -17,6 +17,7 @@ import { ContextMenu, type MenuEntry } from '../../connections/ContextMenu'
 import { EmptyState } from '../../common/EmptyState'
 import { DeleteCollectionDialog } from '../dialogs/DeleteCollectionDialog'
 import { MoveToDialog, repointTabs, requestIdsIn } from '../dialogs/MoveToDialog'
+import { exportFileName, exportPostmanCollection } from '../../../../../shared/exportCollections'
 import { t as tr, useT } from '../../../lib/i18n'
 import {
   collectionMenu,
@@ -155,6 +156,30 @@ export function visibleRows(
     if (open) walk(c.id, c.items, 1, c.id, path)
   }
   return out
+}
+
+/**
+ * Exports a collection as a Postman collection where the user picks, and
+ * says in one toast what was left out and why.
+ */
+export async function exportCollection(colId: Id): Promise<void> {
+  const c = useApi.getState().collections.find((x) => x.id === colId)
+  if (!c) return
+  const r = exportPostmanCollection(c)
+  try {
+    const path = await window.pmfOps.http.exportCollection(exportFileName(c.name), r.text)
+    if (!path) return
+    const notes = [
+      tr('http.tree.exported', { name: c.name }),
+      ...(r.skippedWs ? [tr('http.tree.exportSkippedWs', { count: r.skippedWs })] : []),
+      ...(r.vaultValues ? [tr('http.tree.exportVault', { count: r.vaultValues })] : []),
+      ...(r.stripped ? [tr('http.tree.exportStripped', { count: r.stripped })] : []),
+      ...(r.connectionSettings ? [tr('http.tree.exportConnection')] : [])
+    ]
+    toast(notes.join(' '), 'ok')
+  } catch (e) {
+    toast(tr('http.tree.exportFailed', { error: e instanceof Error ? e.message : String(e) }), 'error')
+  }
 }
 
 /** Removes a collection; the returned undo puts it back at its index. */
@@ -369,7 +394,8 @@ export function CollectionTree(props: CollectionTreeProps): React.JSX.Element {
       focusRow(next?.id)
     },
     open: (colId, reqId, preview) => useHttp.getState().openRequest({ collectionId: colId, requestId: reqId }, { preview }),
-    moveTo: (colId, itemId) => setMoving({ colId, itemId })
+    moveTo: (colId, itemId) => setMoving({ colId, itemId }),
+    exportCollection: (colId) => void exportCollection(colId)
   }
 
   const menuFor = (r: TreeRow): MenuEntry[] =>

@@ -340,6 +340,7 @@ import {
   guardNavigation,
   httpRequest,
   saveResponse,
+  saveCollectionExport,
   trackedHttpRequest
 } from './services/httpClient'
 import { postmanCall } from './services/postmanApi'
@@ -1668,6 +1669,9 @@ ipcMain.handle('http:cancel', (e, requestId: unknown) => cancelHttpRequest(e.sen
 // basename and bytes. See services/httpClient.ts.
 ipcMain.handle('http:saveResponse', (e, suggestedName: unknown, bytes: unknown) =>
   saveResponse(BrowserWindow.fromWebContents(e.sender), suggestedName, bytes)
+)
+ipcMain.handle('http:exportCollection', (e, suggestedName: unknown, text: unknown) =>
+  saveCollectionExport(BrowserWindow.fromWebContents(e.sender), suggestedName, text)
 )
 ipcMain.handle('http:chooseBodyFile', (e) => chooseBodyFile(BrowserWindow.fromWebContents(e.sender)))
 ipcMain.handle('http:chooseCaFile', (e) => chooseCaFile(BrowserWindow.fromWebContents(e.sender)))

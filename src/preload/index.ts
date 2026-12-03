@@ -961,6 +961,9 @@ const api = {
     /** Save response bytes, unmodified, where the user picks. Resolves to the path, or null if dismissed. */
     saveResponse: (suggestedName: string, bytes: ArrayBuffer): Promise<string | null> =>
       ipcRenderer.invoke('http:saveResponse', suggestedName, bytes),
+    /** Save an exported collection where the user picks. Resolves to the path, or null if dismissed. */
+    exportCollection: (suggestedName: string, text: string): Promise<string | null> =>
+      ipcRenderer.invoke('http:exportCollection', suggestedName, text),
     /**
      * Pick a request body file. The name is a basename; the path never crosses
      * the bridge. `{ error }` when the file is over the 32 MiB cap.
