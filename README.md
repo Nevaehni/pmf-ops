@@ -4,8 +4,7 @@ PM Factory's desktop app for working on servers: SSH, file transfer, tunnels,
 databases, monitoring and a secrets vault in one window, with safe access for AI
 agents.
 
-**[Download for Windows](https://github.com/Nevaehni/pmf-ops/releases/latest)** ·
-macOS and Linux: [build from source](docs/install.md#build-from-source)
+**[Download for Windows](https://github.com/Nevaehni/pmf-ops/releases/latest)**
 
 ![PMF Ops main window](docs/images/main-window.png)
 
@@ -39,15 +38,4 @@ More in [Features](docs/features.md).
 [Databases](docs/databases.md) · [Tunnels](docs/tunnels.md) ·
 [Vault](docs/vault.md) · [Security](docs/security.md) · [FAQ](docs/faq.md)
 
-## Security
-
-Report vulnerabilities as described in [SECURITY.md](SECURITY.md), not in a public
-issue.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
-
-## Licence
-
-[MIT](LICENSE).
+PMF Ops is maintained by PM Factory and does not accept outside contributions or issues.

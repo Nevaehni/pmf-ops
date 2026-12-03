@@ -45,7 +45,7 @@ import type { DebugStatus } from '../../shared/debug'
 //    app; this is where they finally land.
 //
 // Every line still goes through `redactOutput` before it is written, because
-// CONTRIBUTING's rule is to redact at the writer and an error string is exactly
+// the rule in docs/05-engineering/development/architecture-and-rules.md is to redact at the writer and an error string is exactly
 // the kind of text that rule exists for.
 
 const FILE = join(app.getPath('userData'), 'pmf-ops-debug.jsonl')

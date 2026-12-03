@@ -1,37 +1,10 @@
 # Security Policy
 
-PMF Ops handles SSH keys, passwords and database credentials. Security
-reports are taken seriously and are welcome.
+PMF Ops handles SSH keys, passwords and database credentials. This page says
+how they are stored and protected.
 
 For the AI & MCP bridge's threat model specifically — what an AI agent can and cannot reach, and
 where that design's limits are — see [docs/AI-SECURITY.md](docs/AI-SECURITY.md).
-
-## Reporting a vulnerability
-
-**Please do not open a public issue for a security problem.**
-
-Use GitHub's [private vulnerability reporting](../../security/advisories/new),
-or email the maintainer at <support@pmfactory.nl>. Include:
-
-- what the issue is and roughly how severe you think it is
-- steps to reproduce, or a proof of concept
-- affected version and platform
-
-You can expect an acknowledgement within a few days. We will keep you updated
-while a fix is prepared, and credit you in the release notes unless you would
-rather stay anonymous.
-
-### If you have already posted something publicly
-
-Deleting a GitHub comment does not un-publish it. Edits keep an edit history,
-the original has already gone out in notification emails, and anything public
-for a few minutes may have been indexed or mirrored. So if you pasted a log, a
-diagnostics block or a screenshot and then spotted a credential in it:
-
-1. **Rotate that credential.** This is the part that actually fixes it.
-2. Then tell the maintainer, so the content can be taken down as well.
-
-In that order. The takedown is housekeeping; the rotation is the remedy.
 
 ## Supported versions
 
@@ -458,8 +431,7 @@ is the worst thing this feature could do to someone.
 
 ## Known limitations
 
-These are design decisions, not bugs. Please do not report them as
-vulnerabilities — but do open a discussion if you disagree with the tradeoff.
+These are design decisions, not bugs.
 
 - **Workspace passwords gate the UI only.** They do not encrypt that
   workspace's servers on disk.

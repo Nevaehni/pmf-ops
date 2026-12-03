@@ -721,7 +721,7 @@ const api = {
    *
    * There is no `copy` here on purpose. A report is SAVED: an attachment is
    * inert, while pasted text renders as Markdown and is read by automation,
-   * which is the line CONTRIBUTING.md already draws for long logs. `save`
+   * which is the line docs/05-engineering/development/architecture-and-rules.md already draws for long logs. `save`
    * returns what actually happened — written, cancelled, or why not — because
    * the path it replaces claimed success whenever nothing threw.
    *
