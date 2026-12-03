@@ -30,7 +30,7 @@ import type { DebugBundle, ReportOs, SaveResult } from '../../shared/debug'
 //
 // SAVED, NEVER COPIED. The diagnostics block may go to a clipboard because it
 // is safe by construction. This may not: it carries hostnames and error text,
-// and CONTRIBUTING.md already draws exactly this line for long logs — an
+// and docs/05-engineering/development/architecture-and-rules.md already draws exactly this line for long logs — an
 // attachment is inert, while pasted text renders as Markdown and is read by
 // automation.
 

@@ -361,6 +361,12 @@ const SETTING_INDEX: SettingEntry[] = [
     descKey: 'settingsPage.ssh.forwardSource.desc',
     aliases: 'agent forwarding forward keys vault ssh-agent pageant'
   },
+  {
+    section: 'ssh',
+    titleKey: 'sshAgent.panel.rulesLabel',
+    descKey: 'sshAgent.panel.rulesDesc',
+    aliases: 'always allow refuse block trusted approvals ssh key prompt remembered'
+  },
   // Security
   // `titleKey` must be the key the rendered `.s-title` uses — the contract at
   // the top of this list. `lock` stays in the aliases: it is what people will

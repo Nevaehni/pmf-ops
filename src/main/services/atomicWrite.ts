@@ -29,7 +29,7 @@ import { resolve } from 'node:path'
 // ---------------------------------------------------------------------------
 // SIXTEEN WRITERS HAD THE SAME TWO GAPS, SO THEY GET ONE FIX RATHER THAN 16
 // ---------------------------------------------------------------------------
-// CONTRIBUTING.md rule 4 mandates temp-then-rename so a crash cannot truncate a
+// rule 4 in docs/05-engineering/development/architecture-and-rules.md mandates temp-then-rename so a crash cannot truncate a
 // user's data, and every writer obeyed it — as
 // `writeFileSync(tmp, data, { mode: 0o600 })` then `renameSync(tmp, real)`.
 // Between them those sixteen files hold: the SSH and RDP known-host pins, the

@@ -18,7 +18,7 @@ import { connect } from 'node:net'
 import { createHash } from 'node:crypto'
 import { Duplex } from 'node:stream'
 import ssh2 from 'ssh2'
-import { AGENT } from '../../../shared/sshAgentHost'
+import { AGENT, type AgentVia } from '../../../shared/sshAgentHost'
 import { FAILURE, MessageStream, Reader, frame, identitiesAnswer } from './protocol'
 import { handleMessage, type AgentDeps, type LoadedKey, type SessionState } from './agent'
 
@@ -51,8 +51,9 @@ function protocolDuplex(answer: (body: Buffer) => Promise<Buffer>): Duplex {
   return d
 }
 
-/** Keys from the vault, limited to `entryIds` when given. */
-export function vaultForwardAgent(deps: AgentDeps, entryIds?: readonly string[]): object {
+/** Keys from the vault, limited to `entryIds` when given. `via` is the server
+ *  this agent is forwarded to, which a request through it came from. */
+export function vaultForwardAgent(deps: AgentDeps, entryIds?: readonly string[], via?: AgentVia): object {
   const allowed = entryIds && entryIds.length > 0 ? new Set(entryIds) : null
   const limited: AgentDeps = {
     ...deps,
@@ -68,7 +69,8 @@ export function vaultForwardAgent(deps: AgentDeps, entryIds?: readonly string[])
         allow: (attempt) =>
           inner.allow({
             ...attempt,
-            destination: { hostKeyFingerprint: attempt.destination?.hostKeyFingerprint ?? '', forwarded: true }
+            destination: { hostKeyFingerprint: attempt.destination?.hostKeyFingerprint ?? '', forwarded: true },
+            via
           })
       }
     }

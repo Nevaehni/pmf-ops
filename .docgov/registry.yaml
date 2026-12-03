@@ -34,14 +34,14 @@ documents:
     status: draft
     hash: 4fbfb03987920272
     lines: 234
-  contributing:
-    path: CONTRIBUTING.md
-    type: unknown
-    authority: historical
+  architecture-and-rules:
+    path: docs/05-engineering/development/architecture-and-rules.md
+    type: engineering.development
+    authority: audience
     visibility: internal
-    title: Contributing to PMF Ops
-    hash: 1278d029a4e15d74
-    lines: 219
+    title: Architecture and rules
+    status: draft
+    lines: 128
   docs-ai-agents:
     path: docs/ai-agents.md
     type: unknown

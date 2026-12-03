@@ -235,7 +235,7 @@ describe('a crash between the write and the rename', () => {
     // A real helper call that fails AFTER the temp file is written and at the
     // rename: the temp lives in a writable directory and the real file in one
     // with no write bit, so rename(2) is the syscall that refuses. That is the
-    // same window a power loss lands in, and the property CONTRIBUTING.md rule 4
+    // same window a power loss lands in, and the property rule 4 in docs/05-engineering/development/architecture-and-rules.md
     // exists for — the real file is the previous good copy or the complete new
     // one, never half of either.
     const locked = join(dir, 'crash')

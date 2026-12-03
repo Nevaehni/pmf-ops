@@ -1,8 +1,13 @@
-import type {
-  AgentDecision,
-  AgentIdentity,
-  ApprovalScope,
-  SshAgentSettings
+import { randomUUID } from 'node:crypto'
+import {
+  agentRuleKey,
+  type AgentDecision,
+  type AgentGrant,
+  type AgentIdentity,
+  type AgentRule,
+  type AgentVia,
+  type ApprovalScope,
+  type SshAgentSettings
 } from '../../../shared/sshAgentHost'
 
 /**
@@ -38,23 +43,75 @@ export interface ApprovalRequester {
    * a dialog they did not see. Implementations time out and resolve to a
    * refusal.
    */
-  ask(request: {
-    identity: AgentIdentity
-    destination?: { hostKeyFingerprint: string; forwarded: boolean }
-  }): Promise<AgentDecision>
+  ask(request: SignAttempt & { canAlwaysAllow: boolean }): Promise<AgentDecision>
 }
 
 /** What the policy is asked. */
 export interface SignAttempt {
   identity: AgentIdentity
   destination?: { hostKeyFingerprint: string; forwarded: boolean }
+  /** The server a forwarded request came through, when PMF Ops made that
+   *  connection. */
+  via?: AgentVia
 }
 
 export interface SigningPolicy {
   /** True when this signature may go ahead. */
   allow(attempt: SignAttempt): Promise<boolean>
-  /** Forget every remembered approval. Called when the vault locks. */
+  /** Forget every remembered approval. Called when the vault locks. Rules
+   *  ("Always") are not approvals that end, and stay. */
   forgetAll(): void
+  /** The approvals that end, as they stand now. */
+  grants?(): AgentGrant[]
+  /** Forget the approval that ends for one key. */
+  forget?(entryId: string): void
+}
+
+/** Where "Always" answers are kept. See AgentRule. */
+export interface AgentRuleStore {
+  list(): AgentRule[]
+  add(rule: AgentRule): void
+  touch(id: string, at: number): void
+}
+
+/** An in-memory store, for tests and for a machine with no OS keyring. */
+export function memoryRuleStore(): AgentRuleStore {
+  const rules: AgentRule[] = []
+  return {
+    list: () => [...rules],
+    add: (rule) => {
+      const at = rules.findIndex((r) => agentRuleKey(r) === agentRuleKey(rule))
+      if (at >= 0) rules.splice(at, 1)
+      rules.push(rule)
+    },
+    touch: (id, at) => {
+      const r = rules.find((x) => x.id === id)
+      if (r) r.lastUsedAt = at
+    }
+  }
+}
+
+/** Whether an "Always allow" can be made for this attempt: the destination
+ *  must be known, and a forwarded request must say which server it came
+ *  through. Otherwise the rule would cover places nobody looked at. */
+export function canAlwaysAllow(attempt: SignAttempt): boolean {
+  const d = attempt.destination
+  if (!d?.hostKeyFingerprint) return false
+  return !d.forwarded || !!attempt.via?.id
+}
+
+/** The rule an attempt matches, if any. */
+export function matchRule(rules: AgentRule[], attempt: SignAttempt): AgentRule | undefined {
+  const d = attempt.destination
+  if (!d?.hostKeyFingerprint) return undefined
+  const key = agentRuleKey({
+    entryId: attempt.identity.entryId,
+    keyFingerprint: attempt.identity.fingerprint,
+    destination: d.hostKeyFingerprint,
+    forwarded: d.forwarded,
+    via: attempt.via
+  })
+  return rules.find((r) => agentRuleKey(r) === key)
 }
 
 interface Remembered {
@@ -78,17 +135,33 @@ interface Remembered {
  * on a protocol detail they cannot see. One meaning, stated in the prompt.
  */
 export class DefaultSigningPolicy implements SigningPolicy {
-  private readonly remembered = new Map<string, Remembered>()
+  private readonly remembered = new Map<string, Remembered & { keyName: string }>()
 
   constructor(
     private readonly requester: ApprovalRequester,
     private readonly settings: () => SshAgentSettings,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly rules: AgentRuleStore = memoryRuleStore(),
+    private readonly destinationName: (fingerprint: string) => string | undefined = () => undefined
   ) {}
 
   async allow(attempt: SignAttempt): Promise<boolean> {
     const key = attempt.identity.entryId
     const settings = this.settings()
+
+    // "ALWAYS" FIRST. A rule names this key, this destination's host key and,
+    // for a forwarded request, the server it came through. It is the user's
+    // answer for exactly that path, so it settles the request either way
+    // before anything else is consulted, a forwarded one included: the rule
+    // is narrower than the key-wide approvals the forwarded check below
+    // exists to keep out.
+    const rule = matchRule(this.rules.list(), attempt)
+    if (rule) {
+      if (rule.decision === 'refuse') return false
+      this.rules.touch(rule.id, this.now())
+      return true
+    }
+
     const held = this.remembered.get(key)
 
     // A FORWARDED REQUEST IS ASKED ABOUT EVERY TIME, ahead of anything
@@ -105,7 +178,8 @@ export class DefaultSigningPolicy implements SigningPolicy {
     // re-prompting for a key the user deliberately made inert would be the one
     // way to get it used again by accident.
     if (attempt.destination?.forwarded && !held?.refusing) {
-      return (await this.requester.ask(attempt)).allow
+      const decision = await this.ask(attempt)
+      return decision.allow
     }
 
     if (held) {
@@ -119,28 +193,84 @@ export class DefaultSigningPolicy implements SigningPolicy {
       if (this.now() < held.until) return true
       this.remembered.delete(key)
       if (settings.onExpiry === 'refuse') {
-        this.remembered.set(key, { scope: held.scope, until: 0, refusing: true })
+        this.remembered.set(key, { scope: held.scope, until: 0, refusing: true, keyName: held.keyName })
         return false
       }
     }
 
-    const decision = await this.requester.ask(attempt)
+    const decision = await this.ask(attempt)
     if (!decision.allow) return false
+    // An "Always allow" is a rule now, and needs nothing remembered beside it.
+    if (decision.always) return true
 
+    const keyName = attempt.identity.name
     switch (decision.scope) {
       case 'once':
         break
       case 'window':
         this.remembered.set(key, {
           scope: 'window',
-          until: this.now() + Math.max(1, settings.windowMinutes) * 60_000
+          until: this.now() + Math.max(1, settings.windowMinutes) * 60_000,
+          keyName
         })
         break
       case 'session':
-        this.remembered.set(key, { scope: 'session', until: Number.POSITIVE_INFINITY })
+        this.remembered.set(key, { scope: 'session', until: Number.POSITIVE_INFINITY, keyName })
         break
     }
     return true
+  }
+
+  /**
+   * Ask, and turn an "Always" answer into a rule.
+   *
+   * The rule is built here from the request itself, never from anything the
+   * renderer sends: the window can only say "always" about the prompt it was
+   * shown. An "Always allow" the request cannot support (destination unknown,
+   * or forwarded from somewhere unknown) is taken as "Allow once".
+   */
+  private async ask(attempt: SignAttempt): Promise<AgentDecision> {
+    const offerAlways = canAlwaysAllow(attempt)
+    const decision = await this.requester.ask({ ...attempt, canAlwaysAllow: offerAlways })
+    if (!decision.always) return decision
+    const d = attempt.destination
+    if (!d?.hostKeyFingerprint || (decision.allow && !offerAlways)) {
+      return decision.allow ? { allow: true, scope: 'once' } : { allow: false }
+    }
+    const rule: AgentRule = {
+      id: randomUUID(),
+      entryId: attempt.identity.entryId,
+      keyName: attempt.identity.name,
+      keyFingerprint: attempt.identity.fingerprint,
+      destination: d.hostKeyFingerprint,
+      destinationName: this.destinationName(d.hostKeyFingerprint),
+      forwarded: d.forwarded,
+      via: attempt.via,
+      decision: decision.allow ? 'allow' : 'refuse',
+      createdAt: this.now()
+    }
+    this.rules.add(rule)
+    return decision
+  }
+
+  grants(): AgentGrant[] {
+    const now = this.now()
+    const out: AgentGrant[] = []
+    for (const [entryId, held] of this.remembered) {
+      if (!held.refusing && held.until <= now) continue
+      out.push({
+        entryId,
+        keyName: held.keyName,
+        scope: held.scope,
+        until: Number.isFinite(held.until) && !held.refusing ? held.until : undefined,
+        refusing: held.refusing || undefined
+      })
+    }
+    return out
+  }
+
+  forget(entryId: string): void {
+    this.remembered.delete(entryId)
   }
 
   forgetAll(): void {

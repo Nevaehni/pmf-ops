@@ -233,7 +233,8 @@ function agentAuth(hop: SshHop): Partial<ConnectConfig> {
 function forwardingAgent(hop: SshHop): Partial<ConnectConfig> {
   const spec = (hop as SshHop & { forward?: ForwardSpec }).forward
   if (spec?.source === 'vault') {
-    return { agent: vaultForwardAgent(sshAgent.forwardDeps(), spec.keys) as never }
+    const via = { id: hop.hostKeyId ?? `${hop.host}:${hop.port || 22}`, label: `${hop.username}@${hop.host}` }
+    return { agent: vaultForwardAgent(sshAgent.forwardDeps(), spec.keys, via) as never }
   }
   const base = agentAuth(hop)
   if (spec?.keys?.length && typeof base.agent === 'string' && base.agent !== 'pageant') {

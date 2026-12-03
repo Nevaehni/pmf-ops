@@ -83,6 +83,7 @@ const WRITES_TO_USERDATA = [
   // its seed marker. Still deleted, so a wipe leaves nothing an upgrade left.
   'pmf-ops-spec-files.json',
   'pmf-ops-spec-files.seeded',
+  'pmf-ops-ssh-agent-rules.json',
   'pmf-ops-startup.json',
   'pmf-ops-sync-trust.json',
   'pmf-ops-addy-clipboard-seen.json',
