@@ -1,30 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bug, ChevronDown, ChevronUp, CircleAlert, ExternalLink, Loader2, Minus, Square, X, Circle, Check } from 'lucide-react'
+import { Bug, Check, ChevronUp, CircleCheck, Circle, ExternalLink, FolderOpen, Loader2, Minus, Square, X } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
-import { reportBody, reportText, useBugReport, type BugPosition } from '../../store/bugReport'
-import { toast } from '../../store/toast'
-import { ISSUE_REPO_LABEL, issueUrl } from '../../lib/reportBug'
-import { bridgeHas } from '../../lib/bridge'
+import { useBugReport, type BugPosition, type RecordedInfo } from '../../store/bugReport'
+import { issueUrl } from '../../lib/reportBug'
 import { useT } from '../../lib/i18n'
 import { clsx } from '../../lib/format'
-import { errors, parseTrace, timeline } from '../../../../shared/bugTimeline'
+import './bugReport.css'
 
 /**
  * Report a bug, in a small window that floats over the app.
  *
  * Not a dialog: it stays in the bottom-right corner (or wherever it is
  * dragged) while the person carries on, so they can start a recording, do the
- * thing that goes wrong, and press Stop, without anything in the way. Stop
- * builds the report; typing is optional, because the recording says what was
- * clicked, typed and shown and what failed (lib/actionTrace.ts and
- * shared/bugTimeline.ts).
+ * thing that goes wrong, and press Stop, without anything in the way.
  *
- * Create issue files it on GitHub with the person's own GitHub CLI
- * (main/services/bugIssue.ts). The issue is public, and errors name hosts and
- * paths that redaction cannot tell from words, so the report is on screen with
- * a preview of exactly what is posted before the button is there. Without the
- * CLI, the report is saved to a file and the issue form opens, as before.
+ * The form is one fixed layout. Recording lives in a single strip of fixed
+ * height (Record; a red dot, timer and Stop; then a chip with Re-record and
+ * Discard), and nothing else appears, disappears or moves when it changes: the
+ * two text fields stay where they are and keep what was typed. Messages go in
+ * the footer, which is always there.
+ *
+ * Prepare report builds a .zip in main (services/bugBundle.ts) and asks where
+ * to save it. Nothing is sent: the person sends the file to the maintainer,
+ * for instance by dragging it into a new GitHub issue, which the saved screen
+ * opens with the version, OS and title filled in and no token involved.
  */
 export function BugReportPanel(): React.JSX.Element | null {
   const t = useT()
@@ -38,8 +38,6 @@ export function BugReportPanel(): React.JSX.Element | null {
   const box = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(Date.now())
   const [events, setEvents] = useState<number | null>(null)
-  const [preview, setPreview] = useState(false)
-  const [saving, setSaving] = useState(false)
 
   // The live count and timer while recording.
   useEffect(() => {
@@ -53,7 +51,10 @@ export function BugReportPanel(): React.JSX.Element | null {
     }
     tick()
     const id = setInterval(tick, 1000)
-    return () => clearInterval(id)
+    return () => {
+      clearInterval(id)
+      setEvents(null)
+    }
   }, [recordingOn, r.open])
 
   // Kept inside the window when it is resized.
@@ -85,33 +86,17 @@ export function BugReportPanel(): React.JSX.Element | null {
     document.addEventListener('mouseup', up)
   }
 
-  const since = r.recordingSince ?? now
-  const elapsed = recordingOn ? fmt(now - since) : null
+  const elapsed = recordingOn ? fmt(now - (r.recordingSince ?? now)) : null
   const style = r.position ? { left: r.position.x, top: r.position.y, right: 'auto', bottom: 'auto' } : undefined
-
-  const saveAndOpen = async (): Promise<void> => {
-    const api = window.pmfOps?.debug
-    if (!r.bundle || !bridgeHas(api as Record<string, unknown> | undefined, 'save')) return
-    setSaving(true)
-    const res = await api?.save(reportText(r)).catch((err: unknown) => ({ ok: false as const, error: String(err) }))
-    setSaving(false)
-    if (!res) return
-    if (res.ok) {
-      window.open(issueUrl(r.bundle.version, r.bundle.os, r.title), '_blank', 'noopener,noreferrer')
-      toast(t('ui.reportBug.savedToast', { path: res.path }), 'ok')
-      return
-    }
-    if ('cancelled' in res) toast(t('ui.reportBug.cancelled'), 'info')
-    else toast(t('ui.reportBug.saveFailed', { error: res.error }), 'error')
-  }
+  const preparing = r.phase === 'preparing'
 
   const header = (
     <div className="bug-panel-head" onMouseDown={startDrag}>
       <Bug size={14} aria-hidden />
       <span className="bug-panel-title">{t('ui.reportBug.title')}</span>
-      {elapsed && (
-        <span className="bug-rec-chip" aria-live="polite">
-          <Circle size={8} className="recording-dot" aria-hidden /> {elapsed}
+      {r.minimized && elapsed && (
+        <span className="bug-rec-chip live" aria-live="polite">
+          <span className="bug-rec-dot" aria-hidden /> {elapsed}
         </span>
       )}
       <span className="bug-panel-spacer" />
@@ -130,8 +115,8 @@ export function BugReportPanel(): React.JSX.Element | null {
         {header}
         {recordingOn && (
           <div className="bug-panel-mini">
-            <button type="button" className="btn sm danger" onClick={() => void r.prepare()}>
-              <Square size={11} /> {t('ui.reportBug.stopAndPrepare')}
+            <button type="button" className="btn sm danger" onClick={() => void r.stopRecording()}>
+              <Square size={11} aria-hidden /> {t('ui.reportBug.stop')}
             </button>
           </div>
         )}
@@ -139,141 +124,220 @@ export function BugReportPanel(): React.JSX.Element | null {
     )
   }
 
-  const trace = parseTrace(r.bundle?.trace ?? [])
-  const errs = errors(trace)
-  const steps = timeline(trace).length
-  const fallback = r.result && !r.result.ok && (r.result.reason === 'no-gh' || r.result.reason === 'signed-out')
+  if (r.phase === 'saved' && r.saved) {
+    const saved = r.saved
+    return (
+      <div className="bug-panel" ref={box} style={style} data-bug-report role="region" aria-label={t('ui.reportBug.title')}>
+        {header}
+        <div className="bug-panel-body">
+          <div className="bug-saved-head">
+            <CircleCheck size={20} className="bug-saved-icon" aria-hidden />
+            <div className="bug-saved-text">
+              <div className="bug-saved-title">{t('ui.reportBug.savedTitle')}</div>
+              <div className="bug-saved-file mono selectable" title={saved.path}>
+                {saved.name}
+              </div>
+            </div>
+          </div>
+          <div className="bug-next">
+            <div className="bug-next-lead">{t('ui.reportBug.nextSend')}</div>
+            <div className="bug-muted">{t('ui.reportBug.nextHow')}</div>
+          </div>
+          <div className="bug-saved-actions">
+            <button type="button" className="btn secondary size-28" onClick={() => void r.showInFolder()}>
+              <FolderOpen size={13} aria-hidden /> {t('ui.reportBug.showInFolder')}
+            </button>
+            <button
+              type="button"
+              className="btn secondary size-28"
+              onClick={() => window.open(issueUrl(saved.version, saved.os, saved.title), '_blank', 'noopener,noreferrer')}
+            >
+              <ExternalLink size={13} aria-hidden /> {t('ui.reportBug.openIssue')}
+            </button>
+          </div>
+          {r.aiError && <div className="bug-muted">{t('ui.reportBug.aiFailed', { error: r.aiError })}</div>}
+        </div>
+        <div className="bug-panel-foot">
+          <span className="bug-foot-note" />
+          <button type="button" className="btn secondary size-28" onClick={r.back}>
+            {t('ui.reportBug.backToReport')}
+          </button>
+          <button
+            type="button"
+            className="btn primary size-28"
+            onClick={() => {
+              r.reset()
+              r.hide()
+            }}
+          >
+            {t('common.done')}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const hasRecording = recordingOn || r.recorded !== null
+  const note = r.error ? (
+    <span className="bug-foot-note danger" role="alert">
+      {r.error}
+    </span>
+  ) : preparing ? (
+    <span className="bug-foot-note" aria-live="polite">
+      {r.drafting ? t('ui.reportBug.gatheringTitle', { engine }) : t('ui.reportBug.building')}
+    </span>
+  ) : (
+    <span className="bug-foot-note" />
+  )
 
   return (
     <div className="bug-panel" ref={box} style={style} data-bug-report role="region" aria-label={t('ui.reportBug.title')}>
       {header}
       <div className="bug-panel-body">
-        {r.phase === 'idle' && (
-          <>
-            <div className={clsx('bug-rec', recordingOn && 'on')}>
-              {recordingOn ? (
-                <>
-                  <div className="bug-rec-text">
-                    <div className="s-title">{t('ui.reportBug.recordingNow')}</div>
-                    <div className="s-desc">
-                      {events !== null ? t('ui.reportBug.events', { count: events }) : t('ui.reportBug.recordingOnBody')}
-                    </div>
-                  </div>
-                  <button type="button" className="btn sm danger" onClick={() => void r.prepare()}>
-                    <Square size={11} /> {t('ui.reportBug.stopAndPrepare')}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="bug-rec-text">
-                    <div className="s-title">{t('ui.reportBug.recordTitle')}</div>
-                    <div className="s-desc">{t('ui.reportBug.recordHint')}</div>
-                  </div>
-                  <button type="button" className="btn sm primary" onClick={r.startRecording}>
-                    <Circle size={10} className="recording-dot" aria-hidden /> {t('ui.reportBug.startRecording')}
-                  </button>
-                </>
-              )}
-            </div>
-            <label className="bug-field">
-              <span>{t('ui.reportBug.whatWentWrongOptional')}</span>
-              <textarea
-                className="input"
-                rows={3}
-                placeholder={t('ui.reportBug.describePlaceholder')}
-                value={r.description}
-                onChange={(e) => r.setDescription(e.target.value)}
-              />
-            </label>
-            <label className="bug-check">
-              <input type="checkbox" checked={r.useAi} onChange={(e) => r.setUseAi(e.target.checked)} />
-              <span title={t('ui.reportBug.aiHint', { engine })}>{t('ui.reportBug.useAi', { engine })}</span>
-            </label>
-            {r.error && <div className="field-hint danger">{r.error}</div>}
-            <div className="bug-panel-actions">
-              <button type="button" className="btn primary" onClick={() => void r.prepare()}>
-                {recordingOn ? t('ui.reportBug.stopAndPrepare') : t('ui.reportBug.prepare')}
-              </button>
-            </div>
-          </>
-        )}
-
-        {r.phase === 'preparing' && (
-          <div className="bug-gathering">
-            <Loader2 size={18} className="spin" aria-hidden />
-            <div>
-              <div className="s-title">{r.useAi ? t('ui.reportBug.gatheringTitle', { engine }) : t('ui.reportBug.collecting')}</div>
-              <div className="s-desc">{t('ui.reportBug.gatheringBody')}</div>
-            </div>
-          </div>
-        )}
-
-        {(r.phase === 'ready' || r.phase === 'sending') && r.bundle && (
-          <>
-            <label className="bug-field">
-              <span>{t('ui.reportBug.issueTitle')}</span>
-              <input className="input" value={r.title} onChange={(e) => r.setTitle(e.target.value)} />
-            </label>
-            <div className="bug-summary">
-              <span>{t('ui.reportBug.steps', { count: steps })}</span>
-              <span className={clsx(errs.length > 0 && 'danger')}>{t('ui.reportBug.errors', { count: errs.length })}</span>
-            </div>
-            {errs.length > 0 && (
-              <ul className="bug-errors">
-                {errs.slice(-3).map((e) => (
-                  <li key={e}>
-                    <CircleAlert size={12} aria-hidden /> <span>{e}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {r.aiError && <div className="field-hint">{t('ui.reportBug.aiFailed', { error: r.aiError })}</div>}
-            <button type="button" className="linklike bug-preview-toggle" aria-expanded={preview} onClick={() => setPreview(!preview)}>
-              {preview ? <ChevronUp size={12} /> : <ChevronDown size={12} />} {t('ui.reportBug.preview')}
-            </button>
-            {preview && <pre className="paste-preview selectable bug-preview">{reportBody(r)}</pre>}
-            <div className="bug-public-note">{t('ui.reportBug.publicNote', { repo: ISSUE_REPO_LABEL })}</div>
-            {r.error && !fallback && <div className="field-hint danger">{t('ui.reportBug.issueFailed', { error: r.error })}</div>}
-            {fallback && (
-              <div className="bug-fallback">
-                <div>{r.result && !r.result.ok && r.result.reason === 'no-gh' ? t('ui.reportBug.noGh') : t('ui.reportBug.ghSignedOut')}</div>
-                <code className="mono">{r.result && !r.result.ok && r.result.reason === 'no-gh' ? 'cli.github.com' : 'gh auth login'}</code>
-              </div>
-            )}
-            <div className="bug-panel-actions">
-              <button type="button" className="linklike" onClick={r.edit} disabled={r.phase === 'sending'}>
-                {t('ui.reportBug.back')}
-              </button>
-              <span className="bug-panel-spacer" />
-              <button type="button" className="btn" onClick={() => void saveAndOpen()} disabled={saving || r.phase === 'sending'}>
-                {t(saving ? 'common.saving' : 'ui.reportBug.saveAndOpen')}
-              </button>
-              <button type="button" className="btn primary" onClick={() => void r.send()} disabled={r.phase === 'sending' || !r.title.trim()}>
-                {r.phase === 'sending' ? <Loader2 size={13} className="spin" /> : null} {t('ui.reportBug.createIssue')}
-              </button>
-            </div>
-          </>
-        )}
-
-        {r.phase === 'sent' && r.result?.ok && (
-          <div className="bug-sent">
-            <div className="s-title">
-              <Check size={14} aria-hidden /> {r.result.number ? t('ui.reportBug.sentNumber', { number: r.result.number }) : t('ui.reportBug.sent')}
-            </div>
-            <div className="bug-panel-actions">
-              <button type="button" className="linklike" onClick={r.reset}>
-                {t('ui.reportBug.another')}
-              </button>
-              <span className="bug-panel-spacer" />
-              <a className="btn primary" href={r.result.url} target="_blank" rel="noreferrer noopener">
-                <ExternalLink size={13} /> {t('ui.reportBug.openIssue')}
-              </a>
-            </div>
-          </div>
-        )}
+        <p className="bug-intro">{t('ui.reportBug.intro')}</p>
+        <label className="bug-field">
+          <span className="bug-label">{t('ui.reportBug.whatDoesNotWork')}</span>
+          <textarea
+            className="input"
+            rows={3}
+            placeholder={t('ui.reportBug.describePlaceholder')}
+            value={r.description}
+            disabled={preparing}
+            onChange={(e) => r.setDescription(e.target.value)}
+          />
+        </label>
+        <label className="bug-field">
+          <span className="bug-label">{t('ui.reportBug.expected')}</span>
+          <textarea
+            className="input"
+            rows={2}
+            placeholder={t('ui.reportBug.expectedPlaceholder')}
+            value={r.expected}
+            disabled={preparing}
+            onChange={(e) => r.setExpected(e.target.value)}
+          />
+        </label>
+        <div className="bug-field">
+          <span className="bug-label">{t('ui.reportBug.stepsLabel')}</span>
+          <span className="bug-muted">{t('ui.reportBug.stepsHint')}</span>
+          <RecordingStrip
+            recording={recordingOn}
+            elapsed={elapsed}
+            events={events}
+            recorded={r.recorded}
+            disabled={preparing}
+            onStart={r.startRecording}
+            onStop={() => void r.stopRecording()}
+            onRerecord={() => void r.rerecord()}
+            onDiscard={() => void r.discardRecording()}
+          />
+        </div>
+        <fieldset className="bug-contents" disabled={preparing}>
+          <legend className="bug-label">{t('ui.reportBug.contentsTitle')}</legend>
+          <ul>
+            <li>
+              <Check size={13} className="bug-locked" aria-hidden />
+              <span>{t('ui.reportBug.contentsReport')}</span>
+            </li>
+            <li>
+              <Check size={13} className="bug-locked" aria-hidden />
+              <span>{t('ui.reportBug.contentsDiagnostics')}</span>
+            </li>
+            <li>
+              <label className={clsx('bug-check', !hasRecording && 'off')} title={hasRecording ? undefined : t('ui.reportBug.notRecorded')}>
+                <input
+                  type="checkbox"
+                  checked={hasRecording && r.includeRecording}
+                  disabled={!hasRecording}
+                  onChange={(e) => r.setIncludeRecording(e.target.checked)}
+                />
+                <span>{t('ui.reportBug.contentsRecording')}</span>
+              </label>
+            </li>
+            <li>
+              <label className="bug-check" title={t('ui.reportBug.aiHint', { engine })}>
+                <input type="checkbox" checked={r.useAi} onChange={(e) => r.setUseAi(e.target.checked)} />
+                <span>{t('ui.reportBug.contentsAi', { engine })}</span>
+              </label>
+            </li>
+          </ul>
+          <p className="bug-muted bug-never">{t('ui.reportBug.neverIncluded')}</p>
+        </fieldset>
+      </div>
+      <div className="bug-panel-foot">
+        {note}
+        <button type="button" className="btn secondary size-28" onClick={r.hide}>
+          {t('common.cancel')}
+        </button>
+        <button type="button" className="btn primary size-28" onClick={() => void r.prepare()} disabled={preparing}>
+          {preparing && <Loader2 size={13} className="spin" aria-hidden />} {t('ui.reportBug.prepare')}
+        </button>
       </div>
     </div>
   )
+}
+
+/**
+ * Recording, in one strip whose size never changes: nothing recorded; a red
+ * dot, timer and Stop while recording; afterwards a chip with Re-record and
+ * Discard.
+ */
+function RecordingStrip(p: {
+  recording: boolean
+  elapsed: string | null
+  events: number | null
+  recorded: RecordedInfo | null
+  disabled: boolean
+  onStart: () => void
+  onStop: () => void
+  onRerecord: () => void
+  onDiscard: () => void
+}): React.JSX.Element {
+  const t = useT()
+  if (p.recording) {
+    return (
+      <div className="bug-rec on" data-state="recording">
+        <span className="bug-rec-dot" aria-hidden />
+        <span className="bug-rec-text" aria-live="polite">
+          <strong>{t('ui.reportBug.recordingLive')}</strong> <span className="bug-num">{p.elapsed}</span>
+          {p.events !== null && <> · {t('ui.reportBug.eventsShort', { count: p.events })}</>}
+        </span>
+        <button type="button" className="btn sm danger" onClick={p.onStop} disabled={p.disabled}>
+          <Square size={11} aria-hidden /> {t('ui.reportBug.stop')}
+        </button>
+      </div>
+    )
+  }
+  if (p.recorded) {
+    return (
+      <div className="bug-rec" data-state="recorded">
+        <span className="bug-rec-chip">
+          <Circle size={8} className="recording-dot" aria-hidden /> <span className="bug-num">{recordedLabel(t, p.recorded)}</span>
+        </span>
+        <span className="bug-panel-spacer" />
+        <button type="button" className="btn sm" onClick={p.onRerecord} disabled={p.disabled}>
+          {t('ui.reportBug.rerecord')}
+        </button>
+        <button type="button" className="btn sm" onClick={p.onDiscard} disabled={p.disabled}>
+          {t('ui.reportBug.discard')}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="bug-rec" data-state="none">
+      <span className="bug-rec-text bug-muted">{t('ui.reportBug.notRecorded')}</span>
+      <button type="button" className="btn sm" onClick={p.onStart} disabled={p.disabled}>
+        <Circle size={10} className="recording-dot" aria-hidden /> {t('ui.reportBug.startRecording')}
+      </button>
+    </div>
+  )
+}
+
+function recordedLabel(t: ReturnType<typeof useT>, rec: RecordedInfo): string {
+  if (rec.events === 0 && rec.ms === null) return t('ui.reportBug.recordedEarlier')
+  const events = t('ui.reportBug.eventsShort', { count: rec.events })
+  return rec.ms === null ? t('ui.reportBug.recordedChipNoTime', { events }) : t('ui.reportBug.recordedChip', { events, time: fmt(rec.ms) })
 }
 
 function fmt(ms: number): string {
@@ -282,7 +346,7 @@ function fmt(ms: number): string {
 }
 
 function clamp(p: BugPosition, el: HTMLElement | null): BugPosition {
-  const w = el?.offsetWidth ?? 360
+  const w = el?.offsetWidth ?? 440
   const h = el?.offsetHeight ?? 200
   return {
     x: Math.min(Math.max(8, p.x), Math.max(8, window.innerWidth - w - 8)),

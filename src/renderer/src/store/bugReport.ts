@@ -4,34 +4,52 @@ import { currentEngine } from './aiEngines'
 import { toast } from './toast'
 import { t } from '../lib/i18n'
 import { noteStartingPage } from '../lib/actionTrace'
-import { issueBody, parseTrace, suggestTitle } from '../../../shared/bugTimeline'
-import type { DebugBundle, IssueResult } from '../../../shared/debug'
+import type { ReportOs } from '../../../shared/debug'
 
 /**
  * A bug report in progress, held outside the panel so it carries on while the
- * person keeps working. The panel (components/common/ReportBugModal.tsx) is a
+ * person keeps working. The panel (components/common/BugReportPanel.tsx) is a
  * floating window, not a dialog: it stays open in a corner while they
  * reproduce the problem.
  *
- *   idle       describing and/or recording
- *   preparing  the recording is stopped and the report built (and drafted by
- *              the person's own AI, when they asked for that)
- *   ready      the report is shown, with its title, ready to send
- *   sending    being filed as a GitHub issue
- *   sent       filed; `result` has the link
+ *   editing    describing and/or recording. The recording has its own state
+ *              (below), and none of it changes which fields are on screen.
+ *   preparing  the recording is stopped, the person's own AI writes a summary
+ *              when they asked for one, and the .zip is built and saved
+ *   saved      the .zip is on disk; `saved` says where
  *
- * Typing is optional. Record, do the thing, Stop is a complete report: the
- * recording says what was clicked, typed and shown, and what failed.
+ * Nothing is sent anywhere. The report is a .zip the person saves and sends to
+ * the maintainer, so it needs no GitHub account or token.
+ *
+ * The recording is the debug trace (main/services/debugLog.ts), switched by the
+ * `debugLogEnabled` setting: on while recording; afterwards the file stays on
+ * disk until it is discarded, re-recorded or deleted in Settings.
  */
-export type BugPhase = 'idle' | 'preparing' | 'ready' | 'sending' | 'sent'
+export type BugPhase = 'editing' | 'preparing' | 'saved'
 
 export interface BugPosition {
   x: number
   y: number
 }
 
+/** A stopped recording that is on disk. */
+export interface RecordedInfo {
+  events: number
+  /** How long it ran, when this run of the app saw it start and stop. */
+  ms: number | null
+}
+
+export interface SavedBundle {
+  path: string
+  name: string
+  title: string
+  version: string
+  os: ReportOs
+}
+
 const POS_KEY = 'pmf-ops.bugReport.position'
 const AI_KEY = 'pmf-ops.bugReport.useAi'
+const INCLUDE_KEY = 'pmf-ops.bugReport.includeRecording'
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -56,57 +74,77 @@ interface BugReportState {
   /** Null: the bottom-right corner. */
   position: BugPosition | null
   phase: BugPhase
+  /** While preparing: the person's AI is writing its summary. */
+  drafting: boolean
   description: string
-  title: string
+  expected: string
+  /** Let the person's own Claude Code or Codex write a summary into the report. */
   useAi: boolean
-  draft: string | null
-  bundle: DebugBundle | null
-  /** Why the AI could not draft; the report is still sendable without it. */
-  aiError: string | null
-  error: string | null
-  result: IssueResult | null
+  /** Put the recorded steps and the debug log in the bundle. */
+  includeRecording: boolean
   /** When the recording started, for the timer. */
   recordingSince: number | null
+  /** A stopped recording on disk, or null when there is none. */
+  recorded: RecordedInfo | null
+  /** Why the last attempt did not save. Shown in the footer, not as a new row. */
+  error: string | null
+  /** Why the AI could not write its summary; the report was saved without one. */
+  aiError: string | null
+  saved: SavedBundle | null
 
   show: () => void
   hide: () => void
   setMinimized: (m: boolean) => void
   setPosition: (p: BugPosition | null) => void
   setDescription: (d: string) => void
-  setTitle: (title: string) => void
+  setExpected: (e: string) => void
   setUseAi: (on: boolean) => void
+  setIncludeRecording: (on: boolean) => void
+  /** Ask main whether a recording is running or on disk. */
+  refreshRecording: () => Promise<void>
   startRecording: () => void
-  stopRecording: () => void
-  /** Stop the recording and build the report. */
+  stopRecording: () => Promise<void>
+  /** Throw the recording away. */
+  discardRecording: () => Promise<void>
+  /** Throw it away and start a new one. */
+  rerecord: () => Promise<void>
+  /** Stop the recording, build the .zip and ask where to save it. */
   prepare: () => Promise<void>
-  send: () => Promise<void>
-  /** Back to describing, keeping the words. */
-  edit: () => void
+  showInFolder: () => Promise<void>
+  /** From the saved screen back to the form, with everything still in it. */
+  back: () => void
+  /** Clear the form for the next report. The recording stays until discarded. */
   reset: () => void
 }
 
-const recording = (): boolean => useApp.getState().settings.debugLogEnabled === true
+const recordingOn = (): boolean => useApp.getState().settings.debugLogEnabled === true
 
 function setRecording(on: boolean): void {
-  if (recording() !== on) useApp.getState().setSettings({ debugLogEnabled: on })
+  if (recordingOn() !== on) useApp.getState().setSettings({ debugLogEnabled: on })
 }
+
+const debugApi = (): NonNullable<Window['pmfOps']>['debug'] | undefined => window.pmfOps?.debug
 
 export const useBugReport = create<BugReportState>((set, get) => ({
   open: false,
   minimized: false,
   position: read<BugPosition | null>(POS_KEY, null),
-  phase: 'idle',
+  phase: 'editing',
+  drafting: false,
   description: '',
-  title: '',
+  expected: '',
   useAi: read<boolean>(AI_KEY, false),
-  draft: null,
-  bundle: null,
-  aiError: null,
-  error: null,
-  result: null,
+  includeRecording: read<boolean>(INCLUDE_KEY, true),
   recordingSince: null,
+  recorded: null,
+  error: null,
+  aiError: null,
+  saved: null,
 
-  show: () => set({ open: true, minimized: false }),
+  show: () => {
+    set({ open: true, minimized: false })
+    void get().refreshRecording()
+  },
   hide: () => set({ open: false }),
   setMinimized: (minimized) => set({ minimized }),
   setPosition: (position) => {
@@ -114,105 +152,125 @@ export const useBugReport = create<BugReportState>((set, get) => ({
     write(POS_KEY, position)
   },
   setDescription: (description) => set({ description }),
-  setTitle: (title) => set({ title }),
+  setExpected: (expected) => set({ expected }),
   setUseAi: (useAi) => {
     set({ useAi })
     write(AI_KEY, useAi)
   },
+  setIncludeRecording: (includeRecording) => {
+    set({ includeRecording })
+    write(INCLUDE_KEY, includeRecording)
+  },
+
+  refreshRecording: async () => {
+    if (recordingOn()) {
+      // Running since before this run of the app (a reproduction that needed
+      // a restart): the timer starts from now rather than not at all.
+      if (get().recordingSince === null) set({ recordingSince: Date.now() })
+      return
+    }
+    if (get().recorded) return
+    const status = await debugApi()
+      ?.status?.()
+      .catch(() => null)
+    if (status && !status.enabled && status.bytes > 0 && !recordingOn()) set({ recorded: { events: status.events, ms: null } })
+  },
 
   startRecording: () => {
+    // A new recording replaces the old one: main clears the file on start.
     setRecording(true)
-    set({ recordingSince: Date.now(), result: null, error: null })
+    set({ recordingSince: Date.now(), recorded: null, error: null })
     // Main turns the trace on when the setting reaches it; the first page is
     // noted once it has.
     setTimeout(noteStartingPage, 400)
   },
 
-  stopRecording: () => {
+  stopRecording: async () => {
+    if (!recordingOn()) return
+    const since = get().recordingSince
     setRecording(false)
-    set({ recordingSince: null })
+    const ms = since === null ? null : Date.now() - since
+    set({ recordingSince: null, recorded: { events: 0, ms } })
+    const status = await debugApi()
+      ?.status?.()
+      .catch(() => null)
+    // Still the same recording: nothing restarted it while this was asked.
+    if (status && !recordingOn() && get().recorded) set({ recorded: { events: status.events, ms } })
+  },
+
+  discardRecording: async () => {
+    setRecording(false)
+    set({ recordingSince: null, recorded: null })
+    await debugApi()
+      ?.delete?.()
+      .catch(() => {})
+  },
+
+  rerecord: async () => {
+    await get().discardRecording()
+    get().startRecording()
   },
 
   prepare: async () => {
     if (get().phase === 'preparing') return
-    const api = window.pmfOps?.debug
-    // Stopping is the moment the person finished reproducing.
-    get().stopRecording()
-    set({ phase: 'preparing', draft: null, aiError: null, error: null, result: null })
-    let bundle: DebugBundle | null = null
+    const api = debugApi()
+    if (!api?.saveBundle) {
+      set({ error: t('ui.reportBug.notCollected') })
+      return
+    }
+    // Pressing it is the moment the person finished reproducing.
+    await get().stopRecording()
+    const { useAi, description, expected, includeRecording, recorded } = get()
+    set({ phase: 'preparing', drafting: false, error: null, aiError: null })
+
     let draft: string | null = null
     let aiError: string | null = null
-    if (get().useAi && api?.aiDraft) {
+    if (useAi && api.aiDraft) {
+      set({ drafting: true })
       const engine = currentEngine()
       const choice = useApp.getState().settings.aiCommandChoice?.[engine] ?? {}
-      const r = await api.aiDraft({ engine, description: get().description, ...choice }).catch((err: unknown) => ({
-        ok: false as const,
-        error: String(err),
-        bundle: null as DebugBundle | null
-      }))
-      bundle = r.bundle
+      const words = [description.trim(), expected.trim() ? `Expected instead: ${expected.trim()}` : ''].filter(Boolean).join('\n\n')
+      const r = await api
+        .aiDraft({ engine, description: words, ...choice })
+        .catch((err: unknown) => ({ ok: false as const, error: String(err) }))
       if (r.ok) draft = r.draft
       else aiError = r.error
+      // Withdrawn while it ran.
+      if (get().phase !== 'preparing') return
+      set({ drafting: false })
     }
-    if (!bundle) bundle = (await api?.build?.().catch(() => null)) ?? null
-    // Withdrawn while it ran.
+
+    const res = await api
+      .saveBundle({ title: '', description, expected, draft, include: { recording: includeRecording && recorded !== null } })
+      .catch((err: unknown) => ({ ok: false as const, error: String(err) }))
     if (get().phase !== 'preparing') return
-    if (!bundle) {
-      set({ phase: 'idle', error: t('ui.reportBug.notCollected') })
+    if (res.ok) {
+      const { path, name, title, version, os } = res
+      set({ phase: 'saved', saved: { path, name, title, version, os }, aiError })
       return
     }
-    const title = get().title.trim() || suggestTitle(get().description, parseTrace(bundle.trace ?? []))
-    set({ phase: 'ready', bundle, draft, aiError, title })
-    if (!get().open || get().minimized) {
-      toast(t('ui.reportBug.readyToast'), 'ok', { label: t('ui.reportBug.review'), run: () => get().show() })
-    }
+    set({ phase: 'editing', drafting: false })
+    if ('cancelled' in res) toast(t('ui.reportBug.cancelled'), 'info')
+    else set({ error: t('ui.reportBug.saveFailed', { error: res.error }) })
   },
 
-  send: async () => {
-    const { bundle, title, description, draft } = get()
-    const api = window.pmfOps?.debug
-    if (!bundle || !api?.createIssue || get().phase === 'sending') return
-    set({ phase: 'sending', error: null })
-    const r = await api
-      .createIssue({ title: title.trim(), description, draft })
-      .catch((err: unknown): IssueResult => ({ ok: false, reason: 'failed', error: String(err) }))
-    if (get().phase !== 'sending') return
-    if (r.ok) {
-      set({ phase: 'sent', result: r })
-      return
-    }
-    set({ phase: 'ready', result: r, error: r.error })
+  showInFolder: async () => {
+    const shown = await debugApi()
+      ?.revealBundle?.()
+      .catch(() => false)
+    if (!shown) toast(t('ui.reportBug.fileGone'), 'error')
   },
 
-  edit: () => set({ phase: 'idle', bundle: null, draft: null, aiError: null, error: null, result: null }),
+  back: () => set({ phase: 'editing', error: null }),
 
   reset: () =>
     set({
-      phase: 'idle',
+      phase: 'editing',
+      drafting: false,
       description: '',
-      title: '',
-      draft: null,
-      bundle: null,
-      aiError: null,
+      expected: '',
       error: null,
-      result: null
+      aiError: null,
+      saved: null
     })
 }))
-
-/** The report as it is posted, from the same function main posts it with. */
-export function reportBody(s: Pick<BugReportState, 'description' | 'draft' | 'bundle'>): string {
-  if (!s.bundle) return ''
-  return issueBody({
-    description: s.description,
-    draft: s.draft,
-    version: s.bundle.version,
-    os: s.bundle.os,
-    events: parseTrace(s.bundle.trace ?? []),
-    bundleText: s.bundle.text
-  })
-}
-
-/** What is saved to a file when GitHub cannot be reached: the same report. */
-export function reportText(s: Pick<BugReportState, 'description' | 'draft' | 'bundle' | 'title'>): string {
-  return `# ${s.title.trim() || 'Bug report'}\n\n${reportBody(s)}`
-}

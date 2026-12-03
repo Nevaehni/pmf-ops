@@ -34,7 +34,7 @@ import type {
 } from '../shared/cicd'
 import type { CredentialShape } from '../shared/credentialShape'
 import type { DiagnosticsCrash } from '../shared/diagnostics'
-import type { DebugBundle, DebugStatus, IssueResult, SaveResult, UiAction } from '../shared/debug'
+import type { BugBundleRequest, BundleSaveResult, DebugBundle, DebugStatus, UiAction } from '../shared/debug'
 import type { LocalTarget } from '../shared/execTarget'
 import type {
   SshConnectConfig,
@@ -727,26 +727,29 @@ const api = {
   /**
    * The other half of a bug report: what the app DID.
    *
-   * Unlike `diagnostics` above, this is NOT safe by construction. `build`
-   * returns the diagnostics block plus a trace of which internal operations ran
-   * and which failed, and a failure names what it failed to reach — hostnames,
-   * usernames, paths, the text of an error a server wrote. `redactOutput` takes
-   * the secrets out at the writer and cannot take a hostname out, so the
-   * renderer shows the whole thing before the user can do anything with it.
+   * Unlike `diagnostics` above, this is NOT safe by construction. The trace
+   * records which internal operations ran and which failed, and a failure names
+   * what it failed to reach — hostnames, usernames, paths, the text of an error
+   * a server wrote. `redactOutput` takes the secrets out at the writer and again
+   * when the bundle is built, and cannot take a hostname out, so the panel says
+   * so before the user saves anything.
    *
-   * There is no `copy` here on purpose. A report is SAVED: an attachment is
-   * inert, while pasted text renders as Markdown and is read by automation,
-   * which is the line docs/05-engineering/development/architecture-and-rules.md already draws for long logs. `save`
+   * There is no `copy` here on purpose. A report is SAVED, as a .zip the
+   * person sends on themselves: an attachment is inert, while pasted text
+   * renders as Markdown and is read by automation, which is the line
+   * docs/05-engineering/development/architecture-and-rules.md already draws for long logs. `saveBundle`
    * returns what actually happened — written, cancelled, or why not — because
-   * the path it replaces claimed success whenever nothing threw.
+   * an earlier save path claimed success whenever nothing threw.
    *
    * No `setEnabled` either: the toggle is an ordinary renderer setting and
    * reaches main on `data:save` like every other one.
    */
   debug: {
     status: (): Promise<DebugStatus> => ipcRenderer.invoke('debug:status'),
-    build: (): Promise<DebugBundle> => ipcRenderer.invoke('debug:build'),
-    save: (text: string): Promise<SaveResult> => ipcRenderer.invoke('debug:save', text),
+    /** Build the bug report .zip and ask where to save it. */
+    saveBundle: (req: BugBundleRequest): Promise<BundleSaveResult> => ipcRenderer.invoke('debug:saveBundle', req),
+    /** Show the bundle just saved in the file manager. False when there is none. */
+    revealBundle: (): Promise<boolean> => ipcRenderer.invoke('debug:revealBundle'),
     aiDraft: (req: {
       engine: 'claude' | 'codex'
       description: string
@@ -761,10 +764,7 @@ const api = {
     event: (kind: string, message: string, stack?: string): void =>
       ipcRenderer.send('debug:event', kind, message, stack),
     /** One thing the person did, while recording. Fire-and-forget like `event`. */
-    action: (a: UiAction): void => ipcRenderer.send('debug:action', a),
-    /** File the report as an issue with the person's own GitHub CLI. */
-    createIssue: (req: { title: string; description: string; draft: string | null }): Promise<IssueResult> =>
-      ipcRenderer.invoke('debug:createIssue', req)
+    action: (a: UiAction): void => ipcRenderer.send('debug:action', a)
   },
   /**
    * Cloud provider detection, sign-in state and resource discovery.
