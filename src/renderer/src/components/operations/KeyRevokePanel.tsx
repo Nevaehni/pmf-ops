@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { KeyRound, ShieldAlert, Settings2 } from 'lucide-react'
+import { KeyRound, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { bridgeHas } from '../../lib/bridge'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
@@ -7,7 +7,8 @@ import { Trans } from '../../lib/Trans'
 import type { MessageKey } from '../../../../shared/i18n'
 import { sshHopsFor } from '../../lib/ssh'
 import { useApp } from '../../store/app'
-import { openMonitor, openSettings, useNav } from '../../store/nav'
+import { openMonitor, useNav } from '../../store/nav'
+import { moduleEnabled } from '../../../../shared/modules'
 import { CheckNowButton } from '../monitor/CheckNowButton'
 import {
   ACCESS_WRITE_ENABLED,
@@ -119,6 +120,8 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
   }, [jump, honoured])
 
   const writeOptIn = useApp((st) => st.settings.accessWriteEnabled)
+  const collecting = useApp((st) => moduleEnabled(st.settings.modules, 'access'))
+  const setSettings = useApp((st) => st.setSettings)
   // Three gates, failing for three different reasons: the BUILD ceiling is a
   // decision about this release, the SETTING is the operator's, the bridge is a
   // fact about this install. Main enforces the first two again in both
@@ -299,7 +302,11 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
          server it has not reached yet simply does not appear — so an estate
          with one host collected showed one host's keys and no way at all to
          get the other four, which reads as a screen that does not work. */
-      actions={<CheckNowButton collects={t('operations.revoke.collects')} onCollected={load} />}
+      actions={
+        // Only while something collects keys: with Fleet keys and access off,
+        // a check reads nothing, and the empty state below offers the switch.
+        collecting ? <CheckNowButton collects={t('operations.revoke.collects')} onCollected={load} /> : undefined
+      }
     >
 
       {/* Said once, before a target is chosen — because the point of saying it
@@ -314,14 +321,21 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
               ? t('shared.access.write.staleBridge')
               : gate === 'build'
                 ? t('shared.access.write.disabledSummary')
-                : t('shared.access.write.offSummary')}
+                : t('operations.revoke.offSummary')}
           </b>
-          {/* The switch, where the refusal is. Sending somebody to hunt for a
-              setting they were not told the name of is what made this read as
-              a dead end. */}
+          {/* The switch itself, where the refusal is, rather than a pointer to
+              Settings › Security. It is the same setting, and the line below
+              the table turns it off again on this page. Turning it on states
+              what is being accepted first, because the rollback it relies on
+              has not been seen firing on every platform. */}
           {gate === 'opt-in' && (
-            <button className="btn ghost sm revoke-gate-fix" onClick={() => openSettings('security')}>
-              <Settings2 size={13} /> {t('operations.revoke.openSetting')}
+            <button
+              className="btn sm revoke-gate-fix"
+              onClick={() => {
+                if (window.confirm(t('shared.access.write.optInNote'))) setSettings({ accessWriteEnabled: true })
+              }}
+            >
+              <ShieldCheck size={13} /> {t('operations.revoke.allow')}
             </button>
           )}
           {/* Folded, because the reasoning outweighed the data: seven hundred
@@ -344,21 +358,54 @@ export function KeyRevokePanel({ servers }: { servers: Server[] }): React.JSX.El
         </div>
       )}
 
-      {keys.length === 0 ? (
-        <div className="panel-empty">
-          <p className="panel-empty-title">{t('operations.revoke.emptyTitle')}</p>
-          <p className="panel-empty-body">
-            <Trans i18nKey="operations.revoke.emptyBody" components={{ b: <b /> }} />
-          </p>
-          <div className="panel-empty-actions">
-            <button className="btn ghost sm" onClick={() => openMonitor('access')}>
-              {t('operations.revoke.openFleetKeys')}
-            </button>
-            <button className="btn ghost sm" onClick={() => openSettings('modules')}>
-              {t('operations.chooseModules')}
-            </button>
-          </div>
+      {/* The way back. The switch above turns revoking on from this page, so
+          this one turns it off from this page too. Only when it is the
+          operator's own switch that opened the gate: with the build ceiling
+          up, turning the setting off would change nothing here. */}
+      {gate === 'open' && writeOptIn && !ACCESS_WRITE_ENABLED && (
+        <div className="revoke-allowed" data-testid="revoke-allowed">
+          <ShieldCheck size={13} />
+          <span className="grow">{t('operations.revoke.allowed')}</span>
+          <button className="btn ghost sm" onClick={() => setSettings({ accessWriteEnabled: false })}>
+            {t('operations.revoke.disallow')}
+          </button>
         </div>
+      )}
+
+      {keys.length === 0 ? (
+        // What to do first depends on whether anything is collecting keys at
+        // all. With Fleet keys and access off, nothing ever will, so the first
+        // action is to turn it on, here. With it on, the header's Check now
+        // reads the servers that have not been read yet.
+        collecting ? (
+          <div className="panel-empty">
+            <p className="panel-empty-title">{t('operations.revoke.emptyTitle')}</p>
+            <p className="panel-empty-body">{t('operations.revoke.emptyBody')}</p>
+            <div className="panel-empty-actions">
+              <CheckNowButton collects={t('operations.revoke.collects')} onCollected={load} />
+              <button className="btn ghost sm" onClick={() => openMonitor('access')}>
+                {t('operations.revoke.openFleetKeys')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="panel-empty" data-testid="revoke-not-collecting">
+            <p className="panel-empty-title">{t('operations.revoke.notCollectingTitle')}</p>
+            <p className="panel-empty-body">
+              <Trans i18nKey="operations.revoke.notCollectingBody" components={{ b: <b /> }} />
+            </p>
+            <div className="panel-empty-actions">
+              <button
+                className="btn sm"
+                onClick={() =>
+                  setSettings({ modules: { ...useApp.getState().settings.modules, access: true } })
+                }
+              >
+                {t('operations.revoke.startCollecting')}
+              </button>
+            </div>
+          </div>
+        )
       ) : (
         <>
           {/* The sentence that must exist before anyone concludes anything. A

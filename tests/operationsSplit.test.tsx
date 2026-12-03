@@ -205,7 +205,8 @@ describe('the Monitoring panels that used to write', () => {
     await screen.findByText(/db-01/)
 
     await userEvent.click(await screen.findByTestId(`edit-${SERVER.id}`))
-    expect(useNav.getState().operationsTab).toBe('jobs')
+    // Its own tab now, named by the task; the Jobs module still turns it on.
+    expect(useNav.getState().operationsTab).toBe('schedule')
     expect(useNav.getState().operationsJump).toMatchObject({
       kind: 'cron-edit',
       serverId: SERVER.id,
@@ -265,7 +266,7 @@ describe('the Monitoring panels that used to write', () => {
 
     await userEvent.click(await screen.findByTestId(`install-on-${SERVER.id}`))
     expect(useNav.getState().fleetRail).toBe('operations')
-    expect(useNav.getState().operationsTab).toBe('jobs')
+    expect(useNav.getState().operationsTab).toBe('install')
     expect(useNav.getState().operationsJump).toMatchObject({
       kind: 'unit-install',
       serverId: SERVER.id

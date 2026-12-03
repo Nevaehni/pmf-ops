@@ -193,5 +193,15 @@ export const SHOTS: Shot[] = [
       raiseDemoApproval()
       await p.sleep(3_000)
     }
+  },
+  {
+    name: 'operations',
+    async run(p) {
+      await section(p, 'Operations')
+      // Two operations on, so the Overview shows both states and the strip
+      // shows the tabs they bring.
+      await p.click('[data-testid="ops-on-broadcast"]')
+      await p.click('[data-testid="ops-on-jobs"]')
+    }
   }
 ]

@@ -57,6 +57,15 @@ for an install that did not already have it. Nothing is collected for a module y
 and one you never enable costs you nothing — no screen, no SSH traffic, no rows in the store. That
 is what "we do not ship bloatware" had to mean in practice rather than as a claim.
 
+**The Operations page** opens on an *Overview* with one card per operation: what it is for, an
+example of when to use it, what it changes on a server, and a **Turn on** or **Turn off** button.
+Each operation you turn on gets its own tab, named by the task: *Run a command*, *Updates*, *Jobs*,
+*Schedules* (add, change or remove a cron job on one server), *Services* (install a
+`systemd --user` unit) and *Revoke a key*. Schedules and Services come with the Jobs switch.
+*Start a build* has no tab: its buttons appear on the CI/CD page, beside each pipeline. Revoking
+keys also needs *Allow revoking keys*, which the Revoke a key tab offers in place and can turn off
+again there; it is the same switch as *Settings → Security*.
+
 Three rules hold across all of them, and they are the reason this is not just a dashboard:
 
 - **A number nobody measured is not zero.** A server that refused to answer says so, and never
