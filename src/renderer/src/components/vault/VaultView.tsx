@@ -14,8 +14,11 @@ import {
   Plus,
   ShieldCheck,
   Trash2,
-  Unlock
+  Unlock,
+  ChevronDown,
+  ExternalLink
 } from 'lucide-react'
+import { useClickOutside } from '../../hooks/useClickOutside'
 import { useVault, newField, bioBlockedReason } from '../../store/vault'
 import { VaultReset } from './VaultReset'
 import { PinInput } from './PinInput'
@@ -32,11 +35,77 @@ import {
   VAULT_KIND_FIELDS,
   VAULT_SECRET_LABEL,
   hiddenFieldsFor,
+  VAULT_CATEGORIES,
+  VAULT_CREATABLE_KINDS,
+  vpnEngineOf,
   type VaultEntry,
   type VaultKind
 } from '../../../../shared/vault'
+import type { Translate } from '../../../../shared/i18n'
 
-const KINDS: VaultKind[] = ['login', 'url', 'key', 'sshkey', 'note']
+/** Tunnels › VPN, where a VPN profile and its credentials are edited together. */
+function openVpnProfiles(): void {
+  useApp.getState().setTunnelsTab('vpn')
+  useApp.getState().setActivity('tunnels')
+}
+
+/**
+ * What each kind calls its fields. One entry shape serves every kind (see
+ * VAULT_KIND_FIELDS), so a database's `url` is its host and a certificate's
+ * `publicKey` is the certificate; the labels are where that is said.
+ */
+function fieldText(t: Translate, e: VaultEntry): {
+  url: string
+  urlPlaceholder: string
+  username: string
+  secret: string | null
+  privateKey: string
+  privateKeyPlaceholder: string
+  publicKey: string
+  publicKeyPlaceholder: string
+} {
+  const base = {
+    url: t('vault.editor.url'),
+    urlPlaceholder: 'https://…',
+    username: t('vault.editor.username'),
+    secret: null as string | null,
+    privateKey: t('vault.editor.privateKey'),
+    privateKeyPlaceholder: '-----BEGIN OPENSSH PRIVATE KEY-----\n…',
+    publicKey: t('vault.editor.publicKey'),
+    publicKeyPlaceholder: 'ssh-ed25519 AAAA… user@server'
+  }
+  switch (e.kind) {
+    case 'database':
+      return { ...base, url: t('vault.kindText.host'), urlPlaceholder: 'db.example.com:5432' }
+    case 'certificate':
+      return {
+        ...base,
+        url: t('vault.kindText.domain'),
+        urlPlaceholder: 'example.com',
+        privateKeyPlaceholder: '-----BEGIN PRIVATE KEY-----\n…',
+        publicKey: t('vault.kindText.certificate'),
+        publicKeyPlaceholder: '-----BEGIN CERTIFICATE-----\n…'
+      }
+    case 'key':
+      return { ...base, secret: t('vault.kindText.token') }
+    case 'vpn': {
+      const engine = vpnEngineOf(e)
+      return {
+        ...base,
+        username: t('vault.kindText.vpnUsername'),
+        secret: engine === 'frp' || engine === 'ngrok' ? t('vault.kindText.token') : t('vault.kindText.vpnPassword'),
+        privateKey:
+          engine === 'openvpn'
+            ? t('vault.kindText.ovpnConfig')
+            : engine === 'wireguard'
+              ? t('vault.kindText.wgPrivateKey')
+              : t('vault.kindText.vpnKey')
+      }
+    }
+    default:
+      return base
+  }
+}
 
 // Which of the built-in fields each kind actually shows. The picker used to
 // change nothing but an icon in the sidebar: every kind rendered URL, Username
@@ -583,9 +652,7 @@ function VaultBrowser(): React.JSX.Element {
         <button className="btn sm" onClick={() => setChanging((v) => !v)}>
           {t('vault.browser.changePassword')}
         </button>
-        <button className="btn sm" onClick={() => void addEntry()}>
-          <Plus size={13} /> {t('vault.browser.newEntry')}
-        </button>
+        <NewEntryMenu onPick={(k) => void addEntry(k)} />
         <button className="btn sm" onClick={() => void lock()}>
           <Lock size={13} /> {t('vault.browser.lock')}
         </button>
@@ -767,6 +834,9 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
 
   const workspaces = useApp((s) => s.workspaces)
   const shown = VAULT_KIND_FIELDS[entry.kind] ?? VAULT_KIND_FIELDS.login
+  const text = fieldText(t, entry)
+  const isVpn = entry.kind === 'vpn'
+  const engine = vpnEngineOf(entry)
 
   // A value that belongs to a field this kind does not show is still stored and
   // still searchable, but it is now invisible — so say so rather than let it
@@ -783,12 +853,34 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
           placeholder={t('vault.editor.namePlaceholder')}
           onChange={(e) => set({ name: e.target.value })}
         />
-        <select className="input" value={entry.kind} onChange={(e) => set({ kind: e.target.value as VaultKind })}>
-          {KINDS.map((k) => (
-            <option key={k} value={k}>
-              {VAULT_KIND_LABEL[k]}
+        {/* A VPN profile's entry is the profile's: it cannot become a Login
+            without the profile losing its credentials, so its kind is shown,
+            not offered. */}
+        <select
+          className="input"
+          value={entry.kind}
+          disabled={isVpn}
+          title={isVpn ? t('vault.vpn.kindFixed') : undefined}
+          onChange={(e) => set({ kind: e.target.value as VaultKind })}
+        >
+          {isVpn ? (
+            <option value="vpn">
+              {VAULT_KIND_LABEL.vpn}
+              {engine ? ` · ${VPN_ENGINE_NAME[engine]}` : ''}
             </option>
-          ))}
+          ) : (
+            VAULT_CATEGORIES.filter((c) => c.kinds.some((k) => VAULT_CREATABLE_KINDS.includes(k))).map((c) => (
+              <optgroup key={c.id} label={t(`vault.category.${c.id}`)}>
+                {c.kinds
+                  .filter((k) => VAULT_CREATABLE_KINDS.includes(k))
+                  .map((k) => (
+                    <option key={k} value={k}>
+                      {VAULT_KIND_LABEL[k]}
+                    </option>
+                  ))}
+              </optgroup>
+            ))
+          )}
         </select>
         {!isNew && (
         <button
@@ -811,14 +903,40 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
         )}
       </div>
 
-      {shown.url && (
-        <Row label={t('vault.editor.url')} value={entry.url} onChange={(v) => set({ url: v })} placeholder="https://…" />
+      {isVpn && (
+        <div className="vault-vpn-note">
+          <ShieldCheck size={16} aria-hidden />
+          <span>{t('vault.vpn.note')}</span>
+          <button type="button" className="btn sm" onClick={openVpnProfiles}>
+            {t('vault.vpn.open')}
+            <ExternalLink size={12} aria-hidden />
+          </button>
+        </div>
       )}
-      {shown.username && (
-        <Row label={t('vault.editor.username')} value={entry.username} onChange={(v) => set({ username: v })} />
+
+      {shown.url && !isVpn && (
+        <Row label={text.url} value={entry.url} onChange={(v) => set({ url: v })} placeholder={text.urlPlaceholder} />
       )}
-      {shown.keys && (
+      {shown.username && (!isVpn || !!entry.username) && (
+        <Row label={text.username} value={entry.username} onChange={(v) => set({ username: v })} />
+      )}
+      {isVpn && !!entry.privateKey && (
+        // Read here, edited with the profile: the profile also holds what was
+        // parsed from it (server, port, protocol), and the two must change
+        // together.
+        <Multiline
+          label={text.privateKey}
+          value={entry.privateKey}
+          onChange={() => {}}
+          readOnly
+          secret
+          revealed={!!revealed.__privkey}
+          onReveal={() => toggle('__privkey')}
+        />
+      )}
+      {shown.keys && !isVpn && (
         <>
+          {entry.kind === 'sshkey' && (
           <SshKeyTools
             entryId={saved.id}
             canExport={!isNew && !dirty}
@@ -828,26 +946,27 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
               setRevealed((r) => ({ ...r, __privkey: isNew }))
             }}
           />
+          )}
           <Multiline
-            label={t('vault.editor.privateKey')}
+            label={text.privateKey}
             value={entry.privateKey ?? ''}
             onChange={(v) => set({ privateKey: v })}
-            placeholder={'-----BEGIN OPENSSH PRIVATE KEY-----\n…'}
+            placeholder={text.privateKeyPlaceholder}
             secret
             revealed={!!revealed.__privkey}
             onReveal={() => toggle('__privkey')}
           />
           <Multiline
-            label={t('vault.editor.publicKey')}
+            label={text.publicKey}
             value={entry.publicKey ?? ''}
             onChange={(v) => set({ publicKey: v })}
-            placeholder="ssh-ed25519 AAAA… user@server"
+            placeholder={text.publicKeyPlaceholder}
           />
         </>
       )}
-      {shown.secret && (
+      {shown.secret && (!isVpn || !!entry.password) && (
         <Row
-          label={VAULT_SECRET_LABEL[shown.secret]}
+          label={text.secret ?? VAULT_SECRET_LABEL[shown.secret]}
           value={entry.password}
           onChange={(v) => set({ password: v })}
           secret
@@ -972,6 +1091,85 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
   )
 }
 
+const VPN_ENGINE_NAME: Record<string, string> = {
+  openvpn: 'OpenVPN',
+  wireguard: 'WireGuard',
+  frp: 'frp',
+  tailscale: 'Tailscale',
+  ngrok: 'ngrok'
+}
+
+/**
+ * "New entry", as a menu of what can be stored, grouped as the sidebar is.
+ * It used to make a Login, and the type had to be found afterwards in a
+ * select. A VPN profile is not made here: it is imported in Tunnels › VPN,
+ * which is what ties its credentials to it, so the menu says that and goes.
+ */
+function NewEntryMenu({ onPick }: { onPick: (kind: VaultKind) => void }): React.JSX.Element {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useClickOutside(ref, () => setOpen(false), open)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  return (
+    <div className="vault-new" ref={ref}>
+      <button className="btn sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Plus size={13} /> {t('vault.browser.newEntry')}
+        <ChevronDown size={12} aria-hidden />
+      </button>
+      {open && (
+        <div className="vault-new-menu" role="menu">
+          {VAULT_CATEGORIES.map((c) => (
+            <div key={c.id} className="vault-new-group">
+              <div className="vault-new-group-label">{t(`vault.category.${c.id}`)}</div>
+              {c.kinds.map((k) =>
+                VAULT_CREATABLE_KINDS.includes(k) ? (
+                  <button
+                    key={k}
+                    type="button"
+                    role="menuitem"
+                    className="vault-new-item"
+                    onClick={() => {
+                      setOpen(false)
+                      onPick(k)
+                    }}
+                  >
+                    <span className="vault-new-item-title">{VAULT_KIND_LABEL[k]}</span>
+                    <span className="vault-new-item-desc">{t(`vault.kindDesc.${k}`)}</span>
+                  </button>
+                ) : (
+                  <button
+                    key={k}
+                    type="button"
+                    role="menuitem"
+                    className="vault-new-item"
+                    onClick={() => {
+                      setOpen(false)
+                      openVpnProfiles()
+                    }}
+                  >
+                    <span className="vault-new-item-title">
+                      {VAULT_KIND_LABEL[k]} <ExternalLink size={11} aria-hidden />
+                    </span>
+                    <span className="vault-new-item-desc">{t('vault.kindDesc.vpn')}</span>
+                  </button>
+                )
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // PEM material is many lines long and unusable in a single-line input, which
 // is why storing the key itself was never practical before.
 function Multiline({
@@ -981,7 +1179,8 @@ function Multiline({
   placeholder,
   secret,
   revealed,
-  onReveal
+  onReveal,
+  readOnly
 }: {
   label: string
   value: string
@@ -990,6 +1189,7 @@ function Multiline({
   secret?: boolean
   revealed?: boolean
   onReveal?: () => void
+  readOnly?: boolean
 }): React.JSX.Element {
   const t = useT()
   const masked = secret && !revealed && value.length > 0
@@ -1005,7 +1205,7 @@ function Multiline({
         // A revealed key is shown verbatim; a hidden one shows its shape, so
         // you can tell an entry holds a key without exposing it on screen.
         value={masked ? t('vault.editor.linesHidden', { count: value.split('\n').length }) : value}
-        readOnly={masked}
+        readOnly={masked || readOnly}
         onChange={(e) => onChange(e.target.value)}
       />
       <div className="col" style={{ gap: 4 }}>

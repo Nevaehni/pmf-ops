@@ -7494,3 +7494,118 @@ body.popout-window {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The vault sidebar's categories (components/vault/VaultSidebar.tsx). */
+.vault-category + .vault-category {
+  margin-top: var(--sp-1);
+}
+.vault-category-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+  padding: var(--sp-1) var(--sp-3);
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.vault-category-label:hover {
+  color: var(--text-muted);
+}
+.vault-category-label .count {
+  margin-left: auto;
+}
+.vault-category-chevron {
+  transition: transform 120ms ease;
+}
+.vault-category-chevron.open {
+  transform: rotate(90deg);
+}
+.vault-row-sub {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+/* Vault: the note on a VPN profile's entry, and the "New entry" menu. */
+.vault-vpn-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--text-muted);
+}
+.vault-vpn-note > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+.vault-vpn-note > span {
+  flex: 1;
+}
+.vault-new {
+  position: relative;
+}
+.vault-new-menu {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: 0;
+  z-index: var(--z-dropdown);
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--sp-1);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+}
+.vault-new-group + .vault-new-group {
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--border);
+}
+.vault-new-group-label {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vault-new-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  background: none;
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vault-new-item:hover,
+.vault-new-item:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+.vault-new-item-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+.vault-new-item-desc {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}

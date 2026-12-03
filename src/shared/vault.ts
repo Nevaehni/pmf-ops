@@ -48,7 +48,7 @@ export interface VaultField {
   secret: boolean
 }
 
-export type VaultKind = 'login' | 'url' | 'key' | 'sshkey' | 'note' | 'vpn'
+export type VaultKind = 'login' | 'url' | 'key' | 'sshkey' | 'note' | 'vpn' | 'database' | 'certificate'
 
 export interface VaultEntry {
   id: string
@@ -185,11 +185,51 @@ export interface VaultListResult extends VaultResult {
 
 export const VAULT_KIND_LABEL: Record<VaultKind, string> = {
   login: 'Login',
-  url: 'URL',
-  key: 'API key',
+  url: 'Website',
+  key: 'API key or token',
   sshkey: 'SSH key',
-  note: 'Note',
-  vpn: 'VPN profile'
+  note: 'Secure note',
+  vpn: 'VPN profile',
+  database: 'Database',
+  certificate: 'Certificate'
+}
+
+/**
+ * The vault's categories: how the sidebar groups entries and how the "New
+ * entry" menu is laid out. A VPN profile's credentials are VPN, an SSH key is
+ * a key, whatever else was put where.
+ */
+export type VaultCategory = 'logins' | 'keys' | 'databases' | 'vpn' | 'notes'
+
+export const VAULT_CATEGORIES: { id: VaultCategory; kinds: VaultKind[] }[] = [
+  { id: 'logins', kinds: ['login', 'url'] },
+  { id: 'keys', kinds: ['sshkey', 'key', 'certificate'] },
+  { id: 'databases', kinds: ['database'] },
+  { id: 'vpn', kinds: ['vpn'] },
+  { id: 'notes', kinds: ['note'] }
+]
+
+export function vaultCategoryOf(kind: VaultKind): VaultCategory {
+  return VAULT_CATEGORIES.find((c) => c.kinds.includes(kind))?.id ?? 'logins'
+}
+
+/**
+ * The kinds a person can create from the vault. Not `vpn`: a VPN profile's
+ * entry is written by importing the profile (Tunnels › VPN), which is what
+ * links the two; one made by hand would be credentials no profile uses.
+ */
+export const VAULT_CREATABLE_KINDS: VaultKind[] = ['login', 'url', 'sshkey', 'key', 'certificate', 'database', 'note']
+
+/**
+ * Which VPN a `vpn` entry belongs to, from the tag the import wrote
+ * (vaultBridge.ts: `tags: ['vpn', kind]`). Null for one that has no such tag.
+ */
+export function vpnEngineOf(e: Pick<VaultEntry, 'kind' | 'tags'>): 'openvpn' | 'wireguard' | 'frp' | 'tailscale' | 'ngrok' | null {
+  if (e.kind !== 'vpn') return null
+  for (const t of e.tags) {
+    if (t === 'openvpn' || t === 'wireguard' || t === 'frp' || t === 'tailscale' || t === 'ngrok') return t
+  }
+  return null
 }
 
 // Entries visible from a given workspace: the ones that belong to it, plus the
@@ -262,7 +302,14 @@ export const VAULT_KIND_FIELDS: Record<VaultKind, VaultKindFields> = {
   //   username   — the OpenVPN auth username
   //   fields[]   — everything else, keyed: per-peer preshared keys by peer
   //                public key, per-proxy secret keys by proxy name
-  vpn: { url: true, username: true, secret: 'password', keys: true }
+  vpn: { url: true, username: true, secret: 'password', keys: true },
+  // The address in `url`, the login in username and password; the database
+  // name, if any, as a custom field. Its own kind so the vault can say what
+  // it is, rather than a Login tagged `database`.
+  database: { url: true, username: true, secret: 'password' },
+  // The private key in `privateKey`, the certificate (chain) in `publicKey`,
+  // the key's passphrase in `password`, and the domain it is for in `url`.
+  certificate: { url: true, username: false, secret: 'passphrase', keys: true }
 }
 
 export const VAULT_SECRET_LABEL: Record<VaultSecretSlot, string> = {

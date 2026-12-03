@@ -87,7 +87,8 @@ export function AddDatabaseModal(): React.JSX.Element {
    * credential's shape — so this needs no new vault kind. An SSH key entry is
    * excluded because a private key cannot authenticate a database.
    */
-  const usableEntries = vaultEntries.filter((e) => !!e.password && !e.privateKey)
+  // Not a VPN profile's: its password belongs to the profile, not to a database.
+  const usableEntries = vaultEntries.filter((e) => !!e.password && !e.privateKey && e.kind !== 'vpn')
   /**
    * The same list as NAMES, for when the vault is secured.
    *
@@ -370,8 +371,10 @@ export function AddDatabaseModal(): React.JSX.Element {
             password: uri.trim(),
             tags: ['database', 'connection-string']
           })
-        : await useVault.getState().createEntry('login', {
+        : await useVault.getState().createEntry('database', {
             name: label,
+            // Where it connects, so the vault entry says what it is for.
+            url: `${host.trim()}${port.trim() ? `:${port.trim()}` : ''}`,
             username: username.trim(),
             password,
             tags: ['database']

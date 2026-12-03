@@ -83,7 +83,7 @@ export function NgrokSetup({
    * is excluded: a private key is not an authtoken, and offering it would be
    * offering something that cannot work.
    */
-  const usable = vaultEntries.filter((e) => !!e.password && !e.privateKey)
+  const usable = vaultEntries.filter((e) => !!e.password && !e.privateKey && e.kind !== 'vpn')
 
   // The inline add. Kept in this dialog rather than routed through the vault
   // screen so the profile being built is still on screen when it finishes.
@@ -95,10 +95,10 @@ export function NgrokSetup({
   const addToken = async (): Promise<void> => {
     setSaving(true)
     try {
-      // A login entry, whose password slot is where the picker above already
-      // looks — so the thing just written is immediately selectable rather
-      // than a shape this form would filter out.
-      const id = await createEntry('login', {
+      // An API key or token entry, whose secret is in the password slot where
+      // the picker above already looks, so the thing just written is
+      // immediately selectable rather than a shape this form would filter out.
+      const id = await createEntry('key', {
         name: newName.trim(),
         password: newToken.trim(),
         notes: 'ngrok authtoken'
