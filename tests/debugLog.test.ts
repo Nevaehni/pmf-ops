@@ -5,8 +5,10 @@ import {
   debugRecord,
   debugStatus,
   deleteDebugLog,
+  argShape,
   isDebugLogEnabled,
   readDebugTrace,
+  recordUiAction,
   resetDebugLogForTests,
   syncDebugLog
 } from '../src/main/services/debugLog'
@@ -164,5 +166,48 @@ describe('the user owns the file', () => {
 
     expect(existsSync(DEBUG_LOG_PATH)).toBe(false)
     expect(debugStatus().bytes).toBe(0)
+  })
+})
+
+describe('what the person did (debug:action)', () => {
+  const ui = (): Record<string, unknown>[] =>
+    readDebugTrace()
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((e) => e.event === 'ui')
+
+  it('records nothing while the recording is off', () => {
+    recordUiAction({ a: 'click', target: 'button "Connect"' })
+    on()
+    expect(ui()).toHaveLength(0)
+  })
+
+  it('records a known action, capped, and drops anything it does not know', () => {
+    on()
+    recordUiAction({ a: 'click', target: 'x'.repeat(1000), where: 'tunnels', extra: 'dropped' })
+    recordUiAction({ a: 'exec', target: 'rm -rf /' })
+    recordUiAction('click')
+    recordUiAction(null)
+    const got = ui()
+    expect(got).toHaveLength(1)
+    expect((got[0].target as string).length).toBe(300)
+    expect(got[0].extra).toBeUndefined()
+  })
+
+  it('keeps only the length of a hidden field, even if the window sent its text', () => {
+    on()
+    recordUiAction({ a: 'input', target: 'field "Password"', hidden: true, length: 9, value: 'hunter2!!' })
+    const [e] = ui()
+    expect(e).toMatchObject({ hidden: true, length: 9 })
+    expect(JSON.stringify(e)).not.toContain('hunter2')
+  })
+})
+
+describe('argShape', () => {
+  it('says what kind of thing an argument was, never what it said', () => {
+    expect(argShape('hunter2')).toBe('str(7)')
+    expect(argShape({ host: 'web-1', password: 'hunter2', nested: { a: 1 } })).toBe('{host,password,nested}')
+    expect(argShape([1, 2, 3])).toBe('arr(3)')
+    expect(argShape(new Uint8Array(4))).toBe('bytes')
+    expect(argShape({ 'not a key name!': 1 })).toBe('{,…}')
   })
 })

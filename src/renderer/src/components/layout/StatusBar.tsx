@@ -262,19 +262,26 @@ export function StatusBar(): React.JSX.Element {
 function BugButton(): React.JSX.Element {
   const t = useT()
   const phase = useBugReport((s) => s.phase)
+  const open = useBugReport((s) => s.open && !s.minimized)
   const recording = useApp((s) => s.settings.debugLogEnabled === true)
-  const label =
-    phase === 'gathering'
-      ? t('layout.status.reportBugGathering')
-      : phase === 'ready' || phase === 'failed'
-        ? t('layout.status.reportBugReady')
-        : recording
-          ? t('layout.activity.reportBugRecording')
-          : t('layout.status.reportBug')
+  const busy = phase === 'preparing' || phase === 'sending'
+  const label = busy
+    ? t('layout.status.reportBugGathering')
+    : phase === 'ready'
+      ? t('layout.status.reportBugReady')
+      : recording
+        ? t('layout.activity.reportBugRecording')
+        : t('layout.status.reportBug')
   return (
-    <button className="item status-bug" aria-label={label} title={label} onClick={() => reportBug()}>
-      {phase === 'gathering' ? <Loader2 size={12} className="spin" /> : <Bug size={12} />}
-      {(recording || phase === 'ready' || phase === 'failed') && (
+    <button
+      className="item status-bug"
+      aria-label={label}
+      title={label}
+      aria-pressed={open}
+      onClick={() => (open ? useBugReport.getState().hide() : reportBug())}
+    >
+      {busy ? <Loader2 size={12} className="spin" /> : <Bug size={12} />}
+      {(recording || phase === 'ready') && (
         <span className={recording ? 'status-dot-badge danger' : 'status-dot-badge'} aria-hidden />
       )}
     </button>

@@ -351,6 +351,8 @@ export interface McpGlobalConfig {
    * This only decides what a picker shows before someone presses Connect.
    */
   pickedSessionMode?: SessionMode
+  /** The profile the Chat tab runs PMF Ops under, as last picked there. */
+  chatSessionMode?: SessionMode
   /** 2 once `defaultSessionMode` has been read under the profile meanings. */
   modeSchema?: 2
 }

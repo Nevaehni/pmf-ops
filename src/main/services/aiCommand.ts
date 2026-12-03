@@ -266,9 +266,12 @@ export async function draftBugReport(
 ): Promise<{ ok: true; draft: string } | { ok: false; error: string }> {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const engine: CommandEngine = r.engine === 'codex' ? 'codex' : 'claude'
-  const description = typeof r.description === 'string' ? r.description.trim().slice(0, 4000) : ''
-  if (!description) return { ok: false, error: 'Describe what went wrong first.' }
-  const tail = diagnostics.length > MAX_DIAGNOSTICS ? diagnostics.slice(-MAX_DIAGNOSTICS) : diagnostics
+  // A recording alone is a report: with no words, the steps have to say it.
+  const description =
+    (typeof r.description === 'string' ? r.description.trim().slice(0, 4000) : '') ||
+    '(Not described. Work out what went wrong from the recorded steps and errors below.)'
+  // The head: the steps and errors lead, and the raw trace after them is what may go.
+  const tail = diagnostics.length > MAX_DIAGNOSTICS ? diagnostics.slice(0, MAX_DIAGNOSTICS) : diagnostics
   const prompt = `What went wrong, in the user's words:\n${description}\n\nDiagnostics:\n${tail}`
   const out = await runLocalAgent(engine, BUG_SYSTEM_PROMPT, prompt, 180_000, cleanChoice(r))
   if (!out.ok) return out

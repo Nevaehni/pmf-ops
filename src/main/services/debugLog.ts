@@ -192,12 +192,18 @@ export function installIpcDebugTap(): void {
     return real(channel, ((...args: unknown[]) => {
       if (!enabled) return listener(...args)
       const t0 = Date.now()
-      const done = (ok: boolean, err?: unknown): void =>
+      // The SHAPE of what was passed, never its contents: see argShape.
+      const shape = args.slice(1).map(argShape)
+      const done = (ok: boolean, err?: unknown, result?: unknown): void =>
         debugRecord('ipc', {
           ch: channel,
           ms: Date.now() - t0,
           ok,
-          ...(err === undefined ? {} : { error: String(err).slice(0, FIELD_CAP) })
+          ...(shape.length ? { args: shape } : {}),
+          ...(err === undefined ? {} : { error: String(err).slice(0, FIELD_CAP) }),
+          // A handler that answers { ok: false, error } instead of throwing
+          // failed all the same; most handlers here do exactly that.
+          ...(err === undefined ? softFailure(result) : {})
         })
       let out: unknown
       try {
@@ -209,7 +215,7 @@ export function installIpcDebugTap(): void {
       if (out instanceof Promise || (typeof out === 'object' && out !== null && 'then' in out)) {
         return (out as Promise<unknown>).then(
           (v) => {
-            done(true)
+            done(!isSoftFailure(v), undefined, v)
             return v
           },
           (err: unknown) => {
@@ -218,10 +224,75 @@ export function installIpcDebugTap(): void {
           }
         )
       }
-      done(true)
+      done(!isSoftFailure(out), undefined, out)
       return out
     }) as never)
   }) as typeof ipcMain.handle
+}
+
+/**
+ * What kind of thing an argument was, without what it said: `str(12)`,
+ * `num`, `bool`, `arr(3)`, or an object's key names. Key names are the
+ * schema, chosen by this app's own code, so they say which fields a failing
+ * call carried without carrying a password that was in one of them.
+ */
+export function argShape(v: unknown, depth = 0): string {
+  if (v === null) return 'null'
+  if (v === undefined) return 'undefined'
+  if (typeof v === 'string') return `str(${v.length})`
+  if (typeof v === 'number') return 'num'
+  if (typeof v === 'boolean') return 'bool'
+  if (Array.isArray(v)) return `arr(${v.length})`
+  if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return 'bytes'
+  if (typeof v === 'object') {
+    const keys = Object.keys(v as object)
+    if (depth > 0) return `{${keys.length} keys}`
+    const shown = keys.slice(0, 12).filter((k) => /^[A-Za-z_$][\w$]{0,40}$/.test(k))
+    return `{${shown.join(',')}${keys.length > shown.length ? ',…' : ''}}`
+  }
+  return typeof v
+}
+
+function isSoftFailure(v: unknown): boolean {
+  return typeof v === 'object' && v !== null && (v as { ok?: unknown }).ok === false
+}
+
+/** The error a soft failure carried, redacted with the rest of the line. */
+function softFailure(v: unknown): Record<string, unknown> {
+  if (!isSoftFailure(v)) return {}
+  const e = (v as { error?: unknown; cancelled?: unknown }).error
+  if ((v as { cancelled?: unknown }).cancelled === true) return { note: 'cancelled' }
+  return typeof e === 'string' ? { error: e.slice(0, FIELD_CAP) } : {}
+}
+
+// ---------------------------------------------------------------------------
+// What the person did
+// ---------------------------------------------------------------------------
+
+const UI_ACTIONS = new Set(['click', 'input', 'select', 'toggle', 'key', 'nav', 'modal', 'toast', 'console', 'drop'])
+const UI_TEXT_CAP = 300
+
+/**
+ * One action from the window (renderer lib/actionTrace.ts), shape-checked and
+ * capped: renderer text, trusted no further than that. What it may carry was
+ * decided there: a typed value never comes from a password or secret field,
+ * only its length. The line is redacted on the way in like every other.
+ */
+export function recordUiAction(raw: unknown): void {
+  if (!enabled || typeof raw !== 'object' || raw === null) return
+  const r = raw as Record<string, unknown>
+  if (typeof r.a !== 'string' || !UI_ACTIONS.has(r.a)) return
+  const out: Record<string, unknown> = { a: r.a }
+  for (const k of ['target', 'where', 'key', 'to', 'kind', 'level', 'message'] as const) {
+    if (typeof r[k] === 'string') out[k] = (r[k] as string).slice(0, k === 'message' ? FIELD_CAP : UI_TEXT_CAP)
+  }
+  if (r.hidden === true) {
+    out.hidden = true
+    if (typeof r.length === 'number' && Number.isFinite(r.length)) out.length = Math.max(0, Math.round(r.length))
+  } else if (typeof r.value === 'string') out.value = r.value.slice(0, UI_TEXT_CAP)
+  else if (typeof r.value === 'boolean') out.value = r.value
+  if (typeof r.count === 'number' && Number.isFinite(r.count)) out.count = Math.round(r.count)
+  debugRecord('ui', out)
 }
 
 // ---------------------------------------------------------------------------

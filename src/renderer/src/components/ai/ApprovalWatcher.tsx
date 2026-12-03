@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { nextUndeferred, startApprovalQueue, useApprovalQueue } from '../../store/approvalQueue'
+import { useApp } from '../../store/app'
+import { useChatSessionId } from '../chat/ChatPmfApprovals'
 import { ApprovalDialog } from './ApprovalDialog'
 
 // Mounted once at the app root so an approval request surfaces no matter
@@ -14,13 +16,18 @@ import { ApprovalDialog } from './ApprovalDialog'
 export function ApprovalWatcher(): React.JSX.Element | null {
   const pending = useApprovalQueue((s) => s.pending)
   const deferred = useApprovalQueue((s) => s.deferred)
+  // The chat's own requests are drawn in the conversation while it is on
+  // screen (components/chat/ChatPmfApprovals.tsx). Anywhere else, here.
+  const chatOnScreen = useApp((s) => s.activity === 'chat')
+  const chatSession = useChatSessionId()
 
   useEffect(() => startApprovalQueue(), [])
 
-  const current = nextUndeferred(pending, deferred)
+  const shown = chatOnScreen && chatSession ? pending.filter((r) => r.sessionId !== chatSession) : pending
+  const current = nextUndeferred(shown, deferred)
   if (!current) return null
 
   // Keyed on the request, so what one dialog learned (a kill switch that
   // failed) is not shown on the next queued request as though it were news.
-  return <ApprovalDialog key={current.id} request={current} waiting={pending.length} />
+  return <ApprovalDialog key={current.id} request={current} waiting={shown.length} />
 }

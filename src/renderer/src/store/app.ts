@@ -530,7 +530,6 @@ export type ModalKind =
   | 'route-editor'
   | 'add-database'
   | 'import-ssh'
-  | 'report-bug'
   | null
 
 /** Which of the three destinations the Tunnels & VPN view is showing. */

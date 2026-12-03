@@ -31,7 +31,7 @@ import { CommandPalette } from './components/palette/CommandPalette'
 import { AddServerModal } from './components/connections/AddServerModal'
 import { RouteEditor } from './components/connections/RouteEditor'
 import { SshConfigImport } from './components/connections/SshConfigImport'
-import { ReportBugModal } from './components/common/ReportBugModal'
+import { BugReportPanel } from './components/common/BugReportPanel'
 import { SshPrompt } from './components/connections/SshPrompt'
 import { VpnPromptModal } from './components/vpn/VpnPromptModal'
 import { WorkspaceManager } from './components/workspace/WorkspaceManager'
@@ -266,7 +266,6 @@ export default function App(): React.JSX.Element {
       {modal === 'workspaces' && <WorkspaceManager />}
       {modal === 'add-database' && <AddDatabaseModal />}
       {modal === 'import-ssh' && <SshConfigImport />}
-      {modal === 'report-bug' && <ReportBugModal />}
       {/* Not a `modal` kind: the unlock prompt can appear over any view. */}
       <WorkspaceUnlock />
       {/* Can appear during any connection attempt, including SFTP and metrics. */}
@@ -296,6 +295,8 @@ export default function App(): React.JSX.Element {
       <OnboardingTour />
       <FeatureTipCard />
       <CliPairingBanner />
+      {/* Floating, not a dialog: it stays up while the person reproduces the bug. */}
+      <BugReportPanel />
       <Toasts />
     </div>
   )

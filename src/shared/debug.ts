@@ -30,6 +30,10 @@ export interface DebugBundle {
    *  filed without ever turning debug mode on, and the modal says so. */
   events: number
   truncated: boolean
+  /** The trace's lines, for the timeline (shared/bugTimeline.ts). */
+  trace?: string[]
+  /** Whether the recording was still running when this was built. */
+  recording?: boolean
 }
 
 /**
@@ -44,3 +48,27 @@ export type SaveResult =
   | { ok: true; path: string }
   | { ok: false; cancelled: true }
   | { ok: false; error: string }
+
+/**
+ * What filing the report as a GitHub issue came to. `no-gh` and `signed-out`
+ * are the two the window answers with "save it and open the form instead".
+ */
+export type IssueResult =
+  | { ok: true; url: string; number: number | null; gistUrl: string | null }
+  | { ok: false; reason: 'no-gh' | 'signed-out' | 'failed'; error: string }
+
+/** One thing the person did, from the window to the trace. See renderer lib/actionTrace.ts. */
+export interface UiAction {
+  a: 'click' | 'input' | 'select' | 'toggle' | 'key' | 'nav' | 'modal' | 'toast' | 'console' | 'drop'
+  target?: string
+  where?: string
+  value?: string | boolean
+  hidden?: boolean
+  length?: number
+  key?: string
+  to?: string
+  kind?: string
+  level?: string
+  message?: string
+  count?: number
+}

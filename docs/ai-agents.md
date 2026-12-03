@@ -264,13 +264,28 @@ ChatGPT account. PMF Ops never asks for or stores an API key.
   Codex its own session, listed as *Codex (PMF Ops chat)*. The token reaches Codex only in its
   environment, never on its command line. An entry for PMF Ops in your own Codex config is
   switched off for this process, so the chat does not connect twice.
-- **One profile.** The *PMF Ops access* menu sets the session's profile: Read only, Ask or
-  Auto. Read only also declines anything that is waiting for your approval.
+- **Server access is PMF Ops's, not Codex's.** The access menu under the message box is the
+  profile of the chat's PMF Ops session, the same profiles as on AI & MCP: Read only, Ask, Auto
+  or Bypass. It decides what Codex may do on your servers and databases through PMF Ops. It is
+  not a Codex mode like plan or auto-edit. The chat starts on the profile picked on AI & MCP and
+  remembers your choice. Read only also declines anything that is waiting for your approval.
+  Bypass asks for confirmation before it is set, and protected targets still ask.
+- **You approve in the conversation.** When the profile holds an action for approval, the
+  request appears above the message box: allow once, allow for this chat, or deny. Codex's own
+  "may this MCP tool run?" question for PMF Ops is answered by PMF Ops, because the profile
+  above is the gate. Questions from any other MCP server are shown to you.
 - **Its own shell is read-only.** Codex runs in a read-only sandbox in a folder of its own under
-  PMF Ops's data folder, and asks before running anything that needs more. You answer in the
-  conversation: once, for the rest of the chat, or decline.
+  PMF Ops's data folder, and asks before running anything that needs more. It reaches your
+  servers through PMF Ops's tools, not through that shell.
 - **Locked workspaces stay out.** The session covers the workspaces unlocked when the chat
   started. Unlock another one later and restart the chat for it to be included.
+
+The model and reasoning effort are chosen next to the message box. Images can be attached with
+the paperclip, by drag and drop or by pasting; text files are added to the message as text.
+Sent messages can be edited, which continues the chat from that point as a new conversation and
+archives the old one. Each message has a copy button, the header sets the chat's width and
+exports it as Markdown, and conversations can be renamed, archived, deleted one by one or all at
+once.
 
 Conversations are Codex's own, so they also appear in `codex resume` when run from that folder.
 

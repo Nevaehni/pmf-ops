@@ -6903,26 +6903,25 @@ body.popout-window {
 /* The sidebar toggle at the top of the rail: a control, not a destination. */
 .activity-toggle {
   flex: none;
-  width: 32px;
-  height: 28px;
-  margin: var(--sp-2) auto var(--sp-1);
+  width: 84px;
+  height: 30px;
+  margin-bottom: var(--sp-1);
   display: grid;
   place-items: center;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--border);
+  border: 0;
+  border-radius: var(--r-md);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-faint);
   cursor: pointer;
+  transition: color 0.12s, background 0.12s;
 }
 .activity-toggle:hover {
   color: var(--text);
   background: var(--bg-hover);
 }
-.activity-rule {
-  flex: none;
-  height: 1px;
-  margin: var(--sp-1) var(--sp-3) var(--sp-2);
-  background: var(--border-subtle);
+.activity-toggle:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
 }
 
 /* Report a bug. */
@@ -6958,6 +6957,182 @@ body.popout-window {
 }
 .status-dot-badge.danger {
   background: var(--danger);
+}
+
+/* The report panel: a small window floating over the app, bottom right by
+   default and draggable by its header. Above dialogs, so Stop stays reachable
+   while reproducing something inside one; under the palette and approvals. */
+.bug-panel {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: calc(var(--statusbar-h) + var(--sp-3));
+  z-index: var(--z-menu);
+  width: 380px;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  max-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.bug-panel.minimized {
+  width: 260px;
+}
+.bug-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: grab;
+  user-select: none;
+  font-weight: 600;
+}
+.bug-panel.minimized .bug-panel-head {
+  border-bottom: 0;
+}
+.bug-panel-head:active {
+  cursor: grabbing;
+}
+.bug-panel-title {
+  white-space: nowrap;
+}
+.bug-panel-spacer {
+  flex: 1;
+}
+.bug-rec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--danger-soft);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.bug-panel-mini {
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+.bug-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+}
+.bug-rec {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+}
+.bug-rec.on {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.bug-rec-text {
+  flex: 1;
+  min-width: 0;
+}
+.bug-rec .btn {
+  flex: none;
+  gap: 6px;
+}
+.bug-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.bug-field textarea {
+  height: auto;
+  min-height: 64px;
+  resize: vertical;
+  padding-block: var(--sp-2);
+}
+.bug-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.bug-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+.bug-summary {
+  display: flex;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.bug-errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+.bug-errors li {
+  display: flex;
+  gap: var(--sp-1);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.bug-errors svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.bug-preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  font-size: var(--fs-sm);
+}
+.bug-preview {
+  max-height: 260px;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.bug-public-note {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.bug-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  font-size: var(--fs-sm);
+}
+.bug-sent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.bug-sent .s-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
 }
 
 /* Backup & Sync: a status card with the two everyday actions, then one card

@@ -1,4 +1,4 @@
-import { useApp } from '../store/app'
+import { useBugReport } from '../store/bugReport'
 import type { ReportOs } from '../../../shared/debug'
 
 /**
@@ -20,8 +20,10 @@ import type { ReportOs } from '../../../shared/debug'
  * already prints on its own Settings screen, they are bounded by construction —
  * a semver and one of three literals — and neither is a payload. The reason a
  * block cannot go in a URL is its length and its contents; a version number has
- * neither property. tests/reportBug.test.tsx pins the rule that follows from
- * that: `template`, `version` and `os` are the only keys permitted, ever.
+ * neither property. The issue's `title` may go too: it is one line the person
+ * read and could edit in the report panel before pressing the button, capped
+ * at 200 characters. tests/reportBug.test.tsx pins the rule that follows from
+ * that: `template`, `version`, `os` and `title` are the only keys permitted.
  *
  * The URL is also the TEMPLATE now rather than `/issues/new/choose`. GitHub
  * prefills an issue form's fields by their `id`, and only on this path — the
@@ -38,13 +40,18 @@ export const ISSUES_BASE = 'https://github.com/Nevaehni/pmf-ops/issues/new'
 /** The template filename, which is also what `?template=` names. */
 export const ISSUE_TEMPLATE = 'bug_report.yml'
 
-export function issueUrl(version: string, os: ReportOs): string {
+/** For the panel's "posted publicly on ..." line. */
+export const ISSUE_REPO_LABEL = 'github.com/Nevaehni/pmf-ops'
+
+export function issueUrl(version: string, os: ReportOs, title?: string): string {
   const q = new URLSearchParams({ template: ISSUE_TEMPLATE, version, os })
+  const tt = (title ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+  if (tt) q.set('title', tt)
   return `${ISSUES_BASE}?${q.toString()}`
 }
 
 /**
- * Open the report dialog.
+ * Open the report panel.
  *
  * It used to do the whole thing on the press: write a file into the downloads
  * folder, copy the text, open the form. That cost one click and bought three
@@ -52,10 +59,11 @@ export function issueUrl(version: string, os: ReportOs): string {
  * saved whenever nothing had thrown (including when the user cancelled the save
  * dialog), and no way to carry a log because the app did not keep one.
  *
- * So the press now opens a dialog instead, and the extra press it costs is the
- * consent the old path skipped. Both entry points — the activity rail and the
+ * So the press now opens the report panel instead (a floating window since it
+ * stopped covering the app), and the extra press it costs is the consent the
+ * old path skipped. Both entry points — the activity rail and the
  * command palette — call THIS, so neither can drift from the other.
  */
 export function reportBug(): void {
-  useApp.getState().setModal('report-bug')
+  useBugReport.getState().show()
 }

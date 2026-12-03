@@ -59,7 +59,40 @@ process.stdin.on('data', (c) => {
           // A request this app does not handle: must be refused, not left waiting.
           const other = approvalId++
           waiting.set(other, true)
-          send({ id: other, method: 'item/tool/requestUserInput', params: { threadId: m.params.threadId } })
+          send({ id: other, method: 'item/tool/call', params: { threadId: m.params.threadId } })
+        } else if (text === 'pmf-tool') {
+          // Codex asking before it calls one of the chat's own PMF Ops tools,
+          // both ways it asks. Main answers these itself, with yes.
+          const e = approvalId++
+          waiting.set(e, true)
+          send({
+            id: e,
+            method: 'mcpServer/elicitation/request',
+            params: { threadId: m.params.threadId, serverName: 'pmf-ops-chat', request: { mode: 'form', message: 'Allow run_command?', requestedSchema: { type: 'object', properties: {} } } }
+          })
+          const q = approvalId++
+          waiting.set(q, true)
+          send({
+            id: q,
+            method: 'item/tool/requestUserInput',
+            params: {
+              threadId: m.params.threadId,
+              questions: [
+                {
+                  id: 'approve',
+                  header: 'Approve app tool call?',
+                  question: 'Allow the pmf-ops-chat MCP server to run tool "run_command"?',
+                  isOther: false,
+                  isSecret: false,
+                  options: [{ label: 'Allow' }, { label: 'Allow for this session' }, { label: "Allow and don't ask me again" }, { label: 'Cancel' }]
+                }
+              ]
+            }
+          })
+          // Another server's question goes to the window.
+          const o = approvalId++
+          waiting.set(o, true)
+          send({ id: o, method: 'mcpServer/elicitation/request', params: { threadId: m.params.threadId, serverName: 'other', request: { mode: 'form', message: 'Name?', requestedSchema: { type: 'object', properties: { name: { type: 'string' } } } } } })
         } else {
           send({ method: 'item/agentMessage/delta', params: { threadId: m.params.threadId, turnId: 'turn-1', itemId: 'a1', delta: 'Hi' } })
           send({ method: 'turn/completed', params: { threadId: m.params.threadId, turn: { ...turn, status: 'completed' } } })

@@ -164,19 +164,21 @@ export function ActivityBar(): React.JSX.Element {
 
   return (
     <div className="activitybar">
-      {/* A control, not a destination: small, no label, an icon that shows
-          which way it goes, and a rule under it. As a full-size labelled
-          button it read as one more section, and people expected a page. */}
-      <button
-        className="activity-toggle"
-        title={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
-        aria-label={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
-        aria-pressed={!sidebarCollapsed}
-        onClick={toggleSidebar}
-      >
-        {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-      </button>
-      <div className="activity-rule" aria-hidden />
+      {/* A control, not a destination: the same ghost style as the rail, no
+          border, no label, and only on pages that have a sidebar to hide.
+          Settings and AI & MCP have none, so a button there did nothing. On
+          Chat it hides the list of chats, which is that page's sidebar. */}
+      {activity !== 'settings' && activity !== 'ai' && (
+        <button
+          className="activity-toggle"
+          title={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
+          aria-label={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
+          aria-pressed={!sidebarCollapsed}
+          onClick={toggleSidebar}
+        >
+          {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </button>
+      )}
       {/* The destinations scroll; the sidebar toggle above and Report a bug and
           Settings below do not.
 

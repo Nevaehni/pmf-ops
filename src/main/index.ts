@@ -102,9 +102,12 @@ import {
   debugStatus,
   deleteDebugLog,
   installIpcDebugTap,
+  recordUiAction,
   syncDebugLog
 } from './services/debugLog'
 import { buildDebugBundle, saveDebugBundle } from './services/debugBundle'
+import { createIssue, ghRunner } from './services/bugIssue'
+import { errors, issueBody, parseTrace, suggestTitle, timeline } from '../shared/bugTimeline'
 import { mayOpenExternally } from '../shared/externalUrl'
 import { approvalTarget } from '../shared/approvalRisk'
 import type { DiagnosticsCrash } from '../shared/diagnostics'
@@ -571,7 +574,7 @@ import { generateSshKey, importSshKey, toPpk } from './services/vaultKeys'
 import { systemAgentIdentities } from './services/sshAgent/forward'
 import { agentForHop } from '../shared/sshAgent'
 import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
-import { sessionModeLabel } from '../shared/mcp'
+import { pickedSessionMode, sessionModeLabel } from '../shared/mcp'
 import {
   bridgeInvocation,
   retargetClientConfigs,
@@ -1695,7 +1698,20 @@ ipcMain.handle('aiCommand:models', (_e, engine: unknown, fresh: unknown) => list
 // stop deletes it, so its token lives only in this process and in Codex's
 // environment. One left behind by a crash is removed on the next start.
 const CHAT_AGENT_NAME = 'Codex (PMF Ops chat)'
-let chatMode: ChatSessionMode = DEFAULT_CHAT_SESSION_MODE
+/**
+ * The chat's profile: the one last picked in the chat, else the one AI & MCP
+ * opens its pickers on, else Ask first. Reported as "I set Bypass under AI & MCP
+ * and the chat still refused": the chat started on Ask first every launch and
+ * offered no Bypass at all.
+ */
+function initialChatMode(): ChatSessionMode {
+  const cfg = getMcpConfig()
+  if (isChatSessionMode(cfg.chatSessionMode)) return cfg.chatSessionMode
+  const picked = pickedSessionMode(cfg)
+  return isChatSessionMode(picked) ? picked : DEFAULT_CHAT_SESSION_MODE
+}
+let chatModeCache: ChatSessionMode | null = null
+const chatModeNow = (): ChatSessionMode => (chatModeCache ??= initialChatMode())
 const codexChat = new CodexChat({
   cwd: join(app.getPath('userData'), 'chat'),
   resolvePath: resolveLoginPath,
@@ -1723,10 +1739,10 @@ const codexChat = new CodexChat({
       agentName: CHAT_AGENT_NAME,
       workspaces,
       groupId: null,
-      groupName: sessionModeLabel(chatMode, undefined, englishT),
+      groupName: sessionModeLabel(chatModeNow(), undefined, englishT),
       ttlMinutes: null,
       kind: 'chat',
-      mode: chatMode
+      mode: chatModeNow()
     })
     return { port, token, sessionId: session.id }
   },
@@ -1738,7 +1754,26 @@ const codexChat = new CodexChat({
     for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
   }
 })
-ipcMain.handle('codexChat:status', () => ({ status: codexChat.getStatus(), mode: chatMode }))
+ipcMain.handle('codexChat:status', () => ({ status: codexChat.getStatus(), mode: chatModeNow() }))
+ipcMain.handle('codexChat:attach', (_e, mime: unknown, bytes: unknown) => codexChat.attach(mime, bytes))
+// A conversation as Markdown, written where the person says.
+ipcMain.handle('codexChat:export', async (e, name: unknown, markdown: unknown) => {
+  if (typeof markdown !== 'string' || markdown.length > 20 * 1024 * 1024) return { ok: false, error: 'Nothing to export.' }
+  const safe = (typeof name === 'string' ? name : 'chat').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 80) || 'chat'
+  const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+  const opts = {
+    defaultPath: join(app.getPath('downloads'), `${safe}.md`),
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  }
+  const chosen = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+  if (chosen.canceled || !chosen.filePath) return { ok: false, cancelled: true }
+  try {
+    writeFileSync(chosen.filePath, markdown, { mode: 0o600 })
+    return { ok: true, path: chosen.filePath }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
 ipcMain.handle('codexChat:start', () => codexChat.start())
 ipcMain.handle('codexChat:restart', () => {
   codexChat.stop()
@@ -1759,8 +1794,10 @@ ipcMain.handle('codexChat:respond', (_e, id: unknown, decision: unknown) => code
 // The profile the chat's PMF Ops session runs under. Applied to the running
 // session at once, and to the next one the chat makes.
 ipcMain.handle('codexChat:setMode', (_e, mode: unknown) => {
-  if (!isChatSessionMode(mode)) return { ok: false, mode: chatMode }
-  chatMode = mode
+  if (!isChatSessionMode(mode)) return { ok: false, mode: chatModeNow() }
+  chatModeCache = mode
+  setMcpConfig({ chatSessionMode: mode })
+  const chatMode = mode
   const id = codexChat.sessionId()
   // As aiMcp:setSessionMode: Read only also refuses what is already queued.
   if (id && setSessionMode(id, mode) && mode === 'readOnly') denyPendingForSession(id)
@@ -6514,9 +6551,38 @@ ipcMain.handle('debug:delete', () => deleteDebugLog())
 // written or sent here: the draft comes back for review like the bundle does.
 ipcMain.handle('debug:aiDraft', async (_e, req: unknown) => {
   const bundle = await buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
-  const draft = await draftBugReport(req, bundle.text)
+  // The readable timeline first, so the model reads what the person did
+  // rather than reconstructing it from raw JSON lines.
+  const events = parseTrace(bundle.trace ?? [])
+  const readable = ['[steps]', ...timeline(events), '', '[errors]', ...errors(events), '', bundle.text].join('\n')
+  const draft = await draftBugReport(req, readable)
   return draft.ok ? { ok: true as const, draft: redactOutput(draft.draft), bundle } : { ...draft, bundle }
 })
+// The bug report as a GitHub issue, through the person's own `gh` sign-in; see
+// services/bugIssue.ts. The body is rebuilt here from the same trace the
+// window previewed (the recording is stopped before this is offered), so what
+// is posted is what was shown.
+ipcMain.handle('debug:createIssue', async (_e, req: unknown) => {
+  const r = (typeof req === 'object' && req !== null ? req : {}) as Record<string, unknown>
+  const description = typeof r.description === 'string' ? r.description.slice(0, 20_000) : ''
+  const draft = typeof r.draft === 'string' ? r.draft.slice(0, 20_000) : null
+  const bundle = buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
+  const events = parseTrace(bundle.trace ?? [])
+  const title = typeof r.title === 'string' && r.title.trim() ? r.title : suggestTitle(description, events)
+  const parts = { description, draft, version: bundle.version, os: bundle.os, events, bundleText: bundle.text }
+  const full = `${issueBody({ ...parts, bundleText: '' })}\n\n${bundle.text}`
+  return createIssue(
+    {
+      title,
+      body: issueBody(parts),
+      fullReport: full,
+      rebuild: (gistUrl) => issueBody({ ...parts, fullReportUrl: gistUrl })
+    },
+    ghRunner(resolveLoginPath)
+  )
+})
+// What the person did, from the window. `on` for the same reasons as below.
+ipcMain.on('debug:action', (_e, action: unknown) => recordUiAction(action))
 // `on`, not `handle`, for two reasons: a renderer error report wants no reply,
 // and a handler here would be tapped by the wrapper in services/debugLog.ts and
 // so would record the act of recording. Shape-checked and capped rather than

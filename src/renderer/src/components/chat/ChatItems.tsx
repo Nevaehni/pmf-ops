@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import {
   Brain,
+  Check,
+  Copy,
+  ImageIcon,
+  Pencil,
   ChevronDown,
   ChevronRight,
   CircleAlert,
@@ -14,10 +18,118 @@ import {
   ShieldQuestion,
   SquareTerminal
 } from 'lucide-react'
-import { CHAT_MCP_SERVER_KEY, type ChatItem, type ChatTurn } from '../../../../shared/codexChat'
+import {
+  CHAT_MCP_SERVER_KEY,
+  readElicitation,
+  readQuestions,
+  type ChatElicitationAnswer,
+  type ChatItem,
+  type ChatTurn,
+  type ChatUserInputAnswer
+} from '../../../../shared/codexChat'
 import { useT } from '../../lib/i18n'
-import type { ChatApproval } from '../../store/codexChat'
+import { useCodexChat, type ChatApproval } from '../../store/codexChat'
+import { activeTurn } from '../../lib/codexChatState'
 import { ChatMarkdown } from './ChatMarkdown'
+
+/** Copies text, and says so for a moment. */
+export function CopyButton({ text, label }: { text: string; label?: string }): React.JSX.Element {
+  const t = useT()
+  const [copied, setCopied] = useState(false)
+  const name = label ?? t('common.copy')
+  return (
+    <button
+      type="button"
+      className="chat-icon-btn"
+      title={copied ? t('common.copied') : name}
+      aria-label={copied ? t('common.copied') : name}
+      onClick={() =>
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1500)
+        })
+      }
+    >
+      {copied ? <Check size={13} /> : <Copy size={13} />}
+    </button>
+  )
+}
+
+/** One of the person's messages: copy it, or rewrite it and send it again. */
+function UserMessage({ text, images, turnId }: { text: string; images: number; turnId: string | null }): React.JSX.Element {
+  const t = useT()
+  const edit = useCodexChat((s) => s.edit)
+  const busy = useCodexChat((s) => s.editing || activeTurn(s.conversation) !== null)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(text)
+  if (editing) {
+    const save = async (): Promise<void> => {
+      if (!draft.trim()) return
+      setEditing(false)
+      if (turnId && draft.trim() !== text.trim()) await edit(turnId, draft)
+    }
+    return (
+      <div className="chat-msg user">
+        <div className="chat-bubble editing">
+          <textarea
+            className="chat-edit-input"
+            autoFocus
+            value={draft}
+            rows={Math.min(12, Math.max(2, draft.split('\n').length))}
+            aria-label={t('chat.editMessage')}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setEditing(false)
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                void save()
+              }
+            }}
+          />
+          <div className="chat-edit-note">{t('chat.editNote')}</div>
+          <div className="chat-edit-actions">
+            <button type="button" className="btn sm ghost" onClick={() => setEditing(false)}>
+              {t('common.cancel')}
+            </button>
+            <button type="button" className="btn sm primary" disabled={!draft.trim()} onClick={() => void save()}>
+              {t('chat.editSend')}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="chat-msg user">
+      <div className="chat-bubble">
+        {images > 0 && (
+          <div className="chat-bubble-images">
+            <ImageIcon size={13} /> {t('chat.imagesAttached', { count: images })}
+          </div>
+        )}
+        {text}
+      </div>
+      <div className="chat-msg-actions">
+        {text && <CopyButton text={text} />}
+        {turnId && (
+          <button
+            type="button"
+            className="chat-icon-btn"
+            disabled={busy}
+            title={t('chat.editMessage')}
+            aria-label={t('chat.editMessage')}
+            onClick={() => {
+              setDraft(text)
+              setEditing(true)
+            }}
+          >
+            <Pencil size={13} />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 const MAX_SHOWN = 6000
 
@@ -76,7 +188,7 @@ function json(v: unknown): string {
   }
 }
 
-export function ChatItemView({ item }: { item: ChatItem }): React.JSX.Element | null {
+export function ChatItemView({ item, turnId = null }: { item: ChatItem; turnId?: string | null }): React.JSX.Element | null {
   const t = useT()
   switch (item.type) {
     case 'userMessage': {
@@ -84,16 +196,16 @@ export function ChatItemView({ item }: { item: ChatItem }): React.JSX.Element | 
         .map((c) => c.text ?? '')
         .filter(Boolean)
         .join('\n')
-      return (
-        <div className="chat-msg user">
-          <div className="chat-bubble">{text}</div>
-        </div>
-      )
+      const images = item.content.filter((c) => c.type === 'localImage' || c.type === 'image').length
+      return <UserMessage text={text} images={images} turnId={turnId} />
     }
     case 'agentMessage':
       return item.text ? (
         <div className="chat-msg assistant">
           <ChatMarkdown text={item.text} />
+          <div className="chat-msg-actions">
+            <CopyButton text={item.text} />
+          </div>
         </div>
       ) : null
     case 'reasoning': {
@@ -177,10 +289,12 @@ export function ChatItemView({ item }: { item: ChatItem }): React.JSX.Element | 
 
 export function ChatTurnView({ turn }: { turn: ChatTurn }): React.JSX.Element {
   const t = useT()
+  const firstUser = turn.items.findIndex((i) => i.type === 'userMessage')
   return (
     <div className="chat-turn">
-      {turn.items.map((i) => (
-        <ChatItemView key={i.id} item={i} />
+      {turn.items.map((i, n) => (
+        // Only the turn's opening message can be edited: that is what a fork before the turn replaces.
+        <ChatItemView key={i.id} item={i} turnId={n === firstUser ? turn.id : null} />
       ))}
       {turn.status === 'inProgress' && (
         <div className="chat-working">
@@ -197,15 +311,130 @@ export function ChatTurnView({ turn }: { turn: ChatTurn }): React.JSX.Element {
   )
 }
 
-/** A question Codex is waiting on: run a command or change files on this computer. */
+/** A question from an MCP server (elicitation): a message, maybe a small form. */
+function ElicitationCard({ approval, onAnswer }: { approval: ChatApproval; onAnswer: (a: ChatElicitationAnswer) => void }): React.JSX.Element {
+  const t = useT()
+  const e = readElicitation(approval.params)
+  const [values, setValues] = useState<Record<string, string | number | boolean>>({})
+  const missing = e.fields.some((f) => f.required && (values[f.name] === undefined || values[f.name] === ''))
+  return (
+    <div className="chat-approval" role="alertdialog" aria-label={t('chat.approval.serverAsks', { server: e.server })}>
+      <div className="chat-approval-head">
+        <ShieldQuestion size={16} />
+        <span>{t('chat.approval.serverAsks', { server: e.server })}</span>
+      </div>
+      {e.message && <div className="chat-step-note">{e.message}</div>}
+      {e.url && <code className="chat-inline-code">{e.url}</code>}
+      {e.fields.map((f) => (
+        <label key={f.name} className="chat-form-field">
+          <span>
+            {f.title}
+            {f.required ? ' *' : ''}
+          </span>
+          {f.type === 'boolean' ? (
+            <input type="checkbox" checked={values[f.name] === true} onChange={(ev) => setValues({ ...values, [f.name]: ev.target.checked })} />
+          ) : f.options.length ? (
+            <select className="select" value={String(values[f.name] ?? '')} onChange={(ev) => setValues({ ...values, [f.name]: ev.target.value })}>
+              <option value="" />
+              {f.options.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              className="input"
+              type={f.type === 'number' ? 'number' : 'text'}
+              value={String(values[f.name] ?? '')}
+              onChange={(ev) => setValues({ ...values, [f.name]: f.type === 'number' ? Number(ev.target.value) : ev.target.value })}
+            />
+          )}
+        </label>
+      ))}
+      <div className="chat-approval-actions">
+        <button type="button" className="btn sm primary" disabled={missing} onClick={() => onAnswer({ action: 'accept', content: values })}>
+          {t('chat.approval.accept')}
+        </button>
+        <button type="button" className="btn sm ghost" onClick={() => onAnswer({ action: 'decline' })}>
+          {t('chat.approval.decline')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** A tool asking the person to pick (or type) an answer. */
+function QuestionsCard({ approval, onAnswer }: { approval: ChatApproval; onAnswer: (a: ChatUserInputAnswer | 'decline') => void }): React.JSX.Element {
+  const t = useT()
+  const questions = readQuestions(approval.params)
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const done = questions.every((q) => (answers[q.id] ?? '').trim())
+  return (
+    <div className="chat-approval" role="alertdialog" aria-label={t('chat.approval.question')}>
+      <div className="chat-approval-head">
+        <ShieldQuestion size={16} />
+        <span>{t('chat.approval.question')}</span>
+      </div>
+      {questions.map((q) => (
+        <div key={q.id} className="chat-question">
+          {q.header && <div className="chat-step-label">{q.header}</div>}
+          <div>{q.question}</div>
+          {q.options.length > 0 && (
+            <div className="chat-approval-actions">
+              {q.options.map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  className={`btn sm${answers[q.id] === o.label ? ' primary' : ''}`}
+                  title={o.description || undefined}
+                  onClick={() => setAnswers({ ...answers, [q.id]: o.label })}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {(q.isOther || !q.options.length) && (
+            <input
+              className="input"
+              type={q.isSecret ? 'password' : 'text'}
+              aria-label={q.question}
+              value={q.options.some((o) => o.label === answers[q.id]) ? '' : (answers[q.id] ?? '')}
+              placeholder={t('chat.approval.typeAnswer')}
+              onChange={(ev) => setAnswers({ ...answers, [q.id]: ev.target.value })}
+            />
+          )}
+        </div>
+      ))}
+      <div className="chat-approval-actions">
+        <button
+          type="button"
+          className="btn sm primary"
+          disabled={!done}
+          onClick={() => onAnswer({ answers: Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, [v]])) })}
+        >
+          {t('chat.approval.answer')}
+        </button>
+        <button type="button" className="btn sm ghost" onClick={() => onAnswer('decline')}>
+          {t('chat.approval.decline')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** A question Codex is waiting on: run a command or change files on this computer, or a server's question. */
 export function ChatApprovalCard({
   approval,
   onAnswer
 }: {
   approval: ChatApproval
-  onAnswer: (decision: 'accept' | 'acceptForSession' | 'decline') => void
+  onAnswer: (decision: 'accept' | 'acceptForSession' | 'decline' | ChatElicitationAnswer | ChatUserInputAnswer) => void
 }): React.JSX.Element {
   const t = useT()
+  if (approval.method === 'mcpServer/elicitation/request') return <ElicitationCard approval={approval} onAnswer={onAnswer} />
+  if (approval.method === 'item/tool/requestUserInput') return <QuestionsCard approval={approval} onAnswer={onAnswer} />
   const p = approval.params
   const command = typeof p.command === 'string' ? p.command : null
   const reason = typeof p.reason === 'string' ? p.reason : null

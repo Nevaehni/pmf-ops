@@ -1,18 +1,46 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Archive, Loader2, LogIn, MessageSquare, Pencil, Plus, RefreshCw, Send, Square, TriangleAlert } from 'lucide-react'
+import {
+  Archive,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Download,
+  FileText,
+  ImageIcon,
+  Loader2,
+  LogIn,
+  MessageSquare,
+  MoveHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Paperclip,
+  Pencil,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Square,
+  Trash2,
+  TriangleAlert,
+  X
+} from 'lucide-react'
 import { CHAT_SESSION_MODES, type ChatSessionMode, type ChatThread } from '../../../../shared/codexChat'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import { clsx } from '../../lib/format'
-import { useCodexChat } from '../../store/codexChat'
+import { useApp } from '../../store/app'
+import { toast } from '../../store/toast'
+import { CHAT_WIDTHS, useCodexChat, type ChatWidth } from '../../store/codexChat'
 import { activeTurn, threadTitle } from '../../lib/codexChatState'
 import type { MessageKey } from '../../../../shared/i18n'
 import { ChatApprovalCard, ChatTurnView } from './ChatItems'
+import { ChatPmfApprovals } from './ChatPmfApprovals'
+import { readDroppedFiles, type PendingFile } from './chatFiles'
 import './chat.css'
 
 // The Chat tab: a conversation with the user's own Codex, with PMF Ops
-// attached. The list of earlier conversations on the left, the open one on the
-// right. Codex keeps the conversations; see store/codexChat.ts.
+// attached. The list of earlier conversations on the left (hidden with the
+// sidebar toggle), the open one on the right. Codex keeps the conversations;
+// see store/codexChat.ts.
 
 /** How Codex is installed; the same on every platform. */
 const INSTALL_COMMAND = 'npm install -g @openai/codex'
@@ -20,15 +48,54 @@ const INSTALL_COMMAND = 'npm install -g @openai/codex'
 const MODE_LABEL: Record<ChatSessionMode, MessageKey> = {
   readOnly: 'shared.mcp.mode.readOnly.label',
   ask: 'shared.mcp.mode.ask.label',
-  auto: 'shared.mcp.mode.auto.label'
+  auto: 'shared.mcp.mode.auto.label',
+  bypass: 'shared.mcp.mode.bypass.label'
+}
+
+const MODE_DETAIL: Record<ChatSessionMode, MessageKey> = {
+  readOnly: 'chat.access.readOnly',
+  ask: 'chat.access.ask',
+  auto: 'chat.access.auto',
+  bypass: 'chat.access.bypass'
+}
+
+const WIDTH_LABEL: Record<ChatWidth, MessageKey> = {
+  narrow: 'chat.width.narrow',
+  normal: 'chat.width.normal',
+  wide: 'chat.width.wide',
+  full: 'chat.width.full'
+}
+
+/** A small menu that closes on outside click and Escape. */
+function usePopover(): { open: boolean; setOpen: (o: boolean) => void; ref: React.RefObject<HTMLDivElement | null> } {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: MouseEvent): void => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', down)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', down)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+  return { open, setOpen, ref }
 }
 
 function ThreadRow({ thread, active }: { thread: ChatThread; active: boolean }): React.JSX.Element {
   const t = useT()
   const openThread = useCodexChat((s) => s.openThread)
   const archive = useCodexChat((s) => s.archive)
+  const remove = useCodexChat((s) => s.remove)
   const rename = useCodexChat((s) => s.rename)
   const [editing, setEditing] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const title = threadTitle(thread, t('chat.untitled'))
   const [draft, setDraft] = useState(title)
   if (editing) {
@@ -53,6 +120,19 @@ function ThreadRow({ thread, active }: { thread: ChatThread; active: boolean }):
       </form>
     )
   }
+  if (confirming) {
+    return (
+      <div className="chat-thread confirming" role="group" aria-label={t('chat.deleteConfirm', { title })}>
+        <span className="chat-thread-title">{t('chat.deleteConfirmShort')}</span>
+        <button type="button" className="btn sm danger" autoFocus onClick={() => void remove(thread.id).then(() => setConfirming(false))}>
+          {t('common.delete')}
+        </button>
+        <button type="button" className="btn sm ghost" onClick={() => setConfirming(false)}>
+          {t('common.cancel')}
+        </button>
+      </div>
+    )
+  }
   return (
     <div className={clsx('chat-thread', active && 'active')}>
       <button type="button" className="chat-thread-open" onClick={() => void openThread(thread.id)} title={title}>
@@ -74,6 +154,9 @@ function ThreadRow({ thread, active }: { thread: ChatThread; active: boolean }):
         </button>
         <button type="button" className="chat-icon-btn" title={t('chat.archive')} aria-label={t('chat.archive')} onClick={() => void archive(thread.id)}>
           <Archive size={12} />
+        </button>
+        <button type="button" className="chat-icon-btn danger" title={t('common.delete')} aria-label={t('common.delete')} onClick={() => setConfirming(true)}>
+          <Trash2 size={12} />
         </button>
       </span>
     </div>
@@ -97,9 +180,19 @@ function ThreadList(): React.JSX.Element {
   const search = useCodexChat((s) => s.search)
   const setSearch = useCodexChat((s) => s.setSearch)
   const newChat = useCodexChat((s) => s.newChat)
+  const removeAll = useCodexChat((s) => s.removeAll)
   const activeId = useCodexChat((s) => s.conversation.threadId)
+  const toggleSidebar = useApp((s) => s.toggleSidebar)
+  const [confirmAll, setConfirmAll] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   return (
     <aside className="chat-threads">
+      <div className="chat-threads-head">
+        <span className="chat-threads-title">{t('chat.chats')}</span>
+        <button type="button" className="chat-icon-btn" title={t('chat.hideChats')} aria-label={t('chat.hideChats')} onClick={toggleSidebar}>
+          <PanelLeftClose size={15} />
+        </button>
+      </div>
       <button type="button" className="btn primary chat-new" onClick={newChat}>
         <Plus size={14} /> {t('chat.newChat')}
       </button>
@@ -116,36 +209,216 @@ function ThreadList(): React.JSX.Element {
         ))}
         {!threads.length && !loading && <div className="chat-thread-empty">{search ? t('chat.noMatches') : t('chat.noChats')}</div>}
       </div>
+      {threads.length > 0 &&
+        (confirmAll ? (
+          <div className="chat-delete-all confirming" role="group">
+            <span>{t('chat.deleteAllConfirm')}</span>
+            <div className="chat-approval-actions">
+              <button
+                type="button"
+                className="btn sm danger"
+                disabled={deleting}
+                onClick={() => {
+                  setDeleting(true)
+                  void removeAll().then((n) => {
+                    setDeleting(false)
+                    setConfirmAll(false)
+                    toast(t('chat.deletedAll', { count: n }), 'ok')
+                  })
+                }}
+              >
+                {deleting ? <Loader2 size={13} className="spin" /> : <Trash2 size={13} />} {t('chat.deleteAll')}
+              </button>
+              <button type="button" className="btn sm ghost" disabled={deleting} onClick={() => setConfirmAll(false)}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="chat-delete-all linklike" onClick={() => setConfirmAll(true)}>
+            <Trash2 size={12} /> {t('chat.deleteAll')}
+          </button>
+        ))}
     </aside>
   )
 }
 
-function Composer(): React.JSX.Element {
+/** What PMF Ops lets the chat do on servers: the same profiles as AI & MCP, explained where they are picked. */
+function AccessPicker(): React.JSX.Element {
+  const t = useT()
+  const mode = useCodexChat((s) => s.mode)
+  const setMode = useCodexChat((s) => s.setMode)
+  const { open, setOpen, ref } = usePopover()
+  const [confirmBypass, setConfirmBypass] = useState(false)
+  const pick = (m: ChatSessionMode): void => {
+    if (m === 'bypass' && mode !== 'bypass' && !confirmBypass) {
+      setConfirmBypass(true)
+      return
+    }
+    setConfirmBypass(false)
+    setOpen(false)
+    void setMode(m)
+  }
+  return (
+    <div className="chat-pop" ref={ref}>
+      <button
+        type="button"
+        className={clsx('chat-chip', mode === 'bypass' && 'warn')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={t('chat.access.title')}
+        onClick={() => {
+          setConfirmBypass(false)
+          setOpen(!open)
+        }}
+      >
+        <ShieldCheck size={13} /> {t(MODE_LABEL[mode])} <ChevronDown size={12} />
+      </button>
+      {open && (
+        <div className="chat-pop-menu access" role="menu">
+          <div className="chat-pop-title">{t('chat.access.title')}</div>
+          <div className="chat-pop-intro">{t('chat.access.intro')}</div>
+          {CHAT_SESSION_MODES.map((m) => (
+            <button key={m} type="button" role="menuitemradio" aria-checked={m === mode} className={clsx('chat-pop-item', m === mode && 'active')} onClick={() => pick(m)}>
+              <span className="chat-pop-check">{m === mode && <Check size={13} />}</span>
+              <span>
+                <span className="chat-pop-item-title">{t(MODE_LABEL[m])}</span>
+                <span className="chat-pop-item-detail">{t(MODE_DETAIL[m])}</span>
+              </span>
+            </button>
+          ))}
+          {confirmBypass && (
+            <div className="chat-pop-warn" role="alert">
+              <TriangleAlert size={14} />
+              <span>{t('chat.access.bypassConfirm')}</span>
+              <button type="button" className="btn sm danger" onClick={() => pick('bypass')}>
+                {t('chat.access.bypassYes')}
+              </button>
+            </div>
+          )}
+          <div className="chat-pop-foot">{t('chat.access.foot')}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ModelPicker(): React.JSX.Element | null {
+  const t = useT()
+  const models = useCodexChat((s) => s.models)
+  const model = useCodexChat((s) => s.model)
+  const setModel = useCodexChat((s) => s.setModel)
+  const effort = useCodexChat((s) => s.effort)
+  const setEffort = useCodexChat((s) => s.setEffort)
+  const { open, setOpen, ref } = usePopover()
+  if (!models.length) return null
+  const current = models.find((m) => m.id === model) ?? models.find((m) => m.isDefault)
+  const name = model ? (models.find((m) => m.id === model)?.name ?? model) : t('chat.modelDefault')
+  return (
+    <div className="chat-pop" ref={ref}>
+      <button type="button" className="chat-chip" aria-haspopup="menu" aria-expanded={open} title={t('chat.modelLabel')} onClick={() => setOpen(!open)}>
+        {name}
+        {effort ? <span className="chat-chip-sub">· {effort}</span> : null} <ChevronDown size={12} />
+      </button>
+      {open && (
+        <div className="chat-pop-menu" role="menu">
+          <div className="chat-pop-title">{t('chat.modelLabel')}</div>
+          {[{ id: '', name: t('chat.modelDefault') }, ...models].map((m) => (
+            <button
+              key={m.id || 'default'}
+              type="button"
+              role="menuitemradio"
+              aria-checked={(model ?? '') === m.id}
+              className={clsx('chat-pop-item', (model ?? '') === m.id && 'active')}
+              onClick={() => setModel(m.id || null)}
+            >
+              <span className="chat-pop-check">{(model ?? '') === m.id && <Check size={13} />}</span>
+              <span className="chat-pop-item-title">{m.name}</span>
+            </button>
+          ))}
+          {current && current.efforts.length > 0 && (
+            <>
+              <div className="chat-pop-title">{t('chat.effortLabel')}</div>
+              <div className="chat-pop-segments">
+                {['', ...current.efforts].map((e) => (
+                  <button
+                    key={e || 'default'}
+                    type="button"
+                    className={clsx('chat-seg', (effort ?? '') === e && 'active')}
+                    aria-pressed={(effort ?? '') === e}
+                    onClick={() => setEffort(e || null)}
+                  >
+                    {e || t('chat.effortDefault')}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles: (f: PendingFile[]) => void; onPick: () => void }): React.JSX.Element {
   const t = useT()
   const send = useCodexChat((s) => s.send)
   const interrupt = useCodexChat((s) => s.interrupt)
   const running = useCodexChat((s) => activeTurn(s.conversation) !== null)
+  const editing = useCodexChat((s) => s.editing)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
 
+  // Grows with the text up to a limit, and only then scrolls. The border is
+  // added back: scrollHeight leaves it out, and without it the box was always
+  // two pixels short, which is what showed a scrollbar on one line of text.
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`
+    const border = el.offsetHeight - el.clientHeight
+    const want = el.scrollHeight + border
+    el.style.height = `${Math.min(want, 240)}px`
+    el.style.overflowY = want > 240 ? 'auto' : 'hidden'
   }, [text])
 
+  const ready = files.every((f) => f.state === 'ready')
+  const canSend = (text.trim() || files.length > 0) && ready && !sending && !running && !editing
+
   const submit = async (): Promise<void> => {
-    if (!text.trim() || sending || running) return
+    if (!canSend) return
     setSending(true)
-    const ok = await send(text)
+    const textParts = files.filter((f) => f.kind === 'text').map((f) => `\n\n<file name="${f.name}">\n${f.text ?? ''}\n</file>`)
+    const ids = files.filter((f) => f.kind === 'image' && f.id).map((f) => f.id!)
+    const ok = await send(`${text}${textParts.join('')}`, ids)
     setSending(false)
-    if (ok) setText('')
+    if (ok) {
+      setText('')
+      setFiles([])
+    }
   }
 
   return (
     <div className="chat-composer">
+      {files.length > 0 && (
+        <div className="chat-files">
+          {files.map((f) => (
+            <span key={f.key} className={clsx('chat-file', f.state === 'error' && 'error')} title={f.error ?? f.name}>
+              {f.state === 'loading' ? <Loader2 size={12} className="spin" /> : f.kind === 'image' ? <ImageIcon size={12} /> : <FileText size={12} />}
+              <span className="chat-file-name">{f.name}</span>
+              <button
+                type="button"
+                className="chat-icon-btn"
+                aria-label={t('chat.removeFile', { name: f.name })}
+                onClick={() => setFiles(files.filter((x) => x.key !== f.key))}
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <textarea
         ref={ref}
         className="chat-input"
@@ -161,21 +434,57 @@ function Composer(): React.JSX.Element {
           }
         }}
       />
-      {running ? (
-        <button type="button" className="btn chat-send" onClick={() => void interrupt()} title={t('chat.stop')} aria-label={t('chat.stop')}>
-          <Square size={14} />
+      <div className="chat-composer-bar">
+        <button type="button" className="chat-icon-btn round" title={t('chat.addFiles')} aria-label={t('chat.addFiles')} onClick={onPick}>
+          <Paperclip size={15} />
         </button>
-      ) : (
-        <button
-          type="button"
-          className="btn primary chat-send"
-          disabled={!text.trim() || sending}
-          onClick={() => void submit()}
-          title={t('chat.send')}
-          aria-label={t('chat.send')}
-        >
-          {sending ? <Loader2 size={14} className="spin" /> : <Send size={14} />}
-        </button>
+        <AccessPicker />
+        <ModelPicker />
+        <span className="chat-header-spacer" />
+        {running ? (
+          <button type="button" className="chat-send stop" onClick={() => void interrupt()} title={t('chat.stop')} aria-label={t('chat.stop')}>
+            <Square size={12} />
+          </button>
+        ) : (
+          <button type="button" className="chat-send" disabled={!canSend} onClick={() => void submit()} title={t('chat.send')} aria-label={t('chat.send')}>
+            {sending || editing ? <Loader2 size={15} className="spin" /> : <ArrowUp size={16} />}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function WidthPicker(): React.JSX.Element {
+  const t = useT()
+  const width = useCodexChat((s) => s.width)
+  const setWidth = useCodexChat((s) => s.setWidth)
+  const { open, setOpen, ref } = usePopover()
+  return (
+    <div className="chat-pop" ref={ref}>
+      <button type="button" className="chat-icon-btn" title={t('chat.width.title')} aria-label={t('chat.width.title')} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <MoveHorizontal size={15} />
+      </button>
+      {open && (
+        <div className="chat-pop-menu right" role="menu">
+          <div className="chat-pop-title">{t('chat.width.title')}</div>
+          {CHAT_WIDTHS.map((w) => (
+            <button
+              key={w}
+              type="button"
+              role="menuitemradio"
+              aria-checked={w === width}
+              className={clsx('chat-pop-item', w === width && 'active')}
+              onClick={() => {
+                setWidth(w)
+                setOpen(false)
+              }}
+            >
+              <span className="chat-pop-check">{w === width && <Check size={13} />}</span>
+              <span className="chat-pop-item-title">{t(WIDTH_LABEL[w])}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
   )
@@ -183,59 +492,51 @@ function Composer(): React.JSX.Element {
 
 function Header(): React.JSX.Element {
   const t = useT()
-  const mode = useCodexChat((s) => s.mode)
-  const setMode = useCodexChat((s) => s.setMode)
-  const models = useCodexChat((s) => s.models)
-  const model = useCodexChat((s) => s.model)
-  const setModel = useCodexChat((s) => s.setModel)
-  const effort = useCodexChat((s) => s.effort)
-  const setEffort = useCodexChat((s) => s.setEffort)
   const account = useCodexChat((s) => s.account)
-  const current = models.find((m) => m.id === model) ?? models.find((m) => m.isDefault)
+  const threads = useCodexChat((s) => s.threads)
+  const conversation = useCodexChat((s) => s.conversation)
+  const exportCurrent = useCodexChat((s) => s.exportCurrent)
+  const collapsed = useApp((s) => s.sidebarCollapsed)
+  const toggleSidebar = useApp((s) => s.toggleSidebar)
+  const newChat = useCodexChat((s) => s.newChat)
+  const thread = threads.find((x) => x.id === conversation.threadId)
+  const title = thread ? threadTitle(thread, t('chat.untitled')) : t('chat.untitled')
+  const canExport = conversation.turns.length > 0
   return (
     <div className="chat-header">
-      <label className="chat-header-field" title={t('chat.modeHint')}>
-        <span>{t('chat.modeLabel')}</span>
-        <select className="select" value={mode} onChange={(e) => void setMode(e.target.value as ChatSessionMode)}>
-          {CHAT_SESSION_MODES.map((m) => (
-            <option key={m} value={m}>
-              {t(MODE_LABEL[m])}
-            </option>
-          ))}
-        </select>
-      </label>
-      {models.length > 0 && (
-        <label className="chat-header-field">
-          <span>{t('chat.modelLabel')}</span>
-          <select className="select" value={model ?? ''} onChange={(e) => setModel(e.target.value || null)}>
-            <option value="">{t('chat.modelDefault')}</option>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
+      {collapsed && (
+        <>
+          <button type="button" className="chat-icon-btn" title={t('chat.showChats')} aria-label={t('chat.showChats')} onClick={toggleSidebar}>
+            <PanelLeftOpen size={15} />
+          </button>
+          <button type="button" className="chat-icon-btn" title={t('chat.newChat')} aria-label={t('chat.newChat')} onClick={newChat}>
+            <Plus size={15} />
+          </button>
+        </>
       )}
-      {current && current.efforts.length > 0 && (
-        <label className="chat-header-field">
-          <span>{t('chat.effortLabel')}</span>
-          <select className="select" value={effort ?? ''} onChange={(e) => setEffort(e.target.value || null)}>
-            <option value="">{t('chat.modelDefault')}</option>
-            {current.efforts.map((e) => (
-              <option key={e} value={e}>
-                {e}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <span className="chat-title">{title}</span>
       <span className="chat-header-spacer" />
       {account?.signedIn && (
         <span className="chat-account" title={t('chat.signedInTip', { method: account.method ?? '' })}>
           {account.email ? t('chat.signedInAs', { who: account.email }) : t('chat.signedInWith', { method: account.method ?? '' })}
         </span>
       )}
+      <WidthPicker />
+      <button
+        type="button"
+        className="chat-icon-btn"
+        disabled={!canExport}
+        title={t('chat.export')}
+        aria-label={t('chat.export')}
+        onClick={() =>
+          void exportCurrent().then((r) => {
+            if (r.ok) toast(t('chat.exported', { path: r.path ?? '' }), 'ok')
+            else if (r.error) toast(r.error, 'error')
+          })
+        }
+      >
+        <Download size={15} />
+      </button>
     </div>
   )
 }
@@ -244,8 +545,7 @@ function Conversation(): React.JSX.Element {
   const t = useT()
   const conversation = useCodexChat((s) => s.conversation)
   const loading = useCodexChat((s) => s.historyLoading)
-  const approvals = useCodexChat((s) => s.approvals)
-  const answer = useCodexChat((s) => s.answer)
+  const width = useCodexChat((s) => s.width)
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
 
@@ -253,7 +553,7 @@ function Conversation(): React.JSX.Element {
   useLayoutEffect(() => {
     const el = scroller.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [conversation, approvals])
+  }, [conversation])
 
   const empty = !conversation.turns.length && !loading
   return (
@@ -265,7 +565,7 @@ function Conversation(): React.JSX.Element {
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
       }}
     >
-      <div className="chat-column">
+      <div className={clsx('chat-column', `w-${width}`)}>
         {loading && (
           <div className="chat-working">
             <Loader2 size={13} className="spin" /> {t('chat.loadingHistory')}
@@ -282,10 +582,21 @@ function Conversation(): React.JSX.Element {
           <ChatTurnView key={turn.id} turn={turn} />
         ))}
         {conversation.notice && <div className="chat-notice">{conversation.notice}</div>}
-        {approvals.map((a) => (
-          <ChatApprovalCard key={String(a.id)} approval={a} onAnswer={(d) => void answer(a.id, d)} />
-        ))}
       </div>
+    </div>
+  )
+}
+
+/** Questions waiting on the person, kept in view above the composer rather than scrolled away. */
+function Questions(): React.JSX.Element {
+  const approvals = useCodexChat((s) => s.approvals)
+  const answer = useCodexChat((s) => s.answer)
+  return (
+    <div className="chat-questions">
+      {approvals.map((a) => (
+        <ChatApprovalCard key={String(a.id)} approval={a} onAnswer={(d) => void answer(a.id, d)} />
+      ))}
+      <ChatPmfApprovals />
     </div>
   )
 }
@@ -362,17 +673,53 @@ export function ChatPanel(): React.JSX.Element {
   const status = useCodexChat((s) => s.status)
   const error = useCodexChat((s) => s.error)
   const clearError = useCodexChat((s) => s.clearError)
+  const width = useCodexChat((s) => s.width)
+  const collapsed = useApp((s) => s.sidebarCollapsed)
   const gate = useGate()
+  const [files, setFiles] = useState<PendingFile[]>([])
+  const [dragging, setDragging] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const filesRef = useRef(files)
+  filesRef.current = files
 
   useEffect(() => {
     void init()
   }, [init])
 
+  const add = (list: FileList | File[] | null): void => {
+    if (!list || !list.length) return
+    void readDroppedFiles(Array.from(list), () => filesRef.current, (change) => setFiles((prev) => change(prev)), (msg) => toast(msg, 'error'), t)
+  }
+
   const pmfOpsError = status.state === 'ready' ? status.pmfOpsError : undefined
   return (
-    <div className="main chat">
-      <ThreadList />
-      <section className="chat-main">
+    <div className={clsx('main chat', collapsed && 'threads-hidden')}>
+      {!collapsed && <ThreadList />}
+      <section
+        className={clsx('chat-main', dragging && 'dragging')}
+        onDragOver={(e) => {
+          if (gate || !e.dataTransfer.types.includes('Files')) return
+          e.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+        }}
+        onDrop={(e) => {
+          if (gate) return
+          e.preventDefault()
+          setDragging(false)
+          add(e.dataTransfer.files)
+        }}
+        onPaste={(e) => {
+          if (gate) return
+          const pasted = Array.from(e.clipboardData.files)
+          if (pasted.length) {
+            e.preventDefault()
+            add(pasted)
+          }
+        }}
+      >
         {gate ?? (
           <>
             <Header />
@@ -382,16 +729,34 @@ export function ChatPanel(): React.JSX.Element {
               </div>
             )}
             <Conversation />
-            {error && (
-              <div className="chat-banner error" role="alert">
-                <TriangleAlert size={14} /> {error}
-                <button type="button" className="btn sm ghost" onClick={clearError}>
-                  {t('common.dismiss')}
-                </button>
+            <div className={clsx('chat-bottom', `w-${width}`)}>
+              <Questions />
+              {error && (
+                <div className="chat-banner error" role="alert">
+                  <TriangleAlert size={14} /> {error}
+                  <button type="button" className="btn sm ghost" onClick={clearError}>
+                    {t('common.dismiss')}
+                  </button>
+                </div>
+              )}
+              <Composer files={files} setFiles={setFiles} onPick={() => picker.current?.click()} />
+              <div className="chat-footnote">{t('chat.footnote')}</div>
+            </div>
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                add(e.target.files)
+                e.target.value = ''
+              }}
+            />
+            {dragging && (
+              <div className="chat-drop" aria-hidden>
+                <Paperclip size={22} /> {t('chat.dropFiles')}
               </div>
             )}
-            <Composer />
-            <div className="chat-footnote">{t('chat.footnote')}</div>
           </>
         )}
       </section>
