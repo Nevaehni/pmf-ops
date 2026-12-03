@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { ChatCommandsSnapshot } from '../shared/chatCommands'
 import type { ChatApprovalDecision, ChatElicitationAnswer, ChatUserInputAnswer, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus } from '../shared/codexChat'
 import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
@@ -1001,6 +1002,8 @@ const api = {
   /** The Chat tab: the user's own Codex. See services/codexChat.ts. */
   codexChat: {
     status: (): Promise<{ status: ChatStatus; mode: ChatSessionMode }> => ipcRenderer.invoke('codexChat:status'),
+    /** The "/" menu's commands, from the cache; a fresh list follows as a 'commands' event. */
+    commands: (): Promise<ChatCommandsSnapshot> => ipcRenderer.invoke('codexChat:commands'),
     start: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:start'),
     restart: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:restart'),
     call: (call: ChatCall): Promise<ChatCallResult> => ipcRenderer.invoke('codexChat:call', call),

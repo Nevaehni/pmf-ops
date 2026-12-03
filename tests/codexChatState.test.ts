@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { activeTurn, applyNotification, emptyConversation, threadTitle, withHistory } from '../src/renderer/src/lib/codexChatState'
+import {
+  activeTurn,
+  applyNotification,
+  bindPending,
+  dropPending,
+  emptyConversation,
+  isBusy,
+  threadTitle,
+  visibleTurns,
+  withHistory,
+  withPending
+} from '../src/renderer/src/lib/codexChatState'
 import { readAccount, readItem, readModels } from '../src/shared/codexChat'
 
 // What the chat shows, built from what Codex streams. The completed item is
@@ -63,6 +74,72 @@ describe('applyNotification', () => {
     let c = applyNotification(emptyConversation(T), 'turn/started', { threadId: T, turn: { ...turn(), id: 'turn-9' } })
     c = withHistory(c, [{ id: 'turn-1', status: 'completed', items: [{ type: 'agentMessage', id: 'a', text: 'old' }] }])
     expect(c.turns.map((t) => t.id)).toEqual(['turn-1', 'turn-9'])
+  })
+})
+
+// The message just sent is on screen from the moment it is sent. Reported as
+// "in a new chat my message is gone for 1-2 seconds and comes back when the
+// agent is active": Codex echoes it only once the turn really starts.
+describe('the message being sent', () => {
+  const userEcho = (turnId: string, text: string) => ({
+    threadId: T,
+    turnId,
+    item: { type: 'userMessage', id: 'u1', content: [{ type: 'text', text }] }
+  })
+  const shown = (c: ReturnType<typeof emptyConversation>) =>
+    visibleTurns(c).flatMap((t) => t.items.filter((i) => i.type === 'userMessage').map((i) => ({ turn: t.id, ...i })))
+
+  it('is shown at once, pending, before Codex has a thread or a turn for it', () => {
+    const c = withPending(emptyConversation(), { id: 'p1', text: 'How full is db-02?', images: 0 })
+    expect(shown(c)).toEqual([{ turn: 'p1', type: 'userMessage', id: 'p1', content: [{ type: 'text', text: 'How full is db-02?' }], pending: true }])
+    expect(isBusy(c)).toBe(true)
+  })
+
+  it('stays through the thread being created, the turn being accepted and starting, and is replaced by the echo once', () => {
+    let c = withPending(emptyConversation(), { id: 'p1', text: 'hi', images: 0 })
+    // thread/start answered: the conversation gets its id and keeps the message.
+    c = { ...c, threadId: T }
+    expect(shown(c)).toHaveLength(1)
+    // turn/start answered.
+    c = bindPending(c, 'turn-1')
+    expect(shown(c)).toHaveLength(1)
+    // Seconds later the turn starts, still without the message.
+    c = applyNotification(c, 'turn/started', { threadId: T, turn: turn() })
+    expect(shown(c)).toEqual([expect.objectContaining({ turn: 'turn-1', id: 'p1', pending: true })])
+    // The echo takes its place: one message, no longer pending.
+    c = applyNotification(c, 'item/started', userEcho('turn-1', 'hi'))
+    expect(c.pending).toBeNull()
+    expect(shown(c)).toEqual([expect.objectContaining({ turn: 'turn-1', id: 'u1' })])
+    expect(shown(c)[0]).not.toHaveProperty('pending')
+    c = applyNotification(c, 'item/completed', userEcho('turn-1', 'hi'))
+    expect(shown(c)).toHaveLength(1)
+  })
+
+  it('takes the first turn to start as its own when the answer to turn/start comes after it', () => {
+    let c = withPending(emptyConversation(T), { id: 'p1', text: 'hi', images: 0 })
+    c = applyNotification(c, 'turn/started', { threadId: T, turn: turn() })
+    expect(c.pending?.turnId).toBe('turn-1')
+    c = applyNotification(c, 'item/started', userEcho('turn-1', 'hi'))
+    c = bindPending(c, 'turn-1')
+    expect(c.pending).toBeNull()
+    expect(shown(c)).toHaveLength(1)
+  })
+
+  it('is never lost: a turn that ends without echoing it keeps it', () => {
+    let c = withPending(emptyConversation(T), { id: 'p1', text: 'hi', images: 1 })
+    c = applyNotification(c, 'turn/started', { threadId: T, turn: turn() })
+    c = applyNotification(c, 'turn/completed', { threadId: T, turn: { ...turn('failed'), error: { message: 'boom' } } })
+    expect(c.pending).toBeNull()
+    expect(shown(c)).toEqual([
+      { turn: 'turn-1', type: 'userMessage', id: 'p1', content: [{ type: 'text', text: 'hi' }, { type: 'localImage' }] }
+    ])
+  })
+
+  it('goes back to the box when sending fails, and only the one that failed', () => {
+    const c = withPending(emptyConversation(T), { id: 'p1', text: 'hi', images: 0 })
+    expect(dropPending(c, 'p2')).toBe(c)
+    expect(dropPending(c, 'p1').pending).toBeNull()
+    expect(visibleTurns(dropPending(c, 'p1'))).toEqual([])
   })
 })
 

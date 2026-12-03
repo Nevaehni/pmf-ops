@@ -29,7 +29,7 @@ import {
 } from '../../../../shared/codexChat'
 import { useT } from '../../lib/i18n'
 import { useCodexChat, type ChatApproval } from '../../store/codexChat'
-import { activeTurn } from '../../lib/codexChatState'
+import { isBusy } from '../../lib/codexChatState'
 import { ChatMarkdown } from './ChatMarkdown'
 
 /** Copies text, and says so for a moment. */
@@ -56,10 +56,21 @@ export function CopyButton({ text, label }: { text: string; label?: string }): R
 }
 
 /** One of the person's messages: copy it, or rewrite it and send it again. */
-function UserMessage({ text, images, turnId }: { text: string; images: number; turnId: string | null }): React.JSX.Element {
+function UserMessage({
+  text,
+  images,
+  turnId,
+  pending = false
+}: {
+  text: string
+  images: number
+  turnId: string | null
+  /** Sent, and not yet taken up by Codex: shown as it is, without actions. */
+  pending?: boolean
+}): React.JSX.Element {
   const t = useT()
   const edit = useCodexChat((s) => s.edit)
-  const busy = useCodexChat((s) => s.editing || activeTurn(s.conversation) !== null)
+  const busy = useCodexChat((s) => s.editing || isBusy(s.conversation))
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(text)
   if (editing) {
@@ -95,6 +106,23 @@ function UserMessage({ text, images, turnId }: { text: string; images: number; t
               {t('chat.editSend')}
             </button>
           </div>
+        </div>
+      </div>
+    )
+  }
+  if (pending) {
+    return (
+      <div className="chat-msg user pending">
+        <div className="chat-bubble">
+          {images > 0 && (
+            <div className="chat-bubble-images">
+              <ImageIcon size={13} /> {t('chat.imagesAttached', { count: images })}
+            </div>
+          )}
+          {text}
+        </div>
+        <div className="chat-msg-status" role="status">
+          <Loader2 size={11} className="spin" /> {t('chat.sending')}
         </div>
       </div>
     )
@@ -197,7 +225,7 @@ export function ChatItemView({ item, turnId = null }: { item: ChatItem; turnId?:
         .filter(Boolean)
         .join('\n')
       const images = item.content.filter((c) => c.type === 'localImage' || c.type === 'image').length
-      return <UserMessage text={text} images={images} turnId={turnId} />
+      return <UserMessage text={text} images={images} turnId={item.pending ? null : turnId} pending={item.pending === true} />
     }
     case 'agentMessage':
       return item.text ? (
@@ -290,13 +318,15 @@ export function ChatItemView({ item, turnId = null }: { item: ChatItem; turnId?:
 export function ChatTurnView({ turn }: { turn: ChatTurn }): React.JSX.Element {
   const t = useT()
   const firstUser = turn.items.findIndex((i) => i.type === 'userMessage')
+  // The pending message says "Sending…" itself; a second spinner says nothing more.
+  const sending = turn.items.some((i) => i.type === 'userMessage' && i.pending)
   return (
     <div className="chat-turn">
       {turn.items.map((i, n) => (
         // Only the turn's opening message can be edited: that is what a fork before the turn replaces.
         <ChatItemView key={i.id} item={i} turnId={n === firstUser ? turn.id : null} />
       ))}
-      {turn.status === 'inProgress' && (
+      {turn.status === 'inProgress' && !sending && (
         <div className="chat-working">
           <Loader2 size={13} className="spin" /> {t('chat.working')}
         </div>

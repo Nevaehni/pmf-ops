@@ -588,7 +588,9 @@ import {
   codexConfigPath
 } from './services/clientConfig'
 import { CodexChat } from './services/codexChat'
-import { isChatSessionMode, DEFAULT_CHAT_SESSION_MODE, type ChatSessionMode } from '../shared/codexChat'
+import { ChatCommandCatalog } from './services/chatCommands'
+import { readCodexSkills } from '../shared/chatCommands'
+import { isChatSessionMode, DEFAULT_CHAT_SESSION_MODE, type ChatEvent, type ChatSessionMode } from '../shared/codexChat'
 import { MCP_SERVER_KEY, LEGACY_MCP_SERVER_KEYS } from '../shared/mcpClientKeys'
 import {
   setAgentServerCreator,
@@ -1758,10 +1760,39 @@ const codexChat = new CodexChat({
     deleteSession(id)
   },
   emit: (e) => {
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
+    sendChatEvent(e)
+    // The "/" menu: read once Codex is up (when the cached list is stale), and
+    // again when Codex says the user's skills changed.
+    if (e.kind === 'status' && e.status.state === 'ready') void chatCommands.refreshIfStale()
+    if (e.kind === 'notification' && e.method === 'skills/changed') {
+      chatCommands.invalidate()
+      void chatCommands.refreshIfStale()
+    }
   }
 })
+function sendChatEvent(e: ChatEvent): void {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
+}
+// The chat's "/" menu: Codex's skills, cached on disk per Codex version; see
+// services/chatCommands.ts.
+const chatCommandsFile = (): string => join(app.getPath('userData'), 'pmf-ops-chat-commands.json')
+const chatCommands = new ChatCommandCatalog({
+  provider: 'codex',
+  readFile: () => (existsSync(chatCommandsFile()) ? readFileSync(chatCommandsFile(), 'utf8') : null),
+  writeFile: (text) => writeFileSync(chatCommandsFile(), text, { mode: 0o600 }),
+  fetch: () => codexChat.listSkills(),
+  parse: readCodexSkills,
+  version: () => codexChat.providerVersion(),
+  ready: () => codexChat.getStatus().state === 'ready',
+  emit: (commands) => sendChatEvent({ kind: 'commands', commands })
+})
 ipcMain.handle('codexChat:status', () => ({ status: codexChat.getStatus(), mode: chatModeNow() }))
+// The cached list at once; a stale one is read again in the background and
+// arrives as a 'commands' event.
+ipcMain.handle('codexChat:commands', () => {
+  void chatCommands.refreshIfStale()
+  return chatCommands.snapshot()
+})
 ipcMain.handle('codexChat:attach', (_e, mime: unknown, bytes: unknown) => codexChat.attach(mime, bytes))
 // A conversation as Markdown, written where the person says.
 ipcMain.handle('codexChat:export', async (e, name: unknown, markdown: unknown) => {

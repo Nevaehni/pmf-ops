@@ -16,8 +16,20 @@ import {
   type ChatStatus,
   type ChatThread
 } from '../../../shared/codexChat'
-import { activeTurn, applyNotification, emptyConversation, threadTitle, withHistory, type Conversation } from '../lib/codexChatState'
+import {
+  activeTurn,
+  applyNotification,
+  bindPending,
+  dropPending,
+  emptyConversation,
+  isBusy,
+  threadTitle,
+  withHistory,
+  withPending,
+  type Conversation
+} from '../lib/codexChatState'
 import { t } from '../lib/i18n'
+import type { ChatCommandsSnapshot } from '../../../shared/chatCommands'
 
 // The Chat tab's state. Codex holds the conversations; this holds what the
 // window shows of them: the list, the open one, and any question Codex is
@@ -64,6 +76,8 @@ interface CodexChatState {
   width: ChatWidth
   /** Set while an earlier message is being rewritten. */
   editing: boolean
+  /** The "/" menu: the provider's commands, from main's cache. Null until read. */
+  commands: ChatCommandsSnapshot | null
 
   init: () => Promise<void>
   restart: () => Promise<void>
@@ -88,6 +102,8 @@ interface CodexChatState {
   setModel: (model: string | null) => void
   setEffort: (effort: string | null) => void
   clearError: () => void
+  /** Reads the "/" menu's list; main refreshes a stale one in the background. */
+  loadCommands: () => Promise<void>
 }
 
 const api = (): typeof window.pmfOps.codexChat | undefined => window.pmfOps?.codexChat
@@ -100,12 +116,17 @@ async function call(c: ChatCall): Promise<ChatCallResult> {
 
 let unsubscribe: (() => void) | null = null
 let searchTimer: ReturnType<typeof setTimeout> | null = null
+let pendingSeq = 0
 
 export const useCodexChat = create<CodexChatState>((set, get) => {
   const onEvent = (e: ChatEvent): void => {
     if (e.kind === 'status') {
       set({ status: e.status })
       if (e.status.state !== 'ready') set({ approvals: [] })
+      return
+    }
+    if (e.kind === 'commands') {
+      set({ commands: e.commands })
       return
     }
     if (e.kind === 'request') {
@@ -165,11 +186,14 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
     error: null,
     width: savedWidth(),
     editing: false,
+    commands: null,
 
     init: async () => {
       const a = api()
       if (!a) return
       if (!unsubscribe) unsubscribe = a.onEvent(onEvent)
+      // The cached list first: the menu works before Codex has started.
+      void get().loadCommands()
       const { status, mode } = await a.status()
       set({ status, mode })
       const started = status.state === 'ready' ? status : await a.start()
@@ -250,28 +274,32 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
     send: async (text, attachments = []) => {
       const body = text.trim()
       if (!body && !attachments.length) return false
-      set({ error: null })
+      if (isBusy(get().conversation)) return false
+      // On screen at once, marked as sending, until Codex echoes it back.
+      const pendingId = `pending-${++pendingSeq}`
+      set((s) => ({ error: null, conversation: withPending(s.conversation, { id: pendingId, text: body, images: attachments.length }) }))
+      const ours = (): boolean => get().conversation.pending?.id === pendingId
+      const fail = (error: string): false => {
+        set((s) => ({ error, conversation: dropPending(s.conversation, pendingId) }))
+        return false
+      }
       let threadId = get().conversation.threadId
       const { model, effort } = get()
       if (!threadId) {
         const r = await call({ method: 'thread/start', params: { model } })
-        if (!r.ok) {
-          set({ error: r.error })
-          return false
-        }
+        if (!r.ok) return fail(r.error)
         const started = readThread((r.result as { thread?: unknown } | null)?.thread)
-        if (!started) {
-          set({ error: t('chat.noThread') })
-          return false
-        }
+        if (!started) return fail(t('chat.noThread'))
         threadId = started.id
-        set({ conversation: emptyConversation(threadId) })
+        // The person may have moved to another conversation meanwhile; this
+        // one is theirs only while its message is still the pending one.
+        // Kept, not replaced: replacing it here is what took the message away.
+        if (ours()) set((s) => ({ conversation: { ...s.conversation, threadId } }))
       }
       const r = await call({ method: 'turn/start', params: { threadId, text: body, model, effort, attachments } })
-      if (!r.ok) {
-        set({ error: r.error })
-        return false
-      }
+      if (!r.ok) return fail(r.error)
+      const turnId = (r.result as { turn?: { id?: unknown } } | null)?.turn?.id
+      if (ours() && typeof turnId === 'string') set((s) => ({ conversation: bindPending(s.conversation, turnId) }))
       return true
     },
 
@@ -279,7 +307,7 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
       const body = text.trim()
       const { conversation, model } = get()
       const from = conversation.threadId
-      if (!body || !from || activeTurn(conversation) || get().editing) return false
+      if (!body || !from || isBusy(conversation) || get().editing) return false
       set({ editing: true, error: null })
       try {
         // The first message has nothing before it to keep: a fresh conversation.
@@ -304,7 +332,7 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
         }
         const keep = conversation.turns.slice(0, conversation.turns.findIndex((x) => x.id === turnId))
         declineAll()
-        set({ conversation: { threadId: next, turns: keep, notice: null }, approvals: [] })
+        set({ conversation: { threadId: next, turns: keep, notice: null, pending: null }, approvals: [] })
         const old = get().threads.find((x) => x.id === from)
         if (old?.name) await call({ method: 'thread/name/set', params: { threadId: next, name: old.name } })
         const sent = await get().send(body)
@@ -319,9 +347,10 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
 
     interrupt: async () => {
       const { conversation } = get()
-      const turn = activeTurn(conversation)
-      if (!conversation.threadId || !turn) return
-      const r = await call({ method: 'turn/interrupt', params: { threadId: conversation.threadId, turnId: turn.id } })
+      // A turn Codex has accepted but not yet started can be stopped too.
+      const turnId = activeTurn(conversation)?.id ?? conversation.pending?.turnId
+      if (!conversation.threadId || !turnId) return
+      const r = await call({ method: 'turn/interrupt', params: { threadId: conversation.threadId, turnId } })
       if (!r.ok) set({ error: r.error })
     },
 
@@ -410,7 +439,17 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
       set({ model, effort: m && get().effort && !m.efforts.includes(get().effort!) ? null : get().effort })
     },
     setEffort: (effort) => set({ effort }),
-    clearError: () => set({ error: null })
+    clearError: () => set({ error: null }),
+
+    loadCommands: async () => {
+      const a = api()
+      if (!a?.commands) return
+      try {
+        set({ commands: await a.commands() })
+      } catch {
+        /* the menu stays as it was */
+      }
+    }
   }
 
   async function loadModels(): Promise<void> {

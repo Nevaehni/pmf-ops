@@ -53,6 +53,7 @@ const WRITES_TO_USERDATA = [
   'pmf-ops-ai-audit.jsonl',
   'pmf-ops-ai-policy.json',
   'pmf-ops-backup-targets.json',
+  'pmf-ops-chat-commands.json',
   'pmf-ops-command-history.jsonl',
   'pmf-ops-credproxy-audit.jsonl',
   'pmf-ops-credproxy.json',

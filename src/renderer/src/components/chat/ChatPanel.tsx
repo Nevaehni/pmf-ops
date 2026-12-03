@@ -12,14 +12,12 @@ import {
   LogIn,
   MessageSquare,
   MoveHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
   Paperclip,
   Pencil,
-  Plus,
   RefreshCw,
   ShieldCheck,
   Square,
+  SquarePen,
   Trash2,
   TriangleAlert,
   X
@@ -31,11 +29,12 @@ import { clsx } from '../../lib/format'
 import { useApp } from '../../store/app'
 import { toast } from '../../store/toast'
 import { CHAT_WIDTHS, useCodexChat, type ChatWidth } from '../../store/codexChat'
-import { activeTurn, threadTitle } from '../../lib/codexChatState'
+import { activeTurn, isBusy, threadTitle, visibleTurns } from '../../lib/codexChatState'
 import type { MessageKey } from '../../../../shared/i18n'
 import { ChatApprovalCard, ChatTurnView } from './ChatItems'
 import { ChatPmfApprovals } from './ChatPmfApprovals'
 import { readDroppedFiles, type PendingFile } from './chatFiles'
+import { useCommandMenu } from './CommandMenu'
 import './chat.css'
 
 // The Chat tab: a conversation with the user's own Codex, with PMF Ops
@@ -180,23 +179,19 @@ function ThreadList(): React.JSX.Element {
   const loading = useCodexChat((s) => s.threadsLoading)
   const search = useCodexChat((s) => s.search)
   const setSearch = useCodexChat((s) => s.setSearch)
-  const newChat = useCodexChat((s) => s.newChat)
   const removeAll = useCodexChat((s) => s.removeAll)
   const activeId = useCodexChat((s) => s.conversation.threadId)
-  const toggleSidebar = useApp((s) => s.toggleSidebar)
   const [confirmAll, setConfirmAll] = useState(false)
   const [deleting, setDeleting] = useState(false)
   return (
     <aside className="chat-threads">
+      {/* No hide button and no New chat here: the sidebar toggle in the
+          title bar hides this list as it hides every page's sidebar, and New
+          chat is in the conversation's header, where it stays when the list
+          is hidden. */}
       <div className="chat-threads-head">
         <span className="chat-threads-title">{t('chat.chats')}</span>
-        <button type="button" className="chat-icon-btn" title={t('chat.hideChats')} aria-label={t('chat.hideChats')} onClick={toggleSidebar}>
-          <PanelLeftClose size={15} />
-        </button>
       </div>
-      <button type="button" className="btn primary chat-new" onClick={newChat}>
-        <Plus size={14} /> {t('chat.newChat')}
-      </button>
       <input
         className="input chat-search"
         value={search}
@@ -365,10 +360,11 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
   const t = useT()
   const send = useCodexChat((s) => s.send)
   const interrupt = useCodexChat((s) => s.interrupt)
-  const running = useCodexChat((s) => activeTurn(s.conversation) !== null)
+  // Stoppable once Codex has a turn for it, even before the turn has started.
+  const running = useCodexChat((s) => activeTurn(s.conversation) !== null || Boolean(s.conversation.pending?.turnId))
+  const busy = useCodexChat((s) => isBusy(s.conversation))
   const editing = useCodexChat((s) => s.editing)
   const [text, setText] = useState('')
-  const [sending, setSending] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const threadId = useCodexChat((s) => s.conversation.threadId)
 
@@ -395,24 +391,31 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
     el.style.overflowY = want > 240 ? 'auto' : 'hidden'
   }, [text])
 
+  const commands = useCommandMenu(text, setText, ref)
+
   const ready = files.every((f) => f.state === 'ready')
-  const canSend = (text.trim() || files.length > 0) && ready && !sending && !running && !editing
+  const canSend = (text.trim() || files.length > 0) && ready && !busy && !editing
 
   const submit = async (): Promise<void> => {
     if (!canSend) return
-    setSending(true)
+    const sentText = text
+    const sentFiles = files
     const textParts = files.filter((f) => f.kind === 'text').map((f) => `\n\n<file name="${f.name}">\n${f.text ?? ''}\n</file>`)
     const ids = files.filter((f) => f.kind === 'image' && f.id).map((f) => f.id!)
-    const ok = await send(`${text}${textParts.join('')}`, ids)
-    setSending(false)
-    if (ok) {
-      setText('')
-      setFiles([])
+    // The message moves into the conversation now, as it is sent, and comes
+    // back to the box only if sending fails.
+    setText('')
+    setFiles([])
+    const ok = await send(`${sentText}${textParts.join('')}`, ids)
+    if (!ok) {
+      setText((now) => (now ? now : sentText))
+      setFiles(sentFiles)
     }
   }
 
   return (
     <div className="chat-composer">
+      {commands.menu}
       {files.length > 0 && (
         <div className="chat-files">
           {files.map((f) => (
@@ -438,8 +441,14 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
         value={text}
         placeholder={t('chat.placeholder')}
         aria-label={t('chat.placeholder')}
-        onChange={(e) => setText(e.target.value)}
+        {...commands.inputProps}
+        onChange={(e) => {
+          setText(e.target.value)
+          commands.onCaret()
+        }}
+        onSelect={commands.onCaret}
         onKeyDown={(e) => {
+          if (commands.onKeyDown(e)) return
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault()
             void submit()
@@ -459,7 +468,7 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
           </button>
         ) : (
           <button type="button" className="chat-send" disabled={!canSend} onClick={() => void submit()} title={t('chat.send')} aria-label={t('chat.send')}>
-            {sending || editing ? <Loader2 size={15} className="spin" /> : <ArrowUp size={16} />}
+            {busy || editing ? <Loader2 size={15} className="spin" /> : <ArrowUp size={16} />}
           </button>
         )}
       </div>
@@ -508,24 +517,24 @@ function Header(): React.JSX.Element {
   const threads = useCodexChat((s) => s.threads)
   const conversation = useCodexChat((s) => s.conversation)
   const exportCurrent = useCodexChat((s) => s.exportCurrent)
-  const collapsed = useApp((s) => s.sidebarCollapsed)
-  const toggleSidebar = useApp((s) => s.toggleSidebar)
   const newChat = useCodexChat((s) => s.newChat)
   const thread = threads.find((x) => x.id === conversation.threadId)
   const title = thread ? threadTitle(thread, t('chat.untitled')) : t('chat.untitled')
   const canExport = conversation.turns.length > 0
+  // Nothing to leave on a conversation that has not started.
+  const fresh = !conversation.threadId && !conversation.pending
   return (
     <div className="chat-header">
-      {collapsed && (
-        <>
-          <button type="button" className="chat-icon-btn" title={t('chat.showChats')} aria-label={t('chat.showChats')} onClick={toggleSidebar}>
-            <PanelLeftOpen size={15} />
-          </button>
-          <button type="button" className="chat-icon-btn" title={t('chat.newChat')} aria-label={t('chat.newChat')} onClick={newChat}>
-            <Plus size={15} />
-          </button>
-        </>
-      )}
+      <button
+        type="button"
+        className="chat-icon-btn"
+        disabled={fresh}
+        title={t('chat.newChat')}
+        aria-label={t('chat.newChat')}
+        onClick={newChat}
+      >
+        <SquarePen size={15} />
+      </button>
       <span className="chat-title">{title}</span>
       <span className="chat-header-spacer" />
       {account?.signedIn && (
@@ -567,7 +576,8 @@ function Conversation(): React.JSX.Element {
     if (el && stick.current) el.scrollTop = el.scrollHeight
   }, [conversation])
 
-  const empty = !conversation.turns.length && !loading
+  const turns = visibleTurns(conversation)
+  const empty = !turns.length && !loading
   return (
     <div
       className="chat-scroll"
@@ -590,7 +600,7 @@ function Conversation(): React.JSX.Element {
             <p>{t('chat.welcomeBody')}</p>
           </div>
         )}
-        {conversation.turns.map((turn) => (
+        {turns.map((turn) => (
           <ChatTurnView key={turn.id} turn={turn} />
         ))}
         {conversation.notice && <div className="chat-notice">{conversation.notice}</div>}
