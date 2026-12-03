@@ -1,0 +1,318 @@
+/* The import dialog: a source rail on the left, the source and its preview on the right. */
+
+.hc-imp {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--sp-4);
+  min-height: 340px;
+}
+.hc-imp.hc-imp-single {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.hc-imp-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: var(--sp-3);
+  border-right: 1px solid var(--border-subtle);
+}
+.hc-imp-src {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-muted);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.hc-imp-src:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.hc-imp-src.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+.hc-imp-src-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.hc-imp-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--text-inverse);
+}
+/* Each service's own colour, so the row is recognisable at a glance. */
+.hc-imp-mark--postman {
+  background: #ff6c37;
+}
+.hc-imp-mark--hoppscotch {
+  background: #10b981;
+}
+.hc-imp-src-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.hc-imp-src-label {
+  font-weight: 500;
+}
+.hc-imp-src-caption {
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hc-imp-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.hc-imp-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.hc-imp-lead {
+  margin: 0;
+  color: var(--text-muted);
+}
+.hc-imp-aside {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  margin: 0;
+}
+.hc-imp-aside svg {
+  flex: none;
+  margin-top: 2px;
+}
+.hc-imp-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.hc-imp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.hc-imp-row > .input {
+  flex: 1;
+  min-width: 0;
+}
+.hc-imp-between {
+  justify-content: space-between;
+}
+.hc-imp-narrow {
+  max-width: 260px;
+}
+.hc-imp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3);
+}
+
+/* The file drop zone. */
+.hc-imp-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 180px;
+  padding: var(--sp-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  text-align: center;
+}
+.hc-imp-drop.is-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.hc-imp-drop-title {
+  font-weight: 500;
+  color: var(--text);
+}
+
+textarea.hc-imp-text {
+  height: auto;
+  min-height: 160px;
+  padding: var(--sp-2) var(--sp-3);
+  resize: vertical;
+  font-size: var(--fs-identifier);
+}
+
+/* The stored key, once it is in the vault. */
+.hc-imp-key {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-input);
+}
+.hc-imp-key-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Postman's pick lists. */
+.hc-imp-picklists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--sp-3);
+}
+.hc-imp-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+}
+.hc-imp-pick legend {
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.hc-imp-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 26px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.hc-imp-check:hover {
+  background: var(--bg-hover);
+}
+
+/* What arrived, before it is saved. */
+.hc-imp-result {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.hc-imp-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.hc-imp-kind {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.hc-imp-line {
+  overflow-wrap: anywhere;
+}
+.hc-imp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hc-imp-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-input);
+}
+.hc-imp-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  list-style: none;
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.hc-imp-notes li {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: flex-start;
+}
+.hc-imp-notes svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.hc-imp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.hc-imp-actions > select.input {
+  height: 28px;
+  width: auto;
+  min-width: 180px;
+}
+.hc-imp-or {
+  color: var(--text-faint);
+}
+
+@media (max-width: 720px) {
+  .hc-imp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hc-imp-sources {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding-right: 0;
+    border-right: none;
+  }
+  .hc-imp-src-caption {
+    display: none;
+  }
+}

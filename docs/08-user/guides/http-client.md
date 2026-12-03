@@ -116,7 +116,37 @@ A URL typed without a scheme gets one:
 
 ### 7. Import, and copy as cURL
 
-**Import** is in the sidebar header, or press **⌘O** (Ctrl+O).
+**Import** is in the sidebar header, or press **⌘O** (Ctrl+O). Pick a source on the left. You always see what arrives (how many collections, requests and environments, and anything that could not come along) before anything is saved.
+- **File.** Drop an export on the dialog, or choose one. It reads:
+  - Postman collections (v2.0 and v2.1) and environments;
+  - Hoppscotch collections and environments, exported as JSON;
+  - OpenAPI descriptions (see below).
+
+  The format is recognised from the content, not the file name. A file is read up to 32 MiB.
+- **Paste.** Paste any of the same, or a cURL command.
+- **Link.** The URL of an OpenAPI description or a collection export, fetched over a route you choose.
+- **Postman.** Read collections and environments straight from your Postman account.
+  - Create an API key in Postman under **Settings ▸ API keys**, paste it, and choose **Save in vault**. The key is kept as a vault entry; PMF Ops keeps only which entry it is, and the vault must be unlocked to use it.
+  - The key is sent only to `api.getpostman.com`, by the main process, and only to read. **Remove key** forgets it, and deletes the vault entry too while the vault is unlocked.
+  - Pick a workspace, tick what you want, and **Fetch**.
+- **Hoppscotch.** Hoppscotch lets other programs read a **team workspace's** collections and environments with a personal access token, by id.
+  - Create a token in Hoppscotch under **Profile ▸ Tokens**, and store it in the vault the same way.
+  - Leave **Server** empty for Hoppscotch Cloud, or give a self-hosted instance's backend URL. The token is sent only to that server.
+  - **Personal collections cannot be read this way.** Export them in Hoppscotch (**Collections ▸ ⋯ ▸ Export ▸ JSON**) and import the file.
+
+What comes along from Postman and Hoppscotch:
+- folders, requests, query parameters, headers, bodies (raw, form, URL-encoded, GraphQL) and disabled rows;
+- bearer, basic and API-key auth, at every level. Other auth types arrive as **Inherit**, and the import report names them;
+- collection variables and environments. Hoppscotch's `<<name>>` becomes `{{name}}`.
+
+What does not, and is reported instead:
+- pre-request and test scripts (PMF Ops does not run scripts), and saved example responses;
+- Postman dynamic variables such as `{{$guid}}`;
+- a credential typed in as plain text works until you quit, and is not saved, like any typed credential. Move it to the vault or into a variable;
+- a variable marked secret becomes an ordinary variable.
+
+Insomnia exports are not read yet: export from Insomnia as OpenAPI, or copy requests as cURL.
+
 - **cURL.** Paste a command, check the preview, then **Open in new tab** or save it to a collection. Nothing in the command is run.
   - `$(…)`, backticks and `$VAR` are kept exactly as written.
   - These flags are **never honoured**, only reported:
@@ -125,7 +155,7 @@ A URL typed without a scheme gets one:
     - proxy flags: use **Send from** instead;
     - `--cacert`, `--cert`, `--key`;
     - `--location-trusted`, `--resolve`, `--connect-to`, `--unix-socket`, `--interface`.
-- **OpenAPI** (JSON or YAML; Swagger 2 is upgraded). Fetch it from a URL over a route you choose, or pick a file.
+- **OpenAPI** (JSON or YAML; Swagger 2 is upgraded), from a file, pasted, or from a link.
   - Tags become folders, and `servers[0]` becomes the collection's `baseUrl`.
   - Only references inside the document are followed. References to other files or URLs are counted as "N external references not followed", and are never fetched or read.
   - **Re-import** replaces a collection's requests, after you confirm.

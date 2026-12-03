@@ -139,7 +139,9 @@ function prepareForCapture(outdir: string): void {
       setTimeout(() => {
         void import('./capture').then(async ({ runCapture }) => {
           const { SHOTS } = await import('./shots')
-          await runCapture(outdir, SHOTS, '.app')
+          // PMF_OPS_DEMO_ONLY=http,http-import walks just those shots.
+          const only = process.env.PMF_OPS_DEMO_ONLY?.split(',').filter(Boolean)
+          await runCapture(outdir, only ? SHOTS.filter((s) => only.includes(s.name)) : SHOTS, '.app')
         })
       }, 6_000)
     })

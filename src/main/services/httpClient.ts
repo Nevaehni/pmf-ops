@@ -760,7 +760,8 @@ export async function chooseBodyFile(
 }
 
 /**
- * An OpenAPI description from disk: its basename and its text, never the path.
+ * A file to import (an OpenAPI description, or a Postman or Hoppscotch
+ * export): its basename and its text, never the path.
  * Nothing re-reads the file later, and `importedFrom` keeps only the name, so
  * the renderer has no use for where it lives.
  */
@@ -768,7 +769,7 @@ export async function chooseSpecFile(
   win: BrowserWindow | null
 ): Promise<{ name: string; text: string } | { error: string } | null> {
   const path = await pickFile(win, mt('main.httpClient.chooseSpecTitle'), [
-    { name: 'OpenAPI', extensions: ['json', 'yaml', 'yml'] },
+    { name: 'Postman, Hoppscotch, OpenAPI', extensions: ['json', 'yaml', 'yml'] },
     { name: mt('main.httpClient.allFiles'), extensions: ['*'] }
   ])
   if (!path) return null

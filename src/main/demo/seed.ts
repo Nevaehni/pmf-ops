@@ -17,6 +17,7 @@ import {
   WS_GLOBEX,
   type DemoServer
 } from './fixtures'
+import { DEMO_API_COLLECTIONS, DEMO_API_WORKSPACE } from './apiSeed'
 
 /**
  * Fill an empty demo profile, through the same service functions the app
@@ -111,7 +112,9 @@ export async function seedDemoProfile(): Promise<void> {
     tabs: [],
     activeTabId: null,
     panes: [],
-    recentServerIds: ['srv-demo-api1', 'srv-demo-pg1']
+    recentServerIds: ['srv-demo-api1', 'srv-demo-pg1'],
+    apiCollections: DEMO_API_COLLECTIONS,
+    apiWorkspace: DEMO_API_WORKSPACE
   })
 
   await wsLockSet(WS_GLOBEX, DEMO_PASSWORD)

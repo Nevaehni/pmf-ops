@@ -16,6 +16,8 @@ import type { BackupAlarm } from '../shared/backup'
 import type { MachineGrant } from '../shared/machineGrants'
 import type { CredentialMoveResult } from '../shared/credentialShape'
 import type { HttpRequestSpec, HttpResult } from '../shared/httpClient'
+import type { PostmanAnswer, PostmanOp } from '../shared/postmanApi'
+import type { HoppscotchAnswer, HoppscotchOp } from '../shared/hoppscotchApi'
 import type { HistoryEntry } from '../shared/httpHistory'
 import type { CommandEntry } from '../shared/commandHistory'
 import { socketBridge, type SocketIpc } from '../shared/httpSocket'
@@ -945,6 +947,15 @@ const api = {
      */
     chooseSpecFile: (): Promise<{ name: string; text: string } | { error: string } | null> =>
       ipcRenderer.invoke('http:chooseSpecFile'),
+    /**
+     * One read from the Postman API, with the key held by a vault entry. The
+     * key is read in main and sent to Postman only; it never comes back.
+     */
+    postman: (vaultEntryId: string, op: PostmanOp): Promise<PostmanAnswer> =>
+      ipcRenderer.invoke('http:postman', vaultEntryId, op),
+    /** One read from a Hoppscotch team workspace, with the token held by a vault entry. */
+    hoppscotch: (vaultEntryId: string, server: string, op: HoppscotchOp): Promise<HoppscotchAnswer> =>
+      ipcRenderer.invoke('http:hoppscotch', vaultEntryId, server, op),
     /** Abort this window's in-flight request named by `spec.requestId`. */
     cancel: (requestId: string): Promise<void> => ipcRenderer.invoke('http:cancel', requestId),
     /** Save response bytes, unmodified, where the user picks. Resolves to the path, or null if dismissed. */

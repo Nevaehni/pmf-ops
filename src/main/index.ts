@@ -342,6 +342,8 @@ import {
   saveResponse,
   trackedHttpRequest
 } from './services/httpClient'
+import { postmanCall } from './services/postmanApi'
+import { hoppscotchCall } from './services/hoppscotchApi'
 import {
   appendHistory,
   clearHistory,
@@ -5916,6 +5918,15 @@ ipcMain.handle('backup:dumpDatabase', async (_e, destinationId: string, database
  * (capped); the renderer gets the basename and the text, never the path.
  */
 ipcMain.handle('http:chooseSpecFile', (e) => chooseSpecFile(BrowserWindow.fromWebContents(e.sender)))
+// The import dialog's Postman source. The renderer names a vault entry and a
+// read; main reads the key and sends it to Postman's API only. See
+// services/postmanApi.ts.
+ipcMain.handle('http:postman', (_e, vaultEntryId: unknown, op: unknown) => postmanCall(vaultEntryId, op))
+// The same for a Hoppscotch team workspace: a personal access token, a server
+// (the cloud's or a self-hosted one) and a collection or environment id.
+ipcMain.handle('http:hoppscotch', (_e, vaultEntryId: unknown, server: unknown, op: unknown) =>
+  hoppscotchCall(vaultEntryId, server, op)
+)
 
 ipcMain.handle('backup:chooseDirectory', async () => {
   const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]

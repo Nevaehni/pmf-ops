@@ -1,0 +1,77 @@
+[
+  {
+    "v": 3,
+    "name": "Billing",
+    "folders": [
+      {
+        "v": 3,
+        "name": "Invoices",
+        "folders": [],
+        "requests": [
+          {
+            "v": "6",
+            "endpoint": "<<baseUrl>>/invoices",
+            "name": "List invoices",
+            "params": [{ "key": "page", "value": "1", "active": true }, { "key": "debug", "value": "true", "active": false }],
+            "headers": [{ "key": "Accept", "value": "application/json", "active": true }],
+            "method": "GET",
+            "auth": { "authType": "inherit", "authActive": true },
+            "preRequestScript": "",
+            "testScript": "pw.test('ok', () => {})",
+            "body": { "contentType": null, "body": null },
+            "requestVariables": []
+          },
+          {
+            "v": "6",
+            "endpoint": "<<baseUrl>>/invoices/:id",
+            "name": "Replace invoice",
+            "params": [],
+            "headers": [],
+            "method": "PUT",
+            "auth": { "authType": "api-key", "authActive": true, "key": "X-Api-Key", "value": "<<apiKey>>", "addTo": "HEADERS" },
+            "preRequestScript": "",
+            "testScript": "",
+            "body": { "contentType": "application/json", "body": "{\"total\": 10}" },
+            "requestVariables": [{ "key": "id", "value": "7", "active": true }]
+          }
+        ],
+        "auth": { "authType": "bearer", "authActive": true, "token": "<<token>>" },
+        "headers": []
+      }
+    ],
+    "requests": [
+      {
+        "v": "6",
+        "endpoint": "https://billing.example.com/login",
+        "name": "Login",
+        "params": [],
+        "headers": [],
+        "method": "POST",
+        "auth": { "authType": "basic", "authActive": true, "username": "ops", "password": "hunter2" },
+        "preRequestScript": "",
+        "testScript": "",
+        "body": { "contentType": "application/x-www-form-urlencoded", "body": "user: ops\n# remember: yes" },
+        "requestVariables": []
+      }
+    ],
+    "auth": { "authType": "none", "authActive": true },
+    "headers": [{ "key": "X-Team", "value": "billing", "active": true }],
+    "variables": [{ "key": "baseUrl", "initialValue": "https://billing.example.com", "currentValue": "", "secret": false }]
+  },
+  {
+    "v": 3,
+    "name": "Customers GraphQL",
+    "folders": [],
+    "requests": [
+      {
+        "v": 5,
+        "name": "Customer",
+        "url": "https://api.example.com/graphql",
+        "headers": [],
+        "variables": "{ \"id\": 1 }",
+        "query": "query Customer($id: ID!) { customer(id: $id) { name } }",
+        "auth": { "authType": "oauth-2", "authActive": true }
+      }
+    ]
+  }
+]
