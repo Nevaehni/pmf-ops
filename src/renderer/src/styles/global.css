@@ -7383,20 +7383,6 @@ body.popout-window {
   gap: var(--sp-1);
 }
 
-/* What's new (components/updates/WhatsNew.tsx). */
-.whats-new {
-  max-height: 60vh;
-  overflow-y: auto;
-}
-.whats-new-release + .whats-new-release {
-  margin-top: var(--sp-4);
-  padding-top: var(--sp-4);
-  border-top: 1px solid var(--border);
-}
-.whats-new-release h3 {
-  margin: 0 0 var(--sp-2);
-}
-
 /* Under an unlock prompt's password field (components/common/CapsLockHint.tsx). */
 .caps-lock-hint {
   margin-top: var(--sp-1);

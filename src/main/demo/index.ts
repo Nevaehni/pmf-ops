@@ -139,7 +139,9 @@ function prepareForCapture(outdir: string): void {
       setTimeout(() => {
         void import('./capture').then(async ({ runCapture }) => {
           const { SHOTS } = await import('./shots')
-          await runCapture(outdir, SHOTS, '.app')
+          // PMF_OPS_DEMO_SHOTS=http,vault captures only those, for checking one screen.
+          const only = (process.env.PMF_OPS_DEMO_SHOTS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+          await runCapture(outdir, only.length ? SHOTS.filter((s) => only.includes(s.name)) : SHOTS, '.app')
         })
       }, 6_000)
     })

@@ -68,3 +68,43 @@ describe('after an update', () => {
     expect(screen.getByRole('button', { name: /Open on GitHub/ })).toBeTruthy()
   })
 })
+
+describe('the layout of the notes', () => {
+  const body = [
+    'Since v0.1.2: 1 new feature, 1 fix.',
+    '',
+    '## New features',
+    '',
+    '- **VPN:** Edit a profile in one click ([aaaaaaa](https://github.com/Nevaehni/pmf-ops/commit/aaaaaaa))',
+    '  The profile form lists the servers as rows.',
+    '',
+    '## Fixes',
+    '',
+    '- A fix ([bbbbbbb](https://github.com/Nevaehni/pmf-ops/commit/bbbbbbb))'
+  ].join('\n')
+
+  it('shows each entry as a title with its description under it, and the counts as chips', async () => {
+    notes.mockResolvedValue([{ version: '0.1.3', name: 'v0.1.3', body, url: 'https://github.com/x', publishedAt: null }])
+    useWhatsNew.getState().show('0.1.2', '0.1.3')
+    render(<WhatsNew />)
+    expect(await screen.findByText('Edit a profile in one click')).toBeTruthy()
+    expect(screen.getByText('The profile form lists the servers as rows.')).toBeTruthy()
+    expect(screen.getByText('1 new feature')).toBeTruthy()
+    expect(screen.getByText('1 fix')).toBeTruthy()
+    expect(screen.getByText('VPN')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'aaaaaaa' })).toBeTruthy()
+  })
+
+  it('folds every release but the newest when several are shown', async () => {
+    notes.mockResolvedValue([
+      { version: '0.1.4', name: 'v0.1.4', body, url: 'https://github.com/x', publishedAt: null },
+      { version: '0.1.3', name: 'v0.1.3', body: '## Fixes\n\n- Older fix', url: 'https://github.com/x', publishedAt: null }
+    ])
+    useWhatsNew.getState().show('0.1.2', '0.1.4')
+    render(<WhatsNew />)
+    expect(await screen.findByText('Edit a profile in one click')).toBeTruthy()
+    expect(screen.queryByText('Older fix')).toBeNull()
+    act(() => screen.getByRole('button', { name: /v0\.1\.3/ }).click())
+    expect(screen.getByText('Older fix')).toBeTruthy()
+  })
+})
