@@ -44,8 +44,15 @@ button {
   background: none;
   border: none;
 }
+/* Selected text always reads as --text, so muted and faint text stays legible
+   while selected; see --selection-bg in tokens.css. */
 ::selection {
-  background: var(--accent-soft);
+  background: var(--selection-bg);
+  color: var(--text);
+}
+::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
 }
 :focus-visible {
   outline: 2px solid var(--accent);

@@ -189,3 +189,34 @@ describe('hover and press darken on a light ground', () => {
     }
   )
 })
+
+// Selected text was invisible in PMF Ops: the selection was --accent-soft, an
+// opaque #193a45 within 1.2:1 of the field it sat in, and in PMF Ops Light
+// #e6f4f7 on white, 1.1:1. A selection has two jobs: be seen against whatever
+// it is on, and keep the text on it readable (global.css sets that text to
+// --text, so muted text is covered by the same check).
+describe('selected text', () => {
+  const THEMES = ['dark', 'light', 'pmf-ops', 'pmf-ops-light'] as const
+  const SURFACES = ['bg-app', 'bg-sidebar', 'bg-panel', 'bg-card', 'bg-elevated', 'bg-input', 'bg-terminal', 'bg-hover', 'bg-active']
+
+  it.each(THEMES)('%s keeps text readable on a selection', (theme) => {
+    const ratio = contrast(token(theme, 'text'), token(theme, 'selection-bg'))
+    expect(ratio, `--text on --selection-bg is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA)
+  })
+
+  it.each(THEMES)('%s shows a selection on every surface', (theme) => {
+    for (const surface of SURFACES) {
+      const ratio = contrast(token(theme, surface), token(theme, 'selection-bg'))
+      expect(ratio, `--selection-bg on --${surface} is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(1.4)
+    }
+  })
+})
+
+describe('where the selection colour is used', () => {
+  const read = (p: string): string => readFileSync(join(__dirname, '..', p), 'utf8')
+  it('is the selection token in fields, the editor and the terminal', () => {
+    expect(read('src/renderer/src/styles/global.css')).toMatch(/::selection\s*\{\s*background:\s*var\(--selection-bg\)/)
+    expect(read('src/renderer/src/lib/codemirror/theme.ts')).toContain("backgroundColor: 'var(--selection-bg)'")
+    expect(read('src/renderer/src/hooks/useTerminalSession.ts')).toContain("selectionBackground: v('--selection-bg')")
+  })
+})

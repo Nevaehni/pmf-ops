@@ -88,6 +88,12 @@
   --accent-soft: rgba(34, 199, 214, 0.14);
   --accent-border: rgba(34, 199, 214, 0.45);
   --accent-text: #0b1013;
+  /* Selected text, in a field, the editor and the terminal. Its own token, not
+     --accent-soft: that is a row-highlight tint, and in PMF Ops it is an opaque
+     colour within 1.2:1 of the surfaces, so a selection could not be seen.
+     tests/contrast.test.ts holds every theme to: text on it at least 4.5:1,
+     and it at least 1.4:1 from every surface it can sit on. */
+  --selection-bg: #22606c;
 
   /* Status */
   --ok: #3fb950;
@@ -355,6 +361,7 @@
   --accent-soft: rgba(21, 124, 134, 0.12);
   --accent-border: rgba(21, 124, 134, 0.45);
   --accent-text: #ffffff;
+  --selection-bg: #8ccbd5;
 
   --ok: #1a7f37;
   --ok-soft: rgba(26, 127, 55, 0.12);
@@ -438,6 +445,7 @@
   --accent-soft: #193a45;
   --accent-border: rgba(55, 185, 210, 0.5);
   --accent-text: #0d1720;
+  --selection-bg: #24677a;
 
   --ok: #4ade80;
   --ok-soft: rgba(74, 222, 128, 0.14);
@@ -512,6 +520,7 @@
   --accent-soft: #e6f4f7;
   --accent-border: rgba(8, 117, 140, 0.4);
   --accent-text: #ffffff;
+  --selection-bg: #8ccbd8;
 
   --ok: #167347;
   --ok-soft: rgba(22, 115, 71, 0.1);
