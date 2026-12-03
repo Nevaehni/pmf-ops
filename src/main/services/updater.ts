@@ -5,7 +5,8 @@ import { channelOfVersion } from '../../shared/updater'
 import type { UpdatePrefs, UpdaterCapabilities, UpdaterStatus } from '../../shared/updater'
 import { channelConfig } from './updaterChannel'
 import { getUpdatePrefs, setUpdatePrefs } from './updatePrefs'
-import { RELEASES_PAGE } from '../../shared/releaseSource'
+import { RELEASES_PAGE, releasePage } from '../../shared/releaseSource'
+import { VERSION_RE } from '../../shared/whatsNew'
 
 // electron-builder's `publish: provider: github` config (electron-builder.yml)
 // bakes an app-update.yml into the packaged resources at build time, which is
@@ -230,6 +231,8 @@ export async function installUpdate(): Promise<void> {
   autoUpdater.quitAndInstall()
 }
 
-export function openReleasePage(): void {
-  void shell.openExternal(RELEASES_PAGE)
+/** The newest release's page, or one release's when a version is given. */
+export function openReleasePage(version?: string): void {
+  if (typeof version === 'string' && VERSION_RE.test(version)) void shell.openExternal(releasePage(version))
+  else void shell.openExternal(RELEASES_PAGE)
 }

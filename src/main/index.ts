@@ -465,6 +465,7 @@ import {
   downloadUpdate,
   startAutoCheck
 } from './services/updater'
+import { releaseNotes } from './services/releaseNotes'
 import type { UpdatePrefs } from '../shared/updater'
 import { parseSshConfig } from '../shared/sshconfig'
 import { RuleEngine } from './services/rules'
@@ -5928,7 +5929,12 @@ ipcMain.handle('backup:chooseDirectory', async () => {
 ipcMain.handle('updater:check', () => checkForUpdates())
 ipcMain.handle('updater:status', () => getUpdaterStatus())
 ipcMain.handle('updater:install', () => installUpdate())
-ipcMain.handle('updater:openReleasePage', () => openReleasePage())
+ipcMain.handle('updater:openReleasePage', (_e, version?: unknown) =>
+  openReleasePage(typeof version === 'string' ? version : undefined)
+)
+ipcMain.handle('updater:releaseNotes', (_e, from: unknown, to: unknown) =>
+  typeof to === 'string' ? releaseNotes(typeof from === 'string' ? from : null, to) : []
+)
 ipcMain.handle('updater:download', () => downloadUpdate())
 ipcMain.handle('updater:getPrefs', () => getUpdaterPrefs())
 ipcMain.handle('updater:setPrefs', (_e, patch: Partial<UpdatePrefs>) => setUpdaterPrefs(patch))

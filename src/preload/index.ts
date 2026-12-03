@@ -232,6 +232,7 @@ import type {
   RemoteListResult
 } from '../shared/backup'
 import type { UpdatePrefs, UpdaterCapabilities, UpdaterStatus } from '../shared/updater'
+import type { ReleaseNote } from '../shared/whatsNew'
 import type {
   AccessGroup,
   PolicyAssignment,
@@ -1940,7 +1941,11 @@ const api = {
     check: (): Promise<void> => ipcRenderer.invoke('updater:check'),
     status: (): Promise<UpdaterStatus> => ipcRenderer.invoke('updater:status'),
     install: (): Promise<void> => ipcRenderer.invoke('updater:install'),
-    openReleasePage: (): Promise<void> => ipcRenderer.invoke('updater:openReleasePage'),
+    /** The newest release's page, or the given version's. */
+    openReleasePage: (version?: string): Promise<void> => ipcRenderer.invoke('updater:openReleasePage', version),
+    /** "What's new": the notes of the releases after `from` up to `to`, newest first; null when GitHub cannot be reached. */
+    releaseNotes: (from: string | null, to: string): Promise<ReleaseNote[] | null> =>
+      ipcRenderer.invoke('updater:releaseNotes', from, to),
     download: (): Promise<void> => ipcRenderer.invoke('updater:download'),
     getPrefs: (): Promise<UpdatePrefs> => ipcRenderer.invoke('updater:getPrefs'),
     setPrefs: (patch: Partial<UpdatePrefs>): Promise<UpdatePrefs> =>

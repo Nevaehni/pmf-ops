@@ -98,7 +98,9 @@ from this project's GitHub releases — so GitHub sees what any HTTP request sho
 address and the app's user agent — and it carries no identifier and nothing from your estate.
 Turn it off under
 **Settings → General → Automatic updates** with "Check for updates automatically"; the
-**Check for updates** button is then the only thing that reaches out.
+**Check for updates** button is then the only thing that reaches out, apart from the release
+notes: on the first launch after an update, and when you choose **What's new in this version**
+under **About & Updates**, the app reads them from the same GitHub releases, the same way.
 
 Every other connection is one you configured.
 

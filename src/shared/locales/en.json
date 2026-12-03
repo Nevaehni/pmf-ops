@@ -8916,5 +8916,16 @@
   "liveInterval.customLabel": "Custom interval",
   "liveInterval.customHint": "From 0.25 s to 120 min, for example 0.5s, 90s, 5m or 2h. Enter to apply, Escape to cancel.",
   "settingsPage.monitoring.interval.title": "Live metrics interval",
-  "settingsPage.monitoring.interval.desc": "How often the live CPU, memory, disk and network readings are taken, in the strip, the Monitor tab and on the fleet cards. Shorter is more detail and more traffic on the connection."
+  "settingsPage.monitoring.interval.desc": "How often the live CPU, memory, disk and network readings are taken, in the strip, the Monitor tab and on the fleet cards. Shorter is more detail and more traffic on the connection.",
+  "whatsNew.title": "What's new in v{{version}}",
+  "whatsNew.titleUpdated": "Updated to v{{version}}",
+  "whatsNew.since": "What has changed since v{{from}}.",
+  "whatsNew.loading": "Fetching the release notes…",
+  "whatsNew.failed": "The release notes could not be fetched. They are on GitHub.",
+  "whatsNew.none": "There are no release notes for this version.",
+  "whatsNew.noNotes": "No notes for this release.",
+  "whatsNew.onGithub": "Open on GitHub",
+  "whatsNew.close": "Close",
+  "settings.updatePanel.whatsNew": "What's new in this version",
+  "settings.updatePanel.allReleases": "All release notes"
 }
