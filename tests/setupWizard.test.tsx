@@ -48,7 +48,7 @@ describe('the first screen', () => {
   it('says what each role puts on the rail', () => {
     render(<SetupCard />)
     const [software, network, all] = screen.getAllByRole('radio').map((r) => r.querySelector('.setup-role-shows')?.textContent ?? '')
-    expect(software).toBe('Connections · Databases · Tunnels & VPN · HTTP Client · Docker · Sync · Vault · Chat · AI & MCP')
+    expect(software).toBe('Connections · Databases · Tunnels & VPN · HTTP Client · Containers · Sync · Vault · Chat · AI & MCP')
     expect(network).toBe('Connections · Databases · Tunnels & VPN · Monitoring · Operations · Vault · Chat · AI & MCP')
     expect(all).toBe('Everything')
   })

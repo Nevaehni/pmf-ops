@@ -131,7 +131,7 @@ export function AlertRulesList({
                   )}
                 </td>
                 <td className="faint">
-                  {c.enabled ? ago(c.lastCheckedAt, now, t) : '—'}
+                  {c.enabled ? ago(c.lastCheckedAt, now, t) : '–'}
                   <div className="ar-meta">
                     {t('monitor.alertRules.every', {
                       every: intervalLabel(c.intervalSec, t)

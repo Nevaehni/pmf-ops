@@ -131,13 +131,17 @@ function RoleCard({ role, on, onChoose }: { role: Role; on: boolean; onChoose: (
 
 /**
  * The rail a role leaves, in rail order: the fixed destinations it keeps, with
- * the promoted modules it turns on (Docker, Sync) where the rail puts them,
+ * the promoted modules it turns on (Containers, Sync) where the rail puts them,
  * after Monitoring and Operations.
  */
 function railFor(role: Role): Parameters<ReturnType<typeof useT>>[0][] {
   const modules = applyRole(useApp.getState().settings.modules, role)
-  const promoted = MODULES.filter((m) => PROMOTED_MODULE_IDS.includes(m.id) && moduleEnabled(modules, m.id)).map(
-    (m) => `layout.activity.promoted.${m.id}Rail` as Parameters<ReturnType<typeof useT>>[0]
+  // Docker and Kubernetes share one rail button, Containers, so they are one label.
+  const buttons = MODULES.filter((m) => PROMOTED_MODULE_IDS.includes(m.id) && moduleEnabled(modules, m.id)).map((m) =>
+    m.id === 'docker' || m.id === 'kubernetes' ? 'containers' : m.id
+  )
+  const promoted = [...new Set(buttons)].map(
+    (id) => `layout.activity.promoted.${id}Rail` as Parameters<ReturnType<typeof useT>>[0]
   )
   const out: Parameters<ReturnType<typeof useT>>[0][] = []
   for (const item of RAIL_ITEMS) {

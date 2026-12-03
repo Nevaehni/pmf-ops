@@ -203,6 +203,10 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
   commandHistory: 'device-local terminal command history; sealed with this machine\'s keyring and never backed up',
   apiLocal:
     'device-local HTTP state: the upgrade report until its banner is dismissed, and which collections\' certificate settings this device has not reviewed',
+  chat:
+    'images attached in this device\'s chats; a chat lives with the Codex on this machine, and an attachment can show anything that was on screen',
+  chatCommands:
+    'a cache of what this device\'s own Codex offers in the chat\'s "/" menu, keyed by its version; another device runs another Codex, and it is rebuilt on demand',
 }
 
 /**

@@ -615,7 +615,7 @@ export function AgentConfigWatcher(): null {
               useApp.setState((st) => ({
                 servers: st.servers.map((x) => (x.id === req.serverId ? { ...x, tags } : x))
               }))
-              toast(t('ai.agentConfig.serverTagged', { name: before.name, tags: tags.join(', ') || '—' }), 'ok')
+              toast(t('ai.agentConfig.serverTagged', { name: before.name, tags: tags.join(', ') || t('common.none').toLowerCase() }), 'ok')
               await saved()
               api?.replyConfigWrite?.(id, { ok: true, id: req.serverId })
               return
