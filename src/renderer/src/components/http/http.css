@@ -31,13 +31,13 @@
   background: var(--bg-sidebar);
   border-bottom: 1px solid var(--border);
 }
-.hc-tabs {
+.hc-wtabs {
   display: flex;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.hc-tab {
+.hc-wtab {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
@@ -52,28 +52,28 @@
   cursor: pointer;
   font: inherit;
 }
-.hc-tab:hover {
+.hc-wtab:hover {
   background: var(--bg-hover);
 }
-.hc-tab[aria-selected='true'] {
+.hc-wtab[aria-selected='true'] {
   background: var(--bg-app);
   color: var(--text);
   border-top-color: var(--accent);
 }
-.hc-tab.hc-preview .hc-tab-title {
+.hc-wtab.hc-wtab-preview .hc-wtab-title {
   font-style: italic;
 }
-.hc-tab.hc-drop-before {
+.hc-wtab.hc-drop-before {
   box-shadow: inset 2px 0 0 var(--accent);
 }
-.hc-tab-title {
+.hc-wtab-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.hc-tab-glyph {
+.hc-wtab-glyph {
   display: inline-flex;
   width: 16px;
   height: 16px;
@@ -81,22 +81,22 @@
   justify-content: center;
   flex: none;
 }
-.hc-tab-glyph .hc-dirty {
+.hc-wtab-glyph .hc-dirty {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--text-muted);
 }
-.hc-tab:hover .hc-tab-glyph .hc-dirty,
-.hc-tab:focus-visible .hc-tab-glyph .hc-dirty {
+.hc-wtab:hover .hc-wtab-glyph .hc-dirty,
+.hc-wtab:focus-visible .hc-wtab-glyph .hc-dirty {
   display: none;
 }
-.hc-tab-glyph .hc-close {
+.hc-wtab-glyph .hc-close {
   display: none;
 }
-.hc-tab:hover .hc-tab-glyph .hc-close,
-.hc-tab:focus-visible .hc-tab-glyph .hc-close,
-.hc-tab[aria-selected='true'] .hc-tab-glyph .hc-close.hc-clean {
+.hc-wtab:hover .hc-wtab-glyph .hc-close,
+.hc-wtab:focus-visible .hc-wtab-glyph .hc-close,
+.hc-wtab[aria-selected='true'] .hc-wtab-glyph .hc-close.hc-clean {
   display: inline-flex;
 }
 .hc-live-dot {
@@ -109,7 +109,7 @@
   display: flex;
   align-items: stretch;
 }
-.hc-tab-rename {
+.hc-wtab-rename {
   height: 24px;
   min-width: 0;
   flex: 1;
@@ -176,6 +176,13 @@
   flex: none;
   padding: 0 var(--sp-2);
   border-bottom: 1px solid var(--border-subtle);
+}
+/* The row draws the rule; the Tabs inside fill it rather than drawing a
+   second, shorter one under the tab labels. */
+.hc-tabrow > .hc-tabs {
+  flex: 1;
+  height: 100%;
+  border-bottom: none;
 }
 .hc-toolbar {
   display: flex;

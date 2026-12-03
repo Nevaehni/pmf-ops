@@ -41,6 +41,7 @@ export interface TreeActions {
   remove: (colId: Id, id: Id) => void
   open: (colId: Id, reqId: Id, preview: boolean) => void
   moveTo: (colId: Id, id: Id) => void
+  exportCollection: (colId: Id) => void
 }
 
 const SEP: MenuEntry = { separator: true, label: '' }
@@ -60,6 +61,7 @@ export function collectionMenu(c: ApiCollectionV2, a: TreeActions): MenuEntry[] 
     { label: t('http.treeMenu.openSettings'), onClick: () => a.openSettings(c.id) },
     { label: t('http.treeMenu.rename'), shortcut: 'F2', onClick: () => a.rename(c.id) },
     { label: t('http.treeMenu.duplicate'), shortcut: k.dup, onClick: () => a.duplicate(c.id, c.id) },
+    { label: t('http.treeMenu.export'), onClick: () => a.exportCollection(c.id) },
     ...(c.importedFrom ? [{ label: t('http.treeMenu.reimport'), onClick: () => a.reimport(c.id) }] : []),
     SEP,
     { label: t('http.treeMenu.deleteCollection'), shortcut: k.del, danger: true, onClick: () => a.remove(c.id, c.id) }
@@ -73,6 +75,7 @@ export function folderMenu(colId: Id, folderId: Id, a: TreeActions): MenuEntry[]
     SEP,
     { label: t('http.treeMenu.rename'), shortcut: 'F2', onClick: () => a.rename(folderId) },
     { label: t('http.treeMenu.duplicate'), shortcut: k.dup, onClick: () => a.duplicate(colId, folderId) },
+    { label: t('http.treeMenu.moveTo'), onClick: () => a.moveTo(colId, folderId) },
     SEP,
     { label: t('http.treeMenu.deleteFolder'), shortcut: k.del, danger: true, onClick: () => a.remove(colId, folderId) }
   ]

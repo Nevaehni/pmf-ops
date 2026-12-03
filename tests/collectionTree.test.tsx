@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { useRef, useState } from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { defaults, type ApiCollectionV2, type HttpRequest, type Id } from '../src/shared/apiModel'
 import { useApi } from '../src/renderer/src/store/api'
@@ -9,7 +9,14 @@ import { useApp } from '../src/renderer/src/store/app'
 import { useHttp } from '../src/renderer/src/store/http'
 import { useToasts } from '../src/renderer/src/store/toast'
 import { stubBridge } from './setup/renderer'
-import { CollectionTree } from '../src/renderer/src/components/http/sidebar/CollectionTree'
+import {
+  CollectionTree,
+  DEFAULT_VIEW,
+  methodsIn,
+  moveTreeItem,
+  visibleRows,
+  type TreeView
+} from '../src/renderer/src/components/http/sidebar/CollectionTree'
 import { collectionMenu, folderMenu, requestMenu, type TreeActions } from '../src/renderer/src/components/http/sidebar/treeMenus'
 
 const req = (id: string, name: string, method = 'GET'): HttpRequest => ({ ...defaults.http(), id, name, method, url: `https://api.example/${id}` })
@@ -30,11 +37,11 @@ function seed(): void {
   useHttp.setState({ expanded: ['col_a'] })
 }
 
-function Harness({ query = '' }: { query?: string }): React.JSX.Element {
+function Harness({ query = '', view }: { query?: string; view?: TreeView }): React.JSX.Element {
   const [renaming, setRenaming] = useState<Id | null>(null)
   const undo = useRef<(() => void)[]>([])
   return (
-    <CollectionTree query={query} renaming={renaming} setRenaming={setRenaming} undo={undo} onNewCollection={() => {}} onImport={() => {}} />
+    <CollectionTree query={query} view={view} renaming={renaming} setRenaming={setRenaming} undo={undo} onNewCollection={() => {}} onImport={() => {}} />
   )
 }
 
@@ -167,6 +174,140 @@ describe('CollectionTree', () => {
     render(<Harness query="req_del" />)
     expect(names()).toEqual(['httpbin', 'admin', 'Remove user'])
   })
+
+  it('exports a collection as a Postman collection where the user picks', async () => {
+    seed()
+    const exportCollection = vi.fn(async () => '/home/me/httpbin.postman_collection.json')
+    stubBridge({ http: { exportCollection } })
+    render(<Harness />)
+    fireEvent.contextMenu(item('httpbin'))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Export as Postman collection…' }))
+    expect(exportCollection).toHaveBeenCalledWith('httpbin.postman_collection.json', expect.stringContaining('"name": "Remove user"'))
+    await waitFor(() => expect(useToasts.getState().toasts.at(-1)?.message).toBe('Exported httpbin.'))
+  })
+
+  it('moves a folder with Move to…', async () => {
+    seed()
+    render(<Harness />)
+    fireEvent.contextMenu(item('admin'))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move to…' }))
+    await userEvent.click(screen.getByLabelText('countries'))
+    await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    expect(items('col_b')).toEqual(['admin'])
+  })
+
+  it('drops a request into a folder, and before a sibling in your own order', () => {
+    seed()
+    useHttp.setState({ expanded: ['col_a', 'fld_admin'] })
+    render(<Harness />)
+    const rect = (el: HTMLElement): void => {
+      el.getBoundingClientRect = () => ({ top: 0, height: 28, bottom: 28, left: 0, right: 200, width: 200, x: 0, y: 0, toJSON: () => ({}) })
+    }
+    // jsdom's drag events carry no pointer position, so it is set on each one.
+    const at = (ev: Event, clientY: number): Event => Object.defineProperty(ev, 'clientY', { value: clientY })
+    const drag = (from: string, to: string, clientY: number): void => {
+      rect(item(to))
+      fireEvent.dragStart(item(from), { dataTransfer: { setData: () => {}, effectAllowed: '' } })
+      fireEvent(item(to), at(createEvent.dragOver(item(to), { dataTransfer: { dropEffect: '' } }), clientY))
+      fireEvent(item(to), at(createEvent.drop(item(to)), clientY))
+    }
+    // The middle of a folder row is "into".
+    drag('Login', 'admin', 14)
+    expect(items()).toEqual(['Get user', 'admin'])
+    const admin = useApi.getState().collections[0].items[1]
+    expect(admin.kind === 'folder' && admin.items.map((i) => i.name)).toEqual(['Remove user', 'Login'])
+    // The top half of a request row is "before".
+    drag('Login', 'Get user', 3)
+    expect(items()).toEqual(['Login', 'Get user', 'admin'])
+    // A folder cannot go into itself.
+    drag('admin', 'Remove user', 3)
+    expect(items()).toEqual(['Login', 'Get user', 'admin'])
+  })
+
+  it('moves a row among its siblings with Alt+Up and Alt+Down', async () => {
+    seed()
+    render(<Harness />)
+    item('Login').focus()
+    await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}')
+    expect(items()).toEqual(['Get user', 'Login', 'admin'])
+    expect(document.activeElement).toBe(item('Login'))
+    await userEvent.keyboard('{Alt>}{ArrowDown}{ArrowDown}{/Alt}')
+    expect(items()).toEqual(['Get user', 'admin', 'Login'])
+  })
+
+  it('moves nothing by keyboard while the tree is sorted', async () => {
+    seed()
+    render(<Harness view={{ sort: 'name', methods: new Set() }} />)
+    item('Login').focus()
+    await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}')
+    expect(items()).toEqual(['Get user', 'admin', 'Login'])
+  })
+
+  it('says when filters hide everything', () => {
+    seed()
+    render(<Harness view={{ sort: 'manual', methods: new Set(['PUT']) }} />)
+    expect(screen.getByText('Nothing matches these filters.')).toBeTruthy()
+  })
+})
+
+describe('visibleRows: search, sort and method filter', () => {
+  const ws = 'ws_1'
+  const cols = (): ApiCollectionV2[] => [
+    {
+      ...defaults.collection(ws, 'Shop'),
+      id: 'col_s',
+      items: [
+        req('r_zeta', 'Zeta', 'DELETE'),
+        { kind: 'folder', id: 'f_orders', name: 'Orders', items: [req('r_list', 'List', 'GET'), req('r_make', 'Create', 'POST')] },
+        { ...defaults.ws(), id: 'r_ws', name: 'Events', url: 'wss://shop.example/events' },
+        req('r_alpha', 'Alpha', 'PURGE')
+      ]
+    },
+    { ...defaults.collection(ws, 'Billing'), id: 'col_b', items: [req('r_inv', 'Invoices', 'GET')] }
+  ]
+  const shown = (query: string, view: TreeView = DEFAULT_VIEW, open: string[] = ['col_s', 'col_b']): string[] =>
+    visibleRows(cols(), new Set(open), query, view).map((r) => r.name)
+
+  it('matches every word against the name, URL, method and the folders above', () => {
+    expect(shown('orders post')).toEqual(['Shop', 'Orders', 'Create'])
+    expect(shown('shop get')).toEqual(['Shop', 'Orders', 'List'])
+    expect(shown('r_inv')).toEqual(['Billing', 'Invoices'])
+    // A folder whose own name matches shows with everything in it.
+    expect(shown('orders')).toEqual(['Shop', 'Orders', 'List', 'Create'])
+  })
+
+  it('filters by method, WS and GQL included, and opens what it finds', () => {
+    expect(shown('', { sort: 'manual', methods: new Set(['GET']) }, [])).toEqual(['Shop', 'Orders', 'List', 'Billing', 'Invoices'])
+    expect(shown('', { sort: 'manual', methods: new Set(['WS', 'OTHER']) })).toEqual(['Shop', 'Events', 'Alpha'])
+    expect(methodsIn(cols())).toEqual(['GET', 'POST', 'DELETE', 'OTHER', 'WS'])
+  })
+
+  it('sorts each level: folders first by name or method, or by when last sent', () => {
+    expect(shown('', { sort: 'name', methods: new Set() }, ['col_s'])).toEqual(['Billing', 'Shop', 'Orders', 'Alpha', 'Events', 'Zeta'])
+    expect(shown('', { sort: 'method', methods: new Set() }, ['col_s', 'f_orders'])).toEqual([
+      'Shop', 'Orders', 'List', 'Create', 'Zeta', 'Alpha', 'Events', 'Billing'
+    ])
+    const lastUsed = new Map([['r_inv', 30], ['r_make', 20], ['r_alpha', 10]])
+    expect(shown('', { sort: 'recent', methods: new Set(), lastUsed }, ['col_s', 'col_b'])).toEqual([
+      'Billing', 'Invoices', 'Shop', 'Orders', 'Alpha', 'Zeta', 'Events'
+    ])
+  })
+})
+
+describe('moveTreeItem', () => {
+  it('moves across collections at the end, and open tabs follow', () => {
+    seed()
+    useHttp.getState().openRequest({ collectionId: 'col_a', requestId: 'req_login' }, { preview: false })
+    expect(moveTreeItem({ colId: 'col_a', id: 'req_login' }, { colId: 'col_b', id: 'col_b', kind: 'collection' }, 'into')).toBe(true)
+    expect(items('col_b')).toEqual(['Login'])
+    expect(useHttp.getState().tabs.find((t) => t.ref?.requestId === 'req_login')?.ref?.collectionId).toBe('col_b')
+  })
+
+  it('does nothing for a drop onto its own place', () => {
+    seed()
+    expect(moveTreeItem({ colId: 'col_a', id: 'req_get' }, { colId: 'col_a', id: 'fld_admin', kind: 'folder' }, 'before')).toBe(false)
+    expect(items()).toEqual(['Get user', 'admin', 'Login'])
+  })
 })
 
 describe('tree menus (§2.6)', () => {
@@ -176,14 +317,14 @@ describe('tree menus (§2.6)', () => {
   it('collection row', () => {
     expect(labels(collectionMenu(c, a))).toEqual([
       'New HTTP request', 'New WebSocket', 'New GraphQL request', 'New folder', '—',
-      'Open collection settings', 'Rename', 'Duplicate', '—', 'Delete collection…'
+      'Open collection settings', 'Rename', 'Duplicate', 'Export as Postman collection…', '—', 'Delete collection…'
     ])
     expect(labels(collectionMenu({ ...c, importedFrom: { kind: 'openapi', url: 'u', at: 't' } }, a))).toContain('Re-import from OpenAPI…')
   })
 
   it('folder row', () => {
     expect(labels(folderMenu('col_x', 'fld_x', a))).toEqual([
-      'New HTTP request', 'New WebSocket', 'New GraphQL request', 'New folder', '—', 'Rename', 'Duplicate', '—', 'Delete folder'
+      'New HTTP request', 'New WebSocket', 'New GraphQL request', 'New folder', '—', 'Rename', 'Duplicate', 'Move to…', '—', 'Delete folder'
     ])
   })
 

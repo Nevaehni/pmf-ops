@@ -1,0 +1,99 @@
+{
+  "info": {
+    "_postman_id": "8b0f6d2e-1111-4c3a-9a0b-0d5e7c9a1234",
+    "name": "Orders API",
+    "description": "The public orders API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('ts', Date.now())"] } }],
+  "variable": [
+    { "key": "baseUrl", "value": "https://api.example.com/v1" },
+    { "key": "apiSecret", "value": "s3cr3t", "type": "secret" },
+    { "key": "old", "value": "x", "disabled": true }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Orders",
+      "auth": { "type": "basic", "basic": [{ "key": "username", "value": "ops" }, { "key": "password", "value": "{{pw}}" }] },
+      "item": [
+        {
+          "name": "List orders",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('ok', () => pm.response.to.have.status(200))"] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }, { "key": "X-Debug", "value": "1", "disabled": true }],
+            "url": {
+              "raw": "{{baseUrl}}/orders?status=paid",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"],
+              "query": [
+                { "key": "status", "value": "paid" },
+                { "key": "limit", "value": "50", "disabled": true, "description": "Page size" }
+              ]
+            }
+          },
+          "response": [{ "name": "200", "code": 200, "body": "[]" }]
+        },
+        {
+          "name": "Get order",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/orders/:id",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", ":id"],
+              "variable": [{ "key": "id", "value": "48213" }]
+            }
+          }
+        },
+        {
+          "name": "Create order",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "noauth" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"customer\": \"{{customer}}\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/orders"
+          }
+        },
+        {
+          "name": "Upload invoice",
+          "request": {
+            "method": "PUT",
+            "auth": { "type": "oauth2", "oauth2": [{ "key": "accessToken", "value": "abc" }] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "note", "value": "hello", "type": "text" },
+                { "key": "file", "type": "file", "src": "/Users/someone/Documents/invoice.pdf" }
+              ]
+            },
+            "url": "{{baseUrl}}/orders/:id/invoice"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "body": { "mode": "urlencoded", "urlencoded": [{ "key": "user", "value": "ops" }, { "key": "otp", "value": "{{$randomInt}}", "disabled": true }] },
+        "url": { "protocol": "https", "host": ["auth", "example", "com"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "Customer (GraphQL)",
+      "request": {
+        "method": "POST",
+        "auth": { "type": "apikey", "apikey": [{ "key": "key", "value": "X-Api-Key" }, { "key": "value", "value": "literal-key-123" }, { "key": "in", "value": "header" }] },
+        "body": { "mode": "graphql", "graphql": { "query": "query { customer(id: 1) { name } }", "variables": "{}" } },
+        "url": "{{baseUrl}}/graphql"
+      }
+    }
+  ]
+}

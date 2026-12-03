@@ -132,7 +132,7 @@ export function HttpTabStrip({ envPicker, forced }: HttpTabStripProps): React.JS
   return (
     <div className="hc-tabstrip">
       <div
-        className="hc-tabs"
+        className="hc-wtabs"
         onDragOver={(e) => dragId.current && e.preventDefault()}
         onDrop={() => drop(dropAt ?? tabs.length)}
       >
@@ -264,7 +264,7 @@ function Tab(p: TabProps): React.JSX.Element {
         state ? t('http.tabs.tabWithState', { title: `${badge ? `${badge.text} ` : ''}${title}`, state }) : undefined
       }
       tabIndex={p.active ? 0 : -1}
-      className={clsx('hc-tab', tab.preview && 'hc-preview', p.dropBefore && 'hc-drop-before')}
+      className={clsx('hc-wtab', tab.preview && 'hc-wtab-preview', p.dropBefore && 'hc-drop-before')}
       title={title}
       draggable={!p.renaming}
       onClick={() => useHttp.getState().activateTab(tab.id)}
@@ -293,9 +293,9 @@ function Tab(p: TabProps): React.JSX.Element {
       {p.renaming && req ? (
         <RenameInput tab={tab} initial={req.name} onDone={p.onRenamed} />
       ) : (
-        <span className="hc-tab-title">{title}</span>
+        <span className="hc-wtab-title">{title}</span>
       )}
-      <span className="hc-tab-glyph">
+      <span className="hc-wtab-glyph">
         {sending ? (
           <Loader2 size={12} className="spin" aria-label={t('http.tabs.sending')} />
         ) : connected ? (
@@ -343,7 +343,7 @@ function RenameInput({
   }
   return (
     <input
-      className="input hc-tab-rename"
+      className="input hc-wtab-rename"
       aria-label={t('http.tabs.tabName')}
       autoFocus
       value={value}

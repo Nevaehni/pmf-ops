@@ -90,6 +90,11 @@ A URL typed without a scheme gets one:
 - **Saving.** **⌘S** (Ctrl+S) saves a request into a collection. A collection holds folders and requests, and has its own variables, default auth and connection settings.
   - **A saved request is sent from its collection's route.** The save dialog says so when that differs from the route the request used.
   - In the tree, **F2** renames, **Delete** (macOS **⌘⌫**) deletes, and **⌘Z** (Ctrl+Z) undoes the last delete.
+- **Organising the tree.**
+  - Drag a request or folder onto a folder or collection to move it there, or between two rows to put it there. **Move to…** in a row's menu does the same for requests and folders, and **Alt+↑** / **Alt+↓** move the focused row among its neighbours.
+  - The filter matches names, URLs, methods and the names of the folders a request is in, and every word must match: `orders post` finds the POST requests in the Orders folder.
+  - **Sort and filter** (the button beside the filter) sorts by your own order, name, method or when a request was last sent, shows only some methods, and expands or collapses everything. A sort only changes what you see: dragging between rows, and **Alt+↑** / **Alt+↓**, work in your own order. The chosen sort is remembered on this device.
+  - Drop an exported file anywhere on the sidebar to open **Import** with it.
 - **Environments** hold variables for each environment. **⌘E** (Ctrl+E) opens the picker. The narrowest scope wins: environment, then collection, then globals.
   - Tick **Production** on an environment. It is pre-ticked when the name contains `prod` or `production`.
   - A production target shows a red rule on the URL row and a `PROD` badge.
@@ -114,9 +119,39 @@ A URL typed without a scheme gets one:
   - A request that is not in a collection always verifies.
   - If another synced device turns verification off or changes the CA, the collection shows a one-time notice asking you to review it.
 
-### 7. Import, and copy as cURL
+### 7. Import, export, and copy as cURL
 
-**Import** is in the sidebar header, or press **⌘O** (Ctrl+O).
+**Import** is in the sidebar header, or press **⌘O** (Ctrl+O). Pick a source on the left. You always see what arrives (how many collections, requests and environments, and anything that could not come along) before anything is saved.
+- **File.** Drop an export on the dialog, or choose one. It reads:
+  - Postman collections (v2.0 and v2.1) and environments;
+  - Hoppscotch collections and environments, exported as JSON;
+  - OpenAPI descriptions (see below).
+
+  The format is recognised from the content, not the file name. A file is read up to 32 MiB.
+- **Paste.** Paste any of the same, or a cURL command.
+- **Link.** The URL of an OpenAPI description or a collection export, fetched over a route you choose.
+- **Postman.** Read collections and environments straight from your Postman account.
+  - Create an API key in Postman under **Settings ▸ API keys**, paste it, and choose **Save in vault**. The key is kept as a vault entry; PMF Ops keeps only which entry it is, and the vault must be unlocked to use it.
+  - The key is sent only to `api.getpostman.com`, by the main process, and only to read. **Remove key** forgets it, and deletes the vault entry too while the vault is unlocked.
+  - Pick a workspace, tick what you want, and **Fetch**.
+- **Hoppscotch.** Hoppscotch lets other programs read a **team workspace's** collections and environments with a personal access token, by id.
+  - Create a token in Hoppscotch under **Profile ▸ Tokens**, and store it in the vault the same way.
+  - Leave **Server** empty for Hoppscotch Cloud, or give a self-hosted instance's backend URL. The token is sent only to that server.
+  - **Personal collections cannot be read this way.** Export them in Hoppscotch (**Collections ▸ ⋯ ▸ Export ▸ JSON**) and import the file.
+
+What comes along from Postman and Hoppscotch:
+- folders, requests, query parameters, headers, bodies (raw, form, URL-encoded, GraphQL) and disabled rows;
+- bearer, basic and API-key auth, at every level. Other auth types arrive as **Inherit**, and the import report names them;
+- collection variables and environments. Hoppscotch's `<<name>>` becomes `{{name}}`.
+
+What does not, and is reported instead:
+- pre-request and test scripts (PMF Ops does not run scripts), and saved example responses;
+- Postman dynamic variables such as `{{$guid}}`;
+- a credential typed in as plain text works until you quit, and is not saved, like any typed credential. Move it to the vault or into a variable;
+- a variable marked secret becomes an ordinary variable.
+
+Insomnia exports are not read yet: export from Insomnia as OpenAPI, or copy requests as cURL.
+
 - **cURL.** Paste a command, check the preview, then **Open in new tab** or save it to a collection. Nothing in the command is run.
   - `$(…)`, backticks and `$VAR` are kept exactly as written.
   - These flags are **never honoured**, only reported:
@@ -125,10 +160,13 @@ A URL typed without a scheme gets one:
     - proxy flags: use **Send from** instead;
     - `--cacert`, `--cert`, `--key`;
     - `--location-trusted`, `--resolve`, `--connect-to`, `--unix-socket`, `--interface`.
-- **OpenAPI** (JSON or YAML; Swagger 2 is upgraded). Fetch it from a URL over a route you choose, or pick a file.
+- **OpenAPI** (JSON or YAML; Swagger 2 is upgraded), from a file, pasted, or from a link.
   - Tags become folders, and `servers[0]` becomes the collection's `baseUrl`.
   - Only references inside the document are followed. References to other files or URLs are counted as "N external references not followed", and are never fetched or read.
   - **Re-import** replaces a collection's requests, after you confirm.
+- **Export.** A collection's menu ▸ **Export as Postman collection…** saves it as a Postman collection (v2.1), which Postman, Hoppscotch and most other API clients import.
+  - No secret goes into the file. Values kept in the vault are exported empty, and typed credentials and URL passwords are left out, as on every save. A credential typed into an ordinary header or variable, such as `X-Api-Key`, is exported as written.
+  - WebSocket requests are left out (a Postman collection cannot hold them), and so are the collection's route and certificate settings. The toast after the export says what was left out.
 - **Generate code:** the code button in the request's toolbar opens a drawer with the request as cURL, fetch, Python (requests), Go or HTTPie. It is masked the same way as Copy as cURL, and **Include secrets…** asks first.
 - **Copy as cURL:** **⇧⌘C** (Ctrl+Shift+C), from the Send menu, or from a tree row.
   - It **masks credentials by default**. Vault values, credential-named headers, query values and form fields, and URL passwords become `{{name}}` or `<secret>`.
@@ -168,6 +206,7 @@ The **Layout** menu (at the right of the tab strip) offers:
 | Beautify a WebSocket message or GraphQL query | ⌥⌘B | Ctrl+Alt+B |
 | Toggle sidebar | ⌘B | Ctrl+B |
 | Tree: rename / delete / undo delete | F2 / ⌘⌫ / ⌘Z | F2 / Delete / Ctrl+Z |
+| Tree: move the row up / down | ⌥↑ / ⌥↓ | Alt+↑ / Alt+↓ |
 
 - On Windows and Linux, Ctrl+1–9 pick request tabs in the HTTP client, not workspaces.
 - On macOS, an HTTP shortcut shown with ⌘ needs ⌘, so ⌃E in a text field keeps its usual meaning.

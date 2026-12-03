@@ -1,0 +1,12 @@
+[
+  {
+    "v": 2,
+    "id": "e1",
+    "name": "Staging",
+    "variables": [
+      { "key": "baseUrl", "initialValue": "https://staging.example.com", "currentValue": "https://staging.example.com", "secret": false },
+      { "key": "token", "initialValue": "", "currentValue": "abc", "secret": true }
+    ]
+  },
+  { "name": "prod", "variables": [{ "key": "baseUrl", "value": "https://example.com" }] }
+]

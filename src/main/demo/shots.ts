@@ -126,6 +126,36 @@ export const SHOTS: Shot[] = [
     }
   },
   {
+    name: 'http-collection',
+    async run(p) {
+      await section(p, 'HTTP Client')
+      await tap(p, 'Orders API', '.sidebar')
+      await tap(p, 'Orders', '.sidebar')
+      await tap(p, 'Create order', '.sidebar')
+      await tap(p, 'Send')
+      await p.sleep(2_000)
+    }
+  },
+  {
+    name: 'http-import',
+    focus: '.modal',
+    async run(p) {
+      await section(p, 'HTTP Client')
+      await tap(p, 'Import', '.sidebar')
+      await p.sleep(1_000)
+    }
+  },
+  {
+    name: 'http-import-postman',
+    focus: '.modal',
+    async run(p) {
+      await section(p, 'HTTP Client')
+      await tap(p, 'Import', '.sidebar')
+      await tap(p, 'Postman', '.modal')
+      await p.sleep(1_000)
+    }
+  },
+  {
     name: 'vault',
     async run(p) {
       await section(p, 'Vault')

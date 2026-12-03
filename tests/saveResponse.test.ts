@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { app, dialog } from 'electron'
 
 vi.mock('../src/main/services/ssh', () => ({ acquire: vi.fn(), release: vi.fn() }))
-const { saveResponse, safeFileName } = await import('../src/main/services/httpClient')
+const { saveResponse, saveCollectionExport, safeFileName } = await import('../src/main/services/httpClient')
 
 describe('http:saveResponse', () => {
   it.each([
@@ -33,5 +33,22 @@ describe('http:saveResponse', () => {
     dialog.showSaveDialog = (async () => ({ canceled: true })) as never
     expect(await saveResponse(null, 'x', new ArrayBuffer(1))).toBeNull()
     await expect(saveResponse(null, 'x', 'not bytes')).rejects.toThrow()
+  })
+})
+
+describe('http:exportCollection', () => {
+  it('starts in Documents with a sanitised name, and writes the text where the user chose', async () => {
+    const target = join(app.getPath('userData'), 'shop.postman_collection.json')
+    const show = vi.fn(async (_opts: { defaultPath: string }) => ({ canceled: false, filePath: target }))
+    dialog.showSaveDialog = show as never
+    expect(await saveCollectionExport(null, '../Shop.postman_collection.json', '{"info":{}}')).toBe(target)
+    expect(show.mock.calls[0][0].defaultPath).toBe(join(app.getPath('documents'), 'Shop.postman_collection.json'))
+    expect(readFileSync(target, 'utf8')).toBe('{"info":{}}')
+  })
+
+  it('writes nothing when dismissed, and refuses what is not text', async () => {
+    dialog.showSaveDialog = (async () => ({ canceled: true })) as never
+    expect(await saveCollectionExport(null, 'x', '{}')).toBeNull()
+    await expect(saveCollectionExport(null, 'x', new ArrayBuffer(1))).rejects.toThrow()
   })
 })
