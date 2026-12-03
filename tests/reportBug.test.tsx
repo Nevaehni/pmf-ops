@@ -245,7 +245,7 @@ describe('recording does not change the form', () => {
     expect(screen.getAllByRole('button', { name: /^Stop$/ })).toHaveLength(1)
 
     await userEvent.click(within(strip()).getByRole('button', { name: /^Stop$/ }))
-    await waitFor(() => expect(strip().textContent).toMatch(/Recording · 7 events · 0:0\d/))
+    await waitFor(() => expect(strip().textContent).toMatch(/Recorded · 7 events · 0:0\d/))
     expect(within(strip()).getByRole('button', { name: /Re-record/ })).toBeTruthy()
     // And the recording row in the checklist is on.
     expect((screen.getByRole('checkbox', { name: /Recorded steps/ }) as HTMLInputElement).checked).toBe(true)
@@ -259,7 +259,7 @@ describe('recording does not change the form', () => {
     const { deleteFn } = stub()
     useBugReport.setState({ recorded: { events: 12, ms: 5000 } })
     render(<BugReportPanel />)
-    expect(strip().textContent).toMatch(/Recording · 12 events · 0:05/)
+    expect(strip().textContent).toMatch(/Recorded · 12 events · 0:05/)
 
     await userEvent.click(within(strip()).getByRole('button', { name: /Re-record/ }))
 

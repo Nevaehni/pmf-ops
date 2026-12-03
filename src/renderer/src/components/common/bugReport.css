@@ -167,6 +167,9 @@
 .bug-rec-chip > svg {
   flex: none;
 }
+.bug-rec-done {
+  color: var(--ok);
+}
 .bug-rec-chip > .bug-num {
   overflow: hidden;
   text-overflow: ellipsis;

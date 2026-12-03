@@ -179,7 +179,7 @@ export const SHOTS: Shot[] = [
     name: 'posture',
     async run(p) {
       await section(p, 'Monitoring')
-      await tap(p, 'Security posture')
+      await monitorTab(p, 'Security posture')
       await tap(p, 'Check now')
       await p.sleep(8_000)
     }

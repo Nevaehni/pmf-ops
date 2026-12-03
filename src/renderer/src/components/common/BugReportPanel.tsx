@@ -312,7 +312,7 @@ function RecordingStrip(p: {
     return (
       <div className="bug-rec" data-state="recorded">
         <span className="bug-rec-chip">
-          <Circle size={8} className="recording-dot" aria-hidden /> <span className="bug-num">{recordedLabel(t, p.recorded)}</span>
+          <CircleCheck size={12} className="bug-rec-done" aria-hidden /> <span className="bug-num">{recordedLabel(t, p.recorded)}</span>
         </span>
         <span className="bug-panel-spacer" />
         <button type="button" className="btn sm" onClick={p.onRerecord} disabled={p.disabled}>
