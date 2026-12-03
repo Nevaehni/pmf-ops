@@ -21,6 +21,7 @@ import { sshHopFor } from '../../lib/ssh'
 import { LOCAL_TARGET } from '../../../../shared/execTarget'
 import { useT } from '../../lib/i18n'
 import type { MessageKey } from '../../../../shared/i18n'
+import { useCalmValidation } from '../../lib/calmValidation'
 
 // Per-engine, and `dbLabel`/`dbPlaceholder` are REQUIRED fields rather than a
 // ternary at the input, because a ternary is how two of the five came to be
@@ -158,15 +159,21 @@ export function AddDatabaseModal(): React.JSX.Element {
   // An edit starts with the stored credential already in the keychain, so an
   // empty password field means "leave it alone" rather than "there isn't one".
   const valid = name.trim() && (useUri ? uri.trim() || !!editId : host.trim())
+  const waitingOn = !name.trim()
+    ? t('databases.add.nameMissing')
+    : useUri
+      ? uri.trim() || editId
+        ? null
+        : t('databases.add.uriMissing')
+      : host.trim()
+        ? null
+        : t('databases.add.hostMissing')
 
-  // Said under the field, once the user has been in it. Naming what is missing
-  // before anything is typed would be an accusation about an untouched form;
-  // saying nothing at all is what this dialog used to do, which left "Add
-  // Database" greyed out with no statement anywhere of what would ungrey it.
-  const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const problem = (key: string, message: string | null): string | null =>
-    touched[key] ? message : null
-  const touch = (key: string) => (): void => setTouched((was) => ({ ...was, [key]: true }))
+  // Said under the field once something was typed there and is wrong (or was
+  // removed), never for passing through: see lib/calmValidation.ts. What the
+  // commit is still waiting on is said calmly in the footer instead, so "Add
+  // database" is never grey with no statement of what would ungrey it.
+  const { watch, problem } = useCalmValidation()
 
   // Retryable on purpose: an OS keychain that is unavailable is usually a
   // login keyring the user has not unlocked yet, and that is fixed outside
@@ -404,6 +411,7 @@ export function AddDatabaseModal(): React.JSX.Element {
 
   return (
     <Modal
+      size="lg"
       title={editId ? t('databases.add.editTitle') : t('databases.add.title')}
       subtitle={
         editId
@@ -412,8 +420,10 @@ export function AddDatabaseModal(): React.JSX.Element {
       }
       onClose={() => setModal(null)}
       footerNote={
-        testResult && (
+        testResult ? (
           <span className={clsx('field-hint', testResult.ok ? 'ok' : 'danger')}>{testResult.text}</span>
+        ) : (
+          (waitingOn ?? undefined)
         )
       }
       // Beside the primary, where the fields are still editable — the same
@@ -436,7 +446,7 @@ export function AddDatabaseModal(): React.JSX.Element {
     >
       <div className="field">
         <label className="field-label">{t('databases.add.engine')}</label>
-        <div className="radio-cards" style={{ gridTemplateColumns: `repeat(${KINDS.length}, 1fr)` }}>
+        <div className="radio-cards compact" style={{ gridTemplateColumns: `repeat(${KINDS.length}, minmax(0, 1fr))` }}>
           {KINDS.map((k) => (
             <button
               key={k.id}
@@ -450,7 +460,7 @@ export function AddDatabaseModal(): React.JSX.Element {
         </div>
       </div>
 
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 'var(--sp-3)', alignItems: 'flex-start' }}>
         <div className="grow">
           <Field
             label={t('databases.add.name')}
@@ -462,7 +472,7 @@ export function AddDatabaseModal(): React.JSX.Element {
               placeholder={t('databases.add.namePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              onBlur={touch('name')}
+              {...watch('name')}
               autoFocus
             />
           </Field>
@@ -539,7 +549,7 @@ export function AddDatabaseModal(): React.JSX.Element {
               placeholder={editId ? t('databases.add.uriUnchanged') : uriPlaceholder[kind]}
               value={uri}
               onChange={(e) => setUri(e.target.value)}
-              onBlur={touch('uri')}
+              {...watch('uri')}
             />
           </Field>
 
@@ -598,7 +608,9 @@ export function AddDatabaseModal(): React.JSX.Element {
         </>
       ) : (
         <>
-          <div className="field-row">
+          {/* Where, then who: three to a row on a wide dialog, so the whole
+              form fits without scrolling and no field sits alone on a row. */}
+          <div className="field-row db-address-row">
             <Field
               label={t('databases.add.host')}
               required
@@ -617,17 +629,26 @@ export function AddDatabaseModal(): React.JSX.Element {
                   className="input"
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
-                  onBlur={touch('host')}
+                  {...watch('host')}
                 />
               )}
             </Field>
             <Field label={t('databases.add.port')}>
               <input className="input" value={port} onChange={(e) => setPort(e.target.value)} />
             </Field>
+            <div className="field">
+              <label className="field-label">{t(kindOf(kind).dbLabelKey)}</label>
+              <input
+                className="input"
+                placeholder={kindOf(kind).dbPlaceholder}
+                value={database}
+                onChange={(e) => setDatabase(e.target.value)}
+              />
+            </div>
           </div>
           {container && <ContainerExplainer container={container} server={jumpServer?.name ?? null} />}
 
-          <div className="field-row">
+          <div className={clsx('field-row', 'db-login-row', options.length > 0 && !usingVault && 'three')}>
             <div className="field">
               <label className="field-label">{t('databases.add.username')}</label>
               <input
@@ -682,7 +703,7 @@ export function AddDatabaseModal(): React.JSX.Element {
                   could not be a single record — the same password used by three
                   connections was three copies rotated in three places — and it
                   is machine-local, so no backup carries it. */}
-              <label className="field-hint row" style={{ gap: 6, cursor: 'pointer', marginTop: 6 }}>
+              <label className="field-hint row" style={{ gap: 6, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={saveToVault}
@@ -695,15 +716,6 @@ export function AddDatabaseModal(): React.JSX.Element {
           </div>
 
           <div className="field-row">
-            <div className="field">
-              <label className="field-label">{t(kindOf(kind).dbLabelKey)}</label>
-              <input
-                className="input"
-                placeholder={kindOf(kind).dbPlaceholder}
-                value={database}
-                onChange={(e) => setDatabase(e.target.value)}
-              />
-            </div>
             <div className="field">
               <label className="field-label">TLS / SSL</label>
               <label className="row" style={{ height: 34, gap: 10 }}>
@@ -722,8 +734,8 @@ export function AddDatabaseModal(): React.JSX.Element {
                 <span className="muted">{ssl ? t('common.enabled') : t('common.disabled')}</span>
               </label>
             </div>
+            {verifyField}
           </div>
-          {verifyField}
         </>
       )}
 

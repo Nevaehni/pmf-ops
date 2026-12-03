@@ -7479,3 +7479,18 @@ body.popout-window {
   /* The label above already says PIN. */
   color: transparent;
 }
+
+/* Add Database (components/databases/AddDatabaseModal.tsx): where, then who,
+   three to a row so the form fits a wide dialog without scrolling. */
+.field-row.db-address-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 6rem) minmax(0, 1.3fr);
+}
+.field-row.db-login-row.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .field-row.db-address-row,
+  .field-row.db-login-row.three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
