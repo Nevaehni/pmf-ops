@@ -10,12 +10,16 @@
 //     the menu is empty: nothing is made up.
 
 import {
+  effectiveUnsupported,
+  isBuiltinMethod,
   needsRefresh,
   readCommandCacheFile,
+  readUnsupportedFile,
   type ChatCommand,
   type ChatCommandCache,
   type ChatCommandsSnapshot,
-  type ChatProvider
+  type ChatProvider,
+  type ChatUnsupported
 } from '../../shared/chatCommands'
 import type { ChatCallResult } from '../../shared/codexChat'
 
@@ -39,6 +43,7 @@ export interface ChatCommandCatalogDeps {
 
 export class ChatCommandCatalog {
   private cache: ChatCommandCache | null | undefined = undefined
+  private unsupported: ChatUnsupported | null = null
   private refreshing: Promise<void> | null = null
   private invalidated = false
   private error: string | null = null
@@ -59,6 +64,7 @@ export class ChatCommandCatalog {
       parsed = null // unreadable: as if there were none
     }
     this.cache = readCommandCacheFile(parsed)[this.deps.provider] ?? null
+    this.unsupported = readUnsupportedFile(parsed, this.deps.provider)
     return this.cache
   }
 
@@ -70,7 +76,35 @@ export class ChatCommandCatalog {
       commands: c?.commands ?? [],
       fetchedAt: c?.fetchedAt ?? null,
       refreshing: this.refreshing !== null,
-      error: this.error
+      error: this.error,
+      unsupported: effectiveUnsupported(this.unsupported, this.deps.version())
+    }
+  }
+
+  /**
+   * The running provider answered that it does not know a built-in's method:
+   * that built-in is not offered again for this version. Anything that is not
+   * a built-in's method is ignored.
+   */
+  markUnsupported(method: string): void {
+    if (!isBuiltinMethod(method)) return
+    this.load()
+    const version = this.deps.version()
+    const methods = effectiveUnsupported(this.unsupported, version)
+    if (methods.includes(method)) return
+    this.unsupported = { version, methods: [...methods, method] }
+    this.save()
+    this.deps.emit(this.snapshot())
+  }
+
+  private save(): void {
+    const out: Record<string, unknown> = {}
+    if (this.cache) out[this.deps.provider] = this.cache
+    if (this.unsupported) out.unsupported = { [this.deps.provider]: this.unsupported }
+    try {
+      this.deps.writeFile(JSON.stringify(out, null, 2))
+    } catch {
+      /* kept in memory for this run */
     }
   }
 
@@ -118,10 +152,6 @@ export class ChatCommandCatalog {
     }
     this.cache = next
     this.error = null
-    try {
-      this.deps.writeFile(JSON.stringify({ [this.deps.provider]: next }, null, 2))
-    } catch {
-      /* kept in memory for this run */
-    }
+    this.save()
   }
 }

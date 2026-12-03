@@ -16,6 +16,13 @@
 // changed, or when the provider says its skills changed. A failed refresh keeps
 // the last list; with no list at all the menu offers nothing rather than guess.
 //
+// Above the skills the menu lists PMF Ops's own commands for the chat, the
+// built-ins: /usage and /compact. Those are not Codex's terminal commands but
+// app-server methods PMF Ops calls itself, and choosing one runs it. Codex
+// has no way to say up front which methods it knows, so a built-in is offered
+// until the running Codex answers that it does not know its method; then it is
+// recorded against that Codex version and not offered again until Codex changes.
+//
 // Pure, so it is tested without a window or a Codex.
 
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
@@ -37,6 +44,44 @@ export interface ChatCommand {
   scope: string | null
 }
 
+/** PMF Ops's own chat commands. Choosing one runs it rather than inserting text. */
+export interface ChatBuiltin {
+  name: 'usage' | 'compact'
+  /** The app-server method it calls; it is not offered once Codex says it has none. */
+  method: 'account/rateLimits/read' | 'thread/compact/start'
+  /** Only for a conversation Codex already has. */
+  needsThread: boolean
+}
+
+export const CHAT_BUILTINS: readonly ChatBuiltin[] = [
+  { name: 'usage', method: 'account/rateLimits/read', needsThread: false },
+  { name: 'compact', method: 'thread/compact/start', needsThread: true }
+]
+
+const BUILTIN_METHODS = new Set<string>(CHAT_BUILTINS.map((b) => b.method))
+
+/** The built-ins the running provider has not refused, matching what was typed. */
+export function availableBuiltins(unsupported: readonly string[], query: string): ChatBuiltin[] {
+  const q = query.trim().toLowerCase()
+  return CHAT_BUILTINS.filter((b) => !unsupported.includes(b.method)).filter((b) => !q || b.name.includes(q))
+}
+
+/** Methods a provider version answered "unknown" to. */
+export interface ChatUnsupported {
+  version: string | null
+  methods: string[]
+}
+
+/**
+ * The refused methods that still apply: those recorded for the version now
+ * running. A different version gets to try again; an unknown one keeps them.
+ */
+export function effectiveUnsupported(stored: ChatUnsupported | null, version: string | null): string[] {
+  if (!stored) return []
+  if (version && stored.version !== version) return []
+  return stored.methods.slice()
+}
+
 /** One provider's list as last read from it. */
 export interface ChatCommandCache {
   provider: ChatProvider
@@ -56,6 +101,8 @@ export interface ChatCommandsSnapshot {
   refreshing: boolean
   /** Why the last refresh failed; the list shown is the previous one. */
   error: string | null
+  /** Built-in methods the running provider does not know; those built-ins are not offered. */
+  unsupported: string[]
 }
 
 /** How long a list is trusted before it is read again in the background. */
@@ -130,6 +177,17 @@ function readCommand(raw: unknown): ChatCommand | null {
   return { name, title: str(c.title) || name, description: str(c.description) ?? '', insert, scope: str(c.scope) }
 }
 
+/** The refused built-in methods in the cache file, checked. */
+export function readUnsupportedFile(raw: unknown, provider: ChatProvider): ChatUnsupported | null {
+  const u = obj(obj(obj(raw).unsupported)[provider])
+  if (!Array.isArray(u.methods)) return null
+  const methods = u.methods.filter((m): m is string => typeof m === 'string' && BUILTIN_METHODS.has(m))
+  return methods.length ? { version: str(u.version), methods: [...new Set(methods)] } : null
+}
+
+/** Whether a method is one of the built-ins' (so worth recording as refused). */
+export const isBuiltinMethod = (method: unknown): boolean => typeof method === 'string' && BUILTIN_METHODS.has(method)
+
 /** The cache file, checked: anything malformed is dropped rather than shown. */
 export function readCommandCacheFile(raw: unknown): Partial<Record<ChatProvider, ChatCommandCache>> {
   const out: Partial<Record<ChatProvider, ChatCommandCache>> = {}
@@ -178,6 +236,13 @@ export function commandTrigger(text: string, caret: number): { start: number; qu
   const dollar = /(^|\s)\$([A-Za-z0-9._:-]*)$/.exec(before)
   if (dollar) return { start: before.length - dollar[2].length - 1, query: dollar[2], trigger: '$' }
   return null
+}
+
+/** The message with the typed trigger taken out, for a built-in that runs rather than inserts. */
+export function removeTrigger(text: string, caret: number, start: number): { text: string; caret: number } {
+  const after = text.slice(Math.max(start, Math.min(caret, text.length))).replace(/^\S*/, '')
+  const head = text.slice(0, start)
+  return { text: head + (head === '' || /\s$/.test(head) ? after.replace(/^\s+/, '') : after), caret: head.length }
 }
 
 /** The message with the typed trigger replaced by the command's text, and where the caret goes. */

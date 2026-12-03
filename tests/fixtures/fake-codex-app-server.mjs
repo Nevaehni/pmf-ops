@@ -10,6 +10,8 @@
 //
 // Flags: --fail-init  answer initialize with an error.
 //        --exit-now   exit before reading anything.
+//        --old-codex  refuse account/rateLimits/read and thread/compact/start
+//                     the way a Codex without them does.
 
 const argv = process.argv.slice(2)
 if (argv.includes('--exit-now')) process.exit(3)
@@ -39,6 +41,10 @@ process.stdin.on('data', (c) => {
     }
     if (m.id === undefined) continue // a notification, e.g. initialized
     seen(m.method, m.params)
+    if (argv.includes('--old-codex') && (m.method === 'account/rateLimits/read' || m.method === 'thread/compact/start')) {
+      send({ id: m.id, error: { code: -32600, message: `Invalid request: unknown variant \`${m.method}\`` } })
+      continue
+    }
     switch (m.method) {
       case 'initialize':
         if (argv.includes('--fail-init')) send({ id: m.id, error: { code: -1, message: 'cannot start' } })
@@ -99,6 +105,15 @@ process.stdin.on('data', (c) => {
         }
         break
       }
+      case 'account/rateLimits/read':
+        send({
+          id: m.id,
+          result: {
+            rateLimits: { limitId: 'codex', primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 1900000000 }, secondary: null, planType: 'pro' },
+            rateLimitsByLimitId: null
+          }
+        })
+        break
       case 'skills/list':
         send({ id: m.id, result: { data: [{ cwd: m.params.cwds?.[0] ?? '', errors: [], skills: [{ name: 'fake-skill', description: 'A skill', path: '/s/SKILL.md', scope: 'user', enabled: true }] }] } })
         break

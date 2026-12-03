@@ -3,15 +3,17 @@ import {
   activeTurn,
   applyNotification,
   bindPending,
+  codexTurns,
   dropPending,
   emptyConversation,
   isBusy,
   threadTitle,
   visibleTurns,
   withHistory,
+  withLocalItem,
   withPending
 } from '../src/renderer/src/lib/codexChatState'
-import { readAccount, readItem, readModels } from '../src/shared/codexChat'
+import { readAccount, readItem, readModels, readUsage } from '../src/shared/codexChat'
 
 // What the chat shows, built from what Codex streams. The completed item is
 // the authoritative one; deltas only fill in until it arrives.
@@ -32,6 +34,29 @@ describe('applyNotification', () => {
     c = applyNotification(c, 'turn/completed', { threadId: T, turn: turn('completed') })
     expect(activeTurn(c)).toBeNull()
     expect(c.turns[0].items).toHaveLength(1)
+  })
+
+  it('shows an older Codex\'s thread/compacted as the same "Compacted" line, once', () => {
+    let c: ReturnType<typeof emptyConversation> = { ...emptyConversation(T), notice: 'Compacting the conversation…' }
+    c = applyNotification(c, 'turn/started', { threadId: T, turn: turn() })
+    c = applyNotification(c, 'thread/compacted', { threadId: T, turnId: 'turn-1' })
+    expect(c.turns[0].items).toEqual([{ type: 'contextCompaction', id: 'compacted-turn-1' }])
+    expect(c.notice).toBeNull()
+    // A Codex that also sends the item: still one line.
+    let both = applyNotification(emptyConversation(T), 'turn/started', { threadId: T, turn: turn() })
+    both = applyNotification(both, 'item/completed', { threadId: T, turnId: 'turn-1', item: { type: 'contextCompaction', id: 'cc1' } })
+    both = applyNotification(both, 'thread/compacted', { threadId: T, turnId: 'turn-1' })
+    expect(both.turns[0].items).toEqual([{ type: 'contextCompaction', id: 'cc1' }])
+  })
+
+  it('adds the window\'s own card as a turn Codex does not count', () => {
+    let c = applyNotification(emptyConversation(T), 'turn/started', { threadId: T, turn: turn() })
+    c = applyNotification(c, 'turn/completed', { threadId: T, turn: turn('completed') })
+    c = withLocalItem(c, { type: 'usage', id: 'usage-1', usage: { limits: [], allowed: true } })
+    expect(c.turns.map((t) => t.id)).toEqual(['turn-1', 'local-usage-1'])
+    expect(c.turns[1]).toMatchObject({ local: true, status: 'completed' })
+    expect(codexTurns(c).map((t) => t.id)).toEqual(['turn-1'])
+    expect(activeTurn(c)).toBeNull()
   })
 
   it('ignores another conversation', () => {
@@ -144,6 +169,51 @@ describe('the message being sent', () => {
 })
 
 describe('reading the protocol', () => {
+  it('reads the usage limits as account/rateLimits/read gives them', () => {
+    const window = (usedPercent: number, windowDurationMins: number | null, resetsAt: number | null) => ({ usedPercent, windowDurationMins, resetsAt })
+    expect(
+      readUsage({
+        ordinaryUsageAllowed: true,
+        rateLimits: { limitId: 'codex', primary: window(42.4, 300, 1_900_000_000), secondary: window(130, 10080, null), planType: 'plus' },
+        rateLimitsByLimitId: null
+      })
+    ).toEqual({
+      allowed: true,
+      limits: [
+        {
+          id: 'codex',
+          name: null,
+          plan: 'plus',
+          reached: null,
+          credits: null,
+          primary: { usedPercent: 42, windowMinutes: 300, resetsAt: 1_900_000_000 },
+          // Clamped: a bar cannot be more than full.
+          secondary: { usedPercent: 100, windowMinutes: 10080, resetsAt: null }
+        }
+      ]
+    })
+    // Every metered limit when Codex lists them by id; one with nothing to show is left out.
+    const byId = readUsage({
+      rateLimits: { limitId: 'codex', primary: window(1, 300, null) },
+      rateLimitsByLimitId: {
+        codex: { limitId: 'codex', primary: window(5, 300, null), rateLimitReachedType: null },
+        other: { limitId: 'other', limitName: 'GPT-5 Pro', secondary: window(95, 10080, null), rateLimitReachedType: 'rate_limit_reached' },
+        empty: { limitId: 'empty', primary: null, secondary: null, credits: null }
+      }
+    })
+    expect(byId.limits.map((l) => [l.id, l.name, l.reached])).toEqual([
+      ['codex', null, null],
+      ['other', 'GPT-5 Pro', 'rate_limit_reached']
+    ])
+    expect(byId.allowed).toBeNull()
+    expect(readUsage(null)).toEqual({ limits: [], allowed: null })
+    expect(readUsage({ rateLimits: { credits: { hasCredits: true, unlimited: false, balance: '12.50' } } }).limits[0].credits).toEqual({
+      hasCredits: true,
+      unlimited: false,
+      balance: '12.50'
+    })
+  })
+
   it('shows an item type it does not know as other, rather than dropping the conversation', () => {
     expect(readItem({ type: 'somethingNew', id: 'x' })).toEqual({ type: 'other', id: 'x', original: 'somethingNew' })
     expect(readItem({ type: 'agentMessage' })).toBeNull()

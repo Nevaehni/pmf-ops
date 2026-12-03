@@ -223,6 +223,10 @@ export function buildRequest(call: unknown, cwd: string): { method: string; para
     }
     case 'turn/interrupt':
       return { method: 'turn/interrupt', params: { threadId: threadId(p.threadId), turnId: threadId(p.turnId) } }
+    case 'account/rateLimits/read':
+      return { method: 'account/rateLimits/read', params: {} }
+    case 'thread/compact/start':
+      return { method: 'thread/compact/start', params: { threadId: threadId(p.threadId) } }
     default:
       throw new Error('That request is not available to the chat.')
   }
@@ -492,8 +496,12 @@ export class CodexChat {
       this.pending.delete(msg.id as number)
       clearTimeout(p.timer)
       if (msg.error) {
-        const e = msg.error as { message?: unknown }
-        p.resolve({ ok: false, error: typeof e.message === 'string' ? e.message : 'Codex refused the request.' })
+        const e = msg.error as { message?: unknown; code?: unknown }
+        p.resolve({
+          ok: false,
+          error: typeof e.message === 'string' ? e.message : 'Codex refused the request.',
+          ...(typeof e.code === 'number' ? { code: e.code } : {})
+        })
       } else p.resolve({ ok: true, result: msg.result ?? null })
       return
     }
