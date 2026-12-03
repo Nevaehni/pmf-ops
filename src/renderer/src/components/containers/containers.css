@@ -1,0 +1,266 @@
+/* The Containers page: Docker and Kubernetes, one layout.
+   Every class is ct-, every size and colour a token. Both panels draw the same
+   four bands in the same order — toolbar, views, list bar, rows — so a person
+   who has learned one mode has learned the other. */
+
+/* ---- Page header ------------------------------------------------------- */
+.ct-header {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.ct-header-text {
+  min-width: 0;
+}
+.ct-header .sub {
+  margin-top: var(--sp-1);
+  max-width: var(--type-note-measure);
+}
+.ct-mode .seg-btn {
+  height: 28px;
+}
+
+/* ---- Panel ------------------------------------------------------------- */
+/* The card the panels already sit in, without its old title row: the page
+   header names the page now, so a second "Containers" heading inside it was
+   the same word twice, 60px apart. */
+.ct-panel {
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+}
+/* CPU and memory, when asked for, go in the extra column; until then it takes
+   no room from the image. */
+.ct-panel.ct-stats {
+  --ct-extra-w: 9rem;
+}
+/* Pod statuses run longer than container states: CrashLoopBackOff,
+   ImagePullBackOff. The restart count is all the extra column holds. */
+.ct-panel.ct-k8s {
+  --ct-status-w: 10rem;
+  --ct-extra-w: 6.5rem;
+}
+
+/* Host, context, namespace on the left, read on the right. Same slots in both
+   modes, so the primary button never moves when the mode changes. */
+.ct-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+}
+.ct-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.ct-field .input {
+  height: 30px;
+  min-width: 140px;
+  max-width: 220px;
+}
+.ct-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.ct-toolbar .spacer {
+  flex: 1;
+}
+
+/* The views of one host: Containers / Compose / Disk … and Pods / Workloads …
+   One segment, the same component the page header's mode switch uses. */
+.ct-views {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin-top: var(--sp-3);
+}
+.ct-views .count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A view's own one-line explanation and its action, above its content. */
+.ct-viewhead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  margin-top: var(--sp-3);
+}
+.ct-viewhead .ui-note {
+  flex: 1 1 320px;
+  max-width: var(--type-note-measure);
+}
+
+/* ---- List bar ---------------------------------------------------------- */
+.ct-listbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  margin: var(--sp-3) 0 var(--sp-2);
+}
+.ct-listbar .spacer {
+  flex: 1;
+}
+.ct-filter .seg-btn {
+  height: 24px;
+}
+.ct-health {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.ct-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-faint);
+}
+.ct-dot.ok {
+  background: var(--ok);
+}
+.ct-dot.warn {
+  background: var(--warn);
+}
+.ct-dot.danger {
+  background: var(--danger);
+}
+.ct-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-faint);
+}
+.ct-search svg {
+  position: absolute;
+  left: var(--sp-2);
+  pointer-events: none;
+}
+.ct-search .input {
+  height: 28px;
+  width: 220px;
+  padding-left: calc(var(--sp-2) + 18px);
+  font-size: var(--fs-sm);
+}
+
+/* ---- Rows -------------------------------------------------------------- */
+/* A grid rather than the flex row it replaces, so every column lines up down
+   the list whatever a row's text: the status chips are one width, names start
+   at one x, and the actions sit in fixed slots at the right edge. */
+/* Every column but the last has a width that does not depend on the row, so
+   the columns line up down the list: each row is its own grid, and an `auto`
+   column sized itself to its own content (one pod's "7 restarts" pushed that
+   row's namespace left of the rest). Actions are the same buttons on every
+   row of a panel, so `auto` stays aligned there. */
+.ct-row {
+  display: grid;
+  grid-template-columns:
+    var(--ct-status-w, 7.5rem) minmax(9rem, 1.2fr) minmax(8rem, 1fr) minmax(7rem, 1fr)
+    var(--ct-extra-w, 0) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 34px;
+  padding: 2px var(--sp-2);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-body);
+}
+.ct-row:hover {
+  background: var(--row-hover-veil);
+}
+.ct-row > * {
+  min-width: 0;
+}
+.ct-row .chip {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-sub,
+.ct-detail {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+.ct-sub {
+  font-family: var(--font-mono);
+}
+.ct-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  justify-self: end;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.ct-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  justify-self: end;
+}
+/* An empty slot keeps a column where a verb does not apply, so the icon for
+   one verb is in the same place on every row. */
+.ct-slot {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+}
+.ct-actions .icon-btn.sm {
+  width: 26px;
+  height: 26px;
+}
+.ct-actions .sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-1);
+  background: var(--border);
+}
+
+/* Compose project headings, which group the Docker rows. */
+.ct-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 var(--sp-1);
+  padding: 0 var(--sp-2);
+}
+.ct-group-head h3 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-title);
+}
+.ct-group-head .count {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+/* What could not be read, with what to do about it. */
+.ct-problem {
+  margin-top: var(--sp-3);
+}
+.ct-problem .mono {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

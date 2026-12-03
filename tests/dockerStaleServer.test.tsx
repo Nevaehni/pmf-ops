@@ -61,8 +61,8 @@ describe('a server that disappears while the panel is open', () => {
     // the id that later goes stale.
     const BRAVO = server('srv-bravo', 'bravo')
     const { rerender } = render(<DockerPanel servers={[ALPHA, BRAVO]} />)
+    // Choosing a host reads it, so there is no Read to press after this.
     await user.selectOptions(screen.getByRole('combobox'), 'srv-bravo')
-    await user.click(screen.getByRole('button', { name: /Read containers/ }))
     await waitFor(() => expect(screen.getByText(/Disk usage/)).toBeTruthy())
 
     // The selected server is gone. Nothing resets the panel's own `serverId`.

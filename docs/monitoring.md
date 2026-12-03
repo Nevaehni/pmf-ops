@@ -46,6 +46,13 @@ one server: inventory, patching, broadcast, log tailing, search, Docker, Compose
 database operations, backups, posture, firewall rules, drift, capacity, rules, cron, runbooks,
 CI/CD, the change log, access and keys.
 
+Docker and Kubernetes share one page, **Containers**, with its own entry in the activity bar and
+a Docker/Kubernetes switch in its header. They are still two modules, so either can be off; a
+mode that is off is offered as *Turn on* on the page itself. Choosing a host in the page's
+sidebar reads it, the host (and for Kubernetes the context and namespace) you last used is read
+as soon as the page is first shown after a launch, and a host nobody chose is never dialled on
+its own.
+
 Most of these are **modules** — the registry holds twenty-one, one switch each in
 *Settings → Modules* — and **eight** of them ship on: fleet-wide search, capacity trends, service
 checks, network tools, live log tailing, scheduled jobs, Docker and Kubernetes. Every one of the

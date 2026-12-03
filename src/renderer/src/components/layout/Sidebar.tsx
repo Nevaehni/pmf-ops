@@ -6,6 +6,8 @@ import { ConnectionTree } from '../connections/ConnectionTree'
 import { TunnelSidebar } from '../tunnels/TunnelSidebar'
 import { VpnSidebar } from '../vpn/VpnSidebar'
 import { MonitorSidebar } from '../monitor/MonitorSidebar'
+import { ContainersSidebar } from '../containers/ContainersSidebar'
+import { isContainerMode } from '../../lib/containers'
 import { DatabaseSidebar } from '../databases/DatabaseSidebar'
 import { HttpSidebar } from '../http/HttpSidebar'
 import { VaultSidebar } from '../vault/VaultSidebar'
@@ -73,7 +75,11 @@ export function Sidebar(): React.JSX.Element | null {
     activity === 'monitor' && fleetRail === 'monitor' && isPromotedModule(monitorTab as ModuleId)
       ? MODULES.find((m) => m.id === monitorTab)?.labelKey
       : undefined
-  const promotedTitle = promotedKey ? t(promotedKey) : null
+  // Docker and Kubernetes are one page, so one title — and one host list,
+  // which picks the host for the mode on screen rather than leaving the page.
+  const containerMode =
+    activity === 'monitor' && fleetRail === 'monitor' && isContainerMode(monitorTab) ? monitorTab : null
+  const promotedTitle = containerMode ? t('containers.title') : promotedKey ? t(promotedKey) : null
   const title =
     activity === 'monitor' && fleetRail === 'operations'
       ? t('layout.activity.operations')
@@ -148,7 +154,7 @@ export function Sidebar(): React.JSX.Element | null {
             <VpnSidebar />
           </>
         )}
-        {activity === 'monitor' && <MonitorSidebar />}
+        {activity === 'monitor' && (containerMode ? <ContainersSidebar mode={containerMode} /> : <MonitorSidebar />)}
         {activity === 'vault' && <VaultSidebar />}
       </div>
 

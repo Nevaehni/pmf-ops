@@ -158,8 +158,12 @@ const btn = (name: RegExp): HTMLElement => screen.getByRole('button', { name })
  *  both: the itemise control only exists inside a successful disk card. */
 async function openDiskCard(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.click(btn(/Read containers/))
-  await screen.findByText(/Disk usage/)
-  await user.click(btn(/Disk usage/))
+  await openDiskView(user)
+}
+
+/** The Disk usage view, once a listing is on screen. Opening it reads the disk. */
+async function openDiskView(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: /Disk usage/ }))
   await screen.findByText(/reclaimable/)
 }
 
@@ -189,11 +193,12 @@ describe('DockerPanel — itemised disk view', () => {
     diskDetailImpl = () => inFlight.promise
     await user.click(btn(/Itemise/))
 
-    // The operator moves on.
-    await user.selectOptions(screen.getByRole('combobox'), 'srv-bravo')
+    // The operator moves on. Choosing a host reads it: no second click.
     diskDetailImpl = (cfg) => Promise.resolve(detail(cfg.serverId.replace('srv-', '')))
-    await openDiskCard(user)
-    expect(document.body.textContent).toContain('bravo-api')
+    await user.selectOptions(screen.getByRole('combobox'), 'srv-bravo')
+    // A new host opens on its container list, read for that host.
+    await waitFor(() => expect(document.body.textContent).toContain('bravo-api'))
+    await openDiskView(user)
 
     // ...and alpha's answer finally arrives.
     await act(async () => {
@@ -590,6 +595,8 @@ describe('DockerPanel — healthchecks', () => {
     })
     render(<DockerPanel servers={[ALPHA, BRAVO]} />)
     await user.click(btn(/Read containers/))
+    // Healthchecks are a view of their own on the Containers page now.
+    await user.click(await screen.findByRole('button', { name: /Healthchecks/ }))
     await screen.findByText(/Read healthchecks/)
     await user.click(btn(/Read healthchecks/))
     return { calls }
@@ -862,6 +869,8 @@ describe('DockerPanel — engine upgrade', () => {
     })
     render(<DockerPanel servers={[ALPHA, BRAVO]} />)
     await user.click(btn(/Read containers/))
+    // The engine upgrade is a view of its own on the Containers page now.
+    await user.click(await screen.findByRole('button', { name: /^Engine/ }))
     await screen.findByText(/Check the engine/)
   }
 

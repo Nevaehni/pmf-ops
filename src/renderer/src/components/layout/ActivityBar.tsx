@@ -11,7 +11,6 @@ import {
   Settings,
   Wrench,
   Container,
-  Ship,
   GitBranch,
   SquareActivity,
   Satellite
@@ -21,6 +20,8 @@ import { clsx } from '../../lib/format'
 import { openMonitor, openOperations, useNav } from '../../store/nav'
 import { MODULES, PROMOTED_MODULE_IDS, moduleEnabled, type ModuleId } from '../../../../shared/modules'
 import { useT } from '../../lib/i18n'
+import { containersRailTarget, enabledContainerModes, isContainerMode } from '../../lib/containers'
+import { useContainers } from '../../store/containers'
 import type { MessageKey } from '../../../../shared/i18n'
 import type { ActivityView } from '../../types'
 
@@ -82,10 +83,9 @@ function RailLabel({ children }: { children: string }): React.JSX.Element {
  * tests/promotedModules.test.ts pins this map against PROMOTED_MODULE_IDS.
  */
 const PROMOTED_ICONS: Record<string, React.ReactNode> = {
-  docker: <Container size={20} />,
-  // A ship's wheel is the project's own logo and the one silhouette an operator
-  // reads as Kubernetes at 44px without a label.
-  kubernetes: <Ship size={20} />,
+  // Docker and Kubernetes share ONE button, Containers: one page with a mode
+  // switch (see lib/containers.ts). The ship's wheel moved into that switch.
+  containers: <Container size={20} />,
   cicd: <GitBranch size={20} />,
   // Deliberately not another waveform. `Activity` is Monitoring's icon and this
   // button's whole argument is that local processes are NOT that.
@@ -105,8 +105,7 @@ const PROMOTED_ICONS: Record<string, React.ReactNode> = {
  * sits two buttons up, and `processes` is here precisely because it is not that.
  */
 const PROMOTED_RAIL: Record<string, MessageKey> = {
-  docker: 'layout.activity.promoted.dockerRail',
-  kubernetes: 'layout.activity.promoted.kubernetesRail',
+  containers: 'layout.activity.promoted.containersRail',
   cicd: 'layout.activity.promoted.cicdRail',
   // The registry calls it "Local processes", which is the right name in a list
   // of twenty modules and one word too many under an icon. The distinction it
@@ -120,8 +119,7 @@ const PROMOTED_RAIL: Record<string, MessageKey> = {
 }
 
 const PROMOTED_TITLES: Record<string, MessageKey> = {
-  docker: 'layout.activity.promoted.dockerTitle',
-  kubernetes: 'layout.activity.promoted.kubernetesTitle',
+  containers: 'layout.activity.promoted.containersTitle',
   cicd: 'layout.activity.promoted.cicdTitle',
   processes: 'layout.activity.promoted.processesTitle',
   addy: 'layout.activity.promoted.addyTitle'
@@ -152,8 +150,13 @@ export function ActivityBar(): React.JSX.Element {
   // container question during setup makes an icon APPEAR, which is the only
   // feedback in the app that says a first-run answer did anything.
   const promoted = MODULES.filter(
-    (m) => PROMOTED_MODULE_IDS.includes(m.id) && moduleEnabled(modules, m.id)
+    (m) => PROMOTED_MODULE_IDS.includes(m.id) && moduleEnabled(modules, m.id) && !isContainerMode(m.id)
   )
+  // Docker and Kubernetes: one button whenever either is on. It opens the mode
+  // on screen, else the one last used, else the first one switched on.
+  const rememberedMode = useContainers((s) => s.mode)
+  const containersTarget = containersRailTarget(monitorTab, rememberedMode, enabledContainerModes(modules))
+  const onContainers = isContainerMode(monitorTab)
 
   // Monitoring is only "here" when the visible tab is one of its own. Without
   // this, standing on Docker lit both the Docker button and Monitoring, so the
@@ -238,6 +241,20 @@ export function ActivityBar(): React.JSX.Element {
                 are the ones whose order people already have in their hands.
                 Adding to the middle of a rail somebody has learned is the one
                 change that makes every position below it wrong. */}
+            {containersTarget && (
+              <button
+                className={clsx(
+                  'activity-btn',
+                  activity === 'monitor' && rail === 'monitor' && onContainers && 'active'
+                )}
+                title={t(PROMOTED_TITLES.containers)}
+                aria-label={t(PROMOTED_TITLES.containers)}
+                onClick={() => openMonitor(containersTarget)}
+              >
+                {PROMOTED_ICONS.containers}
+                <RailLabel>{t(PROMOTED_RAIL.containers)}</RailLabel>
+              </button>
+            )}
             {promoted.map((m) => (
               <button
                 key={m.id}

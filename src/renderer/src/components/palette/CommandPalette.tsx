@@ -41,6 +41,7 @@ import { fuzzyScore } from '../../lib/fuzzy'
 import { templateTerminalText, type JobTemplate } from '../../../../shared/jobCompose'
 import { httpPaletteCommands } from '../http/paletteCommands'
 import { useT } from '../../lib/i18n'
+import { isContainerMode } from '../../lib/containers'
 
 interface Cmd {
   id: string
@@ -338,6 +339,11 @@ export function CommandPalette(): React.JSX.Element {
         id: `mod-${m.id}`,
         group: t(isOperateModule(m.id) ? 'palette.group.operations' : 'palette.group.monitoring'),
         title: t(m.labelKey),
+        // Docker and Kubernetes are the two modes of one page now; the line
+        // under the name says which page they open, and "containers" finds both.
+        ...(isContainerMode(m.id)
+          ? { sub: t('containers.paletteSub'), keywords: t('containers.title') }
+          : {}),
         icon: <Activity size={16} />,
         run: () =>
           isOperateModule(m.id) ? openOperations(m.id as never) : openMonitor(m.id as never)

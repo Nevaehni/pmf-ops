@@ -39,24 +39,6 @@ async function tap(p: Page, text: string, scope = 'body', startsWith = false): P
   await p.sleep(700)
 }
 
-/** Choose an option in the first <select> that has it. */
-async function pick(p: Page, option: string): Promise<void> {
-  const ok = await p.js<boolean>(`(() => {
-    for (const sel of document.querySelectorAll('select')) {
-      const o = [...sel.options].find((x) => x.textContent.trim() === ${JSON.stringify(option)})
-      if (!o) continue
-      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set
-      set.call(sel, o.value)
-      sel.dispatchEvent(new Event('input', { bubbles: true }))
-      sel.dispatchEvent(new Event('change', { bubbles: true }))
-      return true
-    }
-    return false
-  })()`)
-  if (!ok) throw new Error(`no select offers "${option}"`)
-  await p.sleep(500)
-}
-
 /** Type into whatever has focus, a line at a time, pressing Enter after each. */
 async function typeLines(p: Page, lines: string[]): Promise<void> {
   for (const line of lines) {
@@ -116,18 +98,19 @@ export const SHOTS: Shot[] = [
   {
     name: 'docker',
     async run(p) {
-      await section(p, 'Docker')
-      await pick(p, 'api-01')
-      await tap(p, 'Read containers')
+      await section(p, 'Containers')
+      await tap(p, 'Docker', '.ct-mode')
+      // Choosing a host is reading it: no Read button to press after.
+      await tap(p, 'api-01', '.sidebar')
       await p.sleep(3_000)
     }
   },
   {
     name: 'kubernetes',
     async run(p) {
-      await section(p, 'Kubernetes')
-      await pick(p, 'k8s-control')
-      await tap(p, 'Read cluster')
+      await section(p, 'Containers')
+      await tap(p, 'Kubernetes', '.ct-mode')
+      await tap(p, 'k8s-control', '.sidebar')
       await p.sleep(4_000)
     }
   },
