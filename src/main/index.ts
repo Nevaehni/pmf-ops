@@ -806,6 +806,10 @@ function createWindow(): void {
   mainWindow.on('ready-to-show', () => {
     if (shouldStartHidden()) return
     mainWindow?.show()
+    // The page, not just the window: without this the window can be in front
+    // while its page does not have the keyboard, so the field a dialog focused
+    // (the vault's password, at launch) takes no typing until it is clicked.
+    mainWindow?.webContents.focus()
   })
 
   // Closing and minimizing to the notification area, when Settings asks for

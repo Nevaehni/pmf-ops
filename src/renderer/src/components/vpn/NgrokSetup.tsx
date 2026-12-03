@@ -172,7 +172,7 @@ export function NgrokSetup({
     >
       <div className="field">
         <label className="field-label">{t('vpn.ngrok.name')}</label>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </div>
 
       <div className="field">

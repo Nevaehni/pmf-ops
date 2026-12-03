@@ -145,6 +145,7 @@ export function FrpPublishDialog({
         >
           <input
             className="input"
+            autoFocus
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             aria-label={t('vpn.frp.publish.name')}

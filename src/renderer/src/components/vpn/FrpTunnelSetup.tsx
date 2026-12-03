@@ -195,7 +195,7 @@ export function FrpTunnelSetup({
         </p>
 
         <Field label={t('vpn.frp.setup.name')}>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
 
         <div className="field-row">

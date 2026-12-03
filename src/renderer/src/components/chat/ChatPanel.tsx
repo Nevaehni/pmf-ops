@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { dialogHoldsFocus } from '../../lib/dialogFocus'
 import {
   Archive,
   ArrowUp,
@@ -369,6 +370,17 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const threadId = useCodexChat((s) => s.conversation.threadId)
+
+  // Ready to type on opening the Chat and on switching to a conversation, the
+  // way a chat app is. Not from under a dialog, and not mid-typing elsewhere.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || dialogHoldsFocus()) return
+    const at = document.activeElement
+    if (at && at !== document.body && at !== el && at.matches('input, textarea, select, [contenteditable="true"]')) return
+    el.focus()
+  }, [threadId])
 
   // Grows with the text up to a limit, and only then scrolls. The border is
   // added back: scrollHeight leaves it out, and without it the box was always
