@@ -72,14 +72,29 @@ describe('StatusBar', () => {
     expect(useAlerts.getState().list()).toEqual([])
   })
 
-  it('renders the active workspace and the session count', () => {
+  it('renders the active workspace, and no tab count when nothing is open', () => {
     stubBridge({})
     useApp.setState({ tabs: [] })
 
     render(<StatusBar />)
 
     expect(document.body.textContent).toContain('Personal')
-    expect(document.body.textContent).toContain('0 sessions')
+    expect(screen.queryByRole('button', { name: /open tab/ })).toBeNull()
+  })
+
+  it("counts this workspace's open tabs, and takes you to them", () => {
+    stubBridge({})
+    const ws = useApp.getState().activeWorkspace().id
+    const tab = (id: string, workspaceId: string) => ({ id, workspaceId, title: id }) as never
+    useApp.setState({ tabs: [tab('api-01', ws), tab('bash', ws), tab('elsewhere', 'other-ws')], activity: 'monitor', activeTabId: null })
+
+    render(<StatusBar />)
+
+    const chip = screen.getByRole('button', { name: /2 open tabs/ })
+    expect(chip.getAttribute('title')).toContain('api-01\nbash')
+    chip.click()
+    expect(useApp.getState().activity).toBe('connections')
+    expect(useApp.getState().activeTabId).toBe('api-01')
   })
 
   // The sampler warning is the other thing this bar is responsible for saying,

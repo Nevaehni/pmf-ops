@@ -1385,6 +1385,15 @@ button {
   align-items: center;
   gap: 6px;
 }
+.statusbar button.item {
+  height: 100%;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+}
+.statusbar button.item:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
 .statusbar .accent {
   color: var(--accent-ink);
 }
