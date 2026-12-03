@@ -124,7 +124,9 @@ describe('what the local Monitor tab shows', () => {
   it('does not claim this machine is polled over SSH', async () => {
     bridge()
     render(<MonitorView server={localHost} visible={true} />)
-    expect(await screen.findByText(/polling every 2s on this machine/)).toBeTruthy()
+    // "polling on this machine every [2 s]": the interval is a picker since it became adjustable.
+    expect(await screen.findByText(/polling on this machine every/)).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: /How often live metrics are read/ })).toBeTruthy()
     expect(screen.queryByText(/over SSH/)).toBeNull()
   })
 
@@ -152,6 +154,6 @@ describe('what the local Monitor tab shows', () => {
   it('still says over SSH for a server', async () => {
     bridge()
     render(<MonitorView server={server} visible={true} />)
-    expect(await screen.findByText(/polling every 2s over SSH/)).toBeTruthy()
+    expect(await screen.findByText(/polling over SSH every/)).toBeTruthy()
   })
 })
