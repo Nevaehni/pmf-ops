@@ -1,0 +1,161 @@
+/* The Operations page: header, Overview cards and the panels' shared bits.
+   The sticky header, the tab strip and `.ops-chip` / `.ops-card` /
+   `.op-actionbar` are in styles/monitorNav.css, shared with Monitoring. */
+
+.ops-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.ops-head .sub {
+  max-width: 820px;
+}
+
+/* ------------------------------------------------------------- overview */
+
+.ops-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.ops-overview-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.ops-overview-sub {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--sp-4);
+}
+
+/* One operation. Fixed internal rhythm so the five cards line up whatever
+   their copy: head, three lines of text, a footer pinned to the bottom. */
+.ops-op {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-4);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.ops-op.is-on {
+  border-color: var(--border-strong);
+}
+/* The card a pointer asked for while its module was off. */
+.ops-op.is-asked {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 3px var(--warn-soft);
+}
+.ops-op-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.ops-op-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+.ops-op.is-on .ops-op-icon {
+  color: var(--accent);
+}
+.ops-op-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.ops-op-purpose,
+.ops-op-example,
+.ops-op-consequence {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.ops-op-purpose {
+  color: var(--text);
+}
+.ops-op-example {
+  color: var(--text-muted);
+}
+.ops-op-consequence {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text-faint);
+}
+.ops-op-consequence svg {
+  flex: none;
+  position: relative;
+  top: 2px;
+  color: var(--warn);
+}
+.ops-op-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: auto;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.ops-op-actions .grow {
+  flex: 1;
+}
+.ops-op-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+/* --------------------------------------------------------------- panels */
+
+/* A form field inside an operation panel: label above, input below. */
+.ops-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+.ops-form .field.wide {
+  grid-column: 1 / -1;
+}
+.ops-form-preview {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--sp-3);
+  white-space: pre-wrap;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.ops-result-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-left: var(--sp-2);
+}
+
+/* Revocation switch, stated where the refusal is. */
+.revoke-allowed {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}

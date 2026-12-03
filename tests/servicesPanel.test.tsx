@@ -179,6 +179,32 @@ describe('installing a unit', () => {
     vi.restoreAllMocks()
   })
 
+  it('offers to start or disable the unit it just installed, on the same page', async () => {
+    // Installing enables the unit and does not start it. The two next verbs
+    // were on another page; now they open the job composer here with the unit
+    // filled in, and nothing runs until that composer is confirmed.
+    const write = vi.fn(async () => ({ ok: true, output: 'WROTE: worker.service' }))
+    stubBridge({ services: { collect: rows, write } } as never)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<UnitInstallPanel servers={[server('a', 'web-1')]} />)
+    await userEvent.selectOptions(screen.getByLabelText('Server'), 'a')
+    await userEvent.type(screen.getByLabelText('Unit name'), 'worker.service')
+    await userEvent.type(screen.getByLabelText('Description'), 'w')
+    await userEvent.type(screen.getByLabelText('ExecStart'), '/bin/true')
+    await userEvent.click(screen.getByRole('button', { name: 'Install' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Disable it' }))
+    expect(useNav.getState().operationsTab).toBe('jobs')
+    expect(useNav.getState().jobComposerJump).toMatchObject({
+      serverId: 'a',
+      action: 'disable',
+      unit: 'worker.service'
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Start it now' }))
+    expect(useNav.getState().jobComposerJump).toMatchObject({ action: 'start', unit: 'worker.service' })
+    vi.restoreAllMocks()
+  })
+
   it('shows the server’s own refusal rather than the word failed', async () => {
     // The useful sentence is the server's: "not lingering, run loginctl
     // enable-linger" is the whole answer, and replacing it with "failed" throws

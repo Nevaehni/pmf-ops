@@ -75,7 +75,7 @@ describe('the label does not replace the sentence', () => {
     // Report a bug moved to the status bar; the sidebar toggle names its action.
     expect(screen.getByRole('button', { name: /^(Hide|Show) the sidebar/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Monitoring, reading the estate/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Operations, changing the estate/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Operations: make changes on your servers/ })).toBeTruthy()
   })
 
   it('keeps the tooltip, which is where the long form still lives', () => {

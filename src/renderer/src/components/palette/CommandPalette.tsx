@@ -344,6 +344,20 @@ export function CommandPalette(): React.JSX.Element {
       })
     )
 
+    // The two Operations tabs that are not a module of their own: crontab
+    // editing and service installs come with Jobs. Without these, "schedule"
+    // in the palette found the read-only Monitoring list and nothing that
+    // could change one.
+    const operationsTasks: Cmd[] = jobsOn
+      ? (['schedule', 'install'] as const).map((tab) => ({
+          id: `ops-${tab}`,
+          group: t('palette.group.operations'),
+          title: t(tab === 'schedule' ? 'operations.open.schedule' : 'operations.open.install'),
+          icon: <Activity size={16} />,
+          run: () => openOperations(tab)
+        }))
+      : []
+
     // Every page of AI & MCP, not just the destination. Without this the
     // palette reached the panel and left you on whichever page it was last on,
     // and Approvals and Active Sessions had no pointer anywhere in the app.
@@ -382,13 +396,14 @@ export function CommandPalette(): React.JSX.Element {
       ...actions,
       ...destinations,
       ...modules,
+      ...operationsTasks,
       ...aiPages,
       ...settingsPages,
       ...list,
       ...httpPaletteCommands(store),
       ...settingRows
     ]
-  }, [store, templates, t])
+  }, [store, templates, t, jobsOn])
 
   const filtered = useMemo(() => {
     const query = q.trim()

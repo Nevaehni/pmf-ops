@@ -115,21 +115,11 @@
 
 /* Operations uses Monitoring's header and tab strip, so the two halves of the
    fleet destination read as one app. What sets it apart is the warning chip
-   beside the title, not a different layout to learn. */
+   beside the title, not a different layout to learn. Its own Overview cards
+   and forms are in components/operations/operations.css. */
 .ops-chip {
   margin-left: var(--sp-3);
   vertical-align: middle;
-}
-.ops-off-row {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--sp-3);
-}
-.ops-off-row > .grow {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
 }
 .ops-asked {
   display: flex;
@@ -138,35 +128,6 @@
   margin-bottom: var(--sp-4);
 }
 
-/* Jobs' three sub-tabs: a plain segment inside the panel, quieter than the
-   strip above it. Each one's consequence is its tooltip. */
-.segment.ops-subrail {
-  align-self: flex-start;
-  margin-bottom: var(--sp-4);
-}
-
-.ops-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  max-width: 720px;
-  padding: var(--sp-4);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-}
-.ops-empty-title {
-  margin: 0;
-}
-.ops-empty-list {
-  display: flex;
-  flex-direction: column;
-  margin-top: var(--sp-3);
-}
-.ops-empty-list .mon-pop-row {
-  padding: var(--sp-2) 0;
-  border-top: 1px solid var(--border);
-}
 /* NOT a card any more, despite the name — kept because it is the slot each
    operate module is mounted into and renaming it would touch every mount point
    for no gain.
