@@ -30,6 +30,7 @@ exclusion.
 | PIN unlock key (opt-in, off by default) | `pmf-ops-vault-pin.json` | The vault's **derived key**, encrypted with AES-256-GCM under a key scrypt derives from a 4 to 12 digit PIN, then wrapped with Electron `safeStorage`. Beside it, a count of wrong PINs, written before each try is checked; the fifth in a row deletes the file. Neither the PIN nor the master password is stored. |
 | Workspace passwords | `pmf-ops-wslocks.json` | scrypt verifier with a random salt, compared with `timingSafeEqual`. Not reversible. |
 | Trusted SSH host keys | `pmf-ops-known-hosts.json` | SHA-256 fingerprints, plaintext (not secret). |
+| SSH agent Always answers | `pmf-ops-ssh-agent-rules.json` | Key name and fingerprint, destination host key and the server a request came through, for each Always allow or Always refuse. Sealed with `safeStorage`; on a machine with no OS keyring nothing is written and the rules last until PMF Ops quits. Never synced. |
 | Trusted RDP server certificates | `pmf-ops-rdp-certs.json` | SHA-256 fingerprints, plaintext (not secret). Trust-on-first-use, and a changed pin is refused — the same policy as SSH host keys, because RDP servers are self-signed by default. |
 | Which vault entries were written into a host's `.env` | `pmf-ops-env-secrets.json` | **References only** — a server id and a vault entry id, both non-secret. No value is stored. It is resolved out of the vault at redaction time, so a locked vault redacts nothing rather than a plaintext copy being kept on disk to make an output filter nicer. |
 | Credential-proxy rules and token records | `pmf-ops-credproxy.json` | Plaintext. A rule names a vault entry rather than carrying a credential, and token **records** are stored while the token values are sealed with `safeStorage` into `pmf-ops-secrets.json` (one row up) keyed by id — so the file can be read, backed up and diffed without yielding a credential. |
@@ -81,10 +82,24 @@ disagree with it is a second thing to get wrong.
 **Every signature is asked about.** The default answer is to ask, and the
 prompt names the key and its fingerprint. Approvals you grant are remembered
 exactly as far as you said: this signature only, for a set number of minutes,
-or until the vault locks. Nothing is inferred from how recently you were at the
-keyboard, and locking the vault forgets all of it.
+until the vault locks, or always for one key, host and origin (below). Nothing is inferred from how recently you were at the
+keyboard, and locking the vault forgets all of it except the Always rules.
 
-**A forwarded request is always asked about again**, whatever you have granted.
+**Always allow and Always refuse** are rules, not approvals that end. A rule
+names one key (by its fingerprint, so a vault entry given a new key no longer
+matches), one destination host key, and where the request came from: this
+computer, or for a forwarded request the server PMF Ops forwarded the agent to.
+It needs the destination's host key, so it cannot be made for a client that does
+not bind; Always allow for a forwarded request also needs the server it came
+through. A rule is built in main from the request that was shown, never from
+anything the window sends, survives locking the vault, and is listed under
+Settings → SSH with a remove button. An Always allow from a server means anyone
+with root on that server can use that key to reach that one host without a
+prompt; the prompt says so.
+
+**A forwarded request is always asked about again**, whatever you have granted
+short of an Always rule for that exact key, host and server. For that reason
+the prompt offers only Allow once for a forwarded request.
 PMF Ops implements `session-bind@openssh.com`, so where the client tells it
 which connection a signature is for, the prompt shows that and says when the
 request arrived over a forwarded agent — the case where a signature is least

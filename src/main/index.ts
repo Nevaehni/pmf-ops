@@ -5221,6 +5221,11 @@ ipcMain.handle('sshAgent:resolve', (_e, id: string, decision: AgentDecision) =>
   sshAgent.resolve(id, decision)
 )
 ipcMain.handle('sshAgent:pending', () => sshAgent.pending())
+ipcMain.handle('sshAgent:rules', () => sshAgent.rules())
+ipcMain.handle('sshAgent:removeRule', (_e, id: string) => sshAgent.removeRule(String(id)))
+ipcMain.handle('sshAgent:clearRules', () => sshAgent.clearRules())
+ipcMain.handle('sshAgent:grants', () => sshAgent.grants())
+ipcMain.handle('sshAgent:revokeGrant', (_e, entryId: string) => sshAgent.revokeGrant(String(entryId)))
 
 ipcMain.handle('addy:revocation', () => revocationState())
 // A wipe that failed left the app with nothing to press: the only button on

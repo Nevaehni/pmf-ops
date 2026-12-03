@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Check, Copy, KeyRound } from 'lucide-react'
+import { AlertTriangle, Check, Copy, KeyRound, X } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { useVault } from '../../store/vault'
 import { UnlockVaultButton } from '../common/UnlockVaultButton'
 import { toast } from '../../store/toast'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
-import type { AgentIdentity, AgentStatus, ApprovalScope } from '../../../../shared/sshAgentHost'
+import type {
+  AgentGrant,
+  AgentIdentity,
+  AgentRule,
+  AgentStatus,
+  ApprovalScope
+} from '../../../../shared/sshAgentHost'
+import { viaName } from './AgentApprovalWatcher'
 
 /**
  * Turning the agent on, and the one thing the user has to do afterwards.
@@ -22,6 +29,9 @@ export function AgentPanel(): React.JSX.Element {
   const setSettings = useApp((s) => s.setSettings)
   const [status, setStatus] = useState<AgentStatus>({ running: false, identities: 0 })
   const [keys, setKeys] = useState<AgentIdentity[]>([])
+  const [rules, setRules] = useState<AgentRule[]>([])
+  const [grants, setGrants] = useState<AgentGrant[]>([])
+  const servers = useApp((s) => s.servers)
   const [copied, setCopied] = useState(false)
   // `unlocked` is true in both `open` and `secured`, which is the right
   // question here: the agent resolves through `vaultEntriesForResolve`, so it
@@ -33,11 +43,25 @@ export function AgentPanel(): React.JSX.Element {
     if (!bridge) return
     setStatus(await bridge.status())
     setKeys(await bridge.identities())
+    setRules(await bridge.rules())
+    setGrants(await bridge.grants())
   }, [])
 
   useEffect(() => {
     void refresh()
+    // An answered prompt can add a rule or a grant; show it without a reload.
+    return window.pmfOps?.sshAgent.onApprovalEvent((e) => {
+      if (e.type === 'resolved') setTimeout(() => void refresh(), 300)
+    })
   }, [refresh])
+
+  const when = (ms: number): string => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const fromOf = (r: AgentRule): string =>
+    r.via
+      ? t('sshAgent.panel.rule.from', { via: viaName(r.via, servers) })
+      : r.forwarded
+        ? t('sshAgent.panel.rule.fromForwarded')
+        : t('sshAgent.panel.rule.fromThisComputer')
 
   const apply = async (next: Partial<typeof settings>): Promise<void> => {
     const merged = { ...settings, ...next }
@@ -140,6 +164,87 @@ export function AgentPanel(): React.JSX.Element {
             <span className="agent-panel-why">{k.problem}</span>
           </div>
         ))}
+      </div>
+
+      {/* Shown whether or not the socket is on: a forwarded connection uses
+          the same answers. */}
+      <div className="agent-panel-rules">
+        <div className="setting-row">
+          <div className="s-info">
+            <div className="s-title" title={t('sshAgent.panel.rulesDesc')}>
+              {t('sshAgent.panel.rulesLabel')}
+            </div>
+          </div>
+          {rules.length > 1 && (
+            <button className="btn" onClick={() => void window.pmfOps?.sshAgent.clearRules().then(setRules)}>
+              {t('sshAgent.panel.removeAll')}
+            </button>
+          )}
+        </div>
+        {rules.length === 0 && <div className="setting-desc">{t('sshAgent.panel.rulesEmpty')}</div>}
+        {rules.map((r) => (
+          <div
+            key={r.id}
+            className="agent-panel-rule"
+            title={t('sshAgent.panel.rule.details', {
+              key: r.keyFingerprint,
+              host: r.destination,
+              added: when(r.createdAt),
+              used: r.lastUsedAt
+                ? t('sshAgent.panel.rule.lastUsed', { when: when(r.lastUsedAt) })
+                : t('sshAgent.panel.rule.neverUsed')
+            })}
+          >
+            <span className={`agent-panel-badge ${r.decision === 'allow' ? 'is-allow' : 'is-refuse'}`}>
+              {r.decision === 'allow' ? t('sshAgent.panel.rule.allowed') : t('sshAgent.panel.rule.refused')}
+            </span>
+            <span className="agent-panel-rule-text">
+              <strong>{r.keyName}</strong>{' '}
+              {t('sshAgent.panel.rule.to', { host: r.destinationName ?? r.destination })} {fromOf(r)}
+            </span>
+            <button
+              className="icon-btn"
+              aria-label={t('sshAgent.panel.remove')}
+              title={t('sshAgent.panel.remove')}
+              onClick={() => void window.pmfOps?.sshAgent.removeRule(r.id).then(setRules)}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+
+        {grants.length > 0 && (
+          <>
+            <div className="setting-label agent-panel-grants-label" title={t('sshAgent.panel.grantsDesc')}>
+              {t('sshAgent.panel.grantsLabel')}
+            </div>
+            {grants.map((g) => (
+              <div key={g.entryId} className="agent-panel-rule">
+                <span className={`agent-panel-badge ${g.refusing ? 'is-refuse' : 'is-allow'}`}>
+                  {g.refusing ? t('sshAgent.panel.rule.refused') : t('sshAgent.panel.rule.allowed')}
+                </span>
+                <span className="agent-panel-rule-text">
+                  <strong>{g.keyName}</strong>{' '}
+                  {g.refusing
+                    ? t('sshAgent.panel.grant.refusing')
+                    : g.until
+                      ? t('sshAgent.panel.grant.until', {
+                          time: new Date(g.until).toLocaleTimeString(undefined, { timeStyle: 'short' })
+                        })
+                      : t('sshAgent.panel.grant.session')}
+                </span>
+                <button
+                  className="icon-btn"
+                  aria-label={t('sshAgent.panel.revoke')}
+                  title={t('sshAgent.panel.revoke')}
+                  onClick={() => void window.pmfOps?.sshAgent.revokeGrant(g.entryId).then(setGrants)}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </>
+        )}
       </div>
 
       {settings.enabled && (

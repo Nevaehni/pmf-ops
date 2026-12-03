@@ -102,6 +102,19 @@
   cursor: pointer;
 }
 
+/* Always answers sit on their own row, under a rule, so they read as a
+   different kind of answer from the ones above. */
+.agent-approval-always {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.agent-approval-actions .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* The refusal is first in the DOM and focused, so a reflexive Return refuses.
    It is also the visually quietest, because the expensive mistake here is
    allowing something you did not mean to, and that one is not reversible. */
@@ -175,4 +188,50 @@
 .agent-panel-key-broken .agent-panel-why {
   color: var(--danger);
   font-size: 12px;
+}
+
+/* Always answers and the approvals that end. */
+.agent-panel-rules {
+  margin: 14px 0;
+}
+
+.agent-panel-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13px;
+}
+
+.agent-panel-rule-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+.agent-panel-rule-text strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.agent-panel-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid currentColor;
+}
+
+.agent-panel-badge.is-allow {
+  color: var(--ok);
+}
+
+.agent-panel-badge.is-refuse {
+  color: var(--danger);
+}
+
+.agent-panel-grants-label {
+  margin-top: 14px;
 }

@@ -161,10 +161,95 @@ export interface AgentIdentity {
   problem?: string
 }
 
+/**
+ * The server a forwarded request came through, when PMF Ops made that
+ * connection. `id` is the server's host-key identity (`host:port`, or a cloud
+ * instance id), which is what a remembered rule is bound to; `label` is only
+ * for showing.
+ */
+export interface AgentVia {
+  id: string
+  label: string
+}
+
+/**
+ * An "Always" answer: this key, to this destination, from this origin.
+ *
+ * Never "this key, anywhere". A rule names the destination's host key, and for
+ * a forwarded request the server it was forwarded through, so it covers the
+ * one path the user was looking at when they chose it and nothing else. A
+ * request from any other server, or to any other host, is asked about as
+ * before.
+ */
+export interface AgentRule {
+  id: string
+  entryId: string
+  keyName: string
+  keyFingerprint: string
+  /** The destination's host key, `SHA256:…`. Always present: a rule for an
+   *  unknown destination would be a rule for every destination. */
+  destination: string
+  destinationName?: string
+  /** True when the request arrived over a forwarded agent. */
+  forwarded: boolean
+  /** The server it was forwarded through. Absent for this computer. */
+  via?: AgentVia
+  decision: 'allow' | 'refuse'
+  createdAt: number
+  lastUsedAt?: number
+}
+
+/** A remembered approval that ends: for a while, or until the vault locks. */
+export interface AgentGrant {
+  entryId: string
+  keyName: string
+  scope: ApprovalScope
+  /** Epoch ms, absent for one that lasts until the vault locks. */
+  until?: number
+  /** The window ran out and this key is refused until the vault locks. */
+  refusing?: boolean
+}
+
+/** What a rule is matched on. Two requests that agree on all of it are the
+ *  same path, as far as "Always" is concerned. */
+export function agentRuleKey(r: {
+  entryId: string
+  keyFingerprint: string
+  destination: string
+  forwarded: boolean
+  via?: { id: string }
+}): string {
+  return [r.entryId, r.keyFingerprint, r.destination, r.forwarded ? 'fwd' : 'local', r.via?.id ?? ''].join('\n')
+}
+
+/**
+ * Published host keys of the big git hosts, so a prompt can say "github.com"
+ * rather than only a fingerprint. A fingerprint is a hash of the key, so an
+ * entry here can only ever name the host whose key it is.
+ */
+export const WELL_KNOWN_HOST_KEYS: Readonly<Record<string, string>> = {
+  'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU': 'github.com',
+  'SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM': 'github.com',
+  'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s': 'github.com',
+  'SHA256:eUXGGm1YGsMAS7vkcx6JOJdOGHPem5gQp4taiCfCLB8': 'gitlab.com',
+  'SHA256:HbW3g8zUjNSksFbqTiUWPWg2Bq1x8xdGUrliXFzSnUw': 'gitlab.com',
+  'SHA256:ROQFvPThGrW4RuWLoL9tq9I9zJ42fK4XywyRtbOz/EQ': 'gitlab.com',
+  'SHA256:ybgmFkzwOSotHTHLJgHO0QN8L0xErw6vd0VhFA9m3SM': 'bitbucket.org',
+  'SHA256:FC73VB6C4OQLSCrjEayhMp9UMxS97caD/Yyi2bhW/J0': 'bitbucket.org',
+  'SHA256:46OSHA1Rmj8E8ERTC6xkNcmGOw9oFxYr0WF6zWW8l1E': 'bitbucket.org'
+}
+
 /** A pending approval, as the renderer sees it. */
 export interface AgentApprovalRequest {
   id: string
   identity: AgentIdentity
+  /** The server a forwarded request came through, when PMF Ops knows it. */
+  via?: AgentVia
+  /** A name for the destination's host key, when one is known. */
+  destinationName?: string
+  /** Whether "Always allow" can be offered: only when the destination is
+   *  known and, for a forwarded request, so is the server it came through. */
+  canAlwaysAllow: boolean
   /** What the client said it is authenticating to, from `session-bind`. Absent
    *  when the client did not bind -- which is itself worth showing, because it
    *  means the agent cannot tell where the signature is going. */
@@ -178,9 +263,11 @@ export interface AgentApprovalRequest {
   requestedAt: number
 }
 
+/** `always` turns the answer into a rule for this key, destination and
+ *  origin; see AgentRule. */
 export type AgentDecision =
-  | { allow: true; scope: ApprovalScope }
-  | { allow: false }
+  | { allow: true; scope: ApprovalScope; always?: boolean }
+  | { allow: false; always?: boolean }
 
 /** Where the agent is listening, for the UI to show and for the user to copy
  *  into their shell. */

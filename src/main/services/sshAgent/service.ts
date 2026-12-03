@@ -2,16 +2,34 @@ import { randomUUID } from 'node:crypto'
 import { BrowserWindow } from 'electron'
 import {
   DEFAULT_SSH_AGENT_SETTINGS,
+  WELL_KNOWN_HOST_KEYS,
   type AgentApprovalRequest,
   type AgentDecision,
+  type AgentGrant,
   type AgentIdentity,
+  type AgentRule,
   type AgentStatus,
   type SshAgentSettings
 } from '../../../shared/sshAgentHost'
 import { vaultEntriesForResolve, vaultStatus } from '../vault'
+import { knownHostList } from '../knownhosts'
 import { loadKeys, type AgentDeps } from './agent'
-import { DefaultSigningPolicy, type ApprovalRequester, type SigningPolicy } from './policy'
+import { DefaultSigningPolicy, type ApprovalRequester, type SignAttempt } from './policy'
+import { fileRuleStore } from './alwaysStore'
 import { listen, type RunningListener } from './listener'
+
+/** A name for a host key: a well-known git host, or a server this app has
+ *  trusted with that key. */
+export function destinationName(fingerprint: string): string | undefined {
+  if (!fingerprint) return undefined
+  const known = WELL_KNOWN_HOST_KEYS[fingerprint]
+  if (known) return known
+  try {
+    return knownHostList().find((h) => h.fingerprint === fingerprint)?.id
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * The agent as the app runs it.
@@ -39,10 +57,7 @@ interface Pending {
 class RendererRequester implements ApprovalRequester {
   readonly pending = new Map<string, Pending>()
 
-  ask(attempt: {
-    identity: AgentIdentity
-    destination?: { hostKeyFingerprint: string; forwarded: boolean }
-  }): Promise<AgentDecision> {
+  ask(attempt: SignAttempt & { canAlwaysAllow: boolean }): Promise<AgentDecision> {
     const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     if (!win || win.isDestroyed()) {
       // No window means nobody can be asked, and an unattended signature is
@@ -55,6 +70,9 @@ class RendererRequester implements ApprovalRequester {
       id: randomUUID(),
       identity: attempt.identity,
       destination: attempt.destination,
+      via: attempt.via,
+      destinationName: destinationName(attempt.destination?.hostKeyFingerprint ?? ''),
+      canAlwaysAllow: attempt.canAlwaysAllow,
       requestedAt: Date.now()
     }
 
@@ -80,13 +98,46 @@ class RendererRequester implements ApprovalRequester {
 
 export class SshAgentService {
   private listener: RunningListener | null = null
-  private policy: SigningPolicy
+  private policy: DefaultSigningPolicy
   private readonly requester = new RendererRequester()
+  private readonly ruleStore = fileRuleStore()
   private settings: SshAgentSettings = DEFAULT_SSH_AGENT_SETTINGS
   private lastError: string | undefined
 
   constructor() {
-    this.policy = new DefaultSigningPolicy(this.requester, () => this.settings)
+    this.policy = new DefaultSigningPolicy(
+      this.requester,
+      () => this.settings,
+      Date.now,
+      this.ruleStore,
+      destinationName
+    )
+  }
+
+  /** The "Always" answers, newest first. */
+  rules(): AgentRule[] {
+    return this.ruleStore.list().sort((a, b) => b.createdAt - a.createdAt)
+  }
+
+  /** Removing a rule only ever means asking again, so it needs no check. */
+  removeRule(id: string): AgentRule[] {
+    this.ruleStore.remove(id)
+    return this.rules()
+  }
+
+  clearRules(): AgentRule[] {
+    this.ruleStore.clear()
+    return this.rules()
+  }
+
+  /** Approvals that end: for a while, or until the vault locks. */
+  grants(): AgentGrant[] {
+    return this.policy.grants()
+  }
+
+  revokeGrant(entryId: string): AgentGrant[] {
+    this.policy.forget(entryId)
+    return this.grants()
   }
 
   /** Keys as the UI sees them, INCLUDING the ones that will not parse.
@@ -191,7 +242,12 @@ export class SshAgentService {
   resolve(id: string, decision: AgentDecision): boolean {
     const held = this.requester.pending.get(id)
     if (!held) return false
-    held.settle(decision)
+    // Rebuilt rather than passed on: the window's answer is three fields, and
+    // anything else it sends is dropped.
+    const d = decision as { allow?: unknown; scope?: unknown; always?: unknown }
+    const always = d.always === true
+    const scope = d.scope === 'window' || d.scope === 'session' ? d.scope : 'once'
+    held.settle(d.allow === true ? { allow: true, scope, always } : { allow: false, always })
     return true
   }
 

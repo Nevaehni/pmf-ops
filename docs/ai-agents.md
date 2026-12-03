@@ -100,7 +100,8 @@ does not lift.
 **Git and other SSH from the server.** When **Forward SSH agent** is on for a connection, an
 agent's commands there get the same forwarded agent as your terminal, with the same keys. A vault
 key still asks you before each signature, so a `git push` the agent starts shows a prompt naming
-the key. The agent never receives the key itself.
+the key, unless you chose **Always allow** for that key, host and server. The agent never receives
+the key itself.
 
 **Working in your terminal.** When you are stuck, an agent can work in your own terminal with
 you: it lists the terminals you have open on servers, reads the screen and that server's command

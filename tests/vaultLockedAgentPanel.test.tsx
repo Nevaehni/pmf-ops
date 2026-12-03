@@ -27,6 +27,9 @@ beforeEach(() => {
     sshAgent: {
       status: async () => ({ running: false, identities: 0 }),
       identities: async () => [],
+      rules: async () => [],
+      grants: async () => [],
+      onApprovalEvent: () => () => {},
       start: async () => ({ running: false, identities: 0 }),
       stop: async () => ({ running: false, identities: 0 })
     }

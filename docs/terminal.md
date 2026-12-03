@@ -59,8 +59,11 @@ The setting is off by default and saved in this device's settings.
 Under the checkbox, choose where the keys come from: **This computer** (its SSH agent) or
 **Vault** (the PMF Ops vault). Each connection keeps its own choice, so switching is one
 click in its editor; **Settings → SSH → Default key source** only sets it for new
-connections. Vault keys need the vault unlocked, and every signature they make is asked about.
-Then pick **All keys** or **Only these**: a key you leave out is not listed
+connections. Vault keys need the vault unlocked, and every signature they make is asked about,
+unless you answer **Always allow** or **Always refuse**. That answer covers only that key, going
+to that host, from that server; a request from any other server or to any other host is asked
+about as before. **Settings → SSH → Always allowed or refused** lists every such answer, and the
+approvals that end, with a button to remove each. Then pick **All keys** or **Only these**: a key you leave out is not listed
 to the server and cannot be used to sign. Commands an AI agent runs on that server
 forward the same keys, so `git push` over SSH works from an agent without a key on the
 server.

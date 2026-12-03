@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
 import { KeyRound, ShieldAlert, Network } from 'lucide-react'
-import type { AgentApprovalRequest, ApprovalScope } from '../../../../shared/sshAgentHost'
+import type { AgentApprovalRequest, AgentVia, ApprovalScope } from '../../../../shared/sshAgentHost'
 import { ToastSlot } from '../common/Toasts'
 import { useArming } from '../../hooks/useArming'
 import { useT } from '../../lib/i18n'
+import { useApp } from '../../store/app'
+
+/** The saved server a forwarded request came through, by the host-key
+ *  identity main reports, else main's own `user@host` label. */
+export function viaName(via: AgentVia, servers: { name: string; host: string; port: number }[]): string {
+  const hit = servers.find((s) => `${s.host}:${s.port || 22}` === via.id)
+  return hit?.name ?? via.label
+}
 
 /**
  * The prompt that appears when something asks the agent to sign.
@@ -22,6 +30,7 @@ import { useT } from '../../lib/i18n'
  */
 export function AgentApprovalWatcher(): React.JSX.Element | null {
   const t = useT()
+  const servers = useApp((s) => s.servers)
   const [queue, setQueue] = useState<AgentApprovalRequest[]>([])
 
   useEffect(() => {
@@ -46,18 +55,30 @@ export function AgentApprovalWatcher(): React.JSX.Element | null {
   const { armed, allow, noteKey } = useArming(request?.id ?? '')
   if (!request) return null
 
-  const answer = (allow: boolean, scope: ApprovalScope = 'once'): void => {
-    void window.pmfOps?.sshAgent.resolve(request.id, allow ? { allow: true, scope } : { allow: false })
+  const answer = (allow: boolean, scope: ApprovalScope = 'once', always = false): void => {
+    // `always` only when chosen, so a plain answer stays the shape it was.
+    const remember = always ? { always: true } : {}
+    void window.pmfOps?.sshAgent.resolve(
+      request.id,
+      allow ? { allow: true, scope, ...remember } : { allow: false, ...remember }
+    )
     setQueue((held) => held.filter((r) => r.id !== request.id))
   }
   /** Props for a yes: inert until armed. Refuse is never held back. */
-  const yes = (scope: ApprovalScope): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
+  const yes = (scope: ApprovalScope, always = false): React.ButtonHTMLAttributes<HTMLButtonElement> => ({
     'aria-disabled': !armed,
     onKeyDown: noteKey,
     onClick: (e) => {
-      if (allow(e)) answer(true, scope)
+      if (allow(e)) answer(true, scope, always)
     }
   })
+
+  const forwarded = !!request.destination?.forwarded
+  const via = request.via ? viaName(request.via, servers) : undefined
+  // A rule needs a destination; an "allow" rule for a forwarded request also
+  // needs the server it came through. Main decides, and says so.
+  const canAlwaysRefuse = !!request.destination?.hostKeyFingerprint
+  const alwaysHint = via ? t('sshAgent.approval.alwaysHintVia', { via }) : t('sshAgent.approval.alwaysHint')
 
   return (
     <div className="agent-approval-scrim" role="dialog" aria-modal="true">
@@ -79,7 +100,10 @@ export function AgentApprovalWatcher(): React.JSX.Element | null {
             {request.destination ? (
               <>
                 {request.destination.hostKeyFingerprint ? (
-                  <span className="agent-approval-fp">{request.destination.hostKeyFingerprint}</span>
+                  <>
+                    {request.destinationName && <span>{request.destinationName}</span>}
+                    <span className="agent-approval-fp">{request.destination.hostKeyFingerprint}</span>
+                  </>
                 ) : (
                   <span className="agent-approval-warn">
                     <ShieldAlert size={13} aria-hidden /> {t('sshAgent.approval.unknownDestination')}
@@ -97,6 +121,12 @@ export function AgentApprovalWatcher(): React.JSX.Element | null {
               </span>
             )}
           </dd>
+          {forwarded && (
+            <>
+              <dt>{t('sshAgent.approval.from')}</dt>
+              <dd>{via ?? <span className="agent-approval-warn">{t('sshAgent.approval.fromUnknown')}</span>}</dd>
+            </>
+          )}
         </dl>
 
         {/* Refuse first, and focused. The safe answer should be the one a
@@ -106,16 +136,43 @@ export function AgentApprovalWatcher(): React.JSX.Element | null {
           <button className="btn" autoFocus onClick={() => answer(false)}>
             {t('sshAgent.approval.refuse')}
           </button>
-          <button className="btn" {...yes('once')}>
+          <button className="btn" {...yes('once')} title={forwarded ? t('sshAgent.approval.forwardedOnce') : undefined}>
             {t('sshAgent.approval.allowOnce')}
           </button>
-          <button className="btn" {...yes('window')}>
-            {t('sshAgent.approval.allowWindow')}
-          </button>
-          <button className="btn" {...yes('session')}>
-            {t('sshAgent.approval.allowSession')}
-          </button>
+          {/* A forwarded request is asked about every time (policy.ts), so a
+              grant for a while would only ever cover this one signature.
+              Offering it would be offering something that does not happen. */}
+          {!forwarded && (
+            <>
+              <button className="btn" {...yes('window')}>
+                {t('sshAgent.approval.allowWindow')}
+              </button>
+              <button className="btn" {...yes('session')}>
+                {t('sshAgent.approval.allowSession')}
+              </button>
+            </>
+          )}
         </div>
+
+        {/* Always: a rule for this key, this host and where the request came
+            from. Kept apart from the answers above, and listed in Settings,
+            SSH, where it can be removed. */}
+        {canAlwaysRefuse && (
+          <div className="agent-approval-actions agent-approval-always">
+            <button className="btn" onClick={() => answer(false, 'once', true)} title={alwaysHint}>
+              {t('sshAgent.approval.alwaysRefuse')}
+            </button>
+            {request.canAlwaysAllow ? (
+              <button className="btn" {...yes('once', true)} title={alwaysHint}>
+                {t('sshAgent.approval.alwaysAllow')}
+              </button>
+            ) : (
+              <button className="btn" disabled title={t('sshAgent.approval.alwaysUnavailable')}>
+                {t('sshAgent.approval.alwaysAllow')}
+              </button>
+            )}
+          </div>
+        )}
 
         {queue.length > 1 && (
           <p className="fine">{t('sshAgent.approval.moreWaiting', { count: queue.length - 1 })}</p>

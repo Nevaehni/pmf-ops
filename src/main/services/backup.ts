@@ -576,6 +576,9 @@ export const ALL_DATA_FILES = [
   // The same key again, sealed under the PIN.
   'pmf-ops-vault-pin.json',
   'pmf-ops-vault-windows-session.json',
+  // The SSH agent's Always answers: key, host key and the server a request
+  // came through. No secret, but a map of where each key may be used.
+  'pmf-ops-ssh-agent-rules.json',
   // Trusted RDP host certificates — hostnames and fingerprints, the same kind
   // of thing as pmf-ops-known-hosts.json two lines up.
   'pmf-ops-rdp-certs.json',

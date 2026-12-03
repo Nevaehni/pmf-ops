@@ -161,6 +161,8 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
   vaultBio: 'device-local: a biometric enrolment bound to this machine secure enclave',
   vaultPin:
     'device-local: the vault key sealed under a PIN and this machine safeStorage, with a count of wrong tries; a PIN set on one device must not open the vault on another',
+  sshAgentRules:
+    'device-local: which SSH key may reach which host from which server, as THIS machine sees them; an Always answered here must not answer prompts on another device',
   vaultWindowsSession:
     'device-local: an opt-in and revocation token paired with a vault key held only in THIS Windows logon session; opting one machine in must not opt in every other',
   vpnState:

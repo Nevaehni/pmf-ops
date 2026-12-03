@@ -322,7 +322,9 @@ import type { LocalShare, MountReply, MountsView } from '../shared/localMounts'
 import type {
   AgentApprovalRequest,
   AgentDecision,
+  AgentGrant,
   AgentIdentity,
+  AgentRule,
   AgentStatus,
   SshAgentSettings
 } from '../shared/sshAgentHost'
@@ -380,6 +382,13 @@ const api = {
     /** Prompts outstanding right now. Read on mount, because a prompt raised
      *  while no window was open would otherwise never be seen. */
     pending: (): Promise<AgentApprovalRequest[]> => ipcRenderer.invoke('sshAgent:pending'),
+    /** "Always" answers. Made only by answering a prompt; removable here. */
+    rules: (): Promise<AgentRule[]> => ipcRenderer.invoke('sshAgent:rules'),
+    removeRule: (id: string): Promise<AgentRule[]> => ipcRenderer.invoke('sshAgent:removeRule', id),
+    clearRules: (): Promise<AgentRule[]> => ipcRenderer.invoke('sshAgent:clearRules'),
+    /** Approvals that end: for a while, or until the vault locks. */
+    grants: (): Promise<AgentGrant[]> => ipcRenderer.invoke('sshAgent:grants'),
+    revokeGrant: (entryId: string): Promise<AgentGrant[]> => ipcRenderer.invoke('sshAgent:revokeGrant', entryId),
     onApprovalEvent: (
       cb: (e: { type: 'created' | 'resolved'; request: AgentApprovalRequest }) => void
     ): (() => void) => {
