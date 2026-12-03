@@ -601,6 +601,14 @@ const BUILD_SCRIPT: Record<string, string> = {
 // The manifest itself is cached one level down, in `bundledBinary`.
 const bundledCache = new Map<string, VpnEngineInfo>()
 
+/** Forgets where Windows engines were searched for, so the next probe looks
+ *  again. Called after PMF Ops has itself installed OpenVPN (hostClients.ts):
+ *  the per-run cache exists so nothing re-scans on every probe, and the one
+ *  moment a re-scan is certain to find something new is that one. */
+export function forgetEngineSearch(): void {
+  winCandidateCache = null
+}
+
 /** Drops the per-run caches. Tests use it between fixture trees; production
  *  never calls it, which is the point of caching per run. */
 export function resetBinaryCache(): void {

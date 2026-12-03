@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { OpenVpnSpec, VpnProfile, VpnSpec } from '../../../shared/vpn'
+import type { ImportedSecrets, OpenVpnSpec, VpnProfile, VpnSpec } from '../../../shared/vpn'
 import { isVaultLockedError, resolveVpnSecrets } from '../credentialResolver'
 import { VpnError, toVpnResult } from './errors'
 import { parseOvpn } from './parsers/ovpn'
@@ -42,6 +42,10 @@ interface EditSession {
   /** What was handed out, so the change summary compares against what the
    *  operator actually saw rather than against the stored body. */
   redacted: string
+  /** The profile's other secrets, which live in the same vault entry as the
+   *  configuration. The commit writes them into the new entry so the old one
+   *  can be deleted without taking the sign-in with it. */
+  carry: Pick<ImportedSecrets, 'username' | 'password' | 'keyPassphrase'>
   at: number
 }
 
@@ -90,6 +94,11 @@ export async function vpnEditRead(profile: VpnProfile): Promise<VpnEditReadResul
       vaultEntryId: (profile.spec as OpenVpnSpec).configRef.vaultEntryId,
       blocks,
       redacted: text,
+      carry: {
+        ...(secrets.username ? { username: secrets.username } : {}),
+        ...(secrets.password ? { password: secrets.password } : {}),
+        ...(secrets.keyPassphrase ? { keyPassphrase: secrets.keyPassphrase } : {})
+      },
       at: now
     })
     return { ok: true, editId, text, blocks: blocks.map((b) => b.tag) }
@@ -135,6 +144,8 @@ export async function vpnEditCommit(
   edited: string
 ): Promise<VpnEditCommitResult> {
   try {
+    // The timeout holds at commit too, not only at the next read.
+    sweep(Date.now())
     const session = sessions.get(editId)
     if (session === undefined) {
       return {
@@ -159,10 +170,18 @@ export async function vpnEditCommit(
       }
     }
 
-    const staged = await stageImportedSecrets(name, workspaceId, 'openvpn', parsed.secrets ?? {})
+    // What the edited file itself carries wins; whatever it does not is kept
+    // from the entry being replaced.
+    const staged = await stageImportedSecrets(name, workspaceId, 'openvpn', {
+      ...session.carry,
+      ...definedOnly(parsed.secrets ?? {})
+    })
     const spec: VpnSpec = {
       ...(parsed.spec as OpenVpnSpec),
-      configRef: { ...staged.refs.configBody! }
+      configRef: { ...staged.refs.configBody! },
+      ...(staged.refs.username ? { usernameRef: staged.refs.username } : {}),
+      ...(staged.refs.password ? { passwordRef: staged.refs.password } : {}),
+      ...(staged.refs.keyPassphrase ? { keyPassphraseRef: staged.refs.keyPassphrase } : {})
     }
     // Cleared on success only. A failed commit keeps the session, because the
     // operator still has the edit on screen and a second attempt is the normal
@@ -188,6 +207,10 @@ export async function vpnEditCommit(
     const r = toVpnResult(e)
     return { ok: false, error: r.error ?? 'The edit could not be saved.', errorCode: r.errorCode ?? 'internal' }
   }
+}
+
+function definedOnly(secrets: ImportedSecrets): ImportedSecrets {
+  return Object.fromEntries(Object.entries(secrets).filter(([, v]) => v !== undefined && v !== '')) as ImportedSecrets
 }
 
 /** Abandon an edit. The blocks are key material and do not wait for the TTL

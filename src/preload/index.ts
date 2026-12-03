@@ -201,6 +201,10 @@ import type {
   FrpTokenResult,
   VpnDependent,
   VpnEngineInfo,
+  HostActionResult,
+  HostVpnClients,
+  VpnEditCommitResult,
+  VpnEditReadResult,
   VpnImportResult,
   VpnKeygenResult,
   VpnMintResult,
@@ -2016,6 +2020,13 @@ const api = {
     /** `profileId` probes that stored profile's own engine path, if it has one. */
     probe: (kind: VpnKind, profileId?: string): Promise<VpnEngineInfo> =>
       ipcRenderer.invoke('vpn:probe', kind, profileId),
+    /** OpenVPN Connect and winget, where this machine has them (Windows only). */
+    hostClients: (): Promise<HostVpnClients> => ipcRenderer.invoke('vpn:hostClients'),
+    /** Installs the community OpenVPN with winget; `fallback` means open the download page. */
+    installOpenvpn: (): Promise<HostActionResult> => ipcRenderer.invoke('vpn:installOpenvpn'),
+    /** Hands a stored OpenVPN profile to OpenVPN Connect. */
+    openInConnect: (profileId: string): Promise<HostActionResult> =>
+      ipcRenderer.invoke('vpn:openInConnect', profileId),
     /**
      * This machine's own name for a Tailscale node.
      *
@@ -2129,6 +2140,12 @@ const api = {
     // otherwise be orphaned there with no UI pointing at it.
     deleteSecrets: (vaultEntryId: string): Promise<void> =>
       ipcRenderer.invoke('vpn:deleteSecrets', vaultEntryId),
+    /** Opens an edit of a stored .ovpn: the text comes back with its keys and
+     *  certificates replaced by placeholders, which main holds until commit. */
+    editRead: (profile: VpnProfile): Promise<VpnEditReadResult> => ipcRenderer.invoke('vpn:editRead', profile),
+    editCommit: (editId: string, name: string, workspaceId: string, edited: string): Promise<VpnEditCommitResult> =>
+      ipcRenderer.invoke('vpn:editCommit', editId, name, workspaceId, edited),
+    editCancel: (editId: string): Promise<void> => ipcRenderer.invoke('vpn:editCancel', editId),
     // Read-only. Profiles are persisted by the renderer as part of the ordinary
     // `data:save` blob, exactly like servers and tunnels — a second writer for
     // the same JSON file is how that file gets corrupted. This exists so main,

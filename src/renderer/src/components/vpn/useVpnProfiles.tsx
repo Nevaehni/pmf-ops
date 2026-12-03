@@ -7,9 +7,11 @@ import { bytes, clsx } from '../../lib/format'
 import { bridgeHas } from '../../lib/bridge'
 import { withVaultUnlock } from '../../lib/withVaultUnlock'
 import { flushSave } from '../../store/persist'
+import { useVpnEditRequest } from '../../store/vpnEditRequest'
 import { isVpnRunning } from '../../../../shared/vpn'
 import { engineForKindIsBundled, engineForKindIsUserSupplied } from '../../../../shared/vpnEngines'
 import type {
+  HostVpnClients,
   FrpProxy,
   ImportableVpnKind,
   NgrokSpec,
@@ -370,6 +372,15 @@ export function useVpnProfiles(): VpnProfiles {
   // port is taken can open the form on the port.
   const [editing, setEditing] = useState<{ profile: VpnProfile; focus?: VpnFormFocus } | null>(null)
   const [logsFor, setLogsFor] = useState<VpnProfile | null>(null)
+  // "Edit profile" from the vault: open the form here, once the profile is known.
+  const editRequest = useVpnEditRequest((s) => s.profileId)
+  useEffect(() => {
+    if (!editRequest) return
+    const p = profiles.find((v) => v.id === editRequest)
+    if (!p) return
+    useVpnEditRequest.getState().clear()
+    setEditing({ profile: p })
+  }, [editRequest, profiles])
   const [confirmStop, setConfirmStop] = useState<{
     profile: VpnProfile
     dependents: VpnDependent[]
@@ -390,6 +401,25 @@ export function useVpnProfiles(): VpnProfiles {
     void window.pmfOps?.platform().then((p) => {
       if (live) setPlatform(p)
     })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  // OpenVPN Connect and winget, on Windows. Either turns a dead end into a
+  // button: winget installs OpenVPN in place of a download page, and Connect
+  // can be handed the profile when the user would rather use it.
+  const [hostClients, setHostClients] = useState<HostVpnClients | null>(null)
+  const [installingEngine, setInstallingEngine] = useState(false)
+  useEffect(() => {
+    if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'hostClients')) return
+    let live = true
+    void window.pmfOps?.vpn
+      .hostClients()
+      .then((c) => {
+        if (live) setHostClients(c)
+      })
+      .catch(() => undefined)
     return () => {
       live = false
     }
@@ -678,6 +708,41 @@ export function useVpnProfiles(): VpnProfiles {
     [removeVpnProfile]
   )
 
+  /** Installs OpenVPN with winget and re-checks every row when it lands. */
+  const installOpenvpn = useCallback(async (): Promise<void> => {
+    setInstallingEngine(true)
+    try {
+      const r = await window.pmfOps?.vpn.installOpenvpn()
+      if (r?.ok) {
+        toast(tr('vpn.profiles.openvpnInstalled'), 'ok')
+      } else {
+        toast(
+          r?.error ? tr('vpn.profiles.openvpnInstallFailedWhy', { error: r.error }) : tr('vpn.profiles.openvpnInstallFailed'),
+          'error',
+          { label: tr('vpn.profiles.openDownloadPage'), run: () => openExternal(OPENVPN_DOWNLOAD) }
+        )
+      }
+    } catch {
+      openExternal(OPENVPN_DOWNLOAD)
+    } finally {
+      setInstallingEngine(false)
+      setFocusTick((n) => n + 1)
+    }
+  }, [])
+
+  /** Gives the profile to OpenVPN Connect, unlocking the vault if it has to. */
+  const openInConnect = useCallback(async (p: VpnProfile): Promise<void> => {
+    try {
+      const r = await withVaultUnlock(tr('vpn.profiles.unlockReason', { name: p.name }), () =>
+        Promise.resolve(window.pmfOps?.vpn.openInConnect(p.id))
+      )
+      if (r?.ok) toast(tr('vpn.profiles.sentToConnect', { name: p.name }), 'ok')
+      else if (r) toast(r.error ?? tr('vpn.profiles.sendToConnectFailed'), 'error')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error')
+    }
+  }, [])
+
   const row = (p: VpnProfile): React.JSX.Element => {
     const status = vpnStatuses[p.id]
     const health = vpnHealth(status)
@@ -825,9 +890,30 @@ export function useVpnProfiles(): VpnProfiles {
                   "Install …" only where the engine is the user's to get. */}
               {USER_ENGINE[p.spec.kind] && (
                 <>
-                  {install && (
-                    <button className="btn sm primary" onClick={install.run}>
-                      {install.label}
+                  {install &&
+                    (p.spec.kind === 'openvpn' && hostClients?.winget ? (
+                      <button
+                        className="btn sm primary"
+                        disabled={installingEngine}
+                        aria-busy={installingEngine}
+                        title={tr('vpn.profiles.installOpenvpnHint')}
+                        onClick={() => void installOpenvpn()}
+                      >
+                        {installingEngine && <Loader2 size={12} className="spin" />}
+                        {installingEngine ? t('vpn.profiles.installingOpenvpn') : install.label}
+                      </button>
+                    ) : (
+                      <button className="btn sm primary" onClick={install.run}>
+                        {install.label}
+                      </button>
+                    ))}
+                  {p.spec.kind === 'openvpn' && hostClients?.openVpnConnect && (
+                    <button
+                      className="btn sm"
+                      title={tr('vpn.profiles.openInConnectHint')}
+                      onClick={() => void openInConnect(p)}
+                    >
+                      {t('vpn.profiles.openInConnect')}
                     </button>
                   )}
                   <button

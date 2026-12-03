@@ -9,13 +9,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 // deleted here.
 
 const staged = vi.hoisted(() => ({ calls: [] as unknown[] }))
-const vault = vi.hoisted(() => ({ body: '' , locked: false }))
+const vault = vi.hoisted(() => ({ body: '', locked: false, username: '' }))
 
 vi.mock('../src/main/services/credentialResolver', () => ({
   isVaultLockedError: (e: unknown) => (e as { code?: string })?.code === 'vault-locked',
   resolveVpnSecrets: async () => {
     if (vault.locked) throw Object.assign(new Error('locked'), { code: 'vault-locked' })
-    return { configBody: vault.body, all: [] }
+    return { configBody: vault.body, ...(vault.username ? { username: vault.username } : {}), all: [] }
   }
 }))
 
@@ -80,6 +80,7 @@ beforeEach(() => {
   staged.calls = []
   vault.body = BODY
   vault.locked = false
+  vault.username = ''
   forgetVpnEdits()
 })
 
@@ -244,5 +245,31 @@ describe('committing', () => {
     const c = await vpnEditCommit(r.editId, 'office', 'ws', edited)
     if (!c.ok) return
     expect(c.change.blocksRemoved).toContain('ca')
+  })
+})
+
+describe('carrying the rest of the profile', () => {
+  it('writes the sign-in into the new entry, so deleting the old one keeps it', async () => {
+    vault.username = 'alice'
+    const r = await vpnEditRead(profile())
+    if (!r.ok) return
+    const c = await vpnEditCommit(r.editId, 'office', 'ws', r.text)
+    expect(c.ok).toBe(true)
+    const secrets = (staged.calls[0] as unknown[])[3] as Record<string, unknown>
+    expect(secrets.username).toBe('alice')
+    expect(secrets.configBody).toContain(KEY)
+  })
+
+  it('refuses an edit older than the timeout, even with no read in between', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const r = await vpnEditRead(profile())
+      if (!r.ok) return
+      vi.setSystemTime(Date.now() + 31 * 60_000)
+      const c = await vpnEditCommit(r.editId, 'office', 'ws', r.text)
+      expect(c.ok).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

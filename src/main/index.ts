@@ -321,6 +321,7 @@ import {
 } from './services/inspect'
 import type { InspectStartOptions } from '../shared/inspect'
 import { storeFrpToken } from './services/vpn/frpSetup'
+import { hostVpnClients, installOpenVpn, openInOpenVpnConnect } from './services/vpn/hostClients'
 import { toVpnResult } from './services/vpn/errors'
 import { preparedSshTarget, withVpnTransportDb } from './services/vpn/transport'
 import { configureDockerDb, listDbContainers } from './services/dockerDb'
@@ -6017,6 +6018,16 @@ ipcMain.handle('vpn:reload', (_e, id: string) => vpnReload(id))
 ipcMain.handle('vpn:validate', (_e, spec: VpnSpec) => vpnValidate(spec))
 ipcMain.handle('vpn:probe', (_e, kind: VpnKind, profileId?: unknown) =>
   vpnProbe(kind, typeof profileId === 'string' ? profileId : undefined)
+)
+// OpenVPN outside PMF Ops' own engine: winget installs the community build,
+// and OpenVPN Connect can be handed a stored profile. Both Windows-only; on any
+// other platform they answer "nothing here" and the renderer keeps its link.
+ipcMain.handle('vpn:hostClients', () => hostVpnClients())
+ipcMain.handle('vpn:installOpenvpn', () => installOpenVpn())
+ipcMain.handle('vpn:openInConnect', (_e, profileId: unknown) =>
+  typeof profileId === 'string'
+    ? openInOpenVpnConnect(profileId)
+    : { ok: false, errorCode: 'config-invalid', error: 'No profile given.' }
 )
 // This machine's own name for a Tailscale node, which is deliberately NOT in
 // the profile: `TailscaleSpec.hostname` syncs, and a tailnet hostname names one

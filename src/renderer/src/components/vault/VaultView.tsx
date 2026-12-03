@@ -16,7 +16,8 @@ import {
   Trash2,
   Unlock,
   ChevronDown,
-  ExternalLink
+  ExternalLink,
+  Pencil
 } from 'lucide-react'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { useVault, newField, bioBlockedReason } from '../../store/vault'
@@ -26,6 +27,7 @@ import { useBioRecheck } from '../../hooks/useBioRecheck'
 import { toast } from '../../store/toast'
 import { clsx } from '../../lib/format'
 import { useApp } from '../../store/app'
+import { useVpnEditRequest, vaultEntryIdsOf } from '../../store/vpnEditRequest'
 import { t as translate, useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import {
@@ -837,6 +839,10 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
   const text = fieldText(t, entry)
   const isVpn = entry.kind === 'vpn'
   const engine = vpnEngineOf(entry)
+  // The profile these credentials belong to, so the note can open its editor.
+  const vpnProfile = useApp((s) =>
+    isVpn ? s.vpns.find((v) => vaultEntryIdsOf(v.spec).includes(entry.id)) : undefined
+  )
 
   // A value that belongs to a field this kind does not show is still stored and
   // still searchable, but it is now invisible — so say so rather than let it
@@ -907,10 +913,24 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
         <div className="vault-vpn-note">
           <ShieldCheck size={16} aria-hidden />
           <span>{t('vault.vpn.note')}</span>
-          <button type="button" className="btn sm" onClick={openVpnProfiles}>
-            {t('vault.vpn.open')}
-            <ExternalLink size={12} aria-hidden />
-          </button>
+          {vpnProfile ? (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                useVpnEditRequest.getState().request(vpnProfile.id)
+                openVpnProfiles()
+              }}
+            >
+              <Pencil size={12} aria-hidden />
+              {t('vault.vpn.edit')}
+            </button>
+          ) : (
+            <button type="button" className="btn sm" onClick={openVpnProfiles}>
+              {t('vault.vpn.open')}
+              <ExternalLink size={12} aria-hidden />
+            </button>
+          )}
         </div>
       )}
 

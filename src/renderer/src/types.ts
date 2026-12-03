@@ -243,7 +243,11 @@ export type {
   VpnValidation,
   VpnValidationIssue,
   WireGuardPeer,
-  WireGuardSpec
+  WireGuardSpec,
+  HostActionResult,
+  HostVpnClients,
+  VpnEditCommitResult,
+  VpnEditReadResult
 } from '../../shared/vpn'
 
 export type TunnelKind = 'local' | 'remote' | 'socks'

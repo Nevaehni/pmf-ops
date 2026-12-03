@@ -7609,3 +7609,43 @@ body.popout-window {
   color: var(--text-muted);
   font-size: var(--fs-sm);
 }
+
+/* Editing an OpenVPN profile's contents (OvpnConfigEditor). */
+.ovpn-config {
+  gap: var(--sp-2);
+}
+.ovpn-config-closed,
+.ovpn-config-head {
+  gap: var(--sp-2);
+  align-items: center;
+}
+.ovpn-remotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.ovpn-remote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 150px auto;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.ovpn-config-text {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  min-height: 220px;
+  resize: vertical;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+.ovpn-config-text.invalid {
+  border-color: var(--danger);
+}
+.ovpn-config-warn {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+  color: var(--warn);
+}

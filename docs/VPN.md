@@ -177,6 +177,22 @@ the permission prompt on every connect.
 | Linux | nothing — included |
 | Windows | the official OpenVPN MSI from [openvpn.net](https://openvpn.net/community-downloads/) (installs the Interactive Service too — see below) |
 
+On Windows, **Install OpenVPN** on the profile row installs that same package
+with `winget install --exact --id OpenVPNTechnologies.OpenVPN`, when winget is
+present; Windows asks for administrator approval itself, and the row checks
+for the engine again as soon as the installer finishes. The winget package
+comes from Microsoft's community repository, not from openvpn.net directly.
+Without winget the button opens the download page, as before.
+
+**OpenVPN Connect is not used as an engine.** It runs OpenVPN with an engine
+of its own and a different command line, so PMF Ops cannot drive it. When it
+is installed, an OpenVPN profile whose engine is missing offers **Open in
+OpenVPN Connect** instead: the profile's configuration is written to a private
+(0700) run directory, passed to Connect with its documented
+`--import-profile` option, and deleted again a few minutes later. Usernames
+and passwords are not passed; Connect asks for them. Once imported, the
+tunnel is Connect's: PMF Ops does not see its status or route through it.
+
 Where the binary comes from, in order: a path you set on the profile and
 confirmed; then the copy PMF Ops ships; then a fixed list of standard
 install locations, and on POSIX also `PATH`. **It never searches `PATH` on
@@ -240,6 +256,28 @@ A clean local file is only half of it: a hostile *server* can push options too.
 PMF Ops always runs OpenVPN with `--script-security 0` and a set of
 `--pull-filter reject` rules so a pushed `up` or `script-security` is refused at
 the source.
+
+### Editing a profile's configuration
+
+Open the profile (the pencil on its row, or **Edit profile** on its vault
+entry) and choose **Edit configuration**. The servers are listed as rows, with
+address, port and protocol, and the whole `.ovpn` file is below them for every
+other directive. Both edit the same text.
+
+Certificates and keys never reach the editor. Each inline block (`<ca>`,
+`<cert>`, `<key>`, `<tls-crypt>` and the rest) is replaced by a line such as
+`### PMFOPS-KEEP <key> ###` before the file leaves the main process, and put
+back on Save. Deleting one of those lines removes that block, and the form says
+so before you save. Pasting a new block in is refused: replacing a certificate
+or key is an import.
+
+Saving runs the edited file through the same parser as an import, so
+everything in the section above applies: a directive that runs a program
+rejects the save, with the line quoted, and the form stays open. The result is
+stored as a new vault entry (with the profile's username, password and key
+passphrase carried over), the profile is pointed at it, and only then is the
+old entry deleted. The edit session in main is forgotten when the vault locks,
+after 30 minutes, or when the form is closed.
 
 ### Split tunnelling
 
