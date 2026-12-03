@@ -627,6 +627,11 @@ export const ALL_DATA_DIRS = [
   // other than this one — a "delete everything" that left them would leave
   // exactly the kind of thing somebody would expect it to remove.
   'addy-transfers',
+  // The chat's working folder, and in it `attachments/`: every image the user
+  // pasted or dropped into a Codex conversation, kept for a month so Codex can
+  // read it. Screenshots of servers and dashboards, whatever was on screen.
+  // Codex keeps its own conversations in its own home folder, not here.
+  'chat',
   // The inspector's certificate authority, public half: the CERTIFICATE — the
   // one the user may have installed into the OS trust store, so a wipe that
   // leaves it behind leaves the artefact that matching trust decision points at

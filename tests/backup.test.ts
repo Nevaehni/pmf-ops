@@ -141,8 +141,7 @@ function literalUserDataNames(): string[] {
     }
   }
   walk(root)
-  // Only files. Directories are the other pair of lists below.
-  return [...out].filter((n) => n.includes('.'))
+  return [...out]
 }
 
 describe('the hand-maintained userData list', () => {
@@ -151,7 +150,10 @@ describe('the hand-maintained userData list', () => {
     // in ALL_DATA_FILES if it is about the user, or in KEPT_ON_PURPOSE if
     // deleting it only changes how the app behaves — and say which in the
     // comment beside it. The one thing not to do is add it here alone.
-    const missing = literalUserDataNames().filter((n) => !WRITES_TO_USERDATA.includes(n))
+    // Only files. Directories are the other pair of lists below.
+    const missing = literalUserDataNames()
+      .filter((n) => n.includes('.'))
+      .filter((n) => !WRITES_TO_USERDATA.includes(n))
     expect(missing, 'written to userData and in neither list').toEqual([])
   })
 })
@@ -164,6 +166,7 @@ describe('the hand-maintained userData list', () => {
 // pmf-ops-secrets.json, which the file list above already covered.)
 const DIRS_UNDER_USERDATA = [
   'addy-transfers',
+  'chat',
   'external-edit',
   'fish',
   'inspect',
@@ -254,6 +257,16 @@ describe('the list of everything to delete', () => {
     // everything" intact, along with the remote file contents under
     // `external-edit/` and the tsnet node key under `vpn-state/`.
     expect([...ALL_DATA_DIRS].sort()).toEqual([...EXPECTED_DATA_DIRS].sort())
+  })
+
+  it('names every directory the source literally creates there', () => {
+    // The same grep as for files. It was missing: the chat's folder, which holds
+    // the images pasted into a conversation, was in neither list, so "delete
+    // everything" left them behind. A name without a dot is a directory unless
+    // the file list claims it (instance-id).
+    const dirs = literalUserDataNames().filter((n) => !n.includes('.') && !n.startsWith('<') && !WRITES_TO_USERDATA.includes(n))
+    expect(dirs.length).toBeGreaterThan(0)
+    expect(dirs.filter((d) => !DIRS_UNDER_USERDATA.includes(d)), 'created under userData and in neither list').toEqual([])
   })
 
   it('decides about every directory rather than ignoring some', () => {
