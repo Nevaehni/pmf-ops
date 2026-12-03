@@ -283,8 +283,35 @@ after 30 minutes, or when the form is closed.
 
 `redirect-gateway` is **off by default**, even when the profile asks for it.
 Downloading a profile should not silently reroute your entire machine.
-PMF Ops adds `--route-nopull` and ignores a pushed `redirect-gateway` unless
-you explicitly turn full-tunnel on for that profile.
+Unless you turn on **Send all traffic through this VPN** for the profile,
+PMF Ops ignores a pushed `redirect-gateway`, and the pushed routes that do the
+same thing written out by hand (`0.0.0.0/1` and `128.0.0.0/1`, a `/0`, and the
+IPv6 blocks `redirect-gateway ipv6` uses). These are matched on how the server
+spells them, so they stop the usual forms, not a server set on carving the
+internet into smaller pieces.
+
+Every other route the server pushes is applied, and so are the DNS servers it
+pushes: which networks sit behind a VPN is the server's to say. PMF Ops used
+to add `--route-nopull`, which threw all of that away as well, so a
+split-tunnel profile connected and carried nothing.
+
+A **full-tunnel** server pushes `redirect-gateway` and no networks of its own.
+With the option off, such a tunnel is up and carries nothing, and the profile
+shows amber with that sentence instead of green. If the server lists networks
+as well, the tunnel carries those, and the card says the rest was left out.
+
+Either way the card offers **Send all traffic through it…**. PMF Ops never
+turns this on by itself: a server asking for the default route is the same
+request a downloaded profile makes, and the answer is yours. The button names
+the server and asks, then reconnects:
+
+- **Only this time** gives the server the default route for this connection.
+  Nothing is saved, and the next connect asks again.
+- **Always for this profile** turns on the profile's switch, exactly as the
+  edit form would. Turn it off there.
+
+The AI bridge cannot do either: it can start a profile, but only as the
+profile is saved.
 
 ### One-time codes
 

@@ -385,6 +385,9 @@ export function useVpnProfiles(): VpnProfiles {
     profile: VpnProfile
     dependents: VpnDependent[]
   } | null>(null)
+  // E13: the default route is given away by a person, per profile, after
+  // being told what that means. Never by the server asking for it.
+  const [confirmFullTunnel, setConfirmFullTunnel] = useState<VpnProfile | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<{
     profile: VpnProfile
     dependents: VpnDependent[]
@@ -617,6 +620,41 @@ export function useVpnProfiles(): VpnProfiles {
       r?.error ?? tr(cancelling ? 'vpn.profiles.cancelFailed' : 'vpn.profiles.stopFailed'),
       r?.errorCode
     )
+  }, [])
+
+  /**
+   * Let this server have the default route, then reconnect so it applies.
+   *
+   * `remember` saves it on the profile, exactly as the switch in the edit form
+   * would. Without it, main is asked for this one run only and nothing is
+   * saved, so the next connect asks again.
+   */
+  const allowFullTunnel = useCallback(async (p: VpnProfile, remember: boolean): Promise<void> => {
+    setConfirmFullTunnel(null)
+    if (p.spec.kind !== 'openvpn') return
+    setBusy((b) => ({ ...b, [p.id]: true }))
+    let r: VpnResult | undefined
+    try {
+      if (remember) {
+        useApp.getState().upsertVpnProfile({ ...p, spec: { ...p.spec, redirectGateway: true } })
+        // Main restarts from the profile it has on disk, not from this store.
+        await flushSave()
+      }
+      r = await withVaultUnlock(tr('vpn.profiles.unlockReason', { name: p.name }), () =>
+        Promise.resolve(window.pmfOps?.vpn.reload(p.id, remember ? undefined : { fullTunnelOnce: true }))
+      )
+    } catch (err) {
+      if (!errorSpoken(p.id)) reportRef.current(p.id, err instanceof Error ? err.message : String(err))
+      return
+    } finally {
+      setBusy((b) => ({ ...b, [p.id]: false }))
+    }
+    if (r?.ok) {
+      toast(tr(remember ? 'vpn.fullTunnel.doneAlways' : 'vpn.fullTunnel.doneOnce', { name: p.name }), 'ok')
+      return
+    }
+    if (errorSpoken(p.id)) return
+    reportRef.current(p.id, r?.error ?? tr('vpn.profiles.startFailed'), r?.errorCode)
   }, [])
 
   // A start can sit in TLS negotiation, an elevation prompt or an OTP
@@ -986,7 +1024,7 @@ export function useVpnProfiles(): VpnProfiles {
 
         {open && (
           <div style={{ padding: '8px 0 0' }}>
-            <VpnStatusCard profile={p} status={status} />
+            <VpnStatusCard profile={p} status={status} onAllowFullTunnel={() => setConfirmFullTunnel(p)} />
           </div>
         )}
       </div>
@@ -1057,6 +1095,40 @@ export function useVpnProfiles(): VpnProfiles {
                 }}
               >
                 {t('vpn.profiles.stopAnyway')}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {confirmFullTunnel && confirmFullTunnel.spec.kind === 'openvpn' && (
+        <Modal
+          title={t('vpn.fullTunnel.title')}
+          subtitle={confirmFullTunnel.name}
+          onClose={() => setConfirmFullTunnel(null)}
+        >
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="row" style={{ gap: 8, color: 'var(--warn)', alignItems: 'flex-start' }}>
+              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>
+                {t('vpn.fullTunnel.body', {
+                  server:
+                    [...new Set((confirmFullTunnel.spec.remotes ?? []).map((r) => r.host))].join(', ') ||
+                    confirmFullTunnel.name
+                })}
+              </span>
+            </div>
+            <span className="muted">{t('vpn.fullTunnel.otherVpn')}</span>
+            <span className="faint">{t('vpn.fullTunnel.choices')}</span>
+            <div className="row" style={{ gap: 8 }}>
+              <span className="grow" />
+              <button className="btn sm" onClick={() => setConfirmFullTunnel(null)}>
+                {t('vpn.fullTunnel.cancel')}
+              </button>
+              <button className="btn sm" onClick={() => void allowFullTunnel(confirmFullTunnel, false)}>
+                {t('vpn.fullTunnel.once')}
+              </button>
+              <button className="btn sm primary" onClick={() => void allowFullTunnel(confirmFullTunnel, true)}>
+                {t('vpn.fullTunnel.always')}
               </button>
             </div>
           </div>

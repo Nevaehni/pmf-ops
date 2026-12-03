@@ -412,6 +412,7 @@ import type {
   VpnSpec,
   DiscoveredVpnProfile
 } from '../shared/vpn'
+import { readVpnStartOptions } from '../shared/vpn'
 import { externalEditOpen, externalEditStop, externalEditDisposeAll } from './services/extedit'
 import {
   backupExport,
@@ -6014,7 +6015,9 @@ ipcMain.handle('vpn:start', async (e, id: string) => {
   return vpnStart(id)
 })
 ipcMain.handle('vpn:stop', (_e, id: string, force?: boolean) => vpnStop(id, { force }))
-ipcMain.handle('vpn:reload', (_e, id: string) => vpnReload(id))
+// The renderer's only route to `fullTunnelOnce`: the card's "Only this time",
+// after the user confirmed it. The MCP bridge has no handle on these options.
+ipcMain.handle('vpn:reload', (_e, id: string, opts?: unknown) => vpnReload(id, readVpnStartOptions(opts)))
 ipcMain.handle('vpn:validate', (_e, spec: VpnSpec) => vpnValidate(spec))
 ipcMain.handle('vpn:probe', (_e, kind: VpnKind, profileId?: unknown) =>
   vpnProbe(kind, typeof profileId === 'string' ? profileId : undefined)

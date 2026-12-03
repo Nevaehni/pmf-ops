@@ -769,3 +769,34 @@ describe('lifecycle', () => {
     expect(supervisorCalls).toContain('stopAll')
   })
 })
+
+// ------------------------------------------------- one run's full tunnel
+
+describe('profileForRun', () => {
+  const ovpn = (redirectGateway: boolean): VpnProfile =>
+    wgProfile({
+      spec: {
+        kind: 'openvpn',
+        configRef: { vaultEntryId: 'e1', field: 'configBody' },
+        authMode: 'none',
+        redirectGateway
+      }
+    })
+
+  it('lets this one run have the default route, and leaves the saved profile alone', () => {
+    const saved = ovpn(false)
+    const run = mgr.profileForRun(saved, { fullTunnelOnce: true })
+    expect(run.spec.kind === 'openvpn' && run.spec.redirectGateway).toBe(true)
+    expect(saved.spec.kind === 'openvpn' && saved.spec.redirectGateway).toBe(false)
+  })
+
+  it('is the saved profile when nothing was asked for', () => {
+    const saved = ovpn(false)
+    expect(mgr.profileForRun(saved, {})).toBe(saved)
+  })
+
+  it('means nothing to an engine with no default route to give', () => {
+    const wg = wgProfile()
+    expect(mgr.profileForRun(wg, { fullTunnelOnce: true })).toBe(wg)
+  })
+})

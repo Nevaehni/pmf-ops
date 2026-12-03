@@ -215,6 +215,7 @@ import type {
   VpnPublicKeyResult,
   VpnResult,
   VpnSpec,
+  VpnStartOptions,
   VpnStartResult,
   VpnStatus,
   VpnValidation,
@@ -2015,7 +2016,8 @@ const api = {
     // report "stopped" over the top of an error.
     stop: (id: string, force = false): Promise<VpnResult> =>
       ipcRenderer.invoke('vpn:stop', id, force),
-    reload: (id: string): Promise<VpnResult> => ipcRenderer.invoke('vpn:reload', id),
+    reload: (id: string, opts?: VpnStartOptions): Promise<VpnResult> =>
+      ipcRenderer.invoke('vpn:reload', id, opts),
     validate: (spec: VpnSpec): Promise<VpnValidation> => ipcRenderer.invoke('vpn:validate', spec),
     /** `profileId` probes that stored profile's own engine path, if it has one. */
     probe: (kind: VpnKind, profileId?: string): Promise<VpnEngineInfo> =>

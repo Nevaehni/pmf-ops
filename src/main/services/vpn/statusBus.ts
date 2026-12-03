@@ -203,7 +203,9 @@ export function sameStatus(a: VpnStatus, b: VpnStatus): boolean {
     a.error !== b.error ||
     a.errorCode !== b.errorCode ||
     a.restarts !== b.restarts ||
-    a.since !== b.since
+    a.since !== b.since ||
+    a.fullTunnelIgnored?.otherRoutes !== b.fullTunnelIgnored?.otherRoutes ||
+    !a.fullTunnelIgnored !== !b.fullTunnelIgnored
   ) {
     return false
   }

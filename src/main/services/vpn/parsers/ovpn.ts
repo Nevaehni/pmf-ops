@@ -289,6 +289,22 @@ export const OVPN_PULL_FILTER_REJECTS: readonly string[] = [
   'setenv opt '
 ]
 
+/** Ignored while a profile keeps its default route (E13): a pushed
+ *  `redirect-gateway`, and the pushed routes that amount to one. These are
+ *  prefix matches on the option as the server sent it, so they stop the
+ *  standard spellings — `redirect-gateway def1`'s two /1 halves, a /0, and the
+ *  IPv6 blocks `redirect-gateway ipv6` installs — rather than every possible
+ *  way of carving the internet into smaller routes. */
+export const DEFAULT_ROUTE_PULL_FILTERS: readonly string[] = [
+  'redirect-gateway',
+  'route 0.0.0.0 ',
+  'route 128.0.0.0 ',
+  'route-ipv6 ::/',
+  'route-ipv6 2000::/',
+  'route-ipv6 3000::/',
+  'route-ipv6 8000::/'
+]
+
 // ------------------------------------------------------------------ parse
 
 interface Ctx {
@@ -1267,10 +1283,16 @@ export function ovpnArgs(spec: OpenVpnSpec, opts: OvpnArgOptions): string[] {
   for (const f of OVPN_PULL_FILTER_REJECTS) args.push('--pull-filter', 'reject', f)
 
   if (!spec.redirectGateway) {
-    // E13 + E38: without both of these a pushed `redirect-gateway` still moves
-    // every route, and "split tunnel" would be a claim rather than a fact.
-    args.push('--pull-filter', 'ignore', 'redirect-gateway')
-    args.push('--route-nopull')
+    // E13 + E38: the default route stays where it is unless the user moved it.
+    // A pushed `redirect-gateway` is ignored, and so are the routes that would
+    // do the same thing spelt out by hand.
+    //
+    // Not `--route-nopull`, which this used to add. It drops EVERY pushed
+    // route and the pushed DNS servers with them, so a split-tunnel server's
+    // own networks never reached the routing table: the tunnel came up, said
+    // "connected", and carried nothing. Which networks sit behind a VPN is the
+    // server's to say; whether it may have all of them is the user's.
+    for (const f of DEFAULT_ROUTE_PULL_FILTERS) args.push('--pull-filter', 'ignore', f)
   }
 
   // Credentials come back over the management channel on every reconnect

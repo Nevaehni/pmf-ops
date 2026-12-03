@@ -96,8 +96,9 @@ export interface OpenVpnSpec {
   passwordRef?: VpnSecretRef
   keyPassphraseRef?: VpnSecretRef
   staticChallenge?: { text: string; echo: boolean }
-  // false => --route-nopull plus explicit routes. Default false: never hijack
-  // the default route because a downloaded profile asked us to.
+  // false => a pushed redirect-gateway (and its hand-written equivalents) is
+  // ignored; every other pushed route is kept. Default false: never hijack the
+  // default route because a downloaded profile or its server asked us to.
   redirectGateway: boolean
   httpProxy?: { host: string; port: number; auth?: 'none' | 'basic' | 'ntlm' }
   strippedDirectives?: StrippedDirective[]
@@ -636,6 +637,36 @@ export interface VpnStatus {
    * invitation to authorise something twice.
    */
   authUrl?: string
+  /**
+   * OpenVPN only, while connected: the server asked for this machine's
+   * default route and the profile did not allow it, so PMF Ops ignored it.
+   * `otherRoutes` is how many routes the server pushed besides, or null when
+   * openvpn did not log its push reply and that cannot be known.
+   *
+   * Zero is the case that matters. A full-tunnel server lists no networks of
+   * its own, so with its default route ignored the tunnel is up and carries
+   * nothing — and it said "connected" while it did, with nothing anywhere to
+   * explain why every connection through it failed.
+   */
+  fullTunnelIgnored?: { otherRoutes: number | null }
+}
+
+/**
+ * How one start differs from the saved profile. Never saved: it lasts for the
+ * run it was given to, and the next start reads the profile as it is.
+ */
+export interface VpnStartOptions {
+  /** OpenVPN only. Let the server have the default route for this run, as if
+   *  `redirectGateway` were on. What the card's "Only this time" sends, after
+   *  the user confirmed it; "Always" saves the setting instead. */
+  fullTunnelOnce?: boolean
+}
+
+/** The options a caller across IPC may actually set. Anything else in the
+ *  object is dropped rather than trusted. */
+export function readVpnStartOptions(value: unknown): VpnStartOptions {
+  if (!value || typeof value !== 'object') return {}
+  return (value as { fullTunnelOnce?: unknown }).fullTunnelOnce === true ? { fullTunnelOnce: true } : {}
 }
 
 export interface VpnResult {
