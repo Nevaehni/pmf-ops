@@ -52,6 +52,8 @@ import { OperationsView } from '../operations/OperationsView'
 import { splitTabStrip } from './tabStrip'
 import { DockerPanel } from '../docker/DockerPanel'
 import { KubernetesPanel } from '../kubernetes/KubernetesPanel'
+import { ContainersHeader } from '../containers/ContainersHeader'
+import { isContainerMode } from '../../lib/containers'
 import { ProcessesPanel } from '../processes/ProcessesPanel'
 import { CicdPanel } from '../cicd/CicdPanel'
 
@@ -597,7 +599,11 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
          * The panels stay mounted here — see PROMOTED_MODULE_IDS for why they
          * are not routes of their own — so this is a header swap, not a move.
          */}
-        {promoted ? (
+        {/* Docker and Kubernetes are ONE page, Containers, whose header owns
+            the switch between them — see lib/containers.ts. */}
+        {promoted && isContainerMode(promoted.id) ? (
+          <ContainersHeader mode={promoted.id} />
+        ) : promoted ? (
           <div className="content-header">
             {/* THE BLURB WAS A PERMANENT WALL.
                 Every module's `detail` is written to be read once, when
@@ -844,12 +850,18 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
       )}
       {moduleEnabled(modules, 'docker') && (
         <div style={show('docker')}>
-          <DockerPanel servers={servers} />
+          <DockerPanel
+            servers={servers}
+            active={!hidden && rail !== 'operations' && activeTab === 'docker'}
+          />
         </div>
       )}
       {moduleEnabled(modules, 'kubernetes') && (
         <div style={show('kubernetes')}>
-          <KubernetesPanel servers={servers} />
+          <KubernetesPanel
+            servers={servers}
+            active={!hidden && rail !== 'operations' && activeTab === 'kubernetes'}
+          />
         </div>
       )}
       {moduleEnabled(modules, 'cicd') && (

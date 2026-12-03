@@ -52,6 +52,7 @@ on**, and an upgrade never switches a module on for an install that did not alre
 | **Run one command everywhere** | Broadcast across selected servers with a confirmation naming exactly what runs where, per-server results, and a job that survives the app being closed. Save a job's steps as a template to reuse them — templates never remember servers, agents cannot read them, and they stay on this machine: they are not synced or included in a backup |
 | **Log tailing** | Follow a file across many servers at once, in one pane |
 | **Fleet search** | Search across what has already been collected, without touching a server |
+| **Containers** | Docker and Kubernetes on one page, one entry in the activity bar, with a switch between the two. Pick a host on the left and it is read; the list shows what is healthy and what needs attention at a glance. Every container row has its logs, start or restart, stop or remove, and inspect, and a running one a shell; every pod row has its logs, a describe-and-events diagnosis and one command to run. The host, context and namespace you last used are remembered |
 | **Docker** | Containers, images and volumes with honest per-item sizes, and reclaim by id against exactly what the preview showed — never a blind `prune` |
 | **Compose** | Read a project's services, their state and their drift from the file on disk |
 | **Kubernetes** | Workloads, cordon, drain and exec — drain refuses seven ways and treats a read that did not answer as a refusal in itself |

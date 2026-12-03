@@ -6870,7 +6870,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
 
   // ------------------------------------------------------------- Kubernetes
   //
-  // The app's Kubernetes panel, reached by an agent. This was refused in
+  // The Containers page's Kubernetes mode, reached by an agent. This was refused in
   // writing until 2026-09-28, when the owner of the product reversed it for
   // parity with the panel; tests/jobsNotExposed.test.ts records the decision
   // and what replaced the ban. What makes it acceptable is the grading, not the
@@ -7021,7 +7021,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       title: 'Kubernetes overview',
       description:
         'The cluster reachable from one saved server’s kubeconfig: contexts, namespaces, nodes, ' +
-        'workloads, pods and recent warning events, as the app’s Kubernetes panel reads them. ' +
+        'workloads, pods and recent warning events, as the Kubernetes mode of the app’s Containers page reads them. ' +
         'Requires the containers capability. Prefer this over kubectl through execute_command: names ' +
         'are validated rather than interpolated, and an RBAC refusal is reported as one rather than ' +
         'as an empty cluster.',

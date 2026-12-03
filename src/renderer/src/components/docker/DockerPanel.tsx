@@ -1,8 +1,11 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Activity,
-  Container,
+  Boxes,
   HardDrive,
+  HeartPulse,
+  Layers,
+  PackageCheck,
   Info,
   Play,
   RefreshCw,
@@ -37,6 +40,7 @@ import {
   type DockerBridge,
   type DockerContainer,
   type DockerDiskDetailProbe,
+  type DockerFailure,
   type DockerDiskProbe,
   type DockerInspectProbe,
   type DockerProbe,
@@ -61,6 +65,19 @@ import { withVaultUnlock } from '../../lib/withVaultUnlock'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import type { MessageKey, Translate } from '../../../../shared/i18n'
+import { useContainers } from '../../store/containers'
+import {
+  CONTAINER_LOCAL_ID,
+  dockerStateLabel,
+  dockerTone,
+  filterRows,
+  summariseTones,
+  toneClass,
+  type StatusFilter
+} from '../../lib/containers'
+import { ListBar } from '../containers/ListBar'
+import { EmptyState } from '../common/EmptyState'
+import '../containers/containers.css'
 
 // Containers on a server, and what an operator does with them.
 //
@@ -84,12 +101,6 @@ import type { MessageKey, Translate } from '../../../../shared/i18n'
 // The MCP bridge cannot reach any of this. An agent gets `execute_command`
 // gated per server against an access group; restarting a container is a
 // different risk with a different consent story.
-
-function stateTone(state: string): string {
-  if (state === 'running') return ''
-  if (state === 'exited' || state === 'dead') return 'danger'
-  return 'warn'
-}
 
 function healthTone(health: string | null): string {
   if (health === 'healthy') return ''
@@ -163,7 +174,22 @@ function mergeNetworks(
 }
 
 /** Not a server id: no server can have it, because ids are UUIDs. */
-const LOCAL_ID = 'local'
+const LOCAL_ID = CONTAINER_LOCAL_ID
+
+/** The views of one Docker host, in the order the segment shows them. */
+type DockerView = 'containers' | 'compose' | 'disk' | 'health' | 'engine'
+
+/** The React key of the "not part of a compose project" group. A NUL in front,
+ *  so no real project name can collide with it. */
+const UNGROUPED_KEY = '\u0000ungrouped'
+
+/** What a failed read is called, per failure. The help under it says why. */
+const DOCKER_PROBLEM_TITLE: Record<DockerFailure, MessageKey> = {
+  'not-installed': 'containers.docker.notInstalledTitle',
+  'daemon-unreachable': 'containers.docker.daemonDownTitle',
+  'permission-denied': 'containers.docker.deniedTitle',
+  unknown: 'containers.docker.failedTitle'
+}
 
 /** What a log pane shows, and the two choices that produced it. */
 type LogPaneState = {
@@ -281,9 +307,22 @@ function LogPane({
   )
 }
 
-export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Element {
+export function DockerPanel({
+  servers,
+  active = false
+}: {
+  servers: Server[]
+  /** True while this panel is the one on screen. The first time it is, a host
+   *  that was read before is read again without being asked. */
+  active?: boolean
+}): React.JSX.Element {
   const t = useT()
-  const [serverId, setServerId] = useState<string>('')
+  // The host lives in the Containers store, not here: it is remembered across
+  // launches, and the page's sidebar picks it as well as the dropdown does.
+  const serverId = useContainers((st) => st.dockerHost)
+  const setServerId = useContainers((st) => st.setDockerHost)
+  const [view, setView] = useState<DockerView>('containers')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   // The package manager, from the facts the sampler already collects. Absent
   // means the facts have not been collected -- which the engine-upgrade panel
   // refuses on rather than guessing a distribution from.
@@ -480,6 +519,8 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
 
   const load = async (sudoOverride?: boolean): Promise<void> => {
     if (!hasTarget) return
+    // Remembered once it has been read, so the next visit opens on it.
+    setServerId(selectedId)
     setLoading(true)
     clearReads()
     const gen = generation.current
@@ -511,6 +552,46 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
       setLoading(false)
     }
   }
+
+  /**
+   * A host CHOSEN is a host read.
+   *
+   * Choosing a host and then pressing Read was two steps for one intention, on
+   * every switch. Keyed on the stored choice rather than on the resolved host,
+   * so only a person choosing — in the dropdown or the sidebar — starts a read:
+   * a server that disappears from the workspace falls back to another target
+   * without dialling it. Choosing the host already on screen reads it only if
+   * nothing has been read yet, which is also what `load` remembering the host
+   * by name relies on to not read twice.
+   */
+  const prevHost = useRef({ raw: serverId, resolved: selectedId })
+  useEffect(() => {
+    const was = prevHost.current
+    prevHost.current = { raw: serverId, resolved: selectedId }
+    if (was.raw === serverId) return
+    if (was.resolved === selectedId) {
+      if (!probe && !loading) void load()
+      return
+    }
+    setProbe(null)
+    clearReads()
+    setView('containers')
+    void load()
+    // Only the choice drives this; the handlers it calls are this render's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverId, selectedId])
+
+  // The first time the page is shown, a remembered host is read without being
+  // asked. Once per mount: coming back to the page keeps what is on screen, and
+  // a read that failed is not retried behind the user's back.
+  const autoRead = useRef(false)
+  useEffect(() => {
+    if (!active || autoRead.current) return
+    autoRead.current = true
+    if (serverId === '' || probe || loading || !hasTarget) return
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
 
   const closeLogs = (id: string): void => {
     setLogs((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)))
@@ -887,15 +968,17 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
    * to find one. The Kubernetes panel beside it has had a pod filter all along;
    * this is the same control over the same kind of list.
    */
-  const allContainers = probe?.ok ? probe.containers : []
+  const allContainers = useMemo(() => (probe?.ok ? probe.containers : []), [probe])
   const q = filter.trim().toLowerCase()
-  const shown = q
-    ? allContainers.filter((c) =>
-        // Name, image and project: the three things actually on the row, so
-        // what you can read is what you can search.
-        `${c.name} ${c.image} ${c.composeProject ?? ''}`.toLowerCase().includes(q)
-      )
-    : allContainers
+  const summary = useMemo(() => summariseTones(allContainers.map(dockerTone)), [allContainers])
+  const shown = filterRows(allContainers, {
+    filter: statusFilter,
+    query: filter,
+    tone: dockerTone,
+    // Name, image and project: the three things actually on the row, so what
+    // you can read is what you can search.
+    text: (c) => `${c.name} ${c.image} ${c.composeProject ?? ''} ${c.composeService ?? ''}`
+  })
   const groups = groupByComposeProject(shown)
   const diskTotalReclaimable =
     disk?.ok === true
@@ -932,82 +1015,183 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
     })
   }
 
-  // Every row draws the same slots — start|restart, stop|remove, shell — and
-  // an empty one where a verb does not apply. Rows used to draw only the
-  // buttons they had, so a stopped container's icons sat one column right of
-  // the running ones above it and no column meant one thing. `alignSelf`
-  // because .cron-row aligns on the baseline, and an empty box's baseline is
-  // its bottom edge: it rode up and made its row 5px taller than the rest.
-  const emptySlot = (
-    <span className="icon-btn sm" aria-hidden style={{ visibility: 'hidden', alignSelf: 'center' }} />
-  )
+  // Every row draws the same five slots in the same order — logs, shell,
+  // restart|start, stop|remove, then inspect after a divider — and an empty
+  // one where a verb does not apply, so a verb is in the same place on every
+  // row. The three things people come here to do are the first three.
+  const emptySlot = <span className="ct-slot" aria-hidden />
 
-  const actionButtons = (c: DockerContainer): React.JSX.Element => (
-    <>
-      {c.state !== 'running' && (
+  const rowActions = (c: DockerContainer, open: boolean, pane: LogPaneState | undefined): React.JSX.Element => {
+    const canShell = c.state === 'running' && validateContainerRef(c.name) && !!server
+    return (
+      <span className="ct-actions">
         <button
-          className="icon-btn sm"
-          title={t('docker.row.startTitle', { name: c.name })}
-          disabled={acting}
-          onClick={() => requestAction('start', [c])}
+          className={clsx('icon-btn sm', pane && 'on')}
+          aria-expanded={!!pane}
+          title={pane ? t('docker.row.closeLogsTitle', { name: c.name }) : t('docker.row.logsTitle', { name: c.name })}
+          onClick={() => void openLogs(c)}
         >
-          <Play size={13} />
+          <ScrollText size={14} />
         </button>
-      )}
-      {c.state === 'exited' || c.state === 'created' || c.state === 'dead' ? (
-        <button
-          className="icon-btn sm"
-          title={t('docker.row.removeTitle', { name: c.name })}
-          disabled={acting || removingId !== null}
-          onClick={() => void requestRemove(c)}
-        >
-          <Trash2 size={13} className={clsx(removingId === c.id && 'spin')} />
-        </button>
-      ) : (
-        c.state !== 'running' && emptySlot
-      )}
-      {c.state === 'running' && (
-        <>
+        {/* Only for a container that is actually running — `docker exec`
+            into a stopped one fails with a message the user then has to go
+            and read, and the button implies it would work. Deliberately no
+            confirmation dialog: the user picked this container and pressed a
+            button labelled shell, which is the approval. A modal here would be
+            the nag that teaches click-through on the ones that matter.
+            Server-only: a container shell is a PTY carried over that server's
+            SSH connection, and the local terminal takes no initial command. */}
+        {canShell && server ? (
+          <button
+            className="icon-btn sm"
+            title={t('docker.row.shellTitle', { name: c.name, server: server.name })}
+            // Carries the sudo decision the listing already made. Without it the
+            // panel lists containers as root and then opens a shell as an
+            // account that cannot reach the socket — one feature behaving as
+            // two, which is exactly what an operator reported.
+            onClick={() => server && openContainerShell(server.id, c.name, usedSudoNow)}
+          >
+            <SquareTerminal size={14} />
+          </button>
+        ) : (
+          emptySlot
+        )}
+        {c.state === 'running' ? (
           <button
             className="icon-btn sm"
             title={t('docker.row.restartTitle', { name: c.name })}
             disabled={acting}
             onClick={() => requestAction('restart', [c])}
           >
-            <RotateCw size={13} />
+            <RotateCw size={14} />
           </button>
+        ) : (
+          <button
+            className="icon-btn sm"
+            title={t('docker.row.startTitle', { name: c.name })}
+            disabled={acting}
+            onClick={() => requestAction('start', [c])}
+          >
+            <Play size={14} />
+          </button>
+        )}
+        {c.state === 'running' ? (
           <button
             className="icon-btn sm"
             title={t('docker.row.stopTitle', { name: c.name })}
             disabled={acting}
             onClick={() => requestAction('stop', [c])}
           >
-            <Square size={13} />
+            <Square size={14} />
           </button>
-        </>
-      )}
-    </>
+        ) : c.state === 'exited' || c.state === 'created' || c.state === 'dead' ? (
+          <button
+            className="icon-btn sm"
+            title={t('docker.row.removeTitle', { name: c.name })}
+            disabled={acting || removingId !== null}
+            onClick={() => void requestRemove(c)}
+          >
+            <Trash2 size={14} className={clsx(removingId === c.id && 'spin')} />
+          </button>
+        ) : (
+          emptySlot
+        )}
+        <span className="sep" aria-hidden />
+        <button
+          className={clsx('icon-btn sm', open && 'on')}
+          aria-expanded={open}
+          title={t('docker.row.inspectTitle')}
+          onClick={() => void toggleDetail(c)}
+        >
+          <Info size={14} />
+        </button>
+      </span>
+    )
+  }
+
+  const containerRow = (c: DockerContainer): React.JSX.Element => {
+    const stat = stats?.[c.name]
+    const open = detail?.id === c.id
+    const pane = logs[c.id]
+    const tone = dockerTone(c)
+    return (
+      <div key={c.id}>
+        <div className="ct-row">
+          <span className={clsx('chip', toneClass(tone))} title={c.status}>
+            {dockerStateLabel(c)}
+          </span>
+          <span className="ct-name" title={c.name}>
+            {c.composeService ?? c.name}
+          </span>
+          <span className="ct-sub" title={c.image}>
+            {c.image}
+          </span>
+          <span className="ct-detail" title={c.ports || c.status}>
+            {c.status}
+          </span>
+          <span className="ct-extra">
+            {stat && (
+              <span className="mono" title={t('docker.stats.rowTitle', { mem: stat.memUsage, net: stat.netIo })}>
+                {t('docker.stats.row', {
+                  cpu: stat.cpuPercent === null ? '-' : `${stat.cpuPercent.toFixed(1)}%`,
+                  mem: stat.memPercent === null ? '-' : `${stat.memPercent.toFixed(1)}%`
+                })}
+              </span>
+            )}
+          </span>
+          {rowActions(c, open, pane)}
+        </div>
+
+        {open && (
+          <InspectDetail
+            probe={detail?.probe ?? null}
+            scan={bridge()?.scanImage ? (ref) => bridge()!.scanImage!(targetCfg(), ref) : null}
+          />
+        )}
+
+        {/* Under the row it belongs to, not at the foot of the panel: clicking
+            a button should change something the eye can already see. */}
+        {pane && poppedOut !== c.id && (
+          <LogPane
+            pane={pane}
+            inline
+            onChange={(next) => void runLogs(c.id, { ...pane, ...next })}
+            onPopOut={() => setPoppedOut(c.id)}
+            onClose={() => closeLogs(c.id)}
+          />
+        )}
+      </div>
+    )
+  }
+
+  /** Read the disk the moment its view is opened: the view IS that read. */
+  const openView = (v: DockerView): void => {
+    setView(v)
+    if (v === 'disk' && disk === null && !diskLoading) void loadDisk()
+  }
+
+  const viewButton = (v: DockerView, icon: React.ReactNode, label: string, count?: number): React.JSX.Element => (
+    <button
+      key={v}
+      aria-pressed={view === v}
+      className={clsx('seg-btn', view === v && 'active')}
+      onClick={() => openView(v)}
+    >
+      {icon} {label}
+      {count !== undefined && <span className="count">{count}</span>}
+    </button>
   )
 
   return (
-    <div className="bc-panel">
-      <div className="panel-head">
-        <span className="panel-head-icon">
-          <Container size={14} />
-        </span>
-        <h2 className="ui-section-title">{t('docker.panel.title')}</h2>
-        <p className="ui-note panel-head-purpose">{t('docker.panel.purpose')}</p>
-        <div className="panel-head-actions">
+    <div className={clsx('bc-panel ct-panel', stats && 'ct-stats')}>
+      <div className="ct-toolbar">
+        <label className="ct-field">
+          <span>{t('containers.toolbar.host')}</span>
           <select
             className="input"
-            style={{ maxWidth: 200 }}
             aria-label={t('docker.panel.hostLabel')}
             value={selectedId}
-            onChange={(e) => {
-              setServerId(e.target.value)
-              setProbe(null)
-              clearReads()
-            }}
+            onChange={(e) => setServerId(e.target.value)}
           >
             {/* First, and present even with no servers: the local daemon is the
                 one most developers actually have running. */}
@@ -1019,27 +1203,32 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
               </option>
             ))}
           </select>
-          {/* The button this whole exercise started from. It is the one thing
-              to do on an unread panel and it was styled as an ordinary
-              secondary control, indistinguishable from the dropdown beside it. */}
-          <button
-            className="btn primary"
-            disabled={loading || !hasTarget}
-            title={hasTarget ? t('docker.panel.readTitle', { name: targetName ?? '' }) : t('docker.panel.chooseHost')}
-            onClick={() => void load()}
-          >
-            <RefreshCw size={13} className={clsx(loading && 'spin')} /> {probe ? t('common.refresh') : t('docker.panel.read')}
-          </button>
-        </div>
+        </label>
+        {probe?.ok && (
+          <span className="ct-meta">
+            {/* null when the host answered with something that was not a
+                version — podman's docker shim, most often. Saying nothing
+                beats printing "docker null". */}
+            {probe.version ? `docker ${probe.version}` : 'docker'}
+          </span>
+        )}
+        <span className="spacer" />
+        {/* The one thing to do on an unread panel, so it is the primary. */}
+        <button
+          className="btn primary"
+          disabled={loading || !hasTarget}
+          title={hasTarget ? t('docker.panel.readTitle', { name: targetName ?? '' }) : t('docker.panel.chooseHost')}
+          onClick={() => void load()}
+        >
+          <RefreshCw size={13} className={clsx(loading && 'spin')} /> {probe ? t('common.refresh') : t('docker.panel.read')}
+        </button>
       </div>
 
       {/* Not a dead end any more: with no server online the panel falls back to
           this machine and is fully usable, so this states both facts rather
-          than apologising. Saying only "no server is online" would now be
-          false — something IS readable, and it is already selected. */}
-      {/* About whether anything is DIALLED, not about what may be chosen. Every
-          saved host is in the dropdown above either way. */}
-      {!anyConnected(servers) && (
+          than apologising. About whether anything is DIALLED, not about what
+          may be chosen: every saved host is in the dropdown either way. */}
+      {!anyConnected(servers) && !probe && (
         <div className="panel-empty">
           <p className="panel-empty-title">{t('docker.panel.noneConnectedTitle')}</p>
           <p className="panel-empty-body">
@@ -1061,19 +1250,30 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
       )}
 
       {/* Three different problems, three different fixes. A panel that shows
-          an empty list for all of them is lying about two. */}
+          an empty list for all of them is lying about two. Each says what to
+          do next, not only what went wrong. */}
       {probe && !probe.ok && (
-        <div className="s-desc danger">
-          <TriangleAlert size={12} /> {DOCKER_FAILURE_HELP[probe.reason]}
-          <div className="mono" style={{ marginTop: 4, opacity: 0.8 }}>
-            {probe.detail}
-          </div>
+        <div className="panel-empty ct-problem">
+          <p className="panel-empty-title">
+            <TriangleAlert size={13} className="danger" />{' '}
+            {t(DOCKER_PROBLEM_TITLE[probe.reason], { host: targetName ?? '' })}
+          </p>
+          <p className="panel-empty-body">{DOCKER_FAILURE_HELP[probe.reason]}</p>
+          {probe.reason === 'not-installed' && (
+            <p className="panel-empty-body">{t('containers.docker.notInstalledNext')}</p>
+          )}
+          {probe.reason === 'daemon-unreachable' && (
+            <p className="panel-empty-body">
+              <Trans i18nKey="containers.docker.daemonDownNext" components={{ mono: <span className="mono" /> }} />
+            </p>
+          )}
+          <div className="mono">{probe.detail}</div>
           {/* Offered the moment a permission failure is seen, rather than left
               for the user to work out. `sudo -n` never prompts, so if it is not
               available that is said plainly instead of producing a button that
               hangs on a password prompt with no tty to type into. */}
           {probe.reason === 'permission-denied' && sudoAvailable === true && (
-            <div className="row" style={{ gap: 8, marginTop: 8, alignItems: 'center' }}>
+            <div className="panel-empty-actions">
               <button
                 className="btn sm"
                 onClick={() => {
@@ -1087,9 +1287,7 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
             </div>
           )}
           {probe.reason === 'permission-denied' && sudoAvailable === false && (
-            <div className="faint" style={{ marginTop: 6 }}>
-              {t('docker.sudo.needsPassword')}
-            </div>
+            <div className="faint">{t('docker.sudo.needsPassword')}</div>
           )}
         </div>
       )}
@@ -1115,51 +1313,141 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
 
       {probe?.ok && (
         <>
-          <div className="row muted" style={{ fontSize: 11, marginTop: 8, gap: 12, alignItems: 'center' }}>
-            {/* null when the host answered with something that was not a
-                version — podman's docker shim, most often. Saying nothing
-                beats printing "docker null". */}
-            <span>{probe.version ? `docker ${probe.version}` : 'docker'}</span>
-            <span>{t('docker.panel.containerCount', { count: probe.containers.length })}</span>
-            <span className="grow" />
-            <button className="btn ghost sm" disabled={diskLoading} onClick={() => void loadDisk()}>
-              <HardDrive size={12} className={clsx(diskLoading && 'spin')} /> {t('docker.disk.usage')}
-            </button>
-            <button
-              className="btn ghost sm"
-              disabled={statsLoading || running.length === 0}
-              title={
-                running.length === 0
-                  ? t('docker.stats.nothingRunning')
-                  : t('docker.stats.title')
-              }
-              onClick={() => void loadStats()}
-            >
-              <Activity size={12} className={clsx(statsLoading && 'spin')} /> {t('docker.stats.button')}
-            </button>
+          {/* One host, five views. The containers are the first and the
+              default; everything else on this host — the compose files, the
+              disk, the healthchecks, the engine — used to be stacked ABOVE the
+              list as a column of buttons, which pushed the thing people came
+              for below the fold. */}
+          <div className="segment ct-views" role="group" aria-label={t('containers.docker.viewsLabel')}>
+            {viewButton('containers', <Boxes size={13} />, t('containers.docker.viewContainers'), probe.containers.length)}
+            {viewButton('compose', <Layers size={13} />, t('containers.docker.viewCompose'))}
+            {viewButton('disk', <HardDrive size={13} />, t('docker.disk.usage'))}
+            {viewButton('health', <HeartPulse size={13} />, t('containers.docker.viewHealth'))}
+            {/* Server-only, for the reason launchEngineJob gives. */}
+            {server && viewButton('engine', <PackageCheck size={13} />, t('containers.docker.viewEngine'))}
           </div>
 
-          {/* Grouping that could not be read is said out loud. "No compose
-              projects here" and "this runtime would not tell me" look identical
-              on screen otherwise, and only one of them is true. */}
-          {probe.composeLabels === 'unavailable' && (
-            <div className="faint" style={{ fontSize: 11 }}>
-              {t('docker.panel.noComposeLabels')}
+          {/* The reclaim dialog and its outcome, above whichever view is open:
+              a Remove pressed on a container row opens it, and it has to appear
+              where that person is looking rather than in another view. */}
+          {reclaimPlan && (
+            <div ref={reclaimDialogRef}>
+              <ReclaimDialog
+                plan={reclaimPlan}
+                diff={reclaimDiff}
+                checking={reclaimChecking}
+                running={reclaiming}
+                phrase={reclaimPhrase}
+                onPhrase={setReclaimPhrase}
+                onConfirm={() => void confirmReclaim()}
+                onCancel={() => {
+                  setReclaimPlan(null)
+                  setReclaimDiff(null)
+                  setReclaimPhrase('')
+                }}
+              />
             </div>
           )}
+          {reclaimResult && <ReclaimOutcome result={reclaimResult} />}
+          {removeNote && <div className="s-desc danger">{removeNote}</div>}
 
-          {/* The file half.
-              The grouping above is read from container LABELS, which say what is
-              running. This says what is declared — and therefore which declared
-              service has no container at all, which is the one fact nothing on
-              this panel could state before. It is a separate read behind a
-              button because it costs a bounded filesystem search. */}
-          {/* Gated on a target, because `cfg` is evaluated HERE — during
-              render, not in a handler. Every other caller of `targetCfg()`
-              sits behind a `hasTarget` guard inside an event handler; this one
-              had nothing. The resolution above should make that unreachable;
-              this is the half that does not depend on it being right. */}
-          {hasTarget && (
+          {view === 'containers' && (
+            <>
+              <ListBar
+                summary={summary}
+                filter={statusFilter}
+                onFilter={setStatusFilter}
+                query={filter}
+                onQuery={setFilter}
+                shown={shown.length}
+                placeholder={t('docker.panel.filterPlaceholder')}
+              >
+                <button
+                  className="btn ghost sm"
+                  disabled={statsLoading || running.length === 0}
+                  title={running.length === 0 ? t('docker.stats.nothingRunning') : t('docker.stats.title')}
+                  onClick={() => void loadStats()}
+                >
+                  <Activity size={12} className={clsx(statsLoading && 'spin')} /> {t('docker.stats.button')}
+                </button>
+              </ListBar>
+
+              {/* Grouping that could not be read is said out loud. "No compose
+                  projects here" and "this runtime would not tell me" look
+                  identical on screen otherwise, and only one of them is true. */}
+              {probe.composeLabels === 'unavailable' && (
+                <div className="faint" style={{ fontSize: 'var(--fs-xs)' }}>
+                  {t('docker.panel.noComposeLabels')}
+                </div>
+              )}
+              {statsError && <div className="s-desc danger">{statsError}</div>}
+
+              {probe.containers.length === 0 && (
+                <EmptyState
+                  compact
+                  title={t('containers.docker.noContainersTitle')}
+                  message={t('docker.panel.noContainers')}
+                />
+              )}
+
+              {/* Said plainly rather than left as an empty panel: with a filter
+                  on, "nothing here" is a statement about the filter, not the
+                  host. */}
+              {probe.containers.length > 0 && shown.length === 0 && (
+                <div className="faint" style={{ fontSize: 'var(--fs-sm)', marginTop: 8 }}>
+                  {q === ''
+                    ? t('containers.list.allHealthy')
+                    : t('docker.panel.noMatch', { filter, total: allContainers.length })}
+                </div>
+              )}
+
+              {groups.map((g, gi) => (
+                <div
+                  key={g.project ?? UNGROUPED_KEY}
+                  role={groups.length > 1 ? 'group' : undefined}
+                  aria-labelledby={groups.length > 1 ? `${groupIdBase}-${gi}` : undefined}
+                >
+                  {/* Only worth a header when there is more than one bucket —
+                      otherwise it is a heading over the whole list saying
+                      nothing. An h3 under the page's h1, so a screen reader
+                      can jump between projects. */}
+                  {groups.length > 1 && (
+                    <div className="ct-group-head">
+                      <h3 id={`${groupIdBase}-${gi}`} className="ui-subtitle" title={g.project ?? undefined}>
+                        {g.project === null ? t('docker.panel.noProject') : g.project}
+                      </h3>
+                      <span className="count">{g.containers.length}</span>
+                      <span className="grow" />
+                      {g.project !== null && g.containers.some((c) => c.state === 'running') && (
+                        <button
+                          className="btn ghost sm"
+                          disabled={acting}
+                          title={t('docker.project.restartTitle', { project: g.project })}
+                          aria-label={t('docker.project.restartLabel', { project: g.project })}
+                          onClick={() =>
+                            requestAction(
+                              'restart',
+                              g.containers.filter((c) => c.state === 'running')
+                            )
+                          }
+                        >
+                          <RotateCw size={12} /> {t('docker.project.restart')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {g.containers.map(containerRow)}
+                </div>
+              ))}
+            </>
+          )}
+
+          {/* The file half. The grouping on the Containers view is read from
+              container LABELS, which say what is running. This says what is
+              declared — and therefore which declared service has no container
+              at all. Gated on a target, because `cfg` is evaluated HERE, during
+              render, not in a handler. */}
+          {view === 'compose' && hasTarget && (
             <ComposePanel
               server={server}
               cfg={targetCfg()}
@@ -1170,381 +1458,175 @@ export function DockerPanel({ servers }: { servers: Server[] }): React.JSX.Eleme
 
           {/* Disk. The reclaimable column is the one people came for: it is the
               answer to "the disk is full and I do not know what is using it".
-              What reclaims it is the ITEMISED view below, one ticked id at a
-              time — never a prune. The figure here stays docker's own, computed
-              on a host that knows which image layers are shared. */}
-          {disk && !disk.ok && (
-            <div className="s-desc danger">
-              <TriangleAlert size={12} /> {DOCKER_FAILURE_HELP[disk.reason]}
-              <div className="mono" style={{ marginTop: 4, opacity: 0.8 }}>
-                {disk.detail}
-              </div>
-            </div>
-          )}
-          {disk?.ok && (
+              What reclaims it is the ITEMISED listing below, one ticked id at a
+              time — never a prune. The figure stays docker's own. */}
+          {view === 'disk' && (
             <>
-              <div className="row muted" style={{ fontSize: 11, marginTop: 8 }}>
-                <span className="grow">{t('docker.disk.usage')}</span>
-                <button
-                  className="btn ghost sm"
-                  onClick={() => {
-                    setDisk(null)
-                    setDiskItems(null)
-                  }}
-                >
-                  {t('common.close')}
+              <div className="ct-viewhead">
+                <span className="ui-note">{t('containers.docker.diskPurpose')}</span>
+                <button className="btn ghost sm" disabled={diskLoading} onClick={() => void loadDisk()}>
+                  <RefreshCw size={12} className={clsx(diskLoading && 'spin')} /> {t('common.refresh')}
                 </button>
               </div>
-              {disk.rows.map((r) => (
-                <div key={r.type} className="cron-row">
-                  <span className="mono cron-when">{r.type}</span>
-                  <span className="faint cron-desc">
-                    {t('docker.disk.inUse', { active: r.active ?? '?', total: r.total ?? '?' })}
-                  </span>
-                  <span className="grow" />
-                  <span className="mono">{r.size}</span>
-                  <span className={clsx('chip', (r.reclaimablePercent ?? 0) >= 50 && 'warn')}>
-                    {r.reclaimable === '' ? '-' : t('docker.disk.reclaimable', { size: r.reclaimable })}
-                  </span>
-                </div>
-              ))}
-              {diskTotalReclaimable !== null && diskTotalReclaimable > 0 && (
-                <div className="faint" style={{ fontSize: 11 }}>
-                  {t('docker.disk.totalReclaimable', { size: humanBytes(diskTotalReclaimable) })}
-                </div>
-              )}
-
-              {/* The itemised view.
-                  The four rows above say WHICH CATEGORY is big. They cannot say
-                  which image, and "images: 12.71GB" is not something an operator
-                  can act on. It is a second read rather than a wider first one
-                  because `-v` walks every image and volume on the host. */}
-              {diskItems && !diskItems.ok && (
+              {disk === null && diskLoading && <div className="faint">{t('common.loading')}</div>}
+              {disk && !disk.ok && (
                 <div className="s-desc danger">
-                  <TriangleAlert size={12} /> {DOCKER_FAILURE_HELP[diskItems.reason]}
+                  <TriangleAlert size={12} /> {DOCKER_FAILURE_HELP[disk.reason]}
                   <div className="mono" style={{ marginTop: 4, opacity: 0.8 }}>
-                    {diskItems.detail}
+                    {disk.detail}
                   </div>
                 </div>
               )}
-              {/* Offered until there is a listing to show — not until there is
-                  a RESULT. Gating on `=== null` made a failed probe a dead
-                  end: an SSH timeout is the most likely way this read fails,
-                  it is the most transient, and the only way out of it was to
-                  close the whole disk card. */}
-              {!diskItems?.ok && (
-                <div className="row" style={{ marginTop: 6, gap: 8, alignItems: 'center' }}>
-                  <button className="btn ghost sm" disabled={diskItemsLoading} onClick={() => void loadDiskItems()}>
-                    <HardDrive size={12} className={clsx(diskItemsLoading && 'spin')} />{' '}
-                    {diskItems === null ? t('docker.disk.itemise') : t('docker.disk.tryAgain')}
-                  </button>
-                  {diskItems === null ? (
-                    <span className="faint" style={{ fontSize: 11 }}>
-                      {t('docker.disk.itemiseHint')}
-                    </span>
-                  ) : (
-                    <button className="btn ghost sm" onClick={() => setDiskItems(null)}>
-                      {t('common.close')}
-                    </button>
-                  )}
-                </div>
-              )}
-              {diskItems?.ok && preview && (
+              {disk?.ok && (
                 <>
-                  <DiskItems
-                    probe={diskItems}
-                    preview={preview}
-                    picked={picked}
-                    onToggle={togglePick}
-                    onClose={() => {
-                      setDiskItems(null)
-                      clearReclaim()
-                    }}
-                  />
-                  {/* The bar. A COUNT and no byte figure, and that is not an
-                      oversight: per-item sizes do not add up, because image
-                      layers are shared, so "3.1GB selected" would be a number
-                      this app invented. The honest total comes from re-reading
-                      `docker system df` afterwards. */}
-                  <div className="row" style={{ gap: 8, marginTop: 8, alignItems: 'center' }}>
-                    <button
-                      className="btn"
-                      disabled={pickedItems.length === 0 || reclaiming || reclaimChecking}
-                      title={
-                        pickedItems.length === 0
-                          ? t('docker.disk.removeNoneTitle')
-                          : t('docker.disk.removeTitle')
-                      }
-                      onClick={() => {
-                        setReclaimDiff(null)
-                        setReclaimPhrase('')
-                        setReclaimResult(null)
-                        setReclaimPlan(planDockerReclaim(pickedItems))
-                      }}
-                    >
-                      <Trash2 size={13} />{' '}
-                      {pickedItems.length === 0
-                        ? t('docker.disk.removeSelected')
-                        : t('docker.disk.removeCount', { count: pickedItems.length })}
-                    </button>
-                    <span className="faint" style={{ fontSize: 11 }}>
-                      {t('docker.disk.byIdNote')}
-                    </span>
-                  </div>
+                  {disk.rows.map((r) => (
+                    <div key={r.type} className="cron-row">
+                      <span className="mono cron-when">{r.type}</span>
+                      <span className="faint cron-desc">
+                        {t('docker.disk.inUse', { active: r.active ?? '?', total: r.total ?? '?' })}
+                      </span>
+                      <span className="grow" />
+                      <span className="mono">{r.size}</span>
+                      <span className={clsx('chip', (r.reclaimablePercent ?? 0) >= 50 && 'warn')}>
+                        {r.reclaimable === '' ? '-' : t('docker.disk.reclaimable', { size: r.reclaimable })}
+                      </span>
+                    </div>
+                  ))}
+                  {diskTotalReclaimable !== null && diskTotalReclaimable > 0 && (
+                    <div className="faint" style={{ fontSize: 11 }}>
+                      {t('docker.disk.totalReclaimable', { size: humanBytes(diskTotalReclaimable) })}
+                    </div>
+                  )}
+
+                  {/* The itemised listing. The rows above say WHICH CATEGORY is
+                      big; they cannot say which image. It is a second read
+                      rather than a wider first one because `-v` walks every
+                      image and volume on the host. */}
+                  {diskItems && !diskItems.ok && (
+                    <div className="s-desc danger">
+                      <TriangleAlert size={12} /> {DOCKER_FAILURE_HELP[diskItems.reason]}
+                      <div className="mono" style={{ marginTop: 4, opacity: 0.8 }}>
+                        {diskItems.detail}
+                      </div>
+                    </div>
+                  )}
+                  {/* Offered until there is a listing to show — not until there
+                      is a RESULT. A failed probe must not be a dead end. */}
+                  {!diskItems?.ok && (
+                    <div className="row" style={{ marginTop: 6, gap: 8, alignItems: 'center' }}>
+                      <button className="btn ghost sm" disabled={diskItemsLoading} onClick={() => void loadDiskItems()}>
+                        <HardDrive size={12} className={clsx(diskItemsLoading && 'spin')} />{' '}
+                        {diskItems === null ? t('docker.disk.itemise') : t('docker.disk.tryAgain')}
+                      </button>
+                      {diskItems === null ? (
+                        <span className="faint" style={{ fontSize: 11 }}>
+                          {t('docker.disk.itemiseHint')}
+                        </span>
+                      ) : (
+                        <button className="btn ghost sm" onClick={() => setDiskItems(null)}>
+                          {t('common.close')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {diskItems?.ok && preview && (
+                    <>
+                      <DiskItems
+                        probe={diskItems}
+                        preview={preview}
+                        picked={picked}
+                        onToggle={togglePick}
+                        onClose={() => {
+                          setDiskItems(null)
+                          clearReclaim()
+                        }}
+                      />
+                      {/* A COUNT and no byte figure: per-item sizes do not add
+                          up, because image layers are shared, so "3.1GB
+                          selected" would be a number this app invented. */}
+                      <div className="row" style={{ gap: 8, marginTop: 8, alignItems: 'center' }}>
+                        <button
+                          className="btn"
+                          disabled={pickedItems.length === 0 || reclaiming || reclaimChecking}
+                          title={
+                            pickedItems.length === 0
+                              ? t('docker.disk.removeNoneTitle')
+                              : t('docker.disk.removeTitle')
+                          }
+                          onClick={() => {
+                            setReclaimDiff(null)
+                            setReclaimPhrase('')
+                            setReclaimResult(null)
+                            setReclaimPlan(planDockerReclaim(pickedItems))
+                          }}
+                        >
+                          <Trash2 size={13} />{' '}
+                          {pickedItems.length === 0
+                            ? t('docker.disk.removeSelected')
+                            : t('docker.disk.removeCount', { count: pickedItems.length })}
+                        </button>
+                        <span className="faint" style={{ fontSize: 11 }}>
+                          {t('docker.disk.byIdNote')}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
-              {reclaimPlan && (
-                <div ref={reclaimDialogRef}>
-                  <ReclaimDialog
-                    plan={reclaimPlan}
-                    diff={reclaimDiff}
-                    checking={reclaimChecking}
-                    running={reclaiming}
-                    phrase={reclaimPhrase}
-                    onPhrase={setReclaimPhrase}
-                    onConfirm={() => void confirmReclaim()}
-                    onCancel={() => {
-                      setReclaimPlan(null)
-                      setReclaimDiff(null)
-                      setReclaimPhrase('')
-                    }}
-                  />
-                </div>
-              )}
-              {reclaimResult && <ReclaimOutcome result={reclaimResult} />}
             </>
-          )}
-
-          {statsError && <div className="s-desc danger">{statsError}</div>}
-          {removeNote && <div className="s-desc danger">{removeNote}</div>}
-
-          {probe.containers.length === 0 && (
-            <div className="faint" style={{ fontSize: 12 }}>
-              {t('docker.panel.noContainers')}
-            </div>
           )}
 
           {/* Healthchecks, worst first. Asked for rather than read on every
               refresh: it is one `docker inspect` per open panel and the answer
-              only matters when somebody is looking. It covers RUNNING
-              containers -- a stopped one's health is whatever it was when it
-              stopped, and presenting that beside live answers reads as
-              current. */}
-          {/* Item 42's engine upgrade. Beside the health log because both are
-              questions about the DAEMON rather than about a container, and both
-              are asked for rather than read on every refresh. */}
-          {server && <EngineUpgradePanel
-            manager={allFacts[server.id]?.facts?.packageManager ?? null}
-            read={() =>
-              // No fallback to apt. A server whose facts have not been
-              // collected gets the `unchecked` refusal above rather than a
-              // read built on a guess about its distribution.
-              bridge()?.enginePrecheck?.(
-                targetCfg(),
-                allFacts[server.id]?.facts?.packageManager ?? 'apt'
-              ) ??
-              Promise.resolve({
-                ok: false as const,
-                detail: t('docker.notWired.enginePrecheck')
-              })
-            }
-            // The plan goes to the JOBS surface with its approval minted the
-            // way every other elevated job's is. An install with sudo is not
-            // something to launch from a read panel on a click.
-            onRun={(spec) => void launchEngineJob(spec)}
-          />}
-
-          <HealthLogPanel
-            refs={probe.containers.filter((c) => c.state === 'running').map((c) => refOf(c))}
-            read={(refs) =>
-              bridge()?.healthLogs?.(targetCfg(), refs, { sudo: useSudo }) ??
-              Promise.resolve({
-                ok: false as const,
-                reason: 'unknown' as const,
-                detail: t('docker.notWired.healthLogs')
-              })
-            }
-          />
-
-          {/* Only once there is enough to hunt through. A filter over four rows
-              is furniture. */}
-          {allContainers.length > 8 && (
-            <div
-              className="row muted"
-              style={{ fontSize: 'var(--fs-xs)', marginTop: 8, alignItems: 'center' }}
-            >
-              <span className="grow">
-                {t('docker.panel.shownCount', { shown: shown.length, count: allContainers.length })}
-              </span>
-              <input
-                className="input"
-                style={{ maxWidth: 200 }}
-                placeholder={t('docker.panel.filterPlaceholder')}
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+              only matters when somebody is looking. RUNNING containers only. */}
+          {view === 'health' && (
+            <>
+              <div className="ct-viewhead">
+                <span className="ui-note">{t('containers.docker.healthPurpose')}</span>
+              </div>
+              <HealthLogPanel
+                refs={probe.containers.filter((c) => c.state === 'running').map((c) => refOf(c))}
+                read={(refs) =>
+                  bridge()?.healthLogs?.(targetCfg(), refs, { sudo: useSudo }) ??
+                  Promise.resolve({
+                    ok: false as const,
+                    reason: 'unknown' as const,
+                    detail: t('docker.notWired.healthLogs')
+                  })
+                }
               />
-            </div>
+            </>
           )}
 
-          {/* Said plainly rather than left as an empty panel: with a filter on,
-              "nothing here" is a statement about the filter, not the host. */}
-          {q !== '' && shown.length === 0 && (
-            <div className="faint" style={{ fontSize: 'var(--fs-sm)', marginTop: 8 }}>
-              {t('docker.panel.noMatch', { filter, total: allContainers.length })}
-            </div>
+          {/* Item 42's engine upgrade: a question about the DAEMON rather than
+              about a container, asked for rather than read on every refresh. */}
+          {view === 'engine' && server && (
+            <>
+              <div className="ct-viewhead">
+                <span className="ui-note">{t('containers.docker.enginePurpose')}</span>
+              </div>
+              <EngineUpgradePanel
+                manager={allFacts[server.id]?.facts?.packageManager ?? null}
+                read={() =>
+                  // No fallback to apt. A server whose facts have not been
+                  // collected gets the `unchecked` refusal rather than a read
+                  // built on a guess about its distribution.
+                  bridge()?.enginePrecheck?.(
+                    targetCfg(),
+                    allFacts[server.id]?.facts?.packageManager ?? 'apt'
+                  ) ??
+                  Promise.resolve({
+                    ok: false as const,
+                    detail: t('docker.notWired.enginePrecheck')
+                  })
+                }
+                // The plan goes to the JOBS surface with its approval minted the
+                // way every other elevated job's is. An install with sudo is not
+                // something to launch from a read panel on a click.
+                onRun={(spec) => void launchEngineJob(spec)}
+              />
+            </>
           )}
-
-          {groups.map((g, gi) => (
-            <div
-              key={g.project ?? ' ungrouped'}
-              role={groups.length > 1 ? 'group' : undefined}
-              aria-labelledby={groups.length > 1 ? `${groupIdBase}-${gi}` : undefined}
-            >
-              {/* Only worth a header when there is more than one bucket —
-                  otherwise it is a heading over the whole list saying nothing. */}
-              {/* The group's rank, not a caption's. It was 11px muted text over
-                  13px full-brightness mono rows, so the parent was the weakest
-                  thing in the list and 35 containers read as one flat run
-                  (user report). `.ui-subtitle` is the rank made for group
-                  headers; --fw-title makes it read as bold against the rows.
-                  The gap sits ABOVE the heading so it joins its own rows, not
-                  the group before. An h3 under the panel's h2, so a screen
-                  reader can jump between projects. */}
-              {groups.length > 1 && (
-                <div
-                  className="row"
-                  style={{ marginTop: 'var(--sp-5)', marginBottom: 'var(--sp-1)', alignItems: 'center' }}
-                >
-                  <h3
-                    id={`${groupIdBase}-${gi}`}
-                    className="ui-subtitle grow"
-                    title={g.project ?? undefined}
-                    style={{
-                      margin: 0,
-                      fontWeight: 'var(--fw-title)',
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    {g.project === null ? t('docker.panel.noProject') : g.project}
-                  </h3>
-                  {g.project !== null && g.containers.some((c) => c.state === 'running') && (
-                    <button
-                      className="btn ghost sm"
-                      disabled={acting}
-                      title={t('docker.project.restartTitle', { project: g.project })}
-                      aria-label={t('docker.project.restartLabel', { project: g.project })}
-                      onClick={() =>
-                        requestAction(
-                          'restart',
-                          g.containers.filter((c) => c.state === 'running')
-                        )
-                      }
-                    >
-                      <RotateCw size={12} /> {t('docker.project.restart')}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {g.containers.map((c) => {
-                const stat = stats?.[c.name]
-                const open = detail?.id === c.id
-                const pane = logs[c.id]
-                return (
-                  <div key={c.id}>
-                    <div className="cron-row">
-                      <span className={clsx('chip', stateTone(c.state))}>{c.state}</span>
-                      <span className="mono cron-when">{c.composeService ?? c.name}</span>
-                      <span className="faint cron-desc">{c.image}</span>
-                      <span className="faint grow" title={c.ports}>
-                        {c.status}
-                      </span>
-                      {stat && (
-                        <span
-                          className="faint mono"
-                          title={t('docker.stats.rowTitle', { mem: stat.memUsage, net: stat.netIo })}
-                        >
-                          {t('docker.stats.row', {
-                            cpu: stat.cpuPercent === null ? '-' : `${stat.cpuPercent.toFixed(1)}%`,
-                            mem: stat.memPercent === null ? '-' : `${stat.memPercent.toFixed(1)}%`
-                          })}
-                        </span>
-                      )}
-                      <button
-                        className={clsx('icon-btn sm', open && 'on')}
-                        title={t('docker.row.inspectTitle')}
-                        onClick={() => void toggleDetail(c)}
-                      >
-                        <Info size={13} />
-                      </button>
-                      <button
-                        className="icon-btn sm"
-                        aria-expanded={!!pane}
-                        title={pane ? t('docker.row.closeLogsTitle', { name: c.name }) : t('docker.row.logsTitle', { name: c.name })}
-                        onClick={() => void openLogs(c)}
-                      >
-                        <ScrollText size={13} />
-                      </button>
-                      {actionButtons(c)}
-                      {/* Only for a container that is actually running — `docker exec`
-                          into a stopped one fails with a message the user then has to
-                          go and read, and the button implies it would work.
-                          Deliberately no confirmation dialog: the user picked this
-                          container and pressed a button labelled shell, which is the
-                          approval. A modal here would be the nag that teaches
-                          click-through on the ones that matter. */}
-                      {/* Server-only: a container shell is a PTY carried over that
-                          server's SSH connection, and the local terminal takes no
-                          initial command. On this machine the equivalent is
-                          `docker exec -it` in a local terminal tab. */}
-                      {c.state === 'running' && validateContainerRef(c.name) && server && (
-                        <button
-                          className="icon-btn sm"
-                          title={t('docker.row.shellTitle', { name: c.name, server: server.name })}
-                          // Carries the sudo decision the listing already made. Without it the
-                  // panel lists containers as root and then opens a shell as an
-                  // account that cannot reach the socket — one feature behaving
-                  // as two, which is exactly what an operator reported.
-                  onClick={() => server && openContainerShell(server.id, c.name, usedSudoNow)}
-                        >
-                          <SquareTerminal size={13} />
-                        </button>
-                      )}
-                      {/* The shell's column, kept on rows that cannot have one. */}
-                      {server && !(c.state === 'running' && validateContainerRef(c.name)) && emptySlot}
-                    </div>
-
-                    {open && (
-                      <InspectDetail
-                        probe={detail?.probe ?? null}
-                        scan={
-                          bridge()?.scanImage
-                            ? (ref) => bridge()!.scanImage!(targetCfg(), ref)
-                            : null
-                        }
-                      />
-                    )}
-
-                    {/* Under the row it belongs to, not at the foot of the
-                        panel: clicking a button should change something the
-                        eye can already see. */}
-                    {pane && poppedOut !== c.id && (
-                      <LogPane
-                        pane={pane}
-                        inline
-                        onChange={(next) => void runLogs(c.id, { ...pane, ...next })}
-                        onPopOut={() => setPoppedOut(c.id)}
-                        onClose={() => closeLogs(c.id)}
-                      />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          ))}
         </>
       )}
 
@@ -1927,7 +2009,7 @@ function DiskItems({
           </span>
           <span className="faint cron-desc">{c.image}</span>
           <span className="grow" />
-          <span className={clsx('chip', stateTone(c.state))}>{c.status}</span>
+          <span className={clsx('chip', toneClass(dockerTone({ state: c.state, status: c.status })))}>{c.status}</span>
           {/* The writable layer only. The image's bytes are in the table above,
               and adding the two together would count them twice. */}
           <span className="mono" title={t('docker.disk.writableLayer')}>

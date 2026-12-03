@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Boxes,
@@ -39,6 +39,7 @@ import {
   type K8sDrainPlan,
   type K8sDrainResult,
   type K8sEvent,
+  type K8sFailure,
   type K8sExecPlan,
   type K8sExecResult,
   type K8sExecTarget,
@@ -76,6 +77,19 @@ import { withVaultUnlock } from '../../lib/withVaultUnlock'
 import { EmptyState } from '../common/EmptyState'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
+import type { MessageKey } from '../../../../shared/i18n'
+import { useContainers } from '../../store/containers'
+import {
+  CONTAINER_LOCAL_ID,
+  filterRows,
+  podAge,
+  podTone as podToneOf,
+  summariseTones,
+  toneClass,
+  type StatusFilter
+} from '../../lib/containers'
+import { ListBar } from '../containers/ListBar'
+import '../containers/containers.css'
 
 // Pods on a cluster reachable from a server, and what you do about them.
 //
@@ -162,12 +176,24 @@ interface K8sBridge {
 const bridge = (): K8sBridge =>
   ((window.pmfOps as { k8s?: K8sBridge } | undefined)?.k8s ?? {}) as K8sBridge
 
-function podTone(p: K8sPod): string {
-  if (/CrashLoopBackOff|Error|Failed|Evicted/i.test(p.status)) return 'danger'
-  if (p.status === 'Succeeded' || p.status === 'Completed') return ''
-  const [ready, total] = p.ready.split('/')
-  if (p.status === 'Running' && ready === total) return ''
-  return 'warn'
+/** The chip class for a pod: the Containers page's shared vocabulary, so a
+ *  healthy pod and a healthy container are the same green. */
+const podTone = (p: K8sPod): string => toneClass(podToneOf(p))
+
+/** What a failed cluster read is called, per failure. The help says why. */
+const K8S_PROBLEM_TITLE: Partial<Record<K8sFailure, MessageKey>> = {
+  'not-installed': 'containers.k8s.notInstalledTitle',
+  'no-kubeconfig': 'containers.k8s.noKubeconfigTitle',
+  'no-cluster': 'containers.k8s.noClusterTitle',
+  forbidden: 'containers.k8s.forbiddenTitle',
+  unauthorized: 'containers.k8s.unauthorizedTitle'
+}
+
+/** What to do next, for the failures that have one obvious next step. */
+const K8S_PROBLEM_NEXT: Partial<Record<K8sFailure, MessageKey>> = {
+  'not-installed': 'containers.k8s.notInstalledNext',
+  'no-kubeconfig': 'containers.k8s.noKubeconfigNext',
+  'no-cluster': 'containers.k8s.noClusterNext'
 }
 
 /**
@@ -353,14 +379,32 @@ function readEmpty<T>(r: K8sRead<T>): boolean {
 }
 
 /** Not a server id: no server can have it, because ids are UUIDs. */
-const LOCAL_ID = 'local'
+const LOCAL_ID = CONTAINER_LOCAL_ID
 
-export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.Element {
+type K8sView = 'pods' | 'cluster' | 'usage' | 'resources'
+
+export function KubernetesPanel({
+  servers,
+  active = false
+}: {
+  servers: Server[]
+  /** True while this panel is the one on screen. The first time it is, a host
+   *  that was read before is read again without being asked. */
+  active?: boolean
+}): React.JSX.Element {
   const t = useT()
   const NOT_WIRED = t('k8s.panel.notWired')
-  const [serverId, setServerId] = useState('')
-  const [context, setContext] = useState('')
-  const [namespace, setNamespace] = useState('')
+  // Host, context and namespace live in the Containers store rather than here:
+  // they are remembered across launches, and the page's sidebar picks the host.
+  // Clearing the context and namespace on a host change, and the namespace on a
+  // context change, is the store's job now — see setK8sHost.
+  const serverId = useContainers((st) => st.k8sHost)
+  const setServerId = useContainers((st) => st.setK8sHost)
+  const context = useContainers((st) => st.k8sContext)
+  const setContext = useContainers((st) => st.setK8sContext)
+  const namespace = useContainers((st) => st.k8sNamespace)
+  const setNamespace = useContainers((st) => st.setK8sNamespace)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
 
   const [probe, setProbe] = useState<K8sProbe | null>(null)
   /**
@@ -380,7 +424,7 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
   useEffect(() => {
     if (!probe?.ok || namespace === '') return
     if (!probe.namespaces.includes(namespace)) setNamespace('')
-  }, [probe, namespace])
+  }, [probe, namespace, setNamespace])
   const [loading, setLoading] = useState(false)
   // Keyed by `${namespace}/${name}` — the same key the pod rows are keyed by —
   // so several pods can be open at once and every pane knows its own row.
@@ -401,7 +445,7 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
       .setSettings({ k8sWatch: on ? [...rest, { serverId, context: watchContext }] : rest })
   }
 
-  const [view, setView] = useState<'pods' | 'cluster' | 'usage' | 'resources'>('pods')
+  const [view, setView] = useState<K8sView>('pods')
   const [overview, setOverview] = useState<K8sOverview | null>(null)
   const [overviewLoading, setOverviewLoading] = useState(false)
   const [usage, setUsage] = useState<K8sUsage | null>(null)
@@ -566,6 +610,9 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
   // "all namespaces", a real choice, not an absent one.
   const load = async (ctx?: string, ns?: string): Promise<void> => {
     if (!hasTarget) return
+    // Remembered once it has been read, so the next visit opens on it. The
+    // store keeps the context and namespace when the host is the same one.
+    setServerId(selectedId)
     setLoading(true)
     setLogs({})
     setPoppedOut(null)
@@ -576,10 +623,17 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
     setExecFor(null)
     setExecResult(null)
     try {
-      const r = await withVaultUnlock(
+      let r = await withVaultUnlock(
         t('k8s.panel.vaultReason'),
         async () => bridge().read?.(targetCfg(), ctx || undefined, (ns ?? namespace) || undefined)
       )
+      // A remembered context the kubeconfig no longer lists — renamed, or the
+      // cluster deleted since — is forgotten and the read made once more on the
+      // current context, rather than failing the same way on every launch.
+      if (ctx && r && !r.ok && r.contexts && r.contexts.length > 0 && !r.contexts.some((c) => c.name === ctx)) {
+        setContext('')
+        r = await bridge().read?.(targetCfg(), undefined, undefined)
+      }
       setProbe(r ?? null)
     } catch (e) {
       setProbe({ ok: false, reason: 'unknown', detail: e instanceof Error ? e.message : String(e) })
@@ -865,6 +919,50 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
     }
   }
 
+  /**
+   * A host CHOSEN is a host read, from the dropdown or the page's sidebar.
+   *
+   * Everything read against the old host goes first, the CHOICES included —
+   * the store clears the context and namespace with the host, because a
+   * namespace from one cluster scoped to the next reads as a dropdown that
+   * "does not refresh". Keyed on the stored choice, not the resolved host, so
+   * a server leaving the workspace never dials its replacement unasked.
+   */
+  const prevHost = useRef({ raw: serverId, resolved: selectedId })
+  useEffect(() => {
+    const was = prevHost.current
+    prevHost.current = { raw: serverId, resolved: selectedId }
+    if (was.raw === serverId) return
+    if (was.resolved === selectedId) {
+      if (!probe && !loading) void load(effectiveContext)
+      return
+    }
+    setProbe(null)
+    setLogs({})
+    setPoppedOut(null)
+    setDiag({})
+    setExecFor(null)
+    setExecResult(null)
+    setOverview(null)
+    setUsage(null)
+    setResources(null)
+    setView('pods')
+    void load('', '')
+    // Only the choice drives this; the handlers it calls are this render's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverId, selectedId])
+
+  // The first time the page is shown, a remembered host is read without being
+  // asked, on its remembered context and namespace. Once per mount.
+  const autoRead = useRef(false)
+  useEffect(() => {
+    if (!active || autoRead.current) return
+    autoRead.current = true
+    if (serverId === '' || probe || loading || !hasTarget) return
+    void load(context)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+
   const closeLogs = (key: string): void => {
     setLogs((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== key)))
     setPoppedOut((cur) => (cur === key ? null : cur))
@@ -998,13 +1096,14 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
    */
   const effectiveContext = context || currentContext || contextChoices[0]?.name || ''
 
-  const allPods = probe?.ok ? probe.pods : []
-  const pods =
-    q === ''
-      ? allPods
-      : allPods.filter((p) =>
-          `${p.namespace} ${p.name} ${p.status} ${p.node}`.toLowerCase().includes(q)
-        )
+  const allPods = useMemo(() => (probe?.ok ? probe.pods : []), [probe])
+  const podSummary = useMemo(() => summariseTones(allPods.map(podToneOf)), [allPods])
+  const pods = filterRows(allPods, {
+    filter: statusFilter,
+    query: filter,
+    tone: podToneOf,
+    text: (p) => `${p.namespace} ${p.name} ${p.status} ${p.node}`
+  })
 
   const canConfirm =
     !pending ||
@@ -1054,128 +1153,128 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
     )
   }
 
+  /** Open a view, reading it the first time: the view IS that read. */
+  const openView = (v: K8sView): void => {
+    setView(v)
+    if (v === 'cluster' && !overview) void loadOverview()
+    if (v === 'usage' && !usage) void loadUsage()
+    if (v === 'resources' && !resources) void loadResources()
+  }
+
+  const viewButton = (v: K8sView, icon: React.ReactNode, label: string, count?: number): React.JSX.Element => (
+    <button
+      key={v}
+      aria-pressed={view === v}
+      className={clsx('seg-btn', view === v && 'active')}
+      onClick={() => openView(v)}
+    >
+      {icon} {label}
+      {count !== undefined && <span className="count">{count}</span>}
+    </button>
+  )
+
+  const problemTitle = probe && !probe.ok ? K8S_PROBLEM_TITLE[probe.reason] : undefined
+  const problemNext = probe && !probe.ok ? K8S_PROBLEM_NEXT[probe.reason] : undefined
+
   return (
-    <div className="bc-panel">
-      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-        <Boxes size={14} className="faint" />
-        <b className="grow">Kubernetes</b>
-        <select
-          className="input"
-          style={{ maxWidth: 170 }}
-          aria-label={t('k8s.panel.hostAria')}
-          value={selectedId}
-          onChange={(e) => {
-            setServerId(e.target.value)
-            setProbe(null)
-            setLogs({})
-            setPoppedOut(null)
-            setDiag({})
-            setExecFor(null)
-            setExecResult(null)
-            setOverview(null)
-            setUsage(null)
-            /**
-             * The CHOICES made against the old host go too.
-             *
-             * Clearing the probe alone left `context` and `namespace` holding
-             * names from the previous cluster. The namespace select is hidden
-             * while the probe is null, so the stale value was invisible — and
-             * then the next read was silently scoped to a namespace that
-             * belongs to a different cluster and usually does not exist on
-             * this one. The pane showed pods from the all-namespaces read
-             * beside a dropdown naming a namespace nothing here has, which is
-             * what "the dropdown does not refresh" looks like from outside.
-             */
-            setContext('')
-            setNamespace('')
-            setResources(null)
-          }}
-        >
-          {/* First, and present even with no servers: a local kubeconfig is
-              what most developers have in front of them. */}
-          <option value={LOCAL_ID}>{t('k8s.panel.thisMachine')}</option>
-          {eligible.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-              {s.note ? ` · ${s.note}` : ''}
-            </option>
-          ))}
-        </select>
+    <div className="bc-panel ct-panel ct-k8s">
+      {/* The same toolbar as Docker's, slot for slot: where to read on the
+          left, Read on the right. */}
+      <div className="ct-toolbar">
+        <label className="ct-field">
+          <span>{t('containers.toolbar.host')}</span>
+          <select
+            className="input"
+            aria-label={t('k8s.panel.hostAria')}
+            value={selectedId}
+            // Everything read against the old host goes in the effect that
+            // follows the stored choice, so the sidebar and this dropdown
+            // clear the same things. See `prevHost`.
+            onChange={(e) => setServerId(e.target.value)}
+          >
+            {/* First, and present even with no servers: a local kubeconfig is
+                what most developers have in front of them. */}
+            <option value={LOCAL_ID}>{t('k8s.panel.thisMachine')}</option>
+            {eligible.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+                {s.note ? ` · ${s.note}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
         {/* Choosing a context here passes --context for THIS read only. It does
             not run `kubectl config use-context`, which would repoint the
-            cluster for every process on that host. */}
-        {/* Shown on a FAILED read too, when kubectl got far enough to list
-            them. A kubeconfig with several contexts and only one reachable is
-            the ordinary state of a developer's machine; dropping the list
-            because the current context is down left nothing to click but a
-            refresh that fails the same way. */}
+            cluster for every process on that host. Shown on a FAILED read too,
+            when kubectl got far enough to list them: a kubeconfig with several
+            contexts and only one reachable is the ordinary state of a
+            developer's machine. */}
         {contextChoices.length > 1 && (
-          <select
-            className="input"
-            style={{ maxWidth: 200 }}
-            aria-label={t('k8s.panel.contextAria')}
-            value={effectiveContext}
-            onChange={(e) => {
-              setContext(e.target.value)
-              setOverview(null)
-              setUsage(null)
-              // Same reasoning as the host select: a namespace belongs to the
-              // context it was chosen in. Two contexts on one kubeconfig are
-              // routinely two different clusters.
-              setNamespace('')
-              setResources(null)
-              void load(e.target.value, '')
-            }}
-          >
-            {contextChoices.map((c) => (
-              <option key={c.name} value={c.name}>
-                {c.current ? t('k8s.panel.contextCurrent', { name: c.name }) : c.name}
-              </option>
-            ))}
-          </select>
+          <label className="ct-field">
+            <span>{t('containers.toolbar.context')}</span>
+            <select
+              className="input"
+              aria-label={t('k8s.panel.contextAria')}
+              value={effectiveContext}
+              onChange={(e) => {
+                setContext(e.target.value)
+                setOverview(null)
+                setUsage(null)
+                // Same reasoning as the host select: a namespace belongs to the
+                // context it was chosen in. Two contexts on one kubeconfig are
+                // routinely two different clusters.
+                setNamespace('')
+                setResources(null)
+                void load(e.target.value, '')
+              }}
+            >
+              {contextChoices.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.current ? t('k8s.panel.contextCurrent', { name: c.name }) : c.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {probe?.ok && probe.namespaces.length > 0 && (
-          <select
-            className="input"
-            style={{ maxWidth: 170 }}
-            value={namespace}
-            onChange={(e) => {
-              // Changing the namespace has to REREAD, not just discard.
-              //
-              // This cleared the cached reads and stopped, which left the pane
-              // holding the previous namespace's pods and showed an empty
-              // "namespace X" heading under the cluster tab. The data came back
-              // only when the user clicked another tab, because those handlers
-              // reload whatever is null — so the control appeared to do nothing
-              // and the fix appeared to be "go somewhere else and come back".
-              //
-              // The context selector beside this one always reloaded. This is
-              // the same control over the same reads and it behaves the same
-              // way now.
-              const ns = e.target.value
-              setNamespace(ns)
-              setOverview(null)
-              setUsage(null)
-              setResources(null)
-              const again = readsAfterNamespaceChange(view)
-              if (again.pods) void load(context, ns)
-              if (again.overview) void loadOverview(ns)
-              if (again.usage) void loadUsage(ns)
-              if (again.resources) void loadResources(ns)
-            }}
-            title={t('k8s.panel.namespaceTitle')}
-          >
-            <option value="">{t('k8s.panel.allNamespaces')}</option>
-            {probe.namespaces.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
+          <label className="ct-field">
+            <span>{t('containers.toolbar.namespace')}</span>
+            <select
+              className="input"
+              value={namespace}
+              onChange={(e) => {
+                // Changing the namespace has to REREAD, not just discard. The
+                // context selector beside this one always reloaded; this is the
+                // same control over the same reads and behaves the same way.
+                const ns = e.target.value
+                setNamespace(ns)
+                setOverview(null)
+                setUsage(null)
+                setResources(null)
+                const again = readsAfterNamespaceChange(view)
+                if (again.pods) void load(context, ns)
+                if (again.overview) void loadOverview(ns)
+                if (again.usage) void loadUsage(ns)
+                if (again.resources) void loadResources(ns)
+              }}
+              title={t('k8s.panel.namespaceTitle')}
+            >
+              <option value="">{t('k8s.panel.allNamespaces')}</option>
+              {probe.namespaces.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
+        {probe?.ok && (
+          <span className="ct-meta">{probe.version ? `kubectl ${probe.version}` : 'kubectl'}</span>
+        )}
+        <span className="spacer" />
         <Explain why={hasTarget ? t('k8s.panel.readOn', { target: targetName ?? '' }) : t('k8s.panel.chooseHost')}>
           <button
-            className="btn"
+            className="btn primary"
             disabled={loading || !hasTarget}
             onClick={() => void load(effectiveContext)}
           >
@@ -1186,108 +1285,92 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
       </div>
 
       {/* Not a dead end: with nothing online the panel falls back to this
-          machine, so this names both facts rather than only the problem. */}
-      {/* About whether anything is DIALLED. Every saved host is in the
-          dropdown either way, and reading one dials it. */}
-      {!anyConnected(servers) && (
+          machine, so this names both facts rather than only the problem. About
+          whether anything is DIALLED: every saved host is in the dropdown. */}
+      {!anyConnected(servers) && !probe && (
         <div className="s-desc">{t('k8s.panel.noneConnected')}</div>
       )}
 
       {!probe && !loading && hasTarget && (
-        <div className="s-desc">
-          <Trans i18nKey="k8s.panel.intro" components={{ mono: <span className="mono" /> }} />
+        <div className="panel-empty">
+          <p className="panel-empty-title">{t('containers.k8s.unreadTitle')}</p>
+          <p className="panel-empty-body">
+            <Trans i18nKey="k8s.panel.intro" components={{ mono: <span className="mono" /> }} />
+          </p>
         </div>
       )}
 
       {/* Failure classes with different fixes. "No pods" for a permissions
-          problem is the lie this panel exists to avoid. */}
-      {probe && !probe.ok && <Denied read={probe} what={t('k8s.panel.readingCluster')} />}
+          problem is the lie this panel exists to avoid. The commonest two — no
+          kubectl, no kubeconfig — say what to do about it as well. */}
+      {probe && !probe.ok && problemTitle && (
+        <div className="panel-empty ct-problem">
+          <p className="panel-empty-title">
+            <TriangleAlert size={13} className="danger" />{' '}
+            {t(problemTitle, { host: targetName ?? '', context: effectiveContext || t('containers.k8s.currentContext') })}
+          </p>
+          <p className="panel-empty-body">{K8S_FAILURE_HELP[probe.reason]}</p>
+          {problemNext && (
+            <p className="panel-empty-body">
+              <Trans i18nKey={problemNext} components={{ mono: <span className="mono" /> }} />
+            </p>
+          )}
+          <div className="mono">{probe.detail}</div>
+        </div>
+      )}
+      {probe && !probe.ok && !problemTitle && <Denied read={probe} what={t('k8s.panel.readingCluster')} />}
 
       {probe?.ok && (
         <>
-          <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
-            <button
-              className={clsx('chip', view === 'pods' && 'on')}
-              onClick={() => setView('pods')}
-            >
-              <Boxes size={12} /> Pods
-            </button>
-            <button
-              className={clsx('chip', view === 'cluster' && 'on')}
-              onClick={() => {
-                setView('cluster')
-                if (!overview) void loadOverview()
-              }}
-            >
-              <Layers size={12} /> {t('k8s.panel.tabCluster')}
-            </button>
-            <button
-              className={clsx('chip', view === 'usage' && 'on')}
-              onClick={() => {
-                setView('usage')
-                if (!usage) void loadUsage()
-              }}
-            >
-              <Gauge size={12} /> {t('k8s.panel.tabUsage')}
-            </button>
-            <button
-              className={clsx('chip', view === 'resources' && 'on')}
-              onClick={() => {
-                setView('resources')
-                if (!resources) void loadResources()
-              }}
-            >
-              <HardDrive size={12} /> {t('k8s.panel.tabResources')}
-            </button>
-            <span className="spacer" />
-            <span className="muted" style={{ fontSize: 11 }}>
-              {probe.version ? `kubectl ${probe.version}` : 'kubectl'}
-              {probe.currentContext ? ` · ${context || probe.currentContext}` : ''}
-            </span>
+          <div className="segment ct-views" role="group" aria-label={t('containers.k8s.viewsLabel')}>
+            {viewButton('pods', <Boxes size={13} />, t('containers.k8s.viewPods'), allPods.length)}
+            {viewButton('cluster', <Layers size={13} />, t('k8s.panel.tabCluster'))}
+            {viewButton('usage', <Gauge size={13} />, t('k8s.panel.tabUsage'))}
+            {viewButton('resources', <HardDrive size={13} />, t('k8s.panel.tabResources'))}
           </div>
 
           {view === 'pods' && (
             <>
-              <div className="row muted wrap" style={{ fontSize: 11, marginTop: 8, gap: 12 }}>
-                <span>
-                  {q === ''
-                    ? t('k8s.panel.podCount', { count: pods.length })
-                    : t('k8s.panel.podCountOf', { count: pods.length, total: allPods.length })}
-                </span>
-                {/* An empty list means something different depending on this, so
-                    it is never left for the reader to assume. */}
-                {!probe.allNamespaces && (
-                  <span className="warn">{t('k8s.panel.oneNamespaceOnly')}</span>
-                )}
-                {/* A list narrowed by choice is not the same as a list narrowed
-                    by RBAC, and saying so is the difference between "you picked
-                    this" and "you cannot see the rest".
-                    Not gated on `allNamespaces`: the two can both be true — an
-                    account limited to one namespace that then picks it — and
-                    suppressing the chip there left the user's own choice
-                    unnamed in exactly the case where both explanations apply. */}
-                {probe.scopedTo && (
-                  <span className="faint">{t('k8s.panel.scopedTo', { namespace: probe.scopedTo })}</span>
-                )}
-                <span className="spacer" />
-                {allPods.length > 0 && (
-                  <input
-                    className="input"
-                    style={{ maxWidth: 180 }}
-                    placeholder={t('k8s.panel.filterPods')}
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  />
-                )}
-              </div>
+              <ListBar
+                summary={podSummary}
+                filter={statusFilter}
+                onFilter={setStatusFilter}
+                query={filter}
+                onQuery={setFilter}
+                shown={pods.length}
+                placeholder={t('k8s.panel.filterPods')}
+              />
+              {/* An empty list means something different depending on these,
+                  so they are never left for the reader to assume. A list
+                  narrowed by choice is not the same as a list narrowed by RBAC,
+                  and the two can both be true. */}
+              {(!probe.allNamespaces || probe.scopedTo) && (
+                <div className="row muted wrap" style={{ fontSize: 'var(--fs-xs)', gap: 12, marginBottom: 4 }}>
+                  {!probe.allNamespaces && <span className="warn">{t('k8s.panel.oneNamespaceOnly')}</span>}
+                  {probe.scopedTo && (
+                    <span className="faint">{t('k8s.panel.scopedTo', { namespace: probe.scopedTo })}</span>
+                  )}
+                </div>
+              )}
 
               {allPods.length === 0 && (
-                <div className="faint" style={{ fontSize: 12 }}>
-                  {probe.scopedTo
-                    ? t('k8s.panel.noPodsIn', { namespace: probe.scopedTo })
-                    : probe.allNamespaces
-                      ? t('k8s.panel.noPods')
-                      : t('k8s.panel.noPodsReadable')}
+                <EmptyState
+                  compact
+                  title={t('containers.k8s.noPodsTitle')}
+                  message={
+                    probe.scopedTo
+                      ? t('k8s.panel.noPodsIn', { namespace: probe.scopedTo })
+                      : probe.allNamespaces
+                        ? t('k8s.panel.noPods')
+                        : t('k8s.panel.noPodsReadable')
+                  }
+                />
+              )}
+              {allPods.length > 0 && pods.length === 0 && (
+                <div className="faint" style={{ fontSize: 'var(--fs-sm)', marginTop: 8 }}>
+                  {q === ''
+                    ? t('containers.list.allHealthy')
+                    : t('containers.k8s.noMatch', { filter, total: allPods.length })}
                 </div>
               )}
 
@@ -1296,84 +1379,98 @@ export function KubernetesPanel({ servers }: { servers: Server[] }): React.JSX.E
                 const entry = logs[key]
                 return (
                   <Fragment key={key}>
-                    <div className="cron-row">
-                      <span className={clsx('chip', podTone(p))}>{p.status}</span>
-                      <span className="mono cron-when">{p.ready}</span>
-                      <span className="faint cron-desc">{p.namespace}</span>
+                    <div className="ct-row">
+                      <span className={clsx('chip', podTone(p))} title={p.status}>
+                        {p.status}
+                      </span>
                       <span
-                        className="mono grow cron-cmd"
+                        className="ct-name"
                         title={t('k8s.panel.podOnNode', { pod: p.name, node: p.node || t('k8s.panel.unscheduled') })}
                       >
                         {p.name}
                       </span>
-                      {p.restarts > 0 && (
-                        <span className={clsx('chip', p.restarts > 5 ? 'danger' : 'warn')}>
-                          {t('k8s.panel.restarts', { count: p.restarts })}
-                        </span>
-                      )}
-                      {/* First, and to the left of the log button, because it is
-                          what you actually want: a CrashLoopBackOff pod's CURRENT
-                          logs are usually empty and its events are the story. */}
-                      <button
-                        className="icon-btn sm"
-                        aria-expanded={!!diag[key]}
-                        title={
-                          diag[key]
-                            ? t('k8s.panel.diagnoseCloseTitle')
-                            : t('k8s.panel.diagnoseTitle')
-                        }
-                        onClick={() => void diagnose(p)}
-                      >
-                        <Siren size={13} />
-                      </button>
-                      <button
-                        className="icon-btn sm"
-                        aria-expanded={!!entry}
-                        title={
-                          entry
-                            ? t('k8s.panel.logsCloseTitle')
-                            : t('k8s.panel.logsTitle')
-                        }
-                        onClick={() => void openLogs(p)}
-                      >
-                        <ScrollText size={13} />
-                      </button>
-                      {/* Last, and deliberately the least prominent of the three.
-                          The two beside it answer questions; this one runs code. */}
-                      {/* Explain, not `title`: a disabled button never fires
-                          its own tooltip, and this one's tooltip is the only
-                          thing that says why it is disabled. */}
-                      <Explain
-                        why={
-                          localSelected
-                            ? t('k8s.panel.execLocalWhy')
-                            : t('k8s.panel.execWhy')
-                        }
-                      >
+                      <span className="ct-sub" title={p.namespace}>
+                        {p.namespace}
+                      </span>
+                      <span className="ct-detail" title={p.age || undefined}>
+                        {t('containers.k8s.podDetail', {
+                          ready: p.ready,
+                          age: podAge(p.age),
+                          node: p.node || t('k8s.panel.unscheduled')
+                        })}
+                      </span>
+                      <span className="ct-extra">
+                        {p.restarts > 0 && (
+                          <span className={clsx('chip', p.restarts > 5 ? 'danger' : 'warn')}>
+                            {t('k8s.panel.restarts', { count: p.restarts })}
+                          </span>
+                        )}
+                      </span>
+                      <span className="ct-actions">
+                        {/* The same first slot as a Docker row: logs. */}
                         <button
-                          className="icon-btn sm"
-                          // Server-only: the approval is minted against a saved
-                          // server's id and main re-derives the command from it.
-                          // Extending that consent record to a target that is not
-                          // a server is its own decision, not a side effect of a
-                          // dropdown option.
-                          disabled={localSelected}
-                          aria-label={t('k8s.panel.execAria')}
-                          onClick={() => {
-                            setExecResult(null)
-                            setExecCommand('')
-                            setExecContainer('')
-                            setExecPhrase('')
-                            // podKey on both sides. Comparing names alone
-                            // disagreed with the render predicate below, so
-                            // clicking exec on prod/web-0 while staging/web-0
-                            // was open closed that one and opened nothing.
-                            setExecFor(execFor && podKey(execFor) === key ? null : p)
-                          }}
+                          className={clsx('icon-btn sm', entry && 'on')}
+                          aria-expanded={!!entry}
+                          title={
+                            entry
+                              ? t('k8s.panel.logsCloseTitle')
+                              : t('k8s.panel.logsTitle')
+                          }
+                          onClick={() => void openLogs(p)}
                         >
-                          <SquareTerminal size={13} />
+                          <ScrollText size={14} />
                         </button>
-                      </Explain>
+                        {/* Describe and events: a CrashLoopBackOff pod's CURRENT
+                            logs are usually empty and its events are the story. */}
+                        <button
+                          className={clsx('icon-btn sm', diag[key] && 'on')}
+                          aria-expanded={!!diag[key]}
+                          title={
+                            diag[key]
+                              ? t('k8s.panel.diagnoseCloseTitle')
+                              : t('k8s.panel.diagnoseTitle')
+                          }
+                          onClick={() => void diagnose(p)}
+                        >
+                          <Siren size={14} />
+                        </button>
+                        {/* Last, and deliberately the least prominent of the
+                            three. The two beside it answer questions; this one
+                            runs code. Explain, not `title`: a disabled button
+                            never fires its own tooltip, and this one's tooltip
+                            is the only thing that says why it is disabled. */}
+                        <Explain
+                          why={
+                            localSelected
+                              ? t('k8s.panel.execLocalWhy')
+                              : t('k8s.panel.execWhy')
+                          }
+                        >
+                          <button
+                            className="icon-btn sm"
+                            // Server-only: the approval is minted against a saved
+                            // server's id and main re-derives the command from it.
+                            // Extending that consent record to a target that is not
+                            // a server is its own decision, not a side effect of a
+                            // dropdown option.
+                            disabled={localSelected}
+                            aria-label={t('k8s.panel.execAria')}
+                            onClick={() => {
+                              setExecResult(null)
+                              setExecCommand('')
+                              setExecContainer('')
+                              setExecPhrase('')
+                              // podKey on both sides. Comparing names alone
+                              // disagreed with the render predicate below, so
+                              // clicking exec on prod/web-0 while staging/web-0
+                              // was open closed that one and opened nothing.
+                              setExecFor(execFor && podKey(execFor) === key ? null : p)
+                            }}
+                          >
+                            <SquareTerminal size={14} />
+                          </button>
+                        </Explain>
+                      </span>
                     </div>
                     {/* Under the row it belongs to, not at the foot of the
                         panel: clicking a button should change something the
