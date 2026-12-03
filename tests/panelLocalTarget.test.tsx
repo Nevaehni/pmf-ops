@@ -58,7 +58,20 @@ beforeEach(() => {
       list: () =>
         Promise.resolve({ ok: true, version: '24.0.7', composeLabels: 'read', containers: [] })
     },
-    k8s: { read: vi.fn(async () => ({ ok: true, output: '', exitCode: 0 })) },
+    // The panel reads the cluster as soon as it opens, so this answers in the
+    // shape the real bridge does: an empty cluster, not a command's output.
+    k8s: {
+      read: vi.fn(async () => ({
+        ok: true,
+        version: 'v1.30.0',
+        contexts: [{ name: 'kind', current: true }],
+        currentContext: 'kind',
+        namespaces: ['default'],
+        pods: [],
+        allNamespaces: true,
+        scopedTo: null
+      }))
+    },
     jobs: { onProgress: () => () => {}, run: vi.fn() }
   })
 })
