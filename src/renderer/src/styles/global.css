@@ -7403,3 +7403,79 @@ body.popout-window {
   color: var(--warn);
   font-size: var(--fs-sm);
 }
+
+/* The vault unlock dialog (components/vault/VaultUnlockModal.tsx). */
+.vault-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.vault-unlock-intro {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.vault-unlock-intro p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.vault-unlock-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.vault-unlock-wide {
+  width: 100%;
+  justify-content: center;
+}
+.vault-unlock-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.vault-unlock-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.vault-unlock-label label {
+  font-weight: 600;
+}
+.vault-unlock-secret {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.vault-unlock-secret .input {
+  flex: 1;
+  min-width: 0;
+}
+.vault-unlock-spacer {
+  flex: none;
+  width: 26px;
+}
+.vault-unlock-note {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+.vault-unlock .vault-error {
+  margin: 0;
+}
+/* A PIN reads as a PIN: large dots, centred, spaced. */
+.vault-unlock .input.pin-field {
+  height: 44px;
+  text-align: center;
+  font-size: var(--fs-2xl);
+  letter-spacing: 0.4em;
+}
+.vault-unlock .input.pin-field::placeholder {
+  /* The label above already says PIN. */
+  color: transparent;
+}
