@@ -290,16 +290,36 @@ chat's width and exports it as Markdown, and conversations can be renamed, archi
 by one or all at once. The list of chats is the page's sidebar: the sidebar button in the title
 bar, or Ctrl+B, hides and shows it.
 
-**Skills.** Typing `/` at the start of a message, or `$` at the start of a word, opens a menu of
-your Codex skills: the ones Codex ships with, ones from plugins, and your own in
-`~/.codex/skills`. Type to filter, use the arrow keys and Enter (or click) to insert one as
-`$name`, which is how Codex is told to use it, and Escape to close the menu. The list is what
-Codex itself reports (`skills/list`); PMF Ops does not keep a list of its own. It is cached, so
-the menu opens at once, and read again in the background once a day, when Codex is updated, or
-when Codex says your skills changed. If Codex cannot be asked, the last list is used; with none
-yet, the menu says so and offers nothing. Codex's terminal commands such as `/model` or
-`/status` are part of its terminal interface, which the chat does not run, so they are not
-offered: the model, access profile and the rest are the menus under the message box.
+**The `/` menu.** Typing `/` at the start of a message opens a menu with two groups. Type to
+filter, use the arrow keys and Enter (or click) to choose, and Escape to close it.
+
+- **Commands** are PMF Ops's own, and choosing one runs it at once; nothing is put in the
+  message.
+  - `/usage` asks Codex for your plan's usage limits (`account/rateLimits/read`) and shows them
+    as a card in the conversation: each window, such as 5 hours or a week, how much of it is
+    used, and when it resets, as Codex reports them. The card is not sent to Codex.
+  - `/compact` asks Codex to summarise the open conversation so far (`thread/compact/start`), to
+    free room for more. It is offered once the conversation has a message, and asks you to wait
+    if Codex is still answering. *Compacting the conversation…* shows until Codex has done it, then the
+    conversation is marked *Compacted*.
+
+  Codex cannot say in advance which of these it supports. Each is offered until the installed
+  Codex answers that it does not know the method; then the chat says so, and that command is
+  not offered again for that Codex version. After an update to Codex it is tried again.
+- **Codex skills** are the ones Codex ships with, ones from plugins, and your own in
+  `~/.codex/skills`. Choosing one inserts it as `$name`, which is how Codex is told to use it;
+  `$` at the start of a word opens the same menu with skills only. The list is what Codex
+  itself reports (`skills/list`); PMF Ops does not keep a list of its own. It is cached, so the
+  menu opens at once, and read again in the background once a day, when Codex is updated, or
+  when Codex says your skills changed. If Codex cannot be asked, the last list is used; with
+  none yet, the menu says so and offers none.
+
+Codex's other terminal commands, such as `/model` or `/status`, are part of its terminal
+interface, which the chat does not run, so they are not offered: the model, access profile and
+the rest are the menus under the message box.
+
+Images attached to a message are kept in the chat's folder for a month, so Codex can read them.
+Deleting all data in Settings removes that folder too.
 
 Conversations are Codex's own, so they also appear in `codex resume` when run from that folder.
 

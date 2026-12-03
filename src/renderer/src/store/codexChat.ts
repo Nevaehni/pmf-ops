@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import {
+  isMethodNotFound,
   readAccount,
   readModels,
+  readUsage,
   readThread,
   DEFAULT_CHAT_SESSION_MODE,
   type ChatAccount,
@@ -20,16 +22,18 @@ import {
   activeTurn,
   applyNotification,
   bindPending,
+  codexTurns,
   dropPending,
   emptyConversation,
   isBusy,
   threadTitle,
   withHistory,
+  withLocalItem,
   withPending,
   type Conversation
 } from '../lib/codexChatState'
 import { t } from '../lib/i18n'
-import type { ChatCommandsSnapshot } from '../../../shared/chatCommands'
+import type { ChatBuiltin, ChatCommandsSnapshot } from '../../../shared/chatCommands'
 
 // The Chat tab's state. Codex holds the conversations; this holds what the
 // window shows of them: the list, the open one, and any question Codex is
@@ -104,6 +108,8 @@ interface CodexChatState {
   clearError: () => void
   /** Reads the "/" menu's list; main refreshes a stale one in the background. */
   loadCommands: () => Promise<void>
+  /** Runs one of PMF Ops's own "/" commands. False when it could not. */
+  runBuiltin: (name: ChatBuiltin['name']) => Promise<boolean>
 }
 
 const api = (): typeof window.pmfOps.codexChat | undefined => window.pmfOps?.codexChat
@@ -117,6 +123,7 @@ async function call(c: ChatCall): Promise<ChatCallResult> {
 let unsubscribe: (() => void) | null = null
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 let pendingSeq = 0
+let localSeq = 0
 
 export const useCodexChat = create<CodexChatState>((set, get) => {
   const onEvent = (e: ChatEvent): void => {
@@ -311,7 +318,7 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
       set({ editing: true, error: null })
       try {
         // The first message has nothing before it to keep: a fresh conversation.
-        const first = conversation.turns[0]?.id === turnId
+        const first = codexTurns(conversation)[0]?.id === turnId
         let next: string
         if (first) {
           const r = await call({ method: 'thread/start', params: { model } })
@@ -440,6 +447,39 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
     },
     setEffort: (effort) => set({ effort }),
     clearError: () => set({ error: null }),
+
+    runBuiltin: async (name) => {
+      set({ error: null })
+      const refused = (r: Extract<ChatCallResult, { ok: false }>): false => {
+        // Main has already taken the command out of the menu for this Codex.
+        set({ error: isMethodNotFound(r) ? t('chat.builtin.unsupported', { command: `/${name}` }) : r.error })
+        if (isMethodNotFound(r)) void get().loadCommands()
+        return false
+      }
+      if (name === 'usage') {
+        const r = await call({ method: 'account/rateLimits/read' })
+        if (!r.ok) return refused(r)
+        const item = { type: 'usage' as const, id: `usage-${++localSeq}`, usage: readUsage(r.result) }
+        set((s) => ({ conversation: withLocalItem(s.conversation, item) }))
+        return true
+      }
+      const { conversation } = get()
+      if (!conversation.threadId || !codexTurns(conversation).length) {
+        set({ error: t('chat.builtin.compactNothing') })
+        return false
+      }
+      if (isBusy(conversation)) {
+        set({ error: t('chat.builtin.compactBusy') })
+        return false
+      }
+      const threadId = conversation.threadId
+      const r = await call({ method: 'thread/compact/start', params: { threadId } })
+      if (!r.ok) return refused(r)
+      // Until Codex starts the compaction: its contextCompaction item, shown as
+      // "Compacted", replaces this note.
+      set((s) => (s.conversation.threadId === threadId ? { conversation: { ...s.conversation, notice: t('chat.builtin.compacting') } } : {}))
+      return true
+    },
 
     loadCommands: async () => {
       const a = api()

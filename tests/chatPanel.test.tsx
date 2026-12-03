@@ -24,13 +24,15 @@ function bridge(
     commands?: ChatCommandsSnapshot
     /** Answers turn/start: hold it to see what is on screen before Codex answers. */
     turnStart?: () => Promise<ChatCallResult>
+    /** Answers for other methods, by name. */
+    answers?: Record<string, () => Promise<ChatCallResult>>
   } = {}
 ): void {
   const status = opts.status ?? { state: 'ready', sessionId: 'sess-1' }
   stubBridge({
     codexChat: {
       status: async () => ({ status, mode: 'ask' }),
-      commands: async () => opts.commands ?? { provider: 'codex', commands: [], fetchedAt: null, refreshing: false, error: null },
+      commands: async () => opts.commands ?? { provider: 'codex', commands: [], fetchedAt: null, refreshing: false, error: null, unsupported: [] },
       start: async () => status,
       restart: async () => status,
       respond,
@@ -41,6 +43,8 @@ function bridge(
       },
       call: async (c: ChatCall) => {
         calls.push(c)
+        const own = opts.answers?.[c.method]
+        if (own) return own()
         switch (c.method) {
           case 'account/read':
             return { ok: true, result: { account: opts.signedIn === false ? null : { type: 'chatgpt', email: 'me@example.com' } } }
@@ -202,28 +206,116 @@ describe('ChatPanel', () => {
         commands: [skill('incident-report', 'Write an incident report'), skill('skill-creator', 'Create or update a skill')],
         fetchedAt: 1,
         refreshing: false,
-        error: null
+        error: null,
+        unsupported: []
       }
     })
     render(<ChatPanel />)
     await screen.findByText('Chat with Codex')
     const box = screen.getByRole('textbox', { name: /Ask about your servers/ }) as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: '/', selectionStart: 1, selectionEnd: 1 } })
-    const menu = await screen.findByRole('listbox', { name: 'Codex skills' })
+    const menu = await screen.findByRole('listbox', { name: 'Commands' })
+    // PMF Ops's own commands first (no /compact: there is nothing to compact yet), then the skills.
     expect(within(menu).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      expect.stringContaining('/usage'),
       expect.stringContaining('$incident-report'),
       expect.stringContaining('$skill-creator')
     ])
+    expect(within(menu).getByRole('group', { name: 'Codex skills' })).toBeTruthy()
     fireEvent.change(box, { target: { value: '/sk', selectionStart: 3, selectionEnd: 3 } })
     expect(within(menu).getAllByRole('option')).toHaveLength(1)
     fireEvent.change(box, { target: { value: '/', selectionStart: 1, selectionEnd: 1 } })
     fireEvent.keyDown(box, { key: 'ArrowDown' })
-    expect(within(menu).getAllByRole('option')[1].getAttribute('aria-selected')).toBe('true')
+    fireEvent.keyDown(box, { key: 'ArrowDown' })
+    expect(within(menu).getAllByRole('option')[2].getAttribute('aria-selected')).toBe('true')
     fireEvent.keyDown(box, { key: 'Enter' })
     expect(box.value).toBe('$skill-creator ')
     expect(screen.queryByRole('listbox')).toBeNull()
     // Choosing inserts; it does not send.
     expect(calls.some((c) => c.method === 'turn/start')).toBe(false)
+  })
+
+  const RATE_LIMITS = {
+    ordinaryUsageAllowed: true,
+    rateLimits: {
+      limitId: 'codex',
+      limitName: null,
+      primary: { usedPercent: 42, windowDurationMins: 300, resetsAt: 1_900_000_000 },
+      secondary: { usedPercent: 91, windowDurationMins: 10080, resetsAt: 1_900_500_000 },
+      credits: null,
+      planType: 'plus',
+      rateLimitReachedType: null
+    },
+    rateLimitsByLimitId: null
+  }
+  const pick = async (value: string): Promise<HTMLTextAreaElement> => {
+    const box = screen.getByRole('textbox', { name: /Ask about your servers/ }) as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value, selectionStart: value.length, selectionEnd: value.length } })
+    await screen.findByRole('listbox', { name: 'Commands' })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    return box
+  }
+
+  it('runs /usage when chosen and shows the limits in the conversation', async () => {
+    bridge({ answers: { 'account/rateLimits/read': async () => ({ ok: true, result: RATE_LIMITS }) } })
+    render(<ChatPanel />)
+    await screen.findByText('Chat with Codex')
+    const box = await pick('/us')
+    // It runs; it is not typed into the message.
+    expect(box.value).toBe('')
+    await waitFor(() => expect(calls.some((c) => c.method === 'account/rateLimits/read')).toBe(true))
+    const card = await screen.findByRole('group', { name: 'Codex usage' })
+    expect(within(card).getByText('plus plan')).toBeTruthy()
+    expect(within(card).getByText('5-hour window')).toBeTruthy()
+    expect(within(card).getByText('1-week window')).toBeTruthy()
+    expect(within(card).getAllByRole('meter').map((m) => m.getAttribute('aria-valuenow'))).toEqual(['42', '91'])
+    expect(within(card).getByText(/42% used · Resets /)).toBeTruthy()
+    expect(calls.some((c) => c.method === 'turn/start')).toBe(false)
+  })
+
+  it('runs /compact on the open conversation and says it is compacting until Codex has', async () => {
+    bridge({ answers: { 'thread/compact/start': async () => ({ ok: true, result: {} }) } })
+    render(<ChatPanel />)
+    await screen.findByText('Chat with Codex')
+    act(() =>
+      useCodexChat.setState({
+        conversation: { ...emptyConversation('thread-a'), turns: [{ id: 'turn-1', items: [], status: 'completed', error: null }] }
+      })
+    )
+    await pick('/comp')
+    await waitFor(() => expect(calls).toContainEqual({ method: 'thread/compact/start', params: { threadId: 'thread-a' } }))
+    expect(await screen.findByText('Compacting the conversation…')).toBeTruthy()
+    act(() => {
+      emit({ kind: 'notification', method: 'turn/started', params: { threadId: 'thread-a', turn: { id: 'turn-2', items: [], status: 'inProgress' } } })
+      emit({ kind: 'notification', method: 'item/completed', params: { threadId: 'thread-a', turnId: 'turn-2', item: { type: 'contextCompaction', id: 'cc1' } } })
+    })
+    expect(screen.queryByText('Compacting the conversation…')).toBeNull()
+    expect(screen.getByText(/^Compacted/)).toBeTruthy()
+  })
+
+  it('says so when this Codex does not know a command, and does not offer one main marked unsupported', async () => {
+    let unsupported: string[] = []
+    const snapshot = () => ({ provider: 'codex' as const, commands: [], fetchedAt: 1, refreshing: false, error: null, unsupported })
+    bridge({
+      answers: {
+        'account/rateLimits/read': async () => {
+          // What main does on this answer: record it, so the next read of the list leaves it out.
+          unsupported = ['account/rateLimits/read']
+          return { ok: false, error: 'Invalid request: unknown variant `account/rateLimits/read`', code: -32600 }
+        }
+      }
+    })
+    stubBridge({ codexChat: { ...window.pmfOps.codexChat, commands: async () => snapshot() } } as never)
+    render(<ChatPanel />)
+    await screen.findByText('Chat with Codex')
+    await pick('/usage')
+    expect(await screen.findByText(/does not support \/usage/)).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Codex usage' })).toBeNull()
+    await waitFor(() => expect(useCodexChat.getState().commands?.unsupported).toEqual(['account/rateLimits/read']))
+    const box = screen.getByRole('textbox', { name: /Ask about your servers/ }) as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value: '/', selectionStart: 1, selectionEnd: 1 } })
+    const menu = await screen.findByRole('listbox', { name: 'Commands' })
+    expect(within(menu).queryByText('/usage')).toBeNull()
   })
 
   it('closes the menu on Escape, and offers no commands it was not given', async () => {
@@ -232,8 +324,9 @@ describe('ChatPanel', () => {
     await screen.findByText('Chat with Codex')
     const box = screen.getByRole('textbox', { name: /Ask about your servers/ }) as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: '/', selectionStart: 1, selectionEnd: 1 } })
-    const menu = await screen.findByRole('listbox', { name: 'Codex skills' })
-    expect(within(menu).queryAllByRole('option')).toHaveLength(0)
+    const menu = await screen.findByRole('listbox', { name: 'Commands' })
+    // Only PMF Ops's own command: no skill was reported, so none is shown.
+    expect(within(menu).getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('/usage')])
     expect(within(menu).getByText(/has not listed its skills yet/)).toBeTruthy()
     fireEvent.keyDown(box, { key: 'Escape' })
     expect(screen.queryByRole('listbox')).toBeNull()

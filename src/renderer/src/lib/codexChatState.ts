@@ -106,6 +106,17 @@ export function visibleTurns(c: Conversation): ChatTurn[] {
   return turns
 }
 
+/**
+ * Something the window adds to the conversation itself, such as the "/usage"
+ * card: a turn of its own, after the others, that Codex never sees.
+ */
+export function withLocalItem(c: Conversation, item: ChatItem): Conversation {
+  return { ...c, turns: [...c.turns, { id: `local-${item.id}`, items: [item], status: 'completed', error: null, local: true }] }
+}
+
+/** Turns Codex knows, leaving out the window's own. */
+export const codexTurns = (c: Conversation): ChatTurn[] => c.turns.filter((t) => !t.local)
+
 /** A message is on its way: nothing else can be sent until it has started. */
 export const isBusy = (c: Conversation): boolean => c.pending !== null || activeTurn(c) !== null
 
@@ -200,6 +211,17 @@ export function applyNotification(c: Conversation, method: string, rawParams: un
           (i) => (i.type === 'commandExecution' ? { ...i, aggregatedOutput: (i.aggregatedOutput ?? '') + delta } : i)
         )
       )
+    }
+    // Older Codex versions say a compaction happened this way rather than with
+    // a contextCompaction item: shown the same, once.
+    case 'thread/compacted': {
+      if (!turnId) return { ...c, notice: null }
+      return {
+        ...withTurn(c, turnId, (t) =>
+          t.items.some((i) => i.type === 'contextCompaction') ? t : upsert(t, { type: 'contextCompaction', id: `compacted-${turnId}` })
+        ),
+        notice: null
+      }
     }
     case 'error': {
       const err = obj(p.error)

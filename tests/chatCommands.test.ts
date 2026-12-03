@@ -1,13 +1,19 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   CHAT_COMMANDS_TTL_MS,
+  CHAT_BUILTINS,
   applyCommand,
+  availableBuiltins,
   codexVersion,
+  effectiveUnsupported,
+  isBuiltinMethod,
   commandTrigger,
   filterCommands,
   needsRefresh,
   readCodexSkills,
   readCommandCacheFile,
+  readUnsupportedFile,
+  removeTrigger,
   type ChatCommand,
   type ChatCommandCache,
   type ChatCommandsSnapshot
@@ -140,6 +146,41 @@ describe('the menu', () => {
   })
 })
 
+describe("PMF Ops's own commands", () => {
+  it('offers /usage and /compact until the running Codex refuses one, filtered by what was typed', () => {
+    expect(availableBuiltins([], '').map((b) => b.name)).toEqual(['usage', 'compact'])
+    expect(availableBuiltins([], 'us').map((b) => b.name)).toEqual(['usage'])
+    expect(availableBuiltins([], 'model')).toEqual([])
+    expect(availableBuiltins(['account/rateLimits/read'], '').map((b) => b.name)).toEqual(['compact'])
+    expect(CHAT_BUILTINS.map((b) => b.method)).toEqual(['account/rateLimits/read', 'thread/compact/start'])
+    expect(isBuiltinMethod('thread/compact/start')).toBe(true)
+    expect(isBuiltinMethod('turn/start')).toBe(false)
+  })
+
+  it('remembers a refusal for that Codex version only', () => {
+    const stored = { version: '0.150.0', methods: ['thread/compact/start'] }
+    expect(effectiveUnsupported(stored, '0.150.0')).toEqual(['thread/compact/start'])
+    // Codex was updated: it gets to try again.
+    expect(effectiveUnsupported(stored, '0.173.0')).toEqual([])
+    // The version is not known yet: the refusal stands.
+    expect(effectiveUnsupported(stored, null)).toEqual(['thread/compact/start'])
+    expect(effectiveUnsupported(null, '0.173.0')).toEqual([])
+  })
+
+  it('reads refusals from the cache file, keeping only the built-ins\' methods', () => {
+    expect(
+      readUnsupportedFile({ unsupported: { codex: { version: '0.150.0', methods: ['thread/compact/start', 'command/exec', 7, 'thread/compact/start'] } } }, 'codex')
+    ).toEqual({ version: '0.150.0', methods: ['thread/compact/start'] })
+    expect(readUnsupportedFile({ unsupported: { codex: { methods: ['command/exec'] } } }, 'codex')).toBeNull()
+    expect(readUnsupportedFile({}, 'codex')).toBeNull()
+  })
+
+  it('takes the typed command out of the message when one runs', () => {
+    expect(removeTrigger('/us', 3, 0)).toEqual({ text: '', caret: 0 })
+    expect(removeTrigger('/usage then this', 3, 0)).toEqual({ text: 'then this', caret: 0 })
+  })
+})
+
 describe('ChatCommandCatalog', () => {
   function catalog(opts: { file?: string | null; fetch?: () => Promise<ChatCallResult>; version?: string | null; ready?: boolean; now?: number }) {
     let file = opts.file ?? null
@@ -210,6 +251,32 @@ describe('ChatCommandCatalog', () => {
     await k.c.refreshIfStale()
     expect(k.c.snapshot()).toMatchObject({ commands: [], fetchedAt: null, error: 'gone' })
     expect(k.file()).toBeNull()
+  })
+
+  it('stops offering a built-in this Codex refused, keeps the list beside it, and offers it again after an update', () => {
+    const k = catalog({ file: cached(9_000) })
+    expect(k.c.snapshot().unsupported).toEqual([])
+    k.c.markUnsupported('account/rateLimits/read')
+    // Not a built-in's method: nothing to record.
+    k.c.markUnsupported('turn/start')
+    expect(k.c.snapshot().unsupported).toEqual(['account/rateLimits/read'])
+    expect(k.emitted).toHaveLength(1)
+    expect(k.emitted[0].unsupported).toEqual(['account/rateLimits/read'])
+    const saved = JSON.parse(k.file()!)
+    expect(saved.unsupported).toEqual({ codex: { version: '0.173.0', methods: ['account/rateLimits/read'] } })
+    expect(saved.codex.commands.map((x: ChatCommand) => x.name)).toEqual(['from-cache'])
+    // The same Codex, next launch: still not offered.
+    expect(catalog({ file: k.file() }).c.snapshot().unsupported).toEqual(['account/rateLimits/read'])
+    // An updated Codex: offered again.
+    expect(catalog({ file: k.file(), version: '0.174.0' }).c.snapshot().unsupported).toEqual([])
+  })
+
+  it('keeps the refusals when it saves a fresh list', async () => {
+    const k = catalog({ file: cached(9_000) })
+    k.c.markUnsupported('thread/compact/start')
+    k.tick(CHAT_COMMANDS_TTL_MS)
+    await k.c.refreshIfStale()
+    expect(JSON.parse(k.file()!).unsupported.codex.methods).toEqual(['thread/compact/start'])
   })
 
   it('treats an unreadable cache file as none', () => {

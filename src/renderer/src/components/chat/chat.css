@@ -662,7 +662,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-1);
-  padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
   font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
@@ -715,13 +715,79 @@
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
-.chat-cmd-empty:has(> .spin) {
+.chat-cmd-empty.row {
   flex-direction: row;
   align-items: center;
 }
 .chat-cmd-error {
   font-size: var(--fs-xs);
   color: var(--text-faint);
+}
+/* The /usage card: one bar per window, as Codex reports it. */
+.chat-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-elevated);
+}
+.chat-usage-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.chat-usage-plan {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-faint);
+}
+.chat-usage-limit-name {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+}
+.chat-usage-window {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) minmax(80px, 1fr) max-content;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.chat-usage-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-active);
+  overflow: hidden;
+}
+.chat-usage-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.chat-usage-bar.warn > span {
+  background: var(--warn);
+}
+.chat-usage-bar.bad > span {
+  background: var(--danger);
+}
+.chat-usage-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.chat-usage-note {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.chat-usage-note.bad {
+  color: var(--danger);
 }
 .chat-cmd-foot {
   padding: var(--sp-1) var(--sp-3) var(--sp-2);

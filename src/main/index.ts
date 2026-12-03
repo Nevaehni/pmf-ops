@@ -589,8 +589,8 @@ import {
 } from './services/clientConfig'
 import { CodexChat } from './services/codexChat'
 import { ChatCommandCatalog } from './services/chatCommands'
-import { readCodexSkills } from '../shared/chatCommands'
-import { isChatSessionMode, DEFAULT_CHAT_SESSION_MODE, type ChatEvent, type ChatSessionMode } from '../shared/codexChat'
+import { isBuiltinMethod, readCodexSkills } from '../shared/chatCommands'
+import { isChatSessionMode, isMethodNotFound, DEFAULT_CHAT_SESSION_MODE, type ChatEvent, type ChatSessionMode } from '../shared/codexChat'
 import { MCP_SERVER_KEY, LEGACY_MCP_SERVER_KEYS } from '../shared/mcpClientKeys'
 import {
   setAgentServerCreator,
@@ -1819,6 +1819,9 @@ ipcMain.handle('codexChat:restart', () => {
 })
 ipcMain.handle('codexChat:call', async (_e, call: unknown) => {
   const r = await codexChat.call(call)
+  // A built-in of the "/" menu that this Codex does not know is not offered again.
+  const called = (call as { method?: unknown } | null)?.method
+  if (isMethodNotFound(r) && isBuiltinMethod(called)) chatCommands.markUnsupported(called as string)
   // Codex answers a sign-in with the page to open; it listens for the
   // browser's return itself. Only an https page is opened.
   const method = (call as { method?: unknown } | null)?.method
