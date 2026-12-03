@@ -22,6 +22,9 @@ import { ApprovalWatcher } from './components/ai/ApprovalWatcher'
 import { AgentConfigWatcher } from './components/ai/AgentConfigWatcher'
 import { FleetWatcher } from './components/monitor/FleetWatcher'
 import { VaultUnlockModal } from './components/vault/VaultUnlockModal'
+import { PinOffer } from './components/vault/PinOffer'
+import { WhatsNew } from './components/updates/WhatsNew'
+import { useWhatsNew } from './store/whatsNew'
 import { VaultWaitingPrompt } from './components/vault/VaultWaitingPrompt'
 import { OnboardingTour } from './components/onboarding/OnboardingTour'
 import { SetupCard } from './components/onboarding/SetupCard'
@@ -31,7 +34,7 @@ import { CommandPalette } from './components/palette/CommandPalette'
 import { AddServerModal } from './components/connections/AddServerModal'
 import { RouteEditor } from './components/connections/RouteEditor'
 import { SshConfigImport } from './components/connections/SshConfigImport'
-import { ReportBugModal } from './components/common/ReportBugModal'
+import { BugReportPanel } from './components/common/BugReportPanel'
 import { SshPrompt } from './components/connections/SshPrompt'
 import { VpnPromptModal } from './components/vpn/VpnPromptModal'
 import { WorkspaceManager } from './components/workspace/WorkspaceManager'
@@ -191,6 +194,15 @@ export default function App(): React.JSX.Element {
   // secures or locks, the decrypted entries this renderer is holding have to
   // go — see startVaultLockWatch for what leaving them behind meant.
   useEffect(() => startVaultLockWatch(), [])
+  // "What's new", once, on the first launch after an update.
+  useEffect(() => {
+    void window.pmfOps
+      ?.getVersion?.()
+      .then((v) => {
+        if (v) useWhatsNew.getState().checkOnLaunch(v)
+      })
+      .catch(() => {})
+  }, [])
   // App level, not panel level: a six-hourly backup almost never lands while
   // somebody is looking at the Backup page, and a run nobody heard about leaves
   // the warning up. See startBackupRunWatch.
@@ -266,7 +278,6 @@ export default function App(): React.JSX.Element {
       {modal === 'workspaces' && <WorkspaceManager />}
       {modal === 'add-database' && <AddDatabaseModal />}
       {modal === 'import-ssh' && <SshConfigImport />}
-      {modal === 'report-bug' && <ReportBugModal />}
       {/* Not a `modal` kind: the unlock prompt can appear over any view. */}
       <WorkspaceUnlock />
       {/* Can appear during any connection attempt, including SFTP and metrics. */}
@@ -287,6 +298,7 @@ export default function App(): React.JSX.Element {
       <AgentConfigWatcher />
       <FleetWatcher />
       <VaultUnlockModal />
+      <PinOffer />
       {/* After FleetWatcher, and that order is load-bearing: this asks the
           sampler how many targets a shut vault is blocking, and FleetWatcher
           is what tells the sampler what to watch. Mount effects run in tree
@@ -294,8 +306,11 @@ export default function App(): React.JSX.Element {
       <VaultWaitingPrompt />
       <SetupCard />
       <OnboardingTour />
+      <WhatsNew />
       <FeatureTipCard />
       <CliPairingBanner />
+      {/* Floating, not a dialog: it stays up while the person reproduces the bug. */}
+      <BugReportPanel />
       <Toasts />
     </div>
   )

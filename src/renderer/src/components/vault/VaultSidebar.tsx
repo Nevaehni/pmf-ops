@@ -1,10 +1,20 @@
-import { KeyRound, Lock, Globe, StickyNote, User, FileKey, Shield, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { KeyRound, Lock, Globe, StickyNote, User, FileKey, Shield, Trash2, Database, BadgeCheck, ChevronRight } from 'lucide-react'
 import { useVault } from '../../store/vault'
 import { clsx } from '../../lib/format'
 import { useApp, useViewIds } from '../../store/app'
 import { colorVar } from '../layout/WorkspaceSwitcher'
 import { useT } from '../../lib/i18n'
-import { vaultMatches, vaultEntriesFor, isSharedVaultEntry, type VaultKind } from '../../../../shared/vault'
+import {
+  VAULT_CATEGORIES,
+  vaultMatches,
+  vaultEntriesFor,
+  isSharedVaultEntry,
+  vaultCategoryOf,
+  vpnEngineOf,
+  type VaultCategory,
+  type VaultKind
+} from '../../../../shared/vault'
 
 const KIND_ICON: Record<VaultKind, React.ReactNode> = {
   login: <User size={13} className="faint" />,
@@ -12,7 +22,37 @@ const KIND_ICON: Record<VaultKind, React.ReactNode> = {
   key: <KeyRound size={13} className="faint" />,
   sshkey: <FileKey size={13} className="faint" />,
   note: <StickyNote size={13} className="faint" />,
-  vpn: <Shield size={13} className="faint" />
+  vpn: <Shield size={13} className="faint" />,
+  database: <Database size={13} className="faint" />,
+  certificate: <BadgeCheck size={13} className="faint" />
+}
+
+const VPN_ENGINE_LABEL: Record<string, string> = {
+  openvpn: 'OpenVPN',
+  wireguard: 'WireGuard',
+  frp: 'frp',
+  tailscale: 'Tailscale',
+  ngrok: 'ngrok'
+}
+
+// Which categories are folded. A view preference, kept per machine.
+const FOLDED_KEY = 'pmf-ops.vault.foldedCategories'
+
+function readFolded(): VaultCategory[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? (v.filter((x) => typeof x === 'string') as VaultCategory[]) : []
+  } catch {
+    return []
+  }
+}
+
+function writeFolded(v: VaultCategory[]): void {
+  try {
+    localStorage.setItem(FOLDED_KEY, JSON.stringify(v))
+  } catch {
+    /* a fold that is not remembered is still a fold */
+  }
 }
 
 export function VaultSidebar(): React.JSX.Element {
@@ -27,6 +67,13 @@ export function VaultSidebar(): React.JSX.Element {
   const activeWorkspaceId = useApp((s) => s.activeWorkspaceId)
   const viewIds = useViewIds()
   const workspaces = useApp((s) => s.workspaces)
+  const [folded, setFolded] = useState<VaultCategory[]>(readFolded)
+  const toggleFold = (c: VaultCategory): void =>
+    setFolded((was) => {
+      const next = was.includes(c) ? was.filter((x) => x !== c) : [...was, c]
+      writeFolded(next)
+      return next
+    })
 
   if (!unlocked) {
     return (
@@ -49,15 +96,13 @@ export function VaultSidebar(): React.JSX.Element {
     : vaultEntriesFor(entries, activeWorkspaceId)
   const shown = visible.filter((e) => vaultMatches(e, query))
   const hiddenCount = entries.length - visible.length
-  const groups = multi
-    ? [
-        { id: '__shared', name: t('vault.sidebar.sharedGroup'), color: null, items: shown.filter(isSharedVaultEntry) },
-        ...viewIds.map((id) => {
-          const w = workspaces.find((x) => x.id === id)
-          return { id, name: w?.name ?? '', color: w?.color ?? null, items: shown.filter((e) => e.workspaceId === id) }
-        })
-      ]
-    : []
+  // One section per category, in a fixed order, and only the ones that have
+  // something in them. With several workspaces on screen, each category
+  // groups its entries by workspace.
+  const sections = VAULT_CATEGORIES.map((c) => ({
+    id: c.id,
+    items: shown.filter((e) => vaultCategoryOf(e.kind) === c.id)
+  })).filter((c) => c.items.length > 0)
 
   const row = (e: (typeof entries)[number]): React.JSX.Element => (
       <div
@@ -73,6 +118,7 @@ export function VaultSidebar(): React.JSX.Element {
           </span>
         )}
         <span className="label">{e.name}</span>
+        {vpnEngineOf(e) && <span className="vault-row-sub">{VPN_ENGINE_LABEL[vpnEngineOf(e)!]}</span>}
         {/* Deleting was only reachable by selecting an entry and finding the
             bin in the editor, and it happened on the first click with no
             confirmation -- for a secret that cannot be recovered afterwards.
@@ -130,20 +176,53 @@ export function VaultSidebar(): React.JSX.Element {
             {t('vault.sidebar.hiddenCount', { count: hiddenCount })}
           </div>
         )}
-        {multi
-          ? groups.map((g) =>
-              g.items.length === 0 ? null : (
-                <div key={g.id} className="tree-ws-group">
-                  <div className="tree-ws-label">
-                    {g.color && <span className="ws-dot" style={{ background: colorVar[g.color], color: colorVar[g.color] }} />}
-                    <span className="label">{g.name}</span>
-                    <span className="count">{g.items.length}</span>
-                  </div>
-                  {g.items.map(row)}
-                </div>
-              )
-            )
-          : shown.map(row)}
+        {sections.map((c) => {
+          // A search opens every section: a match hidden in a folded one is a
+          // match the search did not find.
+          const open = !!query.trim() || !folded.includes(c.id)
+          return (
+            <div key={c.id} className="vault-category">
+              <button
+                type="button"
+                className="vault-category-label"
+                aria-expanded={open}
+                onClick={() => toggleFold(c.id)}
+              >
+                <ChevronRight size={12} className={clsx('vault-category-chevron', open && 'open')} aria-hidden />
+                <span>{t(`vault.category.${c.id}`)}</span>
+                <span className="count">{c.items.length}</span>
+              </button>
+              {open &&
+                (multi
+                  ? // Several workspaces in view: within the category, one group
+                    // per workspace, shared entries first.
+                    [
+                      { id: '__shared', name: t('vault.sidebar.sharedGroup'), color: null as string | null, items: c.items.filter(isSharedVaultEntry) },
+                      ...viewIds.map((id) => {
+                        const w = workspaces.find((x) => x.id === id)
+                        return { id, name: w?.name ?? '', color: w?.color ?? null, items: c.items.filter((e) => e.workspaceId === id) }
+                      })
+                    ].map((g) =>
+                      g.items.length === 0 ? null : (
+                        <div key={g.id} className="tree-ws-group">
+                          <div className="tree-ws-label">
+                            {g.color && (
+                              <span
+                                className="ws-dot"
+                                style={{ background: colorVar[g.color as keyof typeof colorVar], color: colorVar[g.color as keyof typeof colorVar] }}
+                              />
+                            )}
+                            <span className="label">{g.name}</span>
+                            <span className="count">{g.items.length}</span>
+                          </div>
+                          {g.items.map(row)}
+                        </div>
+                      )
+                    )
+                  : c.items.map(row))}
+            </div>
+          )
+        })}
         {shown.length === 0 && (
           <div className="faint" style={{ padding: '8px 10px', fontSize: 12 }}>
             {entries.length ? t('vault.sidebar.noMatches') : t('vault.sidebar.noEntries')}

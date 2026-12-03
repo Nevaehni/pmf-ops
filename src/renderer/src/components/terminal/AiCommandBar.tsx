@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, CornerDownLeft, Loader2, Sparkles, X } from 'lucide-react'
+import { Copy, CornerDownLeft, Loader2, RefreshCw, Sparkles, X } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { useAiCommand } from '../../store/aiCommand'
+import { ENGINES, ENGINE_LABEL, useAiEngines, useEngine, type Engine } from '../../store/aiEngines'
+import { AiModelSelects, useAiModels } from '../settings/AiModelPicker'
 import { toast } from '../../store/toast'
 import { useT } from '../../lib/i18n'
 import { focusPane } from '../panel/PaneLayer'
@@ -18,7 +20,11 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
   const t = useT()
   const open = useAiCommand((s) => s.open)
   const close = useAiCommand((s) => s.close)
-  const engine = useApp((s) => (s.settings.aiCommandEngine === 'codex' ? 'codex' : 'claude'))
+  const engine = useEngine()
+  const installed = useAiEngines((s) => s.installed)
+  const checking = useAiEngines((s) => s.checking)
+  const loadEngines = useAiEngines((s) => s.load)
+  const setSettings = useApp((s) => s.setSettings)
   const localShells = useApp((s) => s.localShells)
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,11 +33,18 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (open) inputRef.current?.focus()
-  }, [open])
+    if (!open) return
+    inputRef.current?.focus()
+    // Which CLIs are here, each time it opens: one may have been installed
+    // since. Cached in main, so this is a PATH walk at most.
+    void loadEngines()
+  }, [open, loadEngines])
 
   if (!open || tab.kind === 'rdp') return null
-  const engineName = engine === 'codex' ? 'Codex' : 'Claude Code'
+  const engineName = ENGINE_LABEL[engine]
+  const none = installed !== null && !installed.claude && !installed.codex
+  // Installed ones, plus the one in use when main has not answered yet.
+  const offered = ENGINES.filter((e) => (installed ? installed[e] : e === engine))
   const paneId = (): string => useApp.getState().panes[tab.id]?.activePaneId ?? tab.id
 
   const dismiss = (): void => {
@@ -40,7 +53,7 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
   }
 
   const ask = async (): Promise<void> => {
-    if (!request.trim() || busy) return
+    if (!request.trim() || busy || none) return
     setBusy(true)
     setError(null)
     setCommand(null)
@@ -94,13 +107,41 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
             }
           }}
         />
-        <span className="ai-command-engine" title={t('terminal.aiCommand.engineTitle')}>
-          {engineName}
-        </span>
         <button className="icon-btn" title={t('common.close')} aria-label={t('common.close')} onClick={dismiss}>
           <X size={14} />
         </button>
       </div>
+      {none ? (
+        <div className="ai-command-controls">
+          <span className="ai-command-note">{t('terminal.aiCommand.noEngine')}</span>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={checking}
+            onClick={() => void loadEngines(true)}
+          >
+            {checking ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />} {t('terminal.aiCommand.checkAgain')}
+          </button>
+        </div>
+      ) : (
+        <div className="ai-command-controls">
+          <select
+            className="select ai-command-select"
+            aria-label={t('terminal.aiCommand.engineTitle')}
+            title={t('terminal.aiCommand.engineTitle')}
+            value={engine}
+            disabled={busy}
+            onChange={(e) => setSettings({ aiCommandEngine: e.target.value as Engine })}
+          >
+            {offered.map((e) => (
+              <option key={e} value={e}>
+                {ENGINE_LABEL[e]}
+              </option>
+            ))}
+          </select>
+          <EngineModels key={engine} engine={engine} />
+        </div>
+      )}
       {busy && <div className="ai-command-note">{t('terminal.aiCommand.asking', { engine: engineName })}</div>}
       {error && <div className="ai-command-note danger">{error}</div>}
       {command && (
@@ -119,6 +160,12 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
       )}
     </div>
   )
+}
+
+/** The model and effort for the engine in use; keyed by engine so each loads its own list. */
+function EngineModels({ engine }: { engine: Engine }): React.JSX.Element {
+  const state = useAiModels(engine)
+  return <AiModelSelects state={state} compact showRefresh={false} />
 }
 
 /** This computer's OS, named the way a command needs it. */

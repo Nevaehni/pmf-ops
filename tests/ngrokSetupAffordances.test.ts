@@ -43,7 +43,7 @@ describe('the authtoken field', () => {
   it('offers to add one rather than describing the task', () => {
     expect(SRC).toContain("t('vpn.ngrok.addAuthtoken')")
     expect(EN['vpn.ngrok.addAuthtoken']).toBe('Add an authtoken')
-    expect(SRC).toMatch(/createEntry\('login'/)
+    expect(SRC).toMatch(/createEntry\('key'/)
   })
 
   it('selects what it just wrote, so Save can enable', () => {

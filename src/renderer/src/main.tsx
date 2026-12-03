@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 import App from './App'
 import { installDebugForwarding } from './lib/debugForward'
+import { installActionTrace } from './lib/actionTrace'
+import { installNavHistory } from './lib/navHistory'
 import { setDefaultFormatLocale } from './lib/regionalFormat'
 import './styles/global.css'
 // After global.css on purpose: the dialog footer alignment and the compact
@@ -17,6 +19,10 @@ import '@xterm/xterm/css/xterm.css'
 // already being forwarded when it happens. Main drops these unless debug mode
 // is on.
 installDebugForwarding()
+// What the person clicks and types while a bug recording runs; idle otherwise.
+installActionTrace()
+// The mouse's back and forward buttons, and Alt+Left / Alt+Right.
+installNavHistory()
 
 // Before anything formats a date: English, in this computer's layout.
 setDefaultFormatLocale(window.pmfOps.formatLocale)

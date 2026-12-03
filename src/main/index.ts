@@ -102,9 +102,12 @@ import {
   debugStatus,
   deleteDebugLog,
   installIpcDebugTap,
+  recordUiAction,
   syncDebugLog
 } from './services/debugLog'
 import { buildDebugBundle, saveDebugBundle } from './services/debugBundle'
+import { createIssue, ghRunner } from './services/bugIssue'
+import { errors, issueBody, parseTrace, suggestTitle, timeline } from '../shared/bugTimeline'
 import { mayOpenExternally } from '../shared/externalUrl'
 import { approvalTarget } from '../shared/approvalRisk'
 import type { DiagnosticsCrash } from '../shared/diagnostics'
@@ -318,6 +321,7 @@ import {
 } from './services/inspect'
 import type { InspectStartOptions } from '../shared/inspect'
 import { storeFrpToken } from './services/vpn/frpSetup'
+import { hostVpnClients, installOpenVpn, openInOpenVpnConnect } from './services/vpn/hostClients'
 import { toVpnResult } from './services/vpn/errors'
 import { preparedSshTarget, withVpnTransportDb } from './services/vpn/transport'
 import { configureDockerDb, listDbContainers } from './services/dockerDb'
@@ -354,7 +358,7 @@ import {
   pruneCommandHistory,
   setCommandOutput
 } from './services/commandHistory'
-import { draftBugReport, listModels, suggestCommand } from './services/aiCommand'
+import { draftBugReport, installedEngines, listModels, suggestCommand } from './services/aiCommand'
 import { redactOutput } from './services/secretRedaction'
 import { setTerminalBridgeSender, windowAnswered } from './services/terminalBridge'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
@@ -462,6 +466,7 @@ import {
   downloadUpdate,
   startAutoCheck
 } from './services/updater'
+import { releaseNotes } from './services/releaseNotes'
 import type { UpdatePrefs } from '../shared/updater'
 import { parseSshConfig } from '../shared/sshconfig'
 import { RuleEngine } from './services/rules'
@@ -571,7 +576,7 @@ import { generateSshKey, importSshKey, toPpk } from './services/vaultKeys'
 import { systemAgentIdentities } from './services/sshAgent/forward'
 import { agentForHop } from '../shared/sshAgent'
 import { parseHandoffRequest, type HandoffResult } from '../shared/agentHandoff'
-import { sessionModeLabel } from '../shared/mcp'
+import { pickedSessionMode, sessionModeLabel } from '../shared/mcp'
 import {
   bridgeInvocation,
   retargetClientConfigs,
@@ -803,6 +808,10 @@ function createWindow(): void {
   mainWindow.on('ready-to-show', () => {
     if (shouldStartHidden()) return
     mainWindow?.show()
+    // The page, not just the window: without this the window can be in front
+    // while its page does not have the keyboard, so the field a dialog focused
+    // (the vault's password, at launch) takes no typing until it is clicked.
+    mainWindow?.webContents.focus()
   })
 
   // Closing and minimizing to the notification area, when Settings asks for
@@ -1683,6 +1692,7 @@ ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
 // tool-less in an empty folder; see services/aiCommand.ts.
 ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
 ipcMain.handle('aiCommand:models', (_e, engine: unknown, fresh: unknown) => listModels(engine, fresh === true))
+ipcMain.handle('aiCommand:engines', (_e, fresh: unknown) => installedEngines(fresh === true))
 
 // The Chat tab: the user's own Codex as `codex app-server`, with PMF Ops
 // attached as an MCP server under a session of its own; see
@@ -1695,7 +1705,20 @@ ipcMain.handle('aiCommand:models', (_e, engine: unknown, fresh: unknown) => list
 // stop deletes it, so its token lives only in this process and in Codex's
 // environment. One left behind by a crash is removed on the next start.
 const CHAT_AGENT_NAME = 'Codex (PMF Ops chat)'
-let chatMode: ChatSessionMode = DEFAULT_CHAT_SESSION_MODE
+/**
+ * The chat's profile: the one last picked in the chat, else the one AI & MCP
+ * opens its pickers on, else Ask first. Reported as "I set Bypass under AI & MCP
+ * and the chat still refused": the chat started on Ask first every launch and
+ * offered no Bypass at all.
+ */
+function initialChatMode(): ChatSessionMode {
+  const cfg = getMcpConfig()
+  if (isChatSessionMode(cfg.chatSessionMode)) return cfg.chatSessionMode
+  const picked = pickedSessionMode(cfg)
+  return isChatSessionMode(picked) ? picked : DEFAULT_CHAT_SESSION_MODE
+}
+let chatModeCache: ChatSessionMode | null = null
+const chatModeNow = (): ChatSessionMode => (chatModeCache ??= initialChatMode())
 const codexChat = new CodexChat({
   cwd: join(app.getPath('userData'), 'chat'),
   resolvePath: resolveLoginPath,
@@ -1723,10 +1746,10 @@ const codexChat = new CodexChat({
       agentName: CHAT_AGENT_NAME,
       workspaces,
       groupId: null,
-      groupName: sessionModeLabel(chatMode, undefined, englishT),
+      groupName: sessionModeLabel(chatModeNow(), undefined, englishT),
       ttlMinutes: null,
       kind: 'chat',
-      mode: chatMode
+      mode: chatModeNow()
     })
     return { port, token, sessionId: session.id }
   },
@@ -1738,7 +1761,26 @@ const codexChat = new CodexChat({
     for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
   }
 })
-ipcMain.handle('codexChat:status', () => ({ status: codexChat.getStatus(), mode: chatMode }))
+ipcMain.handle('codexChat:status', () => ({ status: codexChat.getStatus(), mode: chatModeNow() }))
+ipcMain.handle('codexChat:attach', (_e, mime: unknown, bytes: unknown) => codexChat.attach(mime, bytes))
+// A conversation as Markdown, written where the person says.
+ipcMain.handle('codexChat:export', async (e, name: unknown, markdown: unknown) => {
+  if (typeof markdown !== 'string' || markdown.length > 20 * 1024 * 1024) return { ok: false, error: 'Nothing to export.' }
+  const safe = (typeof name === 'string' ? name : 'chat').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 80) || 'chat'
+  const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+  const opts = {
+    defaultPath: join(app.getPath('downloads'), `${safe}.md`),
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  }
+  const chosen = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+  if (chosen.canceled || !chosen.filePath) return { ok: false, cancelled: true }
+  try {
+    writeFileSync(chosen.filePath, markdown, { mode: 0o600 })
+    return { ok: true, path: chosen.filePath }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
 ipcMain.handle('codexChat:start', () => codexChat.start())
 ipcMain.handle('codexChat:restart', () => {
   codexChat.stop()
@@ -1759,8 +1801,10 @@ ipcMain.handle('codexChat:respond', (_e, id: unknown, decision: unknown) => code
 // The profile the chat's PMF Ops session runs under. Applied to the running
 // session at once, and to the next one the chat makes.
 ipcMain.handle('codexChat:setMode', (_e, mode: unknown) => {
-  if (!isChatSessionMode(mode)) return { ok: false, mode: chatMode }
-  chatMode = mode
+  if (!isChatSessionMode(mode)) return { ok: false, mode: chatModeNow() }
+  chatModeCache = mode
+  setMcpConfig({ chatSessionMode: mode })
+  const chatMode = mode
   const id = codexChat.sessionId()
   // As aiMcp:setSessionMode: Read only also refuses what is already queued.
   if (id && setSessionMode(id, mode) && mode === 'readOnly') denyPendingForSession(id)
@@ -5886,7 +5930,12 @@ ipcMain.handle('backup:chooseDirectory', async () => {
 ipcMain.handle('updater:check', () => checkForUpdates())
 ipcMain.handle('updater:status', () => getUpdaterStatus())
 ipcMain.handle('updater:install', () => installUpdate())
-ipcMain.handle('updater:openReleasePage', () => openReleasePage())
+ipcMain.handle('updater:openReleasePage', (_e, version?: unknown) =>
+  openReleasePage(typeof version === 'string' ? version : undefined)
+)
+ipcMain.handle('updater:releaseNotes', (_e, from: unknown, to: unknown) =>
+  typeof to === 'string' ? releaseNotes(typeof from === 'string' ? from : null, to) : []
+)
 ipcMain.handle('updater:download', () => downloadUpdate())
 ipcMain.handle('updater:getPrefs', () => getUpdaterPrefs())
 ipcMain.handle('updater:setPrefs', (_e, patch: Partial<UpdatePrefs>) => setUpdaterPrefs(patch))
@@ -5969,6 +6018,16 @@ ipcMain.handle('vpn:reload', (_e, id: string) => vpnReload(id))
 ipcMain.handle('vpn:validate', (_e, spec: VpnSpec) => vpnValidate(spec))
 ipcMain.handle('vpn:probe', (_e, kind: VpnKind, profileId?: unknown) =>
   vpnProbe(kind, typeof profileId === 'string' ? profileId : undefined)
+)
+// OpenVPN outside PMF Ops' own engine: winget installs the community build,
+// and OpenVPN Connect can be handed a stored profile. Both Windows-only; on any
+// other platform they answer "nothing here" and the renderer keeps its link.
+ipcMain.handle('vpn:hostClients', () => hostVpnClients())
+ipcMain.handle('vpn:installOpenvpn', () => installOpenVpn())
+ipcMain.handle('vpn:openInConnect', (_e, profileId: unknown) =>
+  typeof profileId === 'string'
+    ? openInOpenVpnConnect(profileId)
+    : { ok: false, errorCode: 'config-invalid', error: 'No profile given.' }
 )
 // This machine's own name for a Tailscale node, which is deliberately NOT in
 // the profile: `TailscaleSpec.hostname` syncs, and a tailnet hostname names one
@@ -6514,9 +6573,38 @@ ipcMain.handle('debug:delete', () => deleteDebugLog())
 // written or sent here: the draft comes back for review like the bundle does.
 ipcMain.handle('debug:aiDraft', async (_e, req: unknown) => {
   const bundle = await buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
-  const draft = await draftBugReport(req, bundle.text)
+  // The readable timeline first, so the model reads what the person did
+  // rather than reconstructing it from raw JSON lines.
+  const events = parseTrace(bundle.trace ?? [])
+  const readable = ['[steps]', ...timeline(events), '', '[errors]', ...errors(events), '', bundle.text].join('\n')
+  const draft = await draftBugReport(req, readable)
   return draft.ok ? { ok: true as const, draft: redactOutput(draft.draft), bundle } : { ...draft, bundle }
 })
+// The bug report as a GitHub issue, through the person's own `gh` sign-in; see
+// services/bugIssue.ts. The body is rebuilt here from the same trace the
+// window previewed (the recording is stopped before this is offered), so what
+// is posted is what was shown.
+ipcMain.handle('debug:createIssue', async (_e, req: unknown) => {
+  const r = (typeof req === 'object' && req !== null ? req : {}) as Record<string, unknown>
+  const description = typeof r.description === 'string' ? r.description.slice(0, 20_000) : ''
+  const draft = typeof r.draft === 'string' ? r.draft.slice(0, 20_000) : null
+  const bundle = buildDebugBundle({ webhook: webhookStatus(), aiBridgeRunning: mcpServerStatus().running })
+  const events = parseTrace(bundle.trace ?? [])
+  const title = typeof r.title === 'string' && r.title.trim() ? r.title : suggestTitle(description, events)
+  const parts = { description, draft, version: bundle.version, os: bundle.os, events, bundleText: bundle.text }
+  const full = `${issueBody({ ...parts, bundleText: '' })}\n\n${bundle.text}`
+  return createIssue(
+    {
+      title,
+      body: issueBody(parts),
+      fullReport: full,
+      rebuild: (gistUrl) => issueBody({ ...parts, fullReportUrl: gistUrl })
+    },
+    ghRunner(resolveLoginPath)
+  )
+})
+// What the person did, from the window. `on` for the same reasons as below.
+ipcMain.on('debug:action', (_e, action: unknown) => recordUiAction(action))
 // `on`, not `handle`, for two reasons: a renderer error report wants no reply,
 // and a handler here would be tapped by the wrapper in services/debugLog.ts and
 // so would record the act of recording. Shape-checked and capped rather than

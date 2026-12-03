@@ -25,12 +25,17 @@
 // The window can only make the calls in ChatCall, and main builds the params.
 
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   CHAT_APPROVAL_DECISIONS,
   CHAT_APPROVAL_METHODS,
+  CHAT_INPUT_METHODS,
   CHAT_MCP_SERVER_KEY,
   CHAT_TOKEN_ENV,
+  isOwnToolApproval,
+  ownToolApprovalAnswer,
   type ChatApprovalDecision,
   type ChatCall,
   type ChatCallResult,
@@ -44,7 +49,8 @@ export const CHAT_INSTRUCTIONS =
   `The user's servers, databases and workspaces are reachable only through the ${CHAT_MCP_SERVER_KEY} MCP tools: use them to look things up and to act. ` +
   'Never ask the user for a password, private key or other secret: PMF Ops resolves credentials itself and never shows them to you. ' +
   'PMF Ops may hold an action until the user approves it. If a tool says a request is waiting for approval or was refused, say so plainly and do not try another way around it. ' +
-  "Your own shell runs on the user's computer, not on their servers, and is read-only. " +
+  "Your own shell runs on the user's computer, not on their servers, and is read-only with no network: never use it to reach a server (ssh, scp, psql, curl to a server and the like), use the PMF Ops tools instead. " +
+  'If a PMF Ops tool is refused, quote its reason: it names the access profile or rule that refused it and what the user can change. ' +
   'Answer in the language the user writes in. Keep answers short and use Markdown.'
 
 export interface PmfOpsLink {
@@ -77,6 +83,22 @@ const EFFORT = /^(?:minimal|none|low|medium|high|xhigh|max)$/
 const THREAD_ID = /^[A-Za-z0-9-]{1,100}$/
 const CALL_TIMEOUT_MS = 60_000
 const MAX_TEXT = 100_000
+
+// Images the person adds to a message. The window hands main the bytes, main
+// writes them under the chat folder and gives back an id, and a message names
+// its images by id only: the window never points Codex at a path of its own
+// choosing. Old ones are cleared on start.
+export const ATTACHMENT_DIR = 'attachments'
+const ATTACHMENT_ID = /^[a-f0-9]{32}\.(?:png|jpe?g|gif|webp)$/
+const ATTACHMENT_TYPES: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp'
+}
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+const MAX_ATTACHMENTS = 10
+const ATTACHMENT_TTL_MS = 30 * 24 * 60 * 60_000
 
 /** cmd.exe quoting, as in aiCommand.ts. Only constants and checked values come through here. */
 const winQuote = (a: string): string => `"${a.replace(/"/g, '""')}"`
@@ -157,6 +179,21 @@ export function buildRequest(call: unknown, cwd: string): { method: string; para
       }
     case 'thread/archive':
       return { method: 'thread/archive', params: { threadId: threadId(p.threadId) } }
+    case 'thread/delete':
+      return { method: 'thread/delete', params: { threadId: threadId(p.threadId) } }
+    case 'thread/fork': {
+      const model = optModel(p.model)
+      return {
+        method: 'thread/fork',
+        params: {
+          threadId: threadId(p.threadId),
+          beforeTurnId: threadId(p.beforeTurnId),
+          excludeTurns: true,
+          ...thread,
+          ...(model ? { model } : {})
+        }
+      }
+    }
     case 'thread/name/set': {
       const name = typeof p.name === 'string' ? p.name.trim().slice(0, 200) : ''
       if (!name) throw new Error('A name is needed.')
@@ -164,14 +201,20 @@ export function buildRequest(call: unknown, cwd: string): { method: string; para
     }
     case 'turn/start': {
       const text = typeof p.text === 'string' ? p.text.slice(0, MAX_TEXT) : ''
-      if (!text.trim()) throw new Error('Write a message first.')
+      const images = (Array.isArray(p.attachments) ? p.attachments : []).slice(0, MAX_ATTACHMENTS).map((id) => {
+        if (typeof id !== 'string' || !ATTACHMENT_ID.test(id)) throw new Error('That attachment is not valid.')
+        const path = join(cwd, ATTACHMENT_DIR, id)
+        if (!existsSync(path)) throw new Error('That attachment is no longer there. Add it again.')
+        return { type: 'localImage', path }
+      })
+      if (!text.trim() && !images.length) throw new Error('Write a message first.')
       const model = optModel(p.model)
       const effort = optEffort(p.effort)
       return {
         method: 'turn/start',
         params: {
           threadId: threadId(p.threadId),
-          input: [{ type: 'text', text, text_elements: [] }],
+          input: [...(text.trim() ? [{ type: 'text', text, text_elements: [] }] : []), ...images],
           ...(model ? { model } : {}),
           ...(effort ? { effort } : {})
         }
@@ -185,10 +228,73 @@ export function buildRequest(call: unknown, cwd: string): { method: string; para
 }
 
 /** The answer to an approval request, or null when the decision is not one of ours. */
-export function approvalAnswer(method: string, decision: unknown): { decision: ChatApprovalDecision } | null {
+export function approvalAnswer(method: string, decision: unknown): unknown {
+  if ((CHAT_INPUT_METHODS as readonly string[]).includes(method)) return inputAnswer(method, decision)
   if (!(CHAT_APPROVAL_METHODS as readonly string[]).includes(method)) return null
   if (!(CHAT_APPROVAL_DECISIONS as readonly unknown[]).includes(decision)) return null
   return { decision: decision as ChatApprovalDecision }
+}
+
+const scalar = (v: unknown): v is string | number | boolean =>
+  (typeof v === 'string' && v.length <= 10_000) || (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean'
+
+/**
+ * The window's answer to a question from an MCP server or a tool, rebuilt from
+ * scalars so nothing else the window sends reaches Codex. A bare 'decline' or
+ * 'cancel' is accepted for both, which is what leaving a conversation sends.
+ */
+function inputAnswer(method: string, raw: unknown): unknown {
+  const a = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  if (method === 'mcpServer/elicitation/request') {
+    const action = typeof raw === 'string' ? raw : a.action
+    if (action !== 'accept' && action !== 'decline' && action !== 'cancel') return null
+    const content: Record<string, string | number | boolean> = {}
+    if (action === 'accept' && typeof a.content === 'object' && a.content !== null) {
+      for (const [k, v] of Object.entries(a.content as Record<string, unknown>).slice(0, 50)) if (scalar(v)) content[k.slice(0, 200)] = v
+    }
+    return { action, content: action === 'accept' ? content : null, _meta: null }
+  }
+  if (raw === 'decline' || raw === 'cancel') return { answers: {} }
+  const answers: Record<string, { answers: string[] }> = {}
+  const given = typeof a.answers === 'object' && a.answers !== null ? (a.answers as Record<string, unknown>) : null
+  if (!given) return null
+  for (const [k, v] of Object.entries(given).slice(0, 50)) {
+    if (!Array.isArray(v)) continue
+    answers[k.slice(0, 200)] = { answers: v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 10_000)).slice(0, 20) }
+  }
+  return { answers }
+}
+
+/** Writes an image the person added and returns its id, or why not. */
+export function saveAttachment(cwd: string, mime: unknown, bytes: unknown): { ok: true; id: string } | { ok: false; error: string } {
+  const ext = typeof mime === 'string' ? ATTACHMENT_TYPES[mime] : undefined
+  if (!ext) return { ok: false, error: 'Only PNG, JPEG, GIF and WebP images can be attached.' }
+  const buf = bytes instanceof Uint8Array ? Buffer.from(bytes) : bytes instanceof ArrayBuffer ? Buffer.from(new Uint8Array(bytes)) : null
+  if (!buf || buf.length === 0) return { ok: false, error: 'The image is empty.' }
+  if (buf.length > MAX_ATTACHMENT_BYTES) return { ok: false, error: 'The image is larger than 10 MB.' }
+  const dir = join(cwd, ATTACHMENT_DIR)
+  try {
+    mkdirSync(dir, { recursive: true })
+    const id = `${randomBytes(16).toString('hex')}.${ext}`
+    writeFileSync(join(dir, id), buf, { mode: 0o600 })
+    return { ok: true, id }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+}
+
+/** Removes attachments older than a month. Codex keeps its own copy of what it was sent. */
+export function pruneAttachments(cwd: string, now = Date.now()): void {
+  const dir = join(cwd, ATTACHMENT_DIR)
+  try {
+    for (const name of readdirSync(dir)) {
+      if (!ATTACHMENT_ID.test(name)) continue
+      const path = join(dir, name)
+      if (now - statSync(path).mtimeMs > ATTACHMENT_TTL_MS) rmSync(path, { force: true })
+    }
+  } catch {
+    /* no folder yet */
+  }
 }
 
 type Pending = { resolve: (v: ChatCallResult) => void; timer: NodeJS.Timeout }
@@ -240,6 +346,7 @@ export class CodexChat {
       this.setStatus(s)
       return s
     }
+    pruneAttachments(this.deps.cwd)
 
     // PMF Ops first: the port and token go into Codex's command line and
     // environment, so they have to be known before it starts. Without them the
@@ -391,17 +498,23 @@ export class CodexChat {
       this.deps.emit({ kind: 'notification', method, params: msg.params ?? null })
       return
     }
-    // A request from Codex. Approvals go to the window; anything else this app
-    // does not handle is refused here, so Codex never waits on a question
-    // nobody is shown.
+    // A request from Codex. Approvals and questions go to the window; anything
+    // else this app does not handle is refused here, so Codex never waits on a
+    // question nobody is shown.
+    //
+    // Codex's own question before it calls one of the chat's PMF Ops tools is
+    // answered here, with yes. It used to be declined unseen, so every PMF Ops
+    // tool Codex did not think read-only came back "declined by the user"
+    // whatever the access profile said. The profile is the gate: PMF Ops asks
+    // the person itself, in the chat, when the profile says to ask.
     const id = msg.id as number | string
-    if ((CHAT_APPROVAL_METHODS as readonly string[]).includes(method)) {
-      this.waiting.set(String(id), { id, method })
-      this.deps.emit({ kind: 'request', id, method, params: msg.params ?? null })
+    if (isOwnToolApproval(method, msg.params)) {
+      this.write({ id, result: ownToolApprovalAnswer(method, msg.params) })
       return
     }
-    if (method === 'mcpServer/elicitation/request') {
-      this.write({ id, result: { action: 'decline', content: null, _meta: null } })
+    if ((CHAT_APPROVAL_METHODS as readonly string[]).includes(method) || (CHAT_INPUT_METHODS as readonly string[]).includes(method)) {
+      this.waiting.set(String(id), { id, method })
+      this.deps.emit({ kind: 'request', id, method, params: msg.params ?? null })
       return
     }
     this.write({ id, error: { code: -32601, message: `PMF Ops does not handle ${method}.` } })
@@ -418,6 +531,11 @@ export class CodexChat {
     const s = await this.start()
     if (s.state !== 'ready') return { ok: false, error: s.state === 'missing' ? 'Codex was not found.' : 'Codex is not running.' }
     return this.send(req.method, req.params)
+  }
+
+  /** Stores an image for a message. */
+  attach(mime: unknown, bytes: unknown): { ok: true; id: string } | { ok: false; error: string } {
+    return saveAttachment(this.deps.cwd, mime, bytes)
   }
 
   /** The person's answer to an approval request. */

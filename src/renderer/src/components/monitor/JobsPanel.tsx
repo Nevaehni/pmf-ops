@@ -864,6 +864,7 @@ export function JobsPanel({ servers, jump }: Props): React.JSX.Element {
               )}
               <input
                 className="input"
+                autoFocus
                 aria-label={t('monitor.jobs.draft.titleAria')}
                 placeholder={t('monitor.jobs.draft.titlePlaceholder')}
                 value={draft.title}

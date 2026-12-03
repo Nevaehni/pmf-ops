@@ -18,9 +18,9 @@
 // click, and it is typed without Enter.
 
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { accessSync, constants as fsConstants, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { resolveLoginPath } from './localExec'
 
 export type CommandEngine = 'claude' | 'codex'
@@ -182,6 +182,60 @@ function removeDir(dir: string): void {
   if (!attempt()) setTimeout(attempt, 5_000).unref()
 }
 
+// ---------------------------------------------------------------------------
+// Which CLIs this computer has
+// ---------------------------------------------------------------------------
+// Looked up on the login PATH, the one runLocalAgent starts them from, without
+// starting either: a file named `claude` or `codex` (with a Windows extension
+// on Windows) that this account may run. Cheap enough to ask each time the
+// command bar opens, and cached briefly so opening and closing it does not
+// re-walk the PATH.
+
+export const ENGINES: readonly CommandEngine[] = ['claude', 'codex']
+export type InstalledEngines = Record<CommandEngine, boolean>
+
+const ENGINE_CACHE_MS = 30_000
+let engineCache: { at: number; value: Promise<InstalledEngines> } | null = null
+
+/** Is `name` a program in one of `dirs`? Pure apart from the file checks. */
+export function onPath(
+  name: string,
+  pathValue: string,
+  platform: NodeJS.Platform = process.platform,
+  pathext = process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD'
+): boolean {
+  const win = platform === 'win32'
+  const exts = win ? ['', ...pathext.split(';').filter(Boolean).map((e) => e.toLowerCase())] : ['']
+  for (const dir of pathValue.split(win ? ';' : delimiter)) {
+    if (!dir) continue
+    for (const ext of exts) {
+      const file = join(dir.replace(/^"|"$/g, ''), name + ext)
+      try {
+        if (!statSync(file).isFile()) continue
+        if (win) {
+          if (ext) return true
+          continue
+        }
+        accessSync(file, fsConstants.X_OK)
+        return true
+      } catch {
+        /* not here */
+      }
+    }
+  }
+  return false
+}
+
+export function installedEngines(fresh = false): Promise<InstalledEngines> {
+  if (!fresh && engineCache && Date.now() - engineCache.at < ENGINE_CACHE_MS) return engineCache.value
+  const value = resolveLoginPath().then((path) => ({
+    claude: onPath('claude', path),
+    codex: onPath('codex', path)
+  }))
+  engineCache = { at: Date.now(), value }
+  return value
+}
+
 export const engineName = (engine: CommandEngine): string => (engine === 'claude' ? 'Claude Code' : 'Codex')
 
 /**
@@ -228,7 +282,7 @@ export async function runLocalAgent(
       child.stdin?.end(stdin)
     })
     const name = engineName(engine)
-    if (out.missing) return { ok: false, error: `${name} was not found. Install it, or choose the other one in Settings, Terminal.` }
+    if (out.missing) return { ok: false, error: `${name} was not found. Install it, or choose another one next to the question.` }
     let reply = out.stdout
     if (engine === 'codex') {
       try {
@@ -266,9 +320,12 @@ export async function draftBugReport(
 ): Promise<{ ok: true; draft: string } | { ok: false; error: string }> {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const engine: CommandEngine = r.engine === 'codex' ? 'codex' : 'claude'
-  const description = typeof r.description === 'string' ? r.description.trim().slice(0, 4000) : ''
-  if (!description) return { ok: false, error: 'Describe what went wrong first.' }
-  const tail = diagnostics.length > MAX_DIAGNOSTICS ? diagnostics.slice(-MAX_DIAGNOSTICS) : diagnostics
+  // A recording alone is a report: with no words, the steps have to say it.
+  const description =
+    (typeof r.description === 'string' ? r.description.trim().slice(0, 4000) : '') ||
+    '(Not described. Work out what went wrong from the recorded steps and errors below.)'
+  // The head: the steps and errors lead, and the raw trace after them is what may go.
+  const tail = diagnostics.length > MAX_DIAGNOSTICS ? diagnostics.slice(0, MAX_DIAGNOSTICS) : diagnostics
   const prompt = `What went wrong, in the user's words:\n${description}\n\nDiagnostics:\n${tail}`
   const out = await runLocalAgent(engine, BUG_SYSTEM_PROMPT, prompt, 180_000, cleanChoice(r))
   if (!out.ok) return out

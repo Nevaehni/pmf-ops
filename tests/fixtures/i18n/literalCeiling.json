@@ -38,7 +38,7 @@
   "components/settings/UpdatePanel.tsx": 1,
   "components/tunnels/TunnelManager.tsx": 2,
   "components/vault/VaultReset.tsx": 1,
-  "components/vault/VaultView.tsx": 4,
+  "components/vault/VaultView.tsx": 1,
   "components/vpn/FrpTunnelSetup.tsx": 2,
   "components/vpn/NgrokSetup.tsx": 3,
   "components/vpn/PublicUrlWizard.tsx": 1,

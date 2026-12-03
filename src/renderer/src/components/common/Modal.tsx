@@ -1,4 +1,5 @@
 import { ReactNode, RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { releaseFocus } from '../../lib/dialogFocus'
 import { X } from 'lucide-react'
 import { approvalShowing, inLayerAbove, useClickOutside } from '../../hooks/useClickOutside'
 import { clsx } from '../../lib/format'
@@ -206,6 +207,9 @@ function useDialogFocus(ref: RefObject<HTMLDivElement | null>, top: boolean): vo
       if (opener?.isConnected && opener !== document.body && (now === document.body || now === null || dialog.contains(now))) {
         opener.focus()
       }
+      // Opened by nothing (at launch, by a timer): let the pane behind it
+      // take the keyboard back, as it would have without the dialog.
+      releaseFocus()
     }
     // Mount and unmount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

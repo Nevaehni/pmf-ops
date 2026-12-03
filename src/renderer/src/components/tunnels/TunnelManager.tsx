@@ -16,6 +16,7 @@ import type { Server, Tunnel, TunnelKind } from '../../types'
 import { bridgeHas } from '../../lib/bridge'
 import { t as tr, useT } from '../../lib/i18n'
 import type { MessageKey } from '../../../../shared/i18n'
+import { useCalmValidation } from '../../lib/calmValidation'
 
 /** Said the same way about both endpoints. `parseEndpoint` accepts a bare
  *  port, a host:port and an interface:host:port, so naming only one of those
@@ -397,10 +398,7 @@ function TunnelForm({ tunnel, onClose }: { tunnel?: Tunnel | null; onClose: () =
   // adopted here. This form previously had no observable validation at all:
   // "+ Create" was simply grey, and nothing on screen said which of the four
   // fields was the reason.
-  const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const problem = (key: string, message: string | null): string | null =>
-    touched[key] ? message : null
-  const touch = (key: string) => (): void => setTouched((t) => ({ ...t, [key]: true }))
+  const { watch, problem } = useCalmValidation()
 
   const save = (): void => {
     if (!valid) return
@@ -444,7 +442,7 @@ function TunnelForm({ tunnel, onClose }: { tunnel?: Tunnel | null; onClose: () =
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onBlur={touch('name')}
+          {...watch('name')}
         />
       </Field>
 
@@ -487,7 +485,7 @@ function TunnelForm({ tunnel, onClose }: { tunnel?: Tunnel | null; onClose: () =
           className="input"
           value={serverId}
           onChange={(e) => setServerId(e.target.value)}
-          onBlur={touch('serverId')}
+          {...watch('serverId')}
         >
           {servers.length === 0 && <option value="">{tr('tunnels.form.noServersOption')}</option>}
           {servers.map((s) => (
@@ -507,7 +505,7 @@ function TunnelForm({ tunnel, onClose }: { tunnel?: Tunnel | null; onClose: () =
           className="input"
           value={listen}
           onChange={(e) => setListen(e.target.value)}
-          onBlur={touch('listen')}
+          {...watch('listen')}
           placeholder={TUNNEL_DEFAULT_LISTEN[kind]}
         />
       </Field>
@@ -522,7 +520,7 @@ function TunnelForm({ tunnel, onClose }: { tunnel?: Tunnel | null; onClose: () =
             className="input"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            onBlur={touch('target')}
+            {...watch('target')}
             placeholder="localhost:80"
           />
         </Field>

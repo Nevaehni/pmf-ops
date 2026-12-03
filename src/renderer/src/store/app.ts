@@ -158,6 +158,10 @@ export interface AppSettings {
   sshAgentForwarding?: Record<string, string>
   /** Where forwarded keys come from: this computer's agent (default) or the
    *  vault's SSH keys. */
+  /** How often live metrics sample, in ms (shared/liveInterval.ts). Absent: 2 s. */
+  liveMetricsIntervalMs?: number
+  /** Fixed rail destinations the person hid (lib/rail.ts). Absent: all shown. */
+  hiddenRail?: string[]
   /** Which local CLI the terminal's AI command helper runs. Claude Code unless 'codex'. */
   aiCommandEngine?: 'claude' | 'codex'
   /** The model and reasoning effort asked of each CLI; absent means its default. */
@@ -530,7 +534,6 @@ export type ModalKind =
   | 'route-editor'
   | 'add-database'
   | 'import-ssh'
-  | 'report-bug'
   | null
 
 /** Which of the three destinations the Tunnels & VPN view is showing. */

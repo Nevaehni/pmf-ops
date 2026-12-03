@@ -221,10 +221,23 @@ describe('a field says what is wrong with it, beside itself', () => {
     expect(fieldOf(name).textContent).toContain('Required')
   })
 
-  it('puts the message in the same field as the control, and the error border on it', async () => {
+  it('stays calm about a field that was only passed through, and says in the footer what is missing', async () => {
     render(<AddDatabaseModal />)
     const name = screen.getByPlaceholderText('Production DB')
     await userEvent.click(name)
+    await userEvent.tab()
+    expect(document.querySelectorAll('.field-error')).toHaveLength(0)
+    expect(name.closest('.field-control')?.className ?? '').not.toContain('invalid')
+    expect(footer().querySelector('.footer-note')?.textContent).toBe('Give this connection a name.')
+    expect(confirmButton().hasAttribute('disabled')).toBe(true)
+  })
+
+  it('puts the message in the same field as the control, and the error border on it', async () => {
+    render(<AddDatabaseModal />)
+    const name = screen.getByPlaceholderText('Production DB')
+    // Typed, then removed: now there is something to say.
+    await userEvent.type(name, 'x')
+    await userEvent.clear(name)
     await userEvent.tab()
 
     const field = fieldOf(name)
@@ -242,7 +255,8 @@ describe('a field says what is wrong with it, beside itself', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /Create tunnel/ })[0])
 
     const name = screen.getByPlaceholderText('web-db')
-    await userEvent.click(name)
+    await userEvent.type(name, 'x')
+    await userEvent.clear(name)
     await userEvent.tab()
 
     expect(fieldOf(name).querySelector('.field-error')?.textContent).toBe('Give the tunnel a name.')

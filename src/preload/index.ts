@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { ChatApprovalDecision, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus } from '../shared/codexChat'
+import type { ChatApprovalDecision, ChatElicitationAnswer, ChatUserInputAnswer, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus } from '../shared/codexChat'
 import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
 import type {
@@ -34,7 +34,7 @@ import type {
 } from '../shared/cicd'
 import type { CredentialShape } from '../shared/credentialShape'
 import type { DiagnosticsCrash } from '../shared/diagnostics'
-import type { DebugBundle, DebugStatus, SaveResult } from '../shared/debug'
+import type { DebugBundle, DebugStatus, IssueResult, SaveResult, UiAction } from '../shared/debug'
 import type { LocalTarget } from '../shared/execTarget'
 import type {
   SshConnectConfig,
@@ -201,6 +201,10 @@ import type {
   FrpTokenResult,
   VpnDependent,
   VpnEngineInfo,
+  HostActionResult,
+  HostVpnClients,
+  VpnEditCommitResult,
+  VpnEditReadResult,
   VpnImportResult,
   VpnKeygenResult,
   VpnMintResult,
@@ -232,6 +236,7 @@ import type {
   RemoteListResult
 } from '../shared/backup'
 import type { UpdatePrefs, UpdaterCapabilities, UpdaterStatus } from '../shared/updater'
+import type { ReleaseNote } from '../shared/whatsNew'
 import type {
   AccessGroup,
   PolicyAssignment,
@@ -754,7 +759,12 @@ const api = {
     /** Fire-and-forget, and dropped in main when debug mode is off. `send`
      *  rather than `invoke` so an error report cannot itself await main. */
     event: (kind: string, message: string, stack?: string): void =>
-      ipcRenderer.send('debug:event', kind, message, stack)
+      ipcRenderer.send('debug:event', kind, message, stack),
+    /** One thing the person did, while recording. Fire-and-forget like `event`. */
+    action: (a: UiAction): void => ipcRenderer.send('debug:action', a),
+    /** File the report as an issue with the person's own GitHub CLI. */
+    createIssue: (req: { title: string; description: string; draft: string | null }): Promise<IssueResult> =>
+      ipcRenderer.invoke('debug:createIssue', req)
   },
   /**
    * Cloud provider detection, sign-in state and resource discovery.
@@ -984,7 +994,9 @@ const api = {
     ): Promise<
       | { ok: true; models: { id: string; name: string; description?: string; efforts: string[]; defaultEffort?: string }[] }
       | { ok: false; error: string }
-    > => ipcRenderer.invoke('aiCommand:models', engine, fresh)
+    > => ipcRenderer.invoke('aiCommand:models', engine, fresh),
+    /** Which of the supported CLIs this computer has on its PATH. */
+    engines: (fresh?: boolean): Promise<{ claude: boolean; codex: boolean }> => ipcRenderer.invoke('aiCommand:engines', fresh)
   },
   /** The Chat tab: the user's own Codex. See services/codexChat.ts. */
   codexChat: {
@@ -992,8 +1004,16 @@ const api = {
     start: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:start'),
     restart: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:restart'),
     call: (call: ChatCall): Promise<ChatCallResult> => ipcRenderer.invoke('codexChat:call', call),
-    respond: (id: number | string, decision: ChatApprovalDecision): Promise<boolean> =>
+    respond: (id: number | string, decision: ChatApprovalDecision | ChatElicitationAnswer | ChatUserInputAnswer): Promise<boolean> =>
       ipcRenderer.invoke('codexChat:respond', id, decision),
+    /** An image for the next message; main keeps it and returns its id. */
+    attach: (mime: string, bytes: ArrayBuffer): Promise<{ ok: true; id: string } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('codexChat:attach', mime, bytes),
+    exportMarkdown: (
+      name: string,
+      markdown: string
+    ): Promise<{ ok: true; path: string } | { ok: false; cancelled?: true; error?: string }> =>
+      ipcRenderer.invoke('codexChat:export', name, markdown),
     setMode: (mode: ChatSessionMode): Promise<{ ok: boolean; mode: ChatSessionMode }> =>
       ipcRenderer.invoke('codexChat:setMode', mode),
     onEvent: (fn: (e: ChatEvent) => void): (() => void) => {
@@ -1925,7 +1945,11 @@ const api = {
     check: (): Promise<void> => ipcRenderer.invoke('updater:check'),
     status: (): Promise<UpdaterStatus> => ipcRenderer.invoke('updater:status'),
     install: (): Promise<void> => ipcRenderer.invoke('updater:install'),
-    openReleasePage: (): Promise<void> => ipcRenderer.invoke('updater:openReleasePage'),
+    /** The newest release's page, or the given version's. */
+    openReleasePage: (version?: string): Promise<void> => ipcRenderer.invoke('updater:openReleasePage', version),
+    /** "What's new": the notes of the releases after `from` up to `to`, newest first; null when GitHub cannot be reached. */
+    releaseNotes: (from: string | null, to: string): Promise<ReleaseNote[] | null> =>
+      ipcRenderer.invoke('updater:releaseNotes', from, to),
     download: (): Promise<void> => ipcRenderer.invoke('updater:download'),
     getPrefs: (): Promise<UpdatePrefs> => ipcRenderer.invoke('updater:getPrefs'),
     setPrefs: (patch: Partial<UpdatePrefs>): Promise<UpdatePrefs> =>
@@ -1996,6 +2020,13 @@ const api = {
     /** `profileId` probes that stored profile's own engine path, if it has one. */
     probe: (kind: VpnKind, profileId?: string): Promise<VpnEngineInfo> =>
       ipcRenderer.invoke('vpn:probe', kind, profileId),
+    /** OpenVPN Connect and winget, where this machine has them (Windows only). */
+    hostClients: (): Promise<HostVpnClients> => ipcRenderer.invoke('vpn:hostClients'),
+    /** Installs the community OpenVPN with winget; `fallback` means open the download page. */
+    installOpenvpn: (): Promise<HostActionResult> => ipcRenderer.invoke('vpn:installOpenvpn'),
+    /** Hands a stored OpenVPN profile to OpenVPN Connect. */
+    openInConnect: (profileId: string): Promise<HostActionResult> =>
+      ipcRenderer.invoke('vpn:openInConnect', profileId),
     /**
      * This machine's own name for a Tailscale node.
      *
@@ -2109,6 +2140,12 @@ const api = {
     // otherwise be orphaned there with no UI pointing at it.
     deleteSecrets: (vaultEntryId: string): Promise<void> =>
       ipcRenderer.invoke('vpn:deleteSecrets', vaultEntryId),
+    /** Opens an edit of a stored .ovpn: the text comes back with its keys and
+     *  certificates replaced by placeholders, which main holds until commit. */
+    editRead: (profile: VpnProfile): Promise<VpnEditReadResult> => ipcRenderer.invoke('vpn:editRead', profile),
+    editCommit: (editId: string, name: string, workspaceId: string, edited: string): Promise<VpnEditCommitResult> =>
+      ipcRenderer.invoke('vpn:editCommit', editId, name, workspaceId, edited),
+    editCancel: (editId: string): Promise<void> => ipcRenderer.invoke('vpn:editCancel', editId),
     // Read-only. Profiles are persisted by the renderer as part of the ordinary
     // `data:save` blob, exactly like servers and tunnels — a second writer for
     // the same JSON file is how that file gets corrupted. This exists so main,

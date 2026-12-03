@@ -1,4 +1,7 @@
+import { LiveIntervalPicker } from '../common/LiveIntervalPicker'
+import { RAIL_ITEMS, hiddenRailItems, railShown } from '../../lib/rail'
 import { useCallback, useEffect, useState } from 'react'
+import { ENGINES, ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
 import type { DebugStatus } from '../../../../shared/debug'
 import type { AutoStartSettings, AutoStartState } from '../../../../shared/autostart'
 import { UnlockVaultButton } from '../common/UnlockVaultButton'
@@ -456,11 +459,34 @@ export function searchSettings(query: string): (SettingEntry & { title: string }
  * terminal's font family. Every control in here now writes to the store; a new
  * one that does not is a bug, not a placeholder.
  */
-/** Product names, which are not translated. */
-const AI_ENGINES: ['claude' | 'codex', string][] = [
-  ['claude', 'Claude Code'],
-  ['codex', 'Codex']
-]
+/**
+ * Which CLI answers. Defaults to one that is installed; one that is not found
+ * stays choosable (it may be installed later) but says so.
+ */
+function AiEngineSelect(): React.JSX.Element {
+  const t = useT()
+  const engine = useEngine()
+  const installed = useAiEngines((s) => s.installed)
+  const load = useAiEngines((s) => s.load)
+  const setSettings = useApp((s) => s.setSettings)
+  useEffect(() => {
+    void load()
+  }, [load])
+  return (
+    <select
+      className="select"
+      style={{ width: 220 }}
+      value={engine}
+      onChange={(e) => setSettings({ aiCommandEngine: e.target.value === 'codex' ? 'codex' : 'claude' })}
+    >
+      {ENGINES.map((id) => (
+        <option key={id} value={id}>
+          {installed && !installed[id] ? t('settingsPage.terminal.aiEngine.notInstalled', { engine: ENGINE_LABEL[id] }) : ENGINE_LABEL[id]}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 function SettingSwitch({
   label,
@@ -1198,18 +1224,7 @@ export function Settings(): React.JSX.Element {
                   <div className="s-title">{t('settingsPage.terminal.aiEngine.title')}</div>
                   <div className="s-desc">{t('settingsPage.terminal.aiEngine.desc')}</div>
                 </div>
-                <select
-                  className="select"
-                  style={{ width: 220 }}
-                  value={settings.aiCommandEngine === 'codex' ? 'codex' : 'claude'}
-                  onChange={(e) => setSettings({ aiCommandEngine: e.target.value === 'codex' ? 'codex' : 'claude' })}
-                >
-                  {AI_ENGINES.map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <AiEngineSelect />
               </div>
               <AiModelPicker />
               <SettingSwitch
@@ -1432,6 +1447,29 @@ export function Settings(): React.JSX.Element {
                   their own icon in the activity bar, because switching one off here
                   makes a rail icon disappear, which is a bigger visible change than
                   any other row on this page and should not be buried among them. */}
+              {/* What the rail shows, first: it is what the first run's role
+                  chose, and the card sends people here to change it. Hiding a
+                  destination only takes its button off the rail; the command
+                  palette still opens it. */}
+              <div className="settings-group">
+                <h3 className="settings-group-title">{t('settingsPage.modules.rail.label')}</h3>
+                <div className="settings-group-detail">{t('settingsPage.modules.rail.detail')}</div>
+                {RAIL_ITEMS.map((r) => (
+                  <div className="setting-row" key={r.id}>
+                    <div className="s-info">
+                      <div className="s-title">{t(r.labelKey)}</div>
+                    </div>
+                    <Switch
+                      checked={railShown(settings.hiddenRail, r.id)}
+                      label={t(r.labelKey)}
+                      onChange={(v) => {
+                        const hidden = hiddenRailItems(settings.hiddenRail).filter((x) => x !== r.id)
+                        setSettings({ hiddenRail: v ? hidden : [...hidden, r.id] })
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
               {MODULE_GROUPS.map((g) => {
                 const rows = MODULES.filter(g.match)
                 if (rows.length === 0) return null
@@ -1552,6 +1590,13 @@ export function Settings(): React.JSX.Element {
                 onChange={(v) => setSettings({ dbSizeSamplingEnabled: v })}
               />
               <WebhookAlertSettings />
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.monitoring.interval.title')}</div>
+                  <div className="s-desc">{t('settingsPage.monitoring.interval.desc')}</div>
+                </div>
+                <LiveIntervalPicker />
+              </div>
               <SettingSwitch
                 label={t('settingsPage.monitoring.strip.title')}
                 desc={t('settingsPage.monitoring.strip.desc')}

@@ -47,8 +47,10 @@ They are migrated, not abandoned, and `tests/productIdentity.test.ts` covers it:
 A release is **a push to `main`, and nothing else**.
 `.github/workflows/fork-release.yml` runs on the push, builds Windows only (the
 installer and the portable `.exe`, plus `latest.yml` for the updater), scans every
-artifact with ClamAV, writes the notes and publishes `v<version>`. There is no CI:
-nothing tests or lints a commit on GitHub, so run them locally before merging.
+artifact with ClamAV, writes the notes and publishes `v<version>`. Its `test` job
+runs first on every push (typecheck, lint, build, then the whole suite, on Linux),
+and nothing is built or published unless it passes. Still run them locally before
+merging: a red main blocks every release after it.
 
 `scripts/fork-version.mjs` chooses the version: 0.1.0 first, then one patch past
 the newest release, skipping any tag that already exists. `package.json`'s version

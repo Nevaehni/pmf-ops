@@ -8,6 +8,9 @@ interface Props {
   onEnter?: () => void
   autoFocus?: boolean
   placeholder?: string
+  id?: string
+  /** Added to `input`; `pin-field` is the large, centred entry of the unlock dialog. */
+  className?: string
 }
 
 /**
@@ -15,7 +18,7 @@ interface Props {
  * cannot reach main and spend nothing but the user's patience.
  */
 export const PinInput = forwardRef<HTMLInputElement, Props>(function PinInput(
-  { value, onChange, onEnter, autoFocus, placeholder },
+  { value, onChange, onEnter, autoFocus, placeholder, id, className },
   ref
 ) {
   const t = useT()
@@ -23,8 +26,10 @@ export const PinInput = forwardRef<HTMLInputElement, Props>(function PinInput(
   return (
     <input
       ref={ref}
-      className="input"
-      style={{ flex: 1, minWidth: 0 }}
+      id={id}
+      className={className ? `input ${className}` : 'input'}
+      // Fills a row where it sits beside another field; a styled field sizes itself.
+      style={className ? undefined : { flex: 1, minWidth: 0 }}
       type="password"
       inputMode="numeric"
       autoComplete="off"

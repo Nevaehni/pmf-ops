@@ -4,6 +4,8 @@ import type { Server } from '../types'
 import { sshHopsFor } from '../lib/ssh'
 import { checkResourceAlerts } from '../store/alerts'
 import { useFleet } from '../store/fleet'
+import { useApp } from '../store/app'
+import { liveIntervalMs } from '../../../shared/liveInterval'
 import type {HostMetrics, SshAuth} from '../../../shared/ssh'
 
 export interface LiveMetrics {
@@ -59,7 +61,8 @@ function walk(prev: number, min: number, max: number, step: number): number {
   return Math.max(min, Math.min(max, prev + (Math.random() - 0.5) * step))
 }
 
-// Live metrics for a server. Real servers are polled over SSH every 2s;
+// Live metrics for a server. Real servers are polled over SSH every
+// liveMetricsIntervalMs (2 s unless changed: shared/liveInterval.ts);
 // demo servers use a smooth random walk so the UI still animates.
 export function useServerMetrics(
   server: Server,
@@ -76,6 +79,7 @@ export function useServerMetrics(
   const ref = useRef<LiveMetrics>(initial(server))
   const net = useRef<{ rx: number; tx: number; t: number } | null>(null)
   const [, tick] = useState(0)
+  const intervalMs = useApp((st) => liveIntervalMs(st.settings.liveMetricsIntervalMs))
 
   useEffect(() => {
     if (!active) return
@@ -190,7 +194,7 @@ export function useServerMetrics(
       const loop = async (): Promise<void> => {
         await poll()
         if (!alive) return
-        timer = setTimeout(() => void loop(), 2000)
+        timer = setTimeout(() => void loop(), intervalMs)
       }
       void loop()
       return () => {
@@ -227,7 +231,7 @@ export function useServerMetrics(
       clearInterval(iv)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, real, server.id, interactive])
+  }, [active, real, server.id, interactive, intervalMs])
 
   return ref.current
 }

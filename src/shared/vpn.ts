@@ -832,6 +832,47 @@ export interface ImportedSecrets {
   proxySecretKeys?: Record<string, string>
 }
 
+// ------------------------------------------------------- other clients
+
+/** What this machine has that can help with OpenVPN outside PMF Ops' own
+ *  engine. See main/services/vpn/hostClients.ts. */
+export interface HostVpnClients {
+  /** OpenVPN Connect is installed, so a profile can be handed to it. */
+  openVpnConnect: boolean
+  /** winget is here, so "Install OpenVPN" can install rather than link. */
+  winget: boolean
+}
+
+export interface HostActionResult {
+  ok: boolean
+  error?: string
+  errorCode?: VpnErrorCode
+  /** Nothing could be done in place; the caller should open the download page. */
+  fallback?: 'download'
+}
+
+// ------------------------------------------------------- editing a .ovpn
+
+/** A stored OpenVPN configuration, handed out for editing with every inline
+ *  certificate and key replaced by a `### PMFOPS-KEEP <tag> ###` line. The
+ *  blocks themselves stay in main (services/vpn/edit.ts). */
+export type VpnEditReadResult =
+  | { ok: true; editId: string; text: string; blocks: string[] }
+  | { ok: false; error: string; errorCode: string }
+
+export type VpnEditCommitResult =
+  | {
+      ok: true
+      spec: VpnSpec
+      vaultEntryId: string
+      /** Delete this AFTER the profile has been saved against the new entry. */
+      replacedVaultEntryId: string
+      change: { added: string[]; removed: string[]; blocksRemoved: string[] }
+      stripped: StrippedDirective[]
+      warnings: string[]
+    }
+  | { ok: false; error: string; errorCode: string }
+
 // ------------------------------------------------------------------- logs
 
 export interface VpnLogLine {

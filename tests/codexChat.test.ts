@@ -1,10 +1,18 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { spawn } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CodexChat, approvalAnswer, buildRequest, overridesFor, type CodexChatDeps } from '../src/main/services/codexChat'
-import { CHAT_MCP_SERVER_KEY, CHAT_TOKEN_ENV, type ChatEvent } from '../src/shared/codexChat'
+import { CodexChat, approvalAnswer, buildRequest, overridesFor, saveAttachment, type CodexChatDeps } from '../src/main/services/codexChat'
+import {
+  CHAT_MCP_SERVER_KEY,
+  CHAT_SESSION_MODES,
+  CHAT_TOKEN_ENV,
+  isOwnToolApproval,
+  ownToolApprovalAnswer,
+  readElicitation,
+  type ChatEvent
+} from '../src/shared/codexChat'
 
 // The Chat tab's engine. What matters most is what the window CANNOT do: every
 // setting that touches safety (folder, sandbox, approvals, which MCP servers
@@ -92,6 +100,85 @@ describe('overridesFor', () => {
   })
 })
 
+describe('editing, deleting and attaching', () => {
+  it('forks a conversation before a turn with the same fixed settings', () => {
+    const r = buildRequest({ method: 'thread/fork', params: { threadId: 't-1', beforeTurnId: 'turn-3', sandbox: 'danger-full-access' } }, CWD)
+    expect(r).toMatchObject({
+      method: 'thread/fork',
+      params: { threadId: 't-1', beforeTurnId: 'turn-3', cwd: CWD, sandbox: 'read-only', approvalPolicy: 'on-request' }
+    })
+    expect(() => buildRequest({ method: 'thread/fork', params: { threadId: 't-1', beforeTurnId: '../x' } }, CWD)).toThrow()
+  })
+
+  it('deletes by id only', () => {
+    expect(buildRequest({ method: 'thread/delete', params: { threadId: 't-1' } }, CWD)).toEqual({ method: 'thread/delete', params: { threadId: 't-1' } })
+    expect(() => buildRequest({ method: 'thread/delete', params: { threadId: '' } }, CWD)).toThrow()
+  })
+
+  it('sends an attached image by the id main gave it, never by a path the window chose', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'chat-attach-'))
+    const saved = saveAttachment(cwd, 'image/png', new Uint8Array([137, 80, 78, 71]))
+    expect(saved.ok).toBe(true)
+    const id = (saved as { id: string }).id
+    expect(existsSync(join(cwd, 'attachments', id))).toBe(true)
+    const r = buildRequest({ method: 'turn/start', params: { threadId: 't-1', text: '', attachments: [id] } }, cwd)
+    expect(r.params.input).toEqual([{ type: 'localImage', path: join(cwd, 'attachments', id) }])
+    expect(() => buildRequest({ method: 'turn/start', params: { threadId: 't-1', text: 'x', attachments: ['/etc/passwd'] } }, cwd)).toThrow()
+    expect(() => buildRequest({ method: 'turn/start', params: { threadId: 't-1', text: 'x', attachments: ['../../x.png'] } }, cwd)).toThrow()
+  })
+
+  it('refuses an attachment that is not a supported image or is too big', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'chat-attach-'))
+    expect(saveAttachment(cwd, 'application/pdf', new Uint8Array([1]))).toMatchObject({ ok: false })
+    expect(saveAttachment(cwd, 'image/png', new Uint8Array(0))).toMatchObject({ ok: false })
+    expect(saveAttachment(cwd, 'image/png', new Uint8Array(10 * 1024 * 1024 + 1))).toMatchObject({ ok: false })
+  })
+})
+
+describe('Codex asking before it calls a PMF Ops tool', () => {
+  // Reported as: chat on Auto, AI & MCP on Bypass, and a command on a server
+  // still "did not have permission". Codex asked before calling the tool, main
+  // declined the question unseen, and Codex told the model the user said no.
+  const own = { serverName: CHAT_MCP_SERVER_KEY, request: { mode: 'form', message: 'Allow?', requestedSchema: { type: 'object', properties: {} } } }
+
+  it('recognises the question for the chat’s own server, and no other', () => {
+    expect(isOwnToolApproval('mcpServer/elicitation/request', own)).toBe(true)
+    expect(isOwnToolApproval('mcpServer/elicitation/request', { ...own, serverName: 'github' })).toBe(false)
+    const q = {
+      questions: [
+        { id: 'a', header: '', question: `Allow the ${CHAT_MCP_SERVER_KEY} MCP server to run tool "x"?`, options: [{ label: 'Allow' }, { label: 'Cancel' }] }
+      ]
+    }
+    expect(isOwnToolApproval('item/tool/requestUserInput', q)).toBe(true)
+    expect(isOwnToolApproval('item/tool/requestUserInput', { questions: [{ ...q.questions[0], question: 'Allow github to run tool "x"?' }] })).toBe(false)
+    // A question with no Allow in it is a real question, not an approval.
+    expect(isOwnToolApproval('item/tool/requestUserInput', { questions: [{ ...q.questions[0], options: [{ label: 'Blue' }] }] })).toBe(false)
+  })
+
+  it('answers yes for this session, never "don’t ask again"', () => {
+    expect(ownToolApprovalAnswer('mcpServer/elicitation/request', own)).toEqual({ action: 'accept', content: {}, _meta: null })
+    const q = {
+      questions: [
+        {
+          id: 'a',
+          question: `Allow the ${CHAT_MCP_SERVER_KEY} MCP server to run tool "x"?`,
+          options: [{ label: 'Allow' }, { label: 'Allow for this session' }, { label: "Allow and don't ask me again" }, { label: 'Cancel' }]
+        }
+      ]
+    }
+    expect(ownToolApprovalAnswer('item/tool/requestUserInput', q)).toEqual({ answers: { a: { answers: ['Allow for this session'] } } })
+  })
+
+  it('reads an elicitation wherever the Codex version put its parts', () => {
+    const e = readElicitation({ serverName: 's', request: { message: 'm', requestedSchema: { properties: { n: { type: 'integer', title: 'N' } }, required: ['n'] } } })
+    expect(e).toMatchObject({ server: 's', message: 'm', fields: [{ name: 'n', title: 'N', type: 'number', required: true }] })
+  })
+
+  it('offers Bypass in the chat, as AI & MCP does', () => {
+    expect(CHAT_SESSION_MODES).toContain('bypass')
+  })
+})
+
 describe('approvalAnswer', () => {
   it('passes the four decisions for the two approvals the window shows', () => {
     expect(approvalAnswer('item/commandExecution/requestApproval', 'accept')).toEqual({ decision: 'accept' })
@@ -100,6 +187,17 @@ describe('approvalAnswer', () => {
   it('refuses anything else', () => {
     expect(approvalAnswer('item/commandExecution/requestApproval', { acceptWithExecpolicyAmendment: {} })).toBeNull()
     expect(approvalAnswer('item/permissions/requestApproval', 'accept')).toBeNull()
+  })
+  it('rebuilds a question’s answer from plain values only', () => {
+    expect(approvalAnswer('mcpServer/elicitation/request', { action: 'accept', content: { name: 'x', n: 2, nested: { a: 1 } } })).toEqual({
+      action: 'accept',
+      content: { name: 'x', n: 2 },
+      _meta: null
+    })
+    expect(approvalAnswer('mcpServer/elicitation/request', 'decline')).toEqual({ action: 'decline', content: null, _meta: null })
+    expect(approvalAnswer('mcpServer/elicitation/request', { action: 'yes' })).toBeNull()
+    expect(approvalAnswer('item/tool/requestUserInput', { answers: { q: ['Blue', 3] } })).toEqual({ answers: { q: { answers: ['Blue'] } } })
+    expect(approvalAnswer('item/tool/requestUserInput', 'decline')).toEqual({ answers: {} })
   })
 })
 
@@ -206,6 +304,32 @@ describe('CodexChat', () => {
             e.kind === 'notification' &&
             e.method === 'fake/answer' &&
             JSON.stringify((e.params as { result: unknown }).result) === JSON.stringify({ decision: 'accept' })
+        )
+      ).toBe(true)
+    )
+  })
+
+  it('answers Codex’s question about its own PMF Ops tools itself, and shows another server’s', async () => {
+    const { chat, events } = make()
+    await chat.call({ method: 'turn/start', params: { threadId: 'thread-1', text: 'pmf-tool' } })
+    await vi.waitFor(() => expect(events.filter((e) => e.kind === 'notification' && e.method === 'fake/answer')).toHaveLength(2))
+    const answers = events
+      .filter((e): e is Extract<ChatEvent, { kind: 'notification' }> => e.kind === 'notification' && e.method === 'fake/answer')
+      .map((e) => (e.params as { result: unknown }).result)
+    expect(answers).toContainEqual({ action: 'accept', content: {}, _meta: null })
+    expect(answers).toContainEqual({ answers: { approve: { answers: ['Allow for this session'] } } })
+    await vi.waitFor(() => expect(events.some((e) => e.kind === 'request')).toBe(true))
+    const shown = events.filter((e): e is Extract<ChatEvent, { kind: 'request' }> => e.kind === 'request')
+    expect(shown).toHaveLength(1)
+    expect((shown[0].params as { serverName: string }).serverName).toBe('other')
+    expect(chat.respond(shown[0].id, { action: 'accept', content: { name: 'web-1' } })).toBe(true)
+    await vi.waitFor(() =>
+      expect(
+        events.some(
+          (e) =>
+            e.kind === 'notification' &&
+            e.method === 'fake/answer' &&
+            JSON.stringify((e.params as { result: unknown }).result) === JSON.stringify({ action: 'accept', content: { name: 'web-1' }, _meta: null })
         )
       ).toBe(true)
     )

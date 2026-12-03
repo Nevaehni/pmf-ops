@@ -9,6 +9,7 @@ import {
   BellOff
 } from 'lucide-react'
 import { useUpdater } from '../../store/updater'
+import { useWhatsNew } from '../../store/whatsNew'
 import { Modal } from '../common/Modal'
 import {
   channelOfVersion,
@@ -105,6 +106,7 @@ export function UpdatePanel(): React.JSX.Element {
   const setPrefs = useUpdater((s) => s.setPrefs)
   const dismiss = useUpdater((s) => s.dismiss)
   const undismiss = useUpdater((s) => s.undismiss)
+  const showWhatsNew = useWhatsNew((s) => s.show)
 
   // Two confirmations, both for things the user cannot take back on their own:
   // a restart that ends every open session, and a channel change that can move
@@ -159,6 +161,17 @@ export function UpdatePanel(): React.JSX.Element {
             {status.state === 'error' && (
               <span title={status.message}>{t('settings.updatePanel.status.error')}</span>
             )}
+          </div>
+          <div className="s-desc update-links">
+            {caps && (
+              <button type="button" className="linklike" onClick={() => showWhatsNew(null, caps.currentVersion)}>
+                {t('settings.updatePanel.whatsNew')}
+              </button>
+            )}
+            <button type="button" className="linklike" onClick={() => void window.pmfOps?.updater.openReleasePage()}>
+              {t('settings.updatePanel.allReleases')}
+              <ExternalLink size={11} aria-hidden />
+            </button>
           </div>
         </div>
         <div className="row" style={{ gap: 6 }}>

@@ -3,9 +3,11 @@ name: Fork release
 # Builds and publishes PMF Ops releases, which is where installed builds look
 # for their updates (electron-builder.yml `publish`, src/shared/releaseSource.ts).
 #
-# WHEN: on every push to main, with no tests or lint first: run those locally.
-# A build that fails publishes nothing. Or by hand, from the Actions tab, which
-# releases the current main even if nothing the app is built from has changed.
+# WHEN: on every push to main, and only once the `test` job has passed: the
+# typecheck, lint, build and the whole test suite, on a clean Linux runner. A
+# failing test, like a failing build, publishes nothing. Or by hand, from the
+# Actions tab, which releases the current main even if nothing the app is
+# built from has changed (the tests still run first).
 #
 # WHAT: Windows only (installer and portable), plus the update manifest
 # (latest.yml) the updater reads. Linux is switched off for now: it is one
@@ -94,9 +96,44 @@ jobs:
             echo "previous=$previous"
           } >> "$GITHUB_OUTPUT"
 
+  # Runs beside `plan`, on every push, release or not, so a broken main is
+  # visible even when nothing would be released. Linux, because the suite is
+  # written against POSIX tools (ping, sh) and permission bits; Windows-only
+  # behaviour is covered by the tests that model it. As a normal user, which
+  # the permission tests need: root can read a file they make unreadable.
+  test:
+    name: Typecheck, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Before the tests: cliPairing and connectAgent spawn out/cli/index.js,
+      # a build artifact, and skip without it.
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
   build:
     name: Build ${{ matrix.os }}
-    needs: plan
+    needs: [plan, test]
     if: needs.plan.outputs.release == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -203,7 +240,7 @@ jobs:
 
   release:
     name: Publish v${{ needs.plan.outputs.version }}
-    needs: [plan, build]
+    needs: [plan, test, build]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.plan.outputs.version }}

@@ -4,6 +4,7 @@ import { Modal } from '../common/Modal'
 import { useApp } from '../../store/app'
 import { toast } from '../../store/toast'
 import { useT } from '../../lib/i18n'
+import { CapsLockHint } from '../common/CapsLockHint'
 
 // Shown whenever something tries to activate a password-protected workspace
 // that has not been unlocked yet this session.
@@ -88,6 +89,7 @@ export function WorkspaceUnlock(): React.JSX.Element | null {
             {show ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
+        <CapsLockHint />
         {failed && (
           <>
             <div className="vault-error">{t('workspace.unlock.wrong', { name: ws.name })}</div>

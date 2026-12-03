@@ -166,6 +166,22 @@ function winRoots(): string[] {
   return dedupe([...winProgramRoots(), process.env.SystemRoot, 'C:\\Windows'])
 }
 
+/**
+ * The value in one `reg query` answer, or undefined when there is none.
+ *
+ * `reg query` prints a blank line, the key, then one indented
+ * "<name>    REG_SZ    <value>" per value; the default value prints under the
+ * name `(Default)`. An empty default value prints as "(value not set)",
+ * localised ("(waarde niet ingesteld)" on Dutch Windows): that is the absence
+ * of a value, not a directory called that. Read as one, it became the
+ * candidate "(value not set)\bin\openvpn.exe" in "could not be found".
+ */
+export function parseRegValue(stdout: string): string | undefined {
+  const m = stdout.match(/^\s+(?:\(Default\)|\S+)\s+REG_(?:SZ|EXPAND_SZ)\s+(.+)$/m)
+  const v = m?.[1]?.trim()
+  return v && !/^\(.*\)$/.test(v) ? v : undefined
+}
+
 /** One `reg query` value, or undefined for a key or value that is not there.
  *  `name` empty reads the key's default value (`/ve`). */
 function regQuery(key: string, name: string): Promise<string | undefined> {
@@ -177,13 +193,7 @@ function regQuery(key: string, name: string): Promise<string | undefined> {
         { timeout: 5_000, windowsHide: true, maxBuffer: 1 << 20 },
         (err, stdout) => {
           if (err) return resolve(undefined)
-          // `reg query` prints a blank line, the key, then one indented
-          // "<name>    REG_SZ    <value>" per value. The default value prints
-          // under the name `(Default)`.
-          const m = String(stdout ?? '').match(
-            /^\s+(?:\(Default\)|\S+)\s+REG_(?:SZ|EXPAND_SZ)\s+(.+)$/m
-          )
-          resolve(m?.[1]?.trim() || undefined)
+          resolve(parseRegValue(String(stdout ?? '')))
         }
       )
     } catch {
@@ -590,6 +600,14 @@ const BUILD_SCRIPT: Record<string, string> = {
 // backoff and re-hashing a 30 MB sidecar on every restart would be pure cost.
 // The manifest itself is cached one level down, in `bundledBinary`.
 const bundledCache = new Map<string, VpnEngineInfo>()
+
+/** Forgets where Windows engines were searched for, so the next probe looks
+ *  again. Called after PMF Ops has itself installed OpenVPN (hostClients.ts):
+ *  the per-run cache exists so nothing re-scans on every probe, and the one
+ *  moment a re-scan is certain to find something new is that one. */
+export function forgetEngineSearch(): void {
+  winCandidateCache = null
+}
 
 /** Drops the per-run caches. Tests use it between fixture trees; production
  *  never calls it, which is the point of caching per run. */

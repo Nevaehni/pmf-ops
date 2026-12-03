@@ -25,7 +25,7 @@ export function editorTheme(): Extension {
       '.cm-content': { caretColor: 'var(--text)' },
       '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text)' },
       '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-        backgroundColor: 'var(--accent-soft)'
+        backgroundColor: 'var(--selection-bg)'
       },
       '.cm-activeLine': { backgroundColor: 'var(--row-hover-veil)' },
       '.cm-gutters': {

@@ -13,6 +13,9 @@
 // renames rarely, so everything is read loosely: an unknown item type is shown
 // as a plain line rather than breaking the conversation.
 
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
+
 /** Where the Codex process is. */
 export type ChatStatus =
   | { state: 'stopped' }
@@ -39,8 +42,22 @@ export type ChatCall =
   | { method: 'thread/resume'; params: { threadId: string } }
   | { method: 'thread/turns/list'; params: { threadId: string; cursor?: string | null } }
   | { method: 'thread/archive'; params: { threadId: string } }
+  /** Gone for good, unlike archive. */
+  | { method: 'thread/delete'; params: { threadId: string } }
+  /** A copy of the conversation up to, not including, `beforeTurnId`: how an earlier message is edited. */
+  | { method: 'thread/fork'; params: { threadId: string; beforeTurnId: string; model?: string | null } }
   | { method: 'thread/name/set'; params: { threadId: string; name: string } }
-  | { method: 'turn/start'; params: { threadId: string; text: string; model?: string | null; effort?: string | null } }
+  | {
+      method: 'turn/start'
+      params: {
+        threadId: string
+        text: string
+        model?: string | null
+        effort?: string | null
+        /** Ids main returned from codexChat:attach, for images. */
+        attachments?: string[]
+      }
+    }
   | { method: 'turn/interrupt'; params: { threadId: string; turnId: string } }
 
 export type ChatCallResult = { ok: true; result: unknown } | { ok: false; error: string }
@@ -51,8 +68,119 @@ export type ChatApprovalMethod = (typeof CHAT_APPROVAL_METHODS)[number]
 export type ChatApprovalDecision = 'accept' | 'acceptForSession' | 'decline' | 'cancel'
 export const CHAT_APPROVAL_DECISIONS: readonly ChatApprovalDecision[] = ['accept', 'acceptForSession', 'decline', 'cancel']
 
-/** The access profiles the chat can run PMF Ops under. Bypass is left to AI & MCP. */
-export const CHAT_SESSION_MODES = ['readOnly', 'ask', 'auto'] as const
+/**
+ * Questions Codex asks the person that are not about its own sandbox: an MCP
+ * server asking for input (elicitation), and a tool asking the person to pick
+ * an answer. Codex also asks through these before it calls an MCP tool that is
+ * not marked read-only, and that is the one main answers by itself for the
+ * chat's own PMF Ops server (see isOwnToolApproval): PMF Ops gates its own tools
+ * with the access profile, so a second question from Codex in front of it only
+ * ever turned "Auto" and "Bypass" into a refusal.
+ */
+export const CHAT_INPUT_METHODS = ['mcpServer/elicitation/request', 'item/tool/requestUserInput'] as const
+export type ChatInputMethod = (typeof CHAT_INPUT_METHODS)[number]
+
+/** The window's answer to an elicitation. */
+export interface ChatElicitationAnswer {
+  action: 'accept' | 'decline' | 'cancel'
+  content?: Record<string, string | number | boolean> | null
+}
+
+/** The window's answer to a requestUserInput: question id -> chosen or typed answers. */
+export interface ChatUserInputAnswer {
+  answers: Record<string, string[]>
+}
+
+export interface ChatQuestion {
+  id: string
+  header: string
+  question: string
+  isOther: boolean
+  isSecret: boolean
+  options: { label: string; description: string }[]
+}
+
+/** requestUserInput's questions, read loosely. */
+export function readQuestions(params: unknown): ChatQuestion[] {
+  const list = obj(params).questions
+  if (!Array.isArray(list)) return []
+  return list
+    .map((q) => obj(q))
+    .filter((q) => typeof q.id === 'string')
+    .map((q) => ({
+      id: String(q.id),
+      header: str(q.header) ?? '',
+      question: str(q.question) ?? '',
+      isOther: q.isOther === true,
+      isSecret: q.isSecret === true,
+      options: (Array.isArray(q.options) ? q.options : [])
+        .map((o) => obj(o))
+        .filter((o) => typeof o.label === 'string')
+        .map((o) => ({ label: String(o.label), description: str(o.description) ?? '' }))
+    }))
+}
+
+/** An elicitation's server, message and form, wherever the Codex version put them. */
+export function readElicitation(params: unknown): {
+  server: string
+  message: string
+  url: string | null
+  fields: { name: string; title: string; type: 'string' | 'number' | 'boolean'; options: string[]; required: boolean }[]
+  approvalKind: string | null
+} {
+  const p = obj(params)
+  const r = obj(p.request)
+  const meta = obj(p._meta ?? r._meta)
+  const schema = obj(r.requestedSchema ?? p.requestedSchema)
+  const required = Array.isArray(schema.required) ? schema.required.filter((x): x is string => typeof x === 'string') : []
+  const props = obj(schema.properties)
+  return {
+    server: str(p.serverName) ?? str(p.server_name) ?? str(p.server) ?? '',
+    message: str(r.message) ?? str(p.message) ?? '',
+    url: str(r.url) ?? str(p.url),
+    fields: Object.entries(props).map(([name, raw]) => {
+      const f = obj(raw)
+      const type = f.type === 'number' || f.type === 'integer' ? 'number' : f.type === 'boolean' ? 'boolean' : 'string'
+      const options = Array.isArray(f.enum) ? f.enum.filter((x): x is string => typeof x === 'string') : []
+      return { name, title: str(f.title) ?? str(f.description) ?? name, type, options, required: required.includes(name) }
+    }),
+    approvalKind: str(meta.codex_approval_kind)
+  }
+}
+
+/**
+ * Is this Codex asking whether it may call one of the chat's own PMF Ops tools?
+ * Those main answers yes to: the PMF Ops profile behind the chat decides, and
+ * it asks the person itself, in the chat, when the profile says to.
+ */
+export function isOwnToolApproval(method: string, params: unknown): boolean {
+  if (method === 'mcpServer/elicitation/request') return readElicitation(params).server === CHAT_MCP_SERVER_KEY
+  if (method === 'item/tool/requestUserInput') {
+    const qs = readQuestions(params)
+    return (
+      qs.length > 0 &&
+      qs.every((q) => `${q.header}\n${q.question}`.includes(CHAT_MCP_SERVER_KEY) && q.options.some((o) => /^allow/i.test(o.label)))
+    )
+  }
+  return false
+}
+
+/** The answer main gives to isOwnToolApproval's questions. */
+export function ownToolApprovalAnswer(method: string, params: unknown): unknown {
+  if (method === 'mcpServer/elicitation/request') return { action: 'accept', content: {}, _meta: null }
+  const answers: Record<string, { answers: string[] }> = {}
+  for (const q of readQuestions(params)) {
+    const pick =
+      q.options.find((o) => /for this session/i.test(o.label)) ??
+      q.options.find((o) => /^allow/i.test(o.label) && !/don.?t ask/i.test(o.label)) ??
+      q.options.find((o) => /^allow/i.test(o.label))
+    answers[q.id] = { answers: pick ? [pick.label] : [] }
+  }
+  return { answers }
+}
+
+/** The access profiles the chat can run PMF Ops under: the same ones AI & MCP offers, less Custom. */
+export const CHAT_SESSION_MODES = ['readOnly', 'ask', 'auto', 'bypass'] as const
 export type ChatSessionMode = (typeof CHAT_SESSION_MODES)[number]
 export const DEFAULT_CHAT_SESSION_MODE: ChatSessionMode = 'ask'
 
@@ -84,6 +212,9 @@ export interface ChatThread {
 export interface ChatUserInput {
   type: string
   text?: string
+  /** A localImage's file, or an image's URL. */
+  path?: string
+  url?: string
 }
 
 /** One entry in a conversation. `type` decides which other fields are there. */
@@ -140,8 +271,6 @@ export interface ChatModel {
   isDefault?: boolean
 }
 
-const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
-const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
 
 export function readThread(raw: unknown): ChatThread | null {
   const t = obj(raw)
@@ -169,7 +298,12 @@ export function readItem(raw: unknown): ChatItem | null {
         type,
         id,
         content: Array.isArray(i.content)
-          ? i.content.map((c) => ({ type: str(obj(c).type) ?? 'unknown', ...(str(obj(c).text) !== null ? { text: str(obj(c).text)! } : {}) }))
+          ? i.content.map((c) => ({
+              type: str(obj(c).type) ?? 'unknown',
+              ...(str(obj(c).text) !== null ? { text: str(obj(c).text)! } : {}),
+              ...(str(obj(c).path) !== null ? { path: str(obj(c).path)! } : {}),
+              ...(str(obj(c).url) !== null ? { url: str(obj(c).url)! } : {})
+            }))
           : []
       }
     case 'agentMessage':

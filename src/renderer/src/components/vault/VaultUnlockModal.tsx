@@ -9,6 +9,7 @@ import { useBioRecheck } from '../../hooks/useBioRecheck'
 import { VAULT_MIN_PASSWORD, vaultPinValid } from '../../../../shared/vault'
 import { useT } from '../../lib/i18n'
 import { PinInput } from './PinInput'
+import { CapsLockHint } from '../common/CapsLockHint'
 
 const BIO_LABEL: Record<string, string> = {
   'touch-id': 'Touch ID',
@@ -201,6 +202,12 @@ export function VaultUnlockModal(): React.JSX.Element | null {
     if (done) close(true)
   }
 
+  const submitLabel = checking
+    ? t('vault.unlock.checkingButton')
+    : creating
+      ? t('vault.unlock.createAndContinue')
+      : t('vault.unlock.unlockAndContinue')
+
   return (
     <Modal
       title={
@@ -214,6 +221,14 @@ export function VaultUnlockModal(): React.JSX.Element | null {
       }
       subtitle={damaged ? undefined : reason}
       onClose={() => close(false)}
+      // Cancel first, primary last, on the right: the order every dialog in
+      // the app uses. On the one dialog that creates an unrecoverable secret,
+      // the muscle-memory click position must not be the confirm. Says what
+      // happens to the work the user is in the middle of, because a cautious
+      // person cancelling a mid-flow gate otherwise has to guess.
+      footerNote={damaged ? undefined : t('vault.unlock.cancelKeeps')}
+      confirm={damaged ? undefined : { label: submitLabel, onClick: () => void submit(), disabled: !ready }}
+      cancelLabel={damaged ? null : undefined}
     >
       {/* NO PASSWORD FIELD. The file is there and cannot be parsed, so every
           password is the wrong one and a form that invites another attempt is
@@ -240,156 +255,135 @@ export function VaultUnlockModal(): React.JSX.Element | null {
           <VaultReset />
         </div>
       ) : (
-        <>
-      <div className="row" style={{ gap: 10, alignItems: 'flex-start', marginBottom: 12 }}>
-        {creating ? (
-          <ShieldCheck size={18} style={{ color: 'var(--accent-ink)', marginTop: 2 }} />
-        ) : (
-          <Lock size={18} style={{ color: 'var(--accent-ink)', marginTop: 2 }} />
-        )}
-        <div className="s-desc">
-          {checking
-            ? t('vault.unlock.checking')
-            : creating
-              ? t('vault.unlock.createIntro')
-              : t('vault.unlock.unlockIntro')}
+        <div className="vault-unlock">
+          <div className="vault-unlock-intro">
+            <span className="vault-unlock-badge" aria-hidden>
+              {creating ? <ShieldCheck size={18} /> : <Lock size={18} />}
+            </span>
+            <p>
+              {checking
+                ? t('vault.unlock.checking')
+                : creating
+                  ? t('vault.unlock.createIntro')
+                  : t('vault.unlock.unlockIntro')}
+            </p>
+          </div>
+
+          {canResume && (
+            <button
+              className="btn primary vault-unlock-wide"
+              onClick={() => void continueWindowsSession().then((ok) => ok && close(true))}
+            >
+              {t('vault.gate.continueWindowsSession')}
+            </button>
+          )}
+
+          {canUseBio && (
+            <button
+              className="btn primary vault-unlock-wide"
+              disabled={busy}
+              onClick={() => void unlockWithBiometrics().then((ok) => ok && close(true))}
+            >
+              <Fingerprint size={15} /> {t('vault.gate.unlockWith', { method: BIO_LABEL[bioKind] ?? t('vault.gate.biometrics') })}
+            </button>
+          )}
+
+          {/* Set up, but not usable right now. Same words as the Vault screen, for
+              the same reason: a button that is simply absent reads as the feature
+              having broken. */}
+          {bioBlocked && !creating && !checking && (
+            <div className="s-desc">{t('vault.gate.bioBlocked', { reason: bioBlocked })}</div>
+          )}
+
+          {!checking && (
+            <div className="vault-unlock-field">
+              <div className="vault-unlock-label">
+                <label htmlFor="vault-unlock-secret">{pinMode ? t('vault.pin.placeholder') : t('vault.gate.password')}</label>
+                {pinOn && !creating && (
+                  <button
+                    type="button"
+                    className="linklike"
+                    onClick={() => {
+                      clearError()
+                      setPreferPassword((v) => !v)
+                    }}
+                  >
+                    {pinMode ? t('vault.pin.usePassword') : t('vault.pin.usePin')}
+                  </button>
+                )}
+              </div>
+              {pinMode ? (
+                <PinInput
+                  id="vault-unlock-secret"
+                  className="pin-field"
+                  autoFocus
+                  value={pinValue}
+                  onChange={(v) => {
+                    clearError()
+                    setPinValue(v)
+                  }}
+                  onEnter={() => void submit()}
+                />
+              ) : (
+                <div className="vault-unlock-secret">
+                  <input
+                    id="vault-unlock-secret"
+                    className="input"
+                    type={show ? 'text' : 'password'}
+                    autoFocus
+                    placeholder={
+                      creating
+                        ? t('vault.gate.passwordMin', { min: VAULT_MIN_PASSWORD })
+                        : t('vault.gate.password')
+                    }
+                    value={password}
+                    onChange={(e) => {
+                      clearError()
+                      setPassword(e.target.value)
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && void submit()}
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title={show ? t('common.hide') : t('common.show')}
+                    aria-label={show ? t('common.hide') : t('common.show')}
+                    onClick={() => setShow((v) => !v)}
+                  >
+                    {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              )}
+
+              {/* The field that was missing. Without it a typo becomes the key to
+                  everything and is discovered on the next unlock, by which time the
+                  contents are gone. */}
+              {creating && (
+                <div className="vault-unlock-secret">
+                  <input
+                    className="input"
+                    type={show ? 'text' : 'password'}
+                    aria-label={t('vault.gate.confirmPassword')}
+                    placeholder={t('vault.gate.confirmPassword')}
+                    value={confirm}
+                    onChange={(e) => {
+                      clearError()
+                      setConfirm(e.target.value)
+                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && void submit()}
+                  />
+                  {/* Lines it up with the field above, which has the show button. */}
+                  <span className="vault-unlock-spacer" aria-hidden />
+                </div>
+              )}
+              <CapsLockHint />
+            </div>
+          )}
+
+          {mismatch && <div className="vault-error">{t('vault.unlock.mismatch')}</div>}
+          {error && <div className="vault-error">{error}</div>}
+          {creating && <div className="vault-unlock-note">{t('vault.unlock.bioLater')}</div>}
         </div>
-      </div>
-
-      {canResume && (
-        <button
-          className="btn primary"
-          style={{ width: '100%', marginBottom: 10 }}
-          onClick={() => void continueWindowsSession().then((ok) => ok && close(true))}
-        >
-          {t('vault.gate.continueWindowsSession')}
-        </button>
-      )}
-
-      {canUseBio && (
-        <button
-          className="btn primary"
-          style={{ width: '100%', marginBottom: 10 }}
-          disabled={busy}
-          onClick={() => void unlockWithBiometrics().then((ok) => ok && close(true))}
-        >
-          <Fingerprint size={15} /> {t('vault.gate.unlockWith', { method: BIO_LABEL[bioKind] ?? t('vault.gate.biometrics') })}
-        </button>
-      )}
-
-      {/* Set up, but not usable right now. Same words as the Vault screen, for
-          the same reason: a button that is simply absent reads as the feature
-          having broken. */}
-      {bioBlocked && !creating && !checking && (
-        <div className="s-desc" style={{ marginBottom: 10 }}>
-          {t('vault.gate.bioBlocked', { reason: bioBlocked })}
-        </div>
-      )}
-
-      {pinMode ? (
-        <div className="row" style={{ gap: 6 }}>
-          <PinInput
-            autoFocus
-            value={pinValue}
-            onChange={(v) => {
-              clearError()
-              setPinValue(v)
-            }}
-            onEnter={() => void submit()}
-          />
-        </div>
-      ) : (
-      <div className="row" style={{ gap: 6 }}>
-        <input
-          className="input"
-          style={{ flex: 1 }}
-          type={show ? 'text' : 'password'}
-          autoFocus
-          placeholder={
-            creating
-              ? t('vault.gate.passwordMin', { min: VAULT_MIN_PASSWORD })
-              : t('vault.gate.password')
-          }
-          value={password}
-          onChange={(e) => {
-            clearError()
-            setPassword(e.target.value)
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && void submit()}
-        />
-        <button className="icon-btn" title={show ? t('common.hide') : t('common.show')} onClick={() => setShow((v) => !v)}>
-          {show ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-      </div>
-      )}
-
-      {pinOn && !creating && !checking && (
-        <button
-          className="btn sm ghost"
-          style={{ marginTop: 6 }}
-          onClick={() => {
-            clearError()
-            setPreferPassword((v) => !v)
-          }}
-        >
-          {pinMode ? t('vault.pin.usePassword') : t('vault.pin.usePin')}
-        </button>
-      )}
-
-      {/* The field that was missing. Without it a typo becomes the key to
-          everything and is discovered on the next unlock, by which time the
-          contents are gone. */}
-      {creating && (
-        <input
-          className="input"
-          style={{ marginTop: 6, width: '100%' }}
-          type={show ? 'text' : 'password'}
-          placeholder={t('vault.gate.confirmPassword')}
-          value={confirm}
-          onChange={(e) => {
-            clearError()
-            setConfirm(e.target.value)
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && void submit()}
-        />
-      )}
-
-      {mismatch && (
-        <div className="vault-error" style={{ marginTop: 8 }}>
-          {t('vault.unlock.mismatch')}
-        </div>
-      )}
-      {error && (
-        <div className="vault-error" style={{ marginTop: 8 }}>
-          {error}
-        </div>
-      )}
-
-      {/* Says what happens to the work the user is in the middle of. Without
-          it, a cautious person cancelling a mid-flow gate has no idea whether
-          the config they just pasted survives — so they guess, and half of them
-          guess wrong. */}
-      <div className="s-desc" style={{ marginTop: 10 }}>
-        {creating ? t('vault.unlock.cancelNoteCreating') : t('vault.unlock.cancelNote')}
-      </div>
-
-      {/* Cancel first, primary last — the order every other dialog in the app
-          uses. This one had them the other way round, so on the single dialog
-          that creates an unrecoverable secret the muscle-memory click position
-          was the confirm. */}
-      <div className="row" style={{ gap: 8, marginTop: 14 }}>
-        <button className="btn sm" onClick={() => close(false)}>
-          {t('common.cancel')}
-        </button>
-        <button className="btn sm primary" disabled={!ready} onClick={() => void submit()}>
-          {checking
-            ? t('vault.unlock.checkingButton')
-            : creating
-              ? t('vault.unlock.createAndContinue')
-              : t('vault.unlock.unlockAndContinue')}
-        </button>
-      </div>
-        </>
       )}
     </Modal>
   )

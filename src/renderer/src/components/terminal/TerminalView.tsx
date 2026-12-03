@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FOCUS_RELEASED, dialogHoldsFocus } from '../../lib/dialogFocus'
 import { Pencil, RotateCw, Terminal as TerminalIcon, X } from 'lucide-react'
 import { RECOVERY_BUDGET_MS, type RecoveryState } from '../../hooks/useSessionRecovery'
 import { credentialNote, type CredentialShape } from '../../../../shared/credentialShape'
@@ -487,8 +488,11 @@ function RealTerminal({
      * as a fact rather than as an intention. The frame attempt stays because it
      * wins outright in the common case where the pane was already on screen.
      */
+    // Never from an open dialog: at launch the restored terminal becomes
+    // visible after the vault has asked for its password, and took the
+    // keyboard from the password field. It takes it once the dialog closes.
     const take = (): void => {
-      if (!useApp.getState().tabs.length) return
+      if (!useApp.getState().tabs.length || dialogHoldsFocus()) return
       termRef.current?.focus()
     }
     const id = requestAnimationFrame(take)
@@ -496,7 +500,9 @@ function RealTerminal({
       if (entries.some((e) => e.isIntersecting)) take()
     })
     io.observe(host)
+    window.addEventListener(FOCUS_RELEASED, take)
     return () => {
+      window.removeEventListener(FOCUS_RELEASED, take)
       cancelAnimationFrame(id)
       io.disconnect()
     }

@@ -70,7 +70,9 @@ export function buildDebugBundle(probes: DiagnosticsProbes): DebugBundle {
     version: app.getVersion(),
     os: reportOs(),
     events: trace.length,
-    truncated: status.truncated
+    truncated: status.truncated,
+    trace,
+    recording: status.enabled
   }
 }
 

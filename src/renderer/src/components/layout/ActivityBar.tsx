@@ -1,3 +1,4 @@
+import { railShown, type RailItem } from '../../lib/rail'
 import {
   Server,
   Database,
@@ -141,6 +142,7 @@ export function ActivityBar(): React.JSX.Element {
   const monitorTab = useNav((s) => s.monitorTab)
   const operationsTab = useNav((s) => s.operationsTab)
   const modules = useApp((s) => s.settings.modules)
+  const hiddenRail = useApp((s) => s.settings.hiddenRail)
 
   // Promoted modules that are actually switched on.
   //
@@ -164,19 +166,21 @@ export function ActivityBar(): React.JSX.Element {
 
   return (
     <div className="activitybar">
-      {/* A control, not a destination: small, no label, an icon that shows
-          which way it goes, and a rule under it. As a full-size labelled
-          button it read as one more section, and people expected a page. */}
-      <button
-        className="activity-toggle"
-        title={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
-        aria-label={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
-        aria-pressed={!sidebarCollapsed}
-        onClick={toggleSidebar}
-      >
-        {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-      </button>
-      <div className="activity-rule" aria-hidden />
+      {/* A control, not a destination: the same ghost style as the rail, no
+          border, no label, and only on pages that have a sidebar to hide.
+          Settings and AI & MCP have none, so a button there did nothing. On
+          Chat it hides the list of chats, which is that page's sidebar. */}
+      {activity !== 'settings' && activity !== 'ai' && (
+        <button
+          className="activity-toggle"
+          title={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
+          aria-label={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
+          aria-pressed={!sidebarCollapsed}
+          onClick={toggleSidebar}
+        >
+          {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        </button>
+      )}
       {/* The destinations scroll; the sidebar toggle above and Report a bug and
           Settings below do not.
 
@@ -193,7 +197,7 @@ export function ActivityBar(): React.JSX.Element {
           Only this middle section scrolls, so the two fixed controls keep their
           positions whatever is enabled and whatever the window is doing. */}
       <div className="activity-scroll">
-      {items.map((it) =>
+      {items.filter((it) => it.id === 'monitor' || railShown(hiddenRail, it.id as RailItem)).map((it) =>
         it.id === 'monitor' ? (
           // Monitoring and Operations are two destinations that share one
           // `activity` value, distinguished by `fleetRail`. They are separate
@@ -214,6 +218,7 @@ export function ActivityBar(): React.JSX.Element {
                 holds the promoted tabs, so pressing Monitoring while standing on
                 Docker would otherwise be a no-op that leaves Docker on screen
                 with Monitoring lit. */}
+            {railShown(hiddenRail, 'monitor') && (
             <button
               className={clsx(
                 'activity-btn',
@@ -226,6 +231,8 @@ export function ActivityBar(): React.JSX.Element {
               <Activity size={20} />
               <RailLabel>{t('layout.activity.monitorRail')}</RailLabel>
             </button>
+            )}
+            {railShown(hiddenRail, 'operations') && (
             <button
               className={clsx(
                 'activity-btn',
@@ -242,6 +249,7 @@ export function ActivityBar(): React.JSX.Element {
               <Wrench size={20} />
               <RailLabel>{t('layout.activity.operations')}</RailLabel>
             </button>
+            )}
             {/* The promoted modules, immediately after the two fleet buttons.
                 Here rather than at the top of the rail because they ARE fleet
                 work -- a container runs on one of these servers -- and the four

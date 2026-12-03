@@ -44,8 +44,15 @@ button {
   background: none;
   border: none;
 }
+/* Selected text always reads as --text, so muted and faint text stays legible
+   while selected; see --selection-bg in tokens.css. */
 ::selection {
-  background: var(--accent-soft);
+  background: var(--selection-bg);
+  color: var(--text);
+}
+::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -6379,6 +6386,36 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
+/* The three first-run roles: wider cards, each saying what it puts on the rail. */
+.setup-roles {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin-top: var(--sp-3);
+}
+.setup-roles .setup-persona {
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-3);
+}
+.setup-roles .setup-persona-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.setup-role-check {
+  color: var(--accent-ink);
+  flex-shrink: 0;
+}
+.setup-role-shows {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  line-height: 1.45;
+}
+.setup-note {
+  margin: var(--sp-4) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
 
 /* No page padding of its own any more: it sits inside `.setup-step`, which has
    it. */
@@ -6856,9 +6893,19 @@ body.popout-window {
   font: inherit;
   padding: var(--sp-1) 0;
 }
-.ai-command-engine {
-  color: var(--text-muted);
-  white-space: nowrap;
+/* Engine, model and effort, under the question: chosen here, not only in
+   Settings, and kept for next time. */
+.ai-command-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.ai-command-controls .select {
+  height: 26px;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  min-width: 0;
 }
 .ai-command-note {
   color: var(--text-muted);
@@ -6903,26 +6950,25 @@ body.popout-window {
 /* The sidebar toggle at the top of the rail: a control, not a destination. */
 .activity-toggle {
   flex: none;
-  width: 32px;
-  height: 28px;
-  margin: var(--sp-2) auto var(--sp-1);
+  width: 84px;
+  height: 30px;
+  margin-bottom: var(--sp-1);
   display: grid;
   place-items: center;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--border);
+  border: 0;
+  border-radius: var(--r-md);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-faint);
   cursor: pointer;
+  transition: color 0.12s, background 0.12s;
 }
 .activity-toggle:hover {
   color: var(--text);
   background: var(--bg-hover);
 }
-.activity-rule {
-  flex: none;
-  height: 1px;
-  margin: var(--sp-1) var(--sp-3) var(--sp-2);
-  background: var(--border-subtle);
+.activity-toggle:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
 }
 
 /* Report a bug. */
@@ -6958,6 +7004,182 @@ body.popout-window {
 }
 .status-dot-badge.danger {
   background: var(--danger);
+}
+
+/* The report panel: a small window floating over the app, bottom right by
+   default and draggable by its header. Above dialogs, so Stop stays reachable
+   while reproducing something inside one; under the palette and approvals. */
+.bug-panel {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: calc(var(--statusbar-h) + var(--sp-3));
+  z-index: var(--z-menu);
+  width: 380px;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  max-height: calc(100vh - 120px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.bug-panel.minimized {
+  width: 260px;
+}
+.bug-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: grab;
+  user-select: none;
+  font-weight: 600;
+}
+.bug-panel.minimized .bug-panel-head {
+  border-bottom: 0;
+}
+.bug-panel-head:active {
+  cursor: grabbing;
+}
+.bug-panel-title {
+  white-space: nowrap;
+}
+.bug-panel-spacer {
+  flex: 1;
+}
+.bug-rec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--danger-soft);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.bug-panel-mini {
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+.bug-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+}
+.bug-rec {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+}
+.bug-rec.on {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.bug-rec-text {
+  flex: 1;
+  min-width: 0;
+}
+.bug-rec .btn {
+  flex: none;
+  gap: 6px;
+}
+.bug-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.bug-field textarea {
+  height: auto;
+  min-height: 64px;
+  resize: vertical;
+  padding-block: var(--sp-2);
+}
+.bug-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.bug-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+.bug-summary {
+  display: flex;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.bug-errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+.bug-errors li {
+  display: flex;
+  gap: var(--sp-1);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.bug-errors svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.bug-preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  font-size: var(--fs-sm);
+}
+.bug-preview {
+  max-height: 260px;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.bug-public-note {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.bug-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  font-size: var(--fs-sm);
+}
+.bug-sent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.bug-sent .s-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
 }
 
 /* Backup & Sync: a status card with the two everyday actions, then one card
@@ -7123,4 +7345,307 @@ body.popout-window {
 }
 .monitor-section.folded {
   padding-block: var(--sp-2);
+}
+
+/* The live metrics interval (components/common/LiveIntervalPicker.tsx). In the
+   strip's title it sits inline with "live · every", so it is small there. */
+.ms-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.live-interval.sm,
+.live-interval-input.sm {
+  height: 22px;
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.live-interval-input {
+  width: 120px;
+}
+.live-interval-input.sm {
+  width: 96px;
+}
+.live-interval-input.invalid {
+  border-color: var(--danger);
+}
+
+/* Settings › About & Updates: "What's new" and the releases page. */
+.update-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-1);
+}
+.update-links .linklike {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* What's new (components/updates/WhatsNew.tsx). */
+.whats-new {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.whats-new-release + .whats-new-release {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+.whats-new-release h3 {
+  margin: 0 0 var(--sp-2);
+}
+
+/* Under an unlock prompt's password field (components/common/CapsLockHint.tsx). */
+.caps-lock-hint {
+  margin-top: var(--sp-1);
+  color: var(--warn);
+  font-size: var(--fs-sm);
+}
+
+/* The vault unlock dialog (components/vault/VaultUnlockModal.tsx). */
+.vault-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+.vault-unlock-intro {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.vault-unlock-intro p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.vault-unlock-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.vault-unlock-wide {
+  width: 100%;
+  justify-content: center;
+}
+.vault-unlock-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.vault-unlock-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.vault-unlock-label label {
+  font-weight: 600;
+}
+.vault-unlock-secret {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.vault-unlock-secret .input {
+  flex: 1;
+  min-width: 0;
+}
+.vault-unlock-spacer {
+  flex: none;
+  width: 26px;
+}
+.vault-unlock-note {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+.vault-unlock .vault-error {
+  margin: 0;
+}
+/* A PIN reads as a PIN: large dots, centred, spaced. */
+.vault-unlock .input.pin-field {
+  height: 44px;
+  text-align: center;
+  font-size: var(--fs-2xl);
+  letter-spacing: 0.4em;
+}
+.vault-unlock .input.pin-field::placeholder {
+  /* The label above already says PIN. */
+  color: transparent;
+}
+
+/* Add Database (components/databases/AddDatabaseModal.tsx): where, then who,
+   three to a row so the form fits a wide dialog without scrolling. */
+.field-row.db-address-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 6rem) minmax(0, 1.3fr);
+}
+.field-row.db-login-row.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .field-row.db-address-row,
+  .field-row.db-login-row.three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The vault sidebar's categories (components/vault/VaultSidebar.tsx). */
+.vault-category + .vault-category {
+  margin-top: var(--sp-1);
+}
+.vault-category-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+  padding: var(--sp-1) var(--sp-3);
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.vault-category-label:hover {
+  color: var(--text-muted);
+}
+.vault-category-label .count {
+  margin-left: auto;
+}
+.vault-category-chevron {
+  transition: transform 120ms ease;
+}
+.vault-category-chevron.open {
+  transform: rotate(90deg);
+}
+.vault-row-sub {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+/* Vault: the note on a VPN profile's entry, and the "New entry" menu. */
+.vault-vpn-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--text-muted);
+}
+.vault-vpn-note > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+.vault-vpn-note > span {
+  flex: 1;
+}
+.vault-new {
+  position: relative;
+}
+.vault-new-menu {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: 0;
+  z-index: var(--z-dropdown);
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--sp-1);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+}
+.vault-new-group + .vault-new-group {
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--border);
+}
+.vault-new-group-label {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vault-new-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  background: none;
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vault-new-item:hover,
+.vault-new-item:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+.vault-new-item-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+.vault-new-item-desc {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* Editing an OpenVPN profile's contents (OvpnConfigEditor). */
+.ovpn-config {
+  gap: var(--sp-2);
+}
+.ovpn-config-closed,
+.ovpn-config-head {
+  gap: var(--sp-2);
+  align-items: center;
+}
+.ovpn-remotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.ovpn-remote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 150px auto;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.ovpn-config-text {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  min-height: 220px;
+  resize: vertical;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+.ovpn-config-text.invalid {
+  border-color: var(--danger);
+}
+.ovpn-config-warn {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+  color: var(--warn);
 }

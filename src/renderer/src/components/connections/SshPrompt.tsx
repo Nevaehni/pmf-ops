@@ -5,6 +5,7 @@ import type { SshPromptRequest } from '../../../../preload/index'
 import { bridgeOn } from '../../lib/bridge'
 import { Switch } from '../common/Switch'
 import { useT } from '../../lib/i18n'
+import { CapsLockHint } from '../common/CapsLockHint'
 
 // Answers keyboard-interactive challenges: the second factor on servers with
 // AuthenticationMethods publickey,keyboard-interactive, or the password on
@@ -131,6 +132,7 @@ export function SshPrompt(): React.JSX.Element | null {
             />
           </label>
         ))}
+        <CapsLockHint />
 
         {canRemember && (
           <label className="row" style={{ gap: 8 }}>

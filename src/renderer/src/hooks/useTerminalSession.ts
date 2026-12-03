@@ -93,7 +93,7 @@ export function themeFromCss(
     foreground: v('--text'),
     cursor: v('--accent'),
     cursorAccent: v('--bg-terminal'),
-    selectionBackground: v('--accent-soft'),
+    selectionBackground: v('--selection-bg'),
     black: ansi('black', '#0b0e14'),
     red: ansi('red', '#f85149'),
     green: ansi('green', '#3fb950'),

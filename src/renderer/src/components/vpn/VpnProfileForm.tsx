@@ -21,6 +21,8 @@ import type {
   WireGuardSpec
 } from '../../types'
 import { BindWarning } from './VpnStatusCard'
+import { OvpnConfigEditor, type OvpnEditState } from './OvpnConfigEditor'
+import { flushSave } from '../../store/persist'
 import { FrpProxyEditor } from './FrpProxyEditor'
 import { Switch } from '../common/Switch'
 import { useT } from '../../lib/i18n'
@@ -134,6 +136,22 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
   const [pendingKey, setPendingKey] = useState<PendingKey | null>(null)
   const [saving, setSaving] = useState(false)
 
+  // An edit of the stored .ovpn, open only once the user asks for it. Its
+  // certificates and keys are held by main until Save or Cancel.
+  const [ovpnEdit, setOvpnEdit] = useState<OvpnEditState | null>(null)
+  const [ovpnError, setOvpnError] = useState<string | null>(null)
+  const ovpnEditRef = useRef<OvpnEditState | null>(null)
+  ovpnEditRef.current = ovpnEdit
+  // Closing the form any way at all lets main forget the held blocks now
+  // rather than at the session's timeout.
+  useEffect(
+    () => () => {
+      const open = ovpnEditRef.current
+      if (open) void window.pmfOps?.vpn.editCancel?.(open.editId)
+    },
+    []
+  )
+
   /**
    * This machine's own name for a Tailscale node, held until Save.
    *
@@ -224,6 +242,52 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
       }
     }
 
+    // The configuration itself, when it was edited. Committed before the
+    // profile is saved, because the commit is what produces the new spec: main
+    // puts the certificates and keys back, runs the same sanitiser an import
+    // gets, and stores the result as a new vault entry. The old entry is
+    // deleted only once the profile points away from it (see edit.ts).
+    let replacedEntry: string | undefined
+    if (spec.kind === 'openvpn' && ovpnEdit && ovpnEdit.text !== ovpnEdit.original) {
+      const current: OpenVpnSpec = spec
+      setSaving(true)
+      setOvpnError(null)
+      try {
+        const r = await withVaultUnlock(t('vpn.configEditor.unlockReason', { name }), () =>
+          Promise.resolve(
+            window.pmfOps?.vpn.editCommit(ovpnEdit.editId, name, draft.workspaceId, ovpnEdit.text)
+          )
+        )
+        if (!r) return
+        if (!r.ok) {
+          setOvpnError(r.error)
+          return
+        }
+        const next = r.spec as OpenVpnSpec
+        const saved = profile.spec.kind === 'openvpn' ? profile.spec : undefined
+        spec = {
+          ...next,
+          // The form's own settings are the user's, not the file's: an auth
+          // mode changed in the select above wins over what the file implies,
+          // and the default route is never taken because a file asked.
+          authMode: saved && current.authMode !== saved.authMode ? current.authMode : next.authMode,
+          redirectGateway: current.redirectGateway,
+          ...(current.binaryPath ? { binaryPath: current.binaryPath } : {}),
+          ...(current.sourcePath ? { sourcePath: current.sourcePath } : {})
+        }
+        replacedEntry = r.replacedVaultEntryId
+        setOvpnEdit(null)
+        if (r.stripped.length > 0) {
+          toast(t('vpn.configEditor.strippedNotice', { count: r.stripped.length }), 'info')
+        }
+      } catch (e) {
+        setOvpnError(e instanceof Error ? e.message : String(e))
+        return
+      } finally {
+        setSaving(false)
+      }
+    }
+
     // The per-device name, which is a separate write to a separate store —
     // `vpn-state/`, not the profile. Before `upsertVpnProfile`, because a
     // refusal here has to leave the form open with the field still holding
@@ -241,6 +305,13 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
     }
 
     upsertVpnProfile({ ...draft, name, spec })
+    if (replacedEntry && spec.kind === 'openvpn' && spec.configRef.vaultEntryId !== replacedEntry) {
+      const gone = replacedEntry
+      void Promise.resolve()
+        .then(flushSave)
+        .then(() => window.pmfOps?.vpn.deleteSecrets(gone))
+        .catch(() => undefined)
+    }
     toast(t('vpn.profileForm.saved', { name }), 'ok')
     onClose()
   }
@@ -267,18 +338,15 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
             nameMissing={!draft.name.trim()}
           />
           <span className="grow" />
-          <button className="btn sm" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button
-            className="btn primary sm"
-            disabled={blocking.length > 0 || !draft.name.trim() || saving}
-            onClick={() => void save()}
-          >
-            {saving ? t('common.saving') : t('common.save')}
-          </button>
         </>
       }
+      // The commit through the Modal's own slot: composing Cancel here as well
+      // put two Cancel buttons in the footer, one each side of Save.
+      confirm={{
+        label: saving ? t('common.saving') : t('common.save'),
+        disabled: blocking.length > 0 || !draft.name.trim() || saving,
+        onClick: () => void save()
+      }}
     >
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <label className="field">
@@ -310,13 +378,25 @@ export function VpnProfileForm({ profile, onClose, focus }: VpnProfileFormProps)
           />
         )}
         {draft.spec.kind === 'openvpn' && (
-          <OpenVpnFields
-            spec={draft.spec}
-            issue={byPath}
-            shown={shown}
-            onChange={setSpec}
-            focus={focus}
-          />
+          <>
+            <OpenVpnFields
+              spec={draft.spec}
+              issue={byPath}
+              shown={shown}
+              onChange={setSpec}
+              focus={focus}
+              editingConfig={!!ovpnEdit}
+            />
+            <OvpnConfigEditor
+              profile={profile}
+              edit={ovpnEdit}
+              onEdit={(e) => {
+                setOvpnEdit(e)
+                setOvpnError(null)
+              }}
+              error={ovpnError}
+            />
+          </>
         )}
         {draft.spec.kind === 'frp' && (
           <FrpFields
@@ -1107,6 +1187,8 @@ interface OvpnProps {
   shown: Set<string>
   onChange: (spec: OpenVpnSpec) => void
   focus?: VpnFormFocus
+  /** The configuration editor is open, and lists the servers itself. */
+  editingConfig?: boolean
 }
 
 const AUTH_LABEL: Record<OpenVpnAuthMode, MessageKey> = {
@@ -1217,7 +1299,7 @@ function TailscaleFields({
   )
 }
 
-function OpenVpnFields({ spec, issue, onChange, shown, focus }: OvpnProps): React.JSX.Element {
+function OpenVpnFields({ spec, issue, onChange, shown, focus, editingConfig }: OvpnProps): React.JSX.Element {
   const t = useT()
   const set = (patch: Partial<OpenVpnSpec>): void => onChange({ ...spec, ...patch })
   const platform = usePlatform()
@@ -1243,7 +1325,7 @@ function OpenVpnFields({ spec, issue, onChange, shown, focus }: OvpnProps): Reac
         </span>
       </label>
 
-      {spec.remotes && spec.remotes.length > 0 && (
+      {!editingConfig && spec.remotes && spec.remotes.length > 0 && (
         <div className="field">
           <span className="field-label">{t('vpn.profileForm.remotes')}</span>
           <div className="col" style={{ gap: 2 }}>
