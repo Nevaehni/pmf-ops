@@ -72,8 +72,9 @@ describe('the label does not replace the sentence', () => {
    */
   it('keeps the full sentence as the accessible name', () => {
     render(<ActivityBar />)
-    // Report a bug moved to the status bar; the sidebar toggle names its action.
-    expect(screen.getByRole('button', { name: /^(Hide|Show) the sidebar/ })).toBeTruthy()
+    // Report a bug moved to the status bar, and the sidebar toggle to the title
+    // bar (tests/sidebarToggle.test.tsx): the rail holds destinations only.
+    expect(screen.queryByRole('button', { name: /the sidebar/ })).toBeNull()
     expect(screen.getByRole('button', { name: /^Monitoring, reading the estate/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Operations, changing the estate/ })).toBeTruthy()
   })

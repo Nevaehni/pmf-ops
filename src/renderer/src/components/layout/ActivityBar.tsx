@@ -9,8 +9,6 @@ import {
   MessageSquare,
   Globe,
   Settings,
-  PanelLeftClose,
-  PanelLeftOpen,
   Wrench,
   Container,
   Ship,
@@ -135,8 +133,6 @@ export function ActivityBar(): React.JSX.Element {
   const t = useT()
   const activity = useApp((s) => s.activity)
   const setActivity = useApp((s) => s.setActivity)
-  const toggleSidebar = useApp((s) => s.toggleSidebar)
-  const sidebarCollapsed = useApp((s) => s.sidebarCollapsed)
   // Two rail buttons, one `activity`. See the comment on the Operations button.
   const rail = useNav((s) => s.fleetRail)
   const monitorTab = useNav((s) => s.monitorTab)
@@ -166,23 +162,8 @@ export function ActivityBar(): React.JSX.Element {
 
   return (
     <div className="activitybar">
-      {/* A control, not a destination: the same ghost style as the rail, no
-          border, no label, and only on pages that have a sidebar to hide.
-          Settings and AI & MCP have none, so a button there did nothing. On
-          Chat it hides the list of chats, which is that page's sidebar. */}
-      {activity !== 'settings' && activity !== 'ai' && (
-        <button
-          className="activity-toggle"
-          title={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
-          aria-label={t(sidebarCollapsed ? 'layout.activity.showSidebar' : 'layout.activity.hideSidebar')}
-          aria-pressed={!sidebarCollapsed}
-          onClick={toggleSidebar}
-        >
-          {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
-        </button>
-      )}
-      {/* The destinations scroll; the sidebar toggle above and Report a bug and
-          Settings below do not.
+      {/* The destinations scroll; Report a bug and Settings below do not.
+          (The sidebar toggle that sat above them is in the title bar now.)
 
           This is not styling for its own sake, it is a reachability fix that
           promotion made necessary. The rail is a fixed column inside
