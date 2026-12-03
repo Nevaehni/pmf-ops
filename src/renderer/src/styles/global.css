@@ -44,6 +44,14 @@ button {
   background: none;
   border: none;
 }
+/* Pushes what follows it to the far end of a flex row. Several containers
+   styled it themselves and the rest did not, so a footer's "spacer" sat there
+   doing nothing and its buttons stayed on the left (the vault editor's). */
+.spacer {
+  /* An auto margin, not flex-grow: it takes only the room nothing else
+     wants, so a row whose label grows keeps its chips beside the label. */
+  margin-left: auto;
+}
 /* Selected text always reads as --text, so muted and faint text stays legible
    while selected; see --selection-bg in tokens.css. */
 ::selection {
@@ -747,6 +755,12 @@ button {
 .tree-row .fav {
   color: var(--warn);
 }
+.tree-row .fav-slot {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+}
 .tree-row .drag-handle {
   opacity: 0;
 }
@@ -780,10 +794,11 @@ button {
 /* Tags on a connection row. The shared chip, a size down, and never shrunk:
    the name gives way first (see `.label` below), and once it is down to 6ch
    the row drops chips into its "+N" (RowTags in ConnectionTree.tsx) rather
-   than cutting "prod" to "pr…". Only a tag longer than 9ch ellipsizes. */
+   than cutting "prod" to "pr…". Only a tag longer than 11ch ellipsizes. */
 .tree-row .chip {
   flex: none;
-  max-width: 9ch;
+  /* "production" whole: it is the tag most estates have. */
+  max-width: 11ch;
   /* Block, not the chip's inline-flex: an ellipsis needs a text line to cut. */
   display: inline-block;
   height: 16px;
@@ -3518,6 +3533,22 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+}
+/* A form, not a spreadsheet: on a wide window the fields stopped 1400px away
+   from their labels' Save button. */
+.vault-editor > * {
+  width: 100%;
+  max-width: 880px;
+}
+/* The icons after a field. A fixed width, so every input ends at the same
+   right edge whether it has one icon after it, two, or none. */
+.vault-field-tools {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  width: 50px;
 }
 /* A label above its control, not beside it: a fixed label column let
    "PASSPHRASE" run underneath the input in a narrow window. */

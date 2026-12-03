@@ -795,7 +795,9 @@ export function ConnectionTree(): React.JSX.Element {
         })()}
         <RowTags tags={s.tags} />
         <span className="spacer" />
-        {s.favorite && <Star size={12} className="fav" fill="currentColor" />}
+        {/* Always the same slot, star or not, so the tags before it line up
+            down the list instead of stepping left on starred rows. */}
+        <span className="fav-slot">{s.favorite && <Star size={12} className="fav" fill="currentColor" />}</span>
       </div>
     )
   }
