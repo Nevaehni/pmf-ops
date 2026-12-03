@@ -8905,5 +8905,10 @@
   "onboarding.roles.everything": "Everything",
   "onboarding.roles.notPermanent": "This is not permanent. Change what is shown any time in Settings › Modules.",
   "settingsPage.modules.rail.label": "Shown on the rail",
-  "settingsPage.modules.rail.detail": "The buttons on the left. A hidden one is still in the command palette (Cmd/Ctrl+K)."
+  "settingsPage.modules.rail.detail": "The buttons on the left. A hidden one is still in the command palette (Cmd/Ctrl+K).",
+  "vault.pinOffer.title": "Set a PIN for quick unlock?",
+  "vault.pinOffer.subtitle": "Your vault is ready. A PIN unlocks it on this computer without typing the master password each time.",
+  "vault.pinOffer.notNow": "Not now",
+  "vault.pinOffer.where": "You can set, change or remove it later in Settings › Security.",
+  "vault.pinOffer.later": "Set a PIN any time in Settings › Security."
 }

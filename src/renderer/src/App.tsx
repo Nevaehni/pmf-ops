@@ -22,6 +22,7 @@ import { ApprovalWatcher } from './components/ai/ApprovalWatcher'
 import { AgentConfigWatcher } from './components/ai/AgentConfigWatcher'
 import { FleetWatcher } from './components/monitor/FleetWatcher'
 import { VaultUnlockModal } from './components/vault/VaultUnlockModal'
+import { PinOffer } from './components/vault/PinOffer'
 import { VaultWaitingPrompt } from './components/vault/VaultWaitingPrompt'
 import { OnboardingTour } from './components/onboarding/OnboardingTour'
 import { SetupCard } from './components/onboarding/SetupCard'
@@ -286,6 +287,7 @@ export default function App(): React.JSX.Element {
       <AgentConfigWatcher />
       <FleetWatcher />
       <VaultUnlockModal />
+      <PinOffer />
       {/* After FleetWatcher, and that order is load-bearing: this asks the
           sampler how many targets a shut vault is blocking, and FleetWatcher
           is what tells the sampler what to watch. Mount effects run in tree

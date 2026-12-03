@@ -71,6 +71,9 @@ export interface VaultState {
   windowsSession: VaultStatus['windowsSession']
   /** PIN unlock on this device; null until main has said. */
   pin: VaultPinStatus | null
+  /** A vault was just created: offer to set a PIN (components/vault/PinOffer.tsx). */
+  pinOffer: boolean
+  dismissPinOffer: () => void
 
   refresh: () => Promise<void>
   create: (password: string) => Promise<boolean>
@@ -113,6 +116,20 @@ export interface VaultState {
 }
 
 // Entries only ever live here while the vault is unlocked; locking drops them.
+/**
+ * The master password of a vault created moments ago, so the PIN offer that
+ * follows does not ask for it again. Module state, never store state: it is
+ * not in devtools, not persisted, and read once (takeNewVaultPassword) or
+ * dropped when the offer closes.
+ */
+let newVaultPassword: string | null = null
+
+export function takeNewVaultPassword(): string | null {
+  const p = newVaultPassword
+  newVaultPassword = null
+  return p
+}
+
 export const useVault = create<VaultState>((set, get) => ({
   exists: null,
   damaged: false,
@@ -125,6 +142,11 @@ export const useVault = create<VaultState>((set, get) => ({
   busy: false,
   windowsSession: undefined,
   pin: null,
+  pinOffer: false,
+  dismissPinOffer: () => {
+    newVaultPassword = null
+    set({ pinOffer: false })
+  },
   bioAvailable: false,
   bioKind: 'none',
   bioReason: null,
@@ -208,6 +230,11 @@ export const useVault = create<VaultState>((set, get) => ({
       return false
     }
     set({ exists: true, unlocked: true, stage: 'open', entries: [] })
+    // Offer a PIN now, while the master password is still at hand (see
+    // takeNewVaultPassword), and learn whether a PIN is possible here.
+    newVaultPassword = password
+    await get().refresh()
+    set({ pinOffer: true })
     return true
   },
 
