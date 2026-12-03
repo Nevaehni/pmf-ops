@@ -4,17 +4,34 @@
 // state and returns a new one. Codex sends an item when it starts, deltas while
 // it runs and the whole item again when it completes, and the completed item is
 // the authoritative one, so deltas only ever fill in until it arrives.
+//
+// A message the person sends is shown at once, as `pending`, and stays until
+// Codex echoes it back as the turn's userMessage. Codex does not echo it until
+// the turn has really started, which on a new conversation is a second or two
+// later, while it starts its MCP servers; without this the message left the box
+// and was nowhere on screen until then.
 
 import { readItem, readTurn, type ChatItem, type ChatTurn } from '../../../shared/codexChat'
+
+/** A message sent and not yet echoed back by Codex. */
+export interface PendingMessage {
+  /** Local, never one of Codex's ids. */
+  id: string
+  text: string
+  images: number
+  /** The turn it opens, once known: from turn/start's answer or turn/started. */
+  turnId: string | null
+}
 
 export interface Conversation {
   threadId: string | null
   turns: ChatTurn[]
   /** A passing note from Codex, such as "Reconnecting... 2/5". Cleared by progress. */
   notice: string | null
+  pending: PendingMessage | null
 }
 
-export const emptyConversation = (threadId: string | null = null): Conversation => ({ threadId, turns: [], notice: null })
+export const emptyConversation = (threadId: string | null = null): Conversation => ({ threadId, turns: [], notice: null, pending: null })
 
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
 
@@ -47,6 +64,51 @@ function upsert(t: ChatTurn, item: ChatItem): ChatTurn {
   return withItem(t, item.id, () => item, () => item)
 }
 
+/** The message just sent, on screen before Codex has it. */
+export function withPending(c: Conversation, p: { id: string; text: string; images: number }): Conversation {
+  return { ...c, pending: { ...p, turnId: null } }
+}
+
+/** The turn the pending message opens, once Codex says which it is. */
+export function bindPending(c: Conversation, turnId: string | null): Conversation {
+  if (!c.pending || c.pending.turnId || !turnId) return c
+  // Already echoed while turn/start's answer was on its way.
+  const turn = c.turns.find((t) => t.id === turnId)
+  if (turn && turn.items.some((i) => i.type === 'userMessage')) return { ...c, pending: null }
+  return { ...c, pending: { ...c.pending, turnId } }
+}
+
+/** Sending failed: the message goes back to the box, not into the conversation. */
+export function dropPending(c: Conversation, id?: string): Conversation {
+  if (!c.pending || (id !== undefined && c.pending.id !== id)) return c
+  return { ...c, pending: null }
+}
+
+function pendingItem(p: PendingMessage, stillPending: boolean): ChatItem {
+  const content = [
+    ...(p.text ? [{ type: 'text', text: p.text }] : []),
+    ...Array.from({ length: p.images }, () => ({ type: 'localImage' }))
+  ]
+  return { type: 'userMessage', id: p.id, content, ...(stillPending ? { pending: true } : {}) }
+}
+
+/**
+ * The turns as they are shown: the pending message at the top of its turn, or
+ * in a turn of its own after the others while Codex has not started one.
+ */
+export function visibleTurns(c: Conversation): ChatTurn[] {
+  const p = c.pending
+  if (!p) return c.turns
+  const at = p.turnId ? c.turns.findIndex((t) => t.id === p.turnId) : -1
+  if (at === -1) return [...c.turns, { id: p.id, items: [pendingItem(p, true)], status: 'inProgress', error: null }]
+  const turns = c.turns.slice()
+  turns[at] = { ...turns[at], items: [pendingItem(p, true), ...turns[at].items] }
+  return turns
+}
+
+/** A message is on its way: nothing else can be sent until it has started. */
+export const isBusy = (c: Conversation): boolean => c.pending !== null || activeTurn(c) !== null
+
 /** History loaded from Codex, oldest turn first. */
 export function withHistory(c: Conversation, rawTurns: unknown[]): Conversation {
   const turns = rawTurns.map(readTurn).filter((t): t is ChatTurn => t !== null)
@@ -67,12 +129,13 @@ export function applyNotification(c: Conversation, method: string, rawParams: un
     case 'turn/started': {
       const turn = readTurn(p.turn)
       if (!turn) return c
-      return { ...withTurn(c, turn.id, (t) => ({ ...t, status: 'inProgress', error: null })), notice: null }
+      // The first turn to start after a send is the one it opened.
+      return bindPending({ ...withTurn(c, turn.id, (t) => ({ ...t, status: 'inProgress', error: null })), notice: null }, turn.id)
     }
     case 'turn/completed': {
       const turn = readTurn(p.turn)
       if (!turn) return c
-      return {
+      const done: Conversation = {
         ...withTurn(c, turn.id, (t) => ({
           ...t,
           status: turn.status,
@@ -82,12 +145,18 @@ export function applyNotification(c: Conversation, method: string, rawParams: un
         })),
         notice: null
       }
+      return settlePending(done, turn.id)
     }
     case 'item/started':
     case 'item/completed': {
       const item = readItem(p.item)
       if (!item || !turnId) return c
-      return { ...withTurn(c, turnId, (t) => upsert(t, item)), notice: null }
+      const next = { ...withTurn(c, turnId, (t) => upsert(t, item)), notice: null }
+      // Codex's echo of the message sent takes the place of the pending one.
+      if (item.type === 'userMessage' && next.pending && (next.pending.turnId === null || next.pending.turnId === turnId)) {
+        return { ...next, pending: null }
+      }
+      return next
     }
     case 'item/agentMessage/delta': {
       if (!turnId || !itemId) return c
@@ -142,6 +211,19 @@ export function applyNotification(c: Conversation, method: string, rawParams: un
     default:
       return c
   }
+}
+
+/**
+ * A turn ended without Codex ever echoing the message that opened it: keep the
+ * message in the turn, no longer pending, rather than lose it.
+ */
+function settlePending(c: Conversation, turnId: string): Conversation {
+  const p = c.pending
+  if (!p || p.turnId !== turnId) return c
+  const settled = withTurn(c, turnId, (t) =>
+    t.items.some((i) => i.type === 'userMessage') ? t : { ...t, items: [pendingItem(p, false), ...t.items] }
+  )
+  return { ...settled, pending: null }
 }
 
 function mergeItems(have: ChatItem[], authoritative: ChatItem[]): ChatItem[] {

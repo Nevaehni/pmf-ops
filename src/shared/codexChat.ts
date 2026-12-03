@@ -13,6 +13,8 @@
 // renames rarely, so everything is read loosely: an unknown item type is shown
 // as a plain line rather than breaking the conversation.
 
+import type { ChatCommandsSnapshot } from './chatCommands'
+
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
 
@@ -30,6 +32,8 @@ export type ChatEvent =
   | { kind: 'notification'; method: string; params: unknown }
   /** Codex is waiting on an answer from the person: an approval. */
   | { kind: 'request'; id: number | string; method: string; params: unknown }
+  /** The "/" menu's list changed, or started or stopped being refreshed. */
+  | { kind: 'commands'; commands: ChatCommandsSnapshot }
 
 /** The requests the window may make. Main fills in everything else. */
 export type ChatCall =
@@ -219,7 +223,8 @@ export interface ChatUserInput {
 
 /** One entry in a conversation. `type` decides which other fields are there. */
 export type ChatItem =
-  | { type: 'userMessage'; id: string; content: ChatUserInput[] }
+  /** `pending`: sent, not yet echoed back by Codex. Never set by readItem. */
+  | { type: 'userMessage'; id: string; content: ChatUserInput[]; pending?: boolean }
   | { type: 'agentMessage'; id: string; text: string }
   | { type: 'reasoning'; id: string; summary: string[]; content?: string[] }
   | { type: 'plan'; id: string; text: string }

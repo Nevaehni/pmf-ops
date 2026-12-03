@@ -28,6 +28,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { codexVersion } from '../../shared/chatCommands'
 import {
   CHAT_APPROVAL_DECISIONS,
   CHAT_APPROVAL_METHODS,
@@ -310,6 +311,8 @@ export class CodexChat {
   private link: PmfOpsLink | null = null
   private buf = ''
   private stderrTail = ''
+  /** Codex's version, from its answer to initialize. */
+  private version: string | null = null
 
   constructor(private readonly deps: CodexChatDeps) {}
 
@@ -410,6 +413,7 @@ export class CodexChat {
     const why = exitedWith as { missing: boolean; error: string } | null
     if (why) return this.failStart(why.error, why.missing)
     if (!init || !init.ok) return this.failStart(init?.error ?? '', false)
+    this.version = codexVersion((init.result as { userAgent?: unknown } | null)?.userAgent)
     this.write({ method: 'initialized' })
     const ready: ChatStatus = { state: 'ready', sessionId: this.link?.sessionId ?? null, ...(pmfOpsError ? { pmfOpsError } : {}) }
     this.setStatus(ready)
@@ -531,6 +535,21 @@ export class CodexChat {
     const s = await this.start()
     if (s.state !== 'ready') return { ok: false, error: s.state === 'missing' ? 'Codex was not found.' : 'Codex is not running.' }
     return this.send(req.method, req.params)
+  }
+
+  /** The running Codex's version, when it said. */
+  providerVersion(): string | null {
+    return this.version
+  }
+
+  /**
+   * Codex's skills, for the "/" menu (see main/services/chatCommands.ts). Asked
+   * by main, never by the window, and only of a Codex that is already running:
+   * the menu does not start Codex.
+   */
+  listSkills(): Promise<ChatCallResult> {
+    if (!this.child || this.status.state !== 'ready') return Promise.resolve({ ok: false, error: 'Codex is not running.' })
+    return this.send('skills/list', { cwds: [this.deps.cwd] })
   }
 
   /** Stores an image for a message. */

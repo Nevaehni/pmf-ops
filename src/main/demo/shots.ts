@@ -217,6 +217,29 @@ export const SHOTS: Shot[] = [
     }
   },
   {
+    // A message just sent in a new chat, before Codex has echoed it back: it
+    // has to be on screen already, marked as sending. Without a Codex on PATH
+    // the tab shows its install page instead, and so do this shot and the next.
+    name: 'chat',
+    async run(p) {
+      await section(p, 'Chat')
+      await p.sleep(1_500)
+      await p.js(`document.querySelector('textarea.chat-input')?.focus()`)
+      await p.text('How full is the disk on db-02?')
+      await p.key('Return')
+      await p.sleep(300)
+    }
+  },
+  {
+    name: 'chat-commands',
+    async run(p) {
+      await p.sleep(5_000)
+      await p.js(`document.querySelector('textarea.chat-input')?.focus()`)
+      await p.text('/')
+      await p.sleep(500)
+    }
+  },
+  {
     name: 'approval',
     focus: '.modal',
     async run(p) {

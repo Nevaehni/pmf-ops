@@ -594,6 +594,10 @@ export const ALL_DATA_FILES = [
   // Managed long-running processes: command lines, hosts and the vault entries
   // they resolve at start time.
   'pmf-ops-processes.json',
+  // The chat's "/" menu: the names and descriptions of the user's own Codex
+  // skills, cached. Read again from Codex when it is gone, but what the user
+  // wrote all the same.
+  'pmf-ops-chat-commands.json',
   // Where backups go, how often, and which vault entries unlock the
   // destinations. No credential is in it — see backupTargets.ts — but the
   // endpoints, buckets and remote paths of every place this estate's secrets

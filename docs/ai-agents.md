@@ -282,10 +282,24 @@ ChatGPT account. PMF Ops never asks for or stores an API key.
 
 The model and reasoning effort are chosen next to the message box. Images can be attached with
 the paperclip, by drag and drop or by pasting; text files are added to the message as text.
+A message appears in the conversation as soon as it is sent, marked *Sending…* until Codex has
+taken it up; if it cannot be sent it goes back into the message box.
 Sent messages can be edited, which continues the chat from that point as a new conversation and
-archives the old one. Each message has a copy button, the header sets the chat's width and
-exports it as Markdown, and conversations can be renamed, archived, deleted one by one or all at
-once.
+archives the old one. Each message has a copy button. The header starts a new chat, sets the
+chat's width and exports it as Markdown, and conversations can be renamed, archived, deleted one
+by one or all at once. The list of chats is the page's sidebar: the sidebar button in the title
+bar, or Ctrl+B, hides and shows it.
+
+**Skills.** Typing `/` at the start of a message, or `$` at the start of a word, opens a menu of
+your Codex skills: the ones Codex ships with, ones from plugins, and your own in
+`~/.codex/skills`. Type to filter, use the arrow keys and Enter (or click) to insert one as
+`$name`, which is how Codex is told to use it, and Escape to close the menu. The list is what
+Codex itself reports (`skills/list`); PMF Ops does not keep a list of its own. It is cached, so
+the menu opens at once, and read again in the background once a day, when Codex is updated, or
+when Codex says your skills changed. If Codex cannot be asked, the last list is used; with none
+yet, the menu says so and offers nothing. Codex's terminal commands such as `/model` or
+`/status` are part of its terminal interface, which the chat does not run, so they are not
+offered: the model, access profile and the rest are the menus under the message box.
 
 Conversations are Codex's own, so they also appear in `codex resume` when run from that folder.
 

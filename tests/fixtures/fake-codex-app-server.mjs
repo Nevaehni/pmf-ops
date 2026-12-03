@@ -42,7 +42,7 @@ process.stdin.on('data', (c) => {
     switch (m.method) {
       case 'initialize':
         if (argv.includes('--fail-init')) send({ id: m.id, error: { code: -1, message: 'cannot start' } })
-        else send({ id: m.id, result: { userAgent: 'fake' } })
+        else send({ id: m.id, result: { userAgent: 'pmf-ops/0.173.0 (fake)' } })
         break
       case 'thread/start':
         send({ id: m.id, result: { thread: { id: 'thread-1', preview: '', createdAt: 1, updatedAt: 1 } } })
@@ -99,6 +99,9 @@ process.stdin.on('data', (c) => {
         }
         break
       }
+      case 'skills/list':
+        send({ id: m.id, result: { data: [{ cwd: m.params.cwds?.[0] ?? '', errors: [], skills: [{ name: 'fake-skill', description: 'A skill', path: '/s/SKILL.md', scope: 'user', enabled: true }] }] } })
+        break
       default:
         send({ id: m.id, result: { ok: true } })
     }

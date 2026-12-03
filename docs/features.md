@@ -37,7 +37,7 @@ Everything PMF Ops does, what it replaces, and the shapes of work it was built f
 | **Connection export and import** | Export chosen workspaces' servers, databases and tunnels, with their credentials sealed under a passphrase if you want them, and merge them into another machine without duplicating what is already there. [How it merges](workspaces.md#export-and-import-connections) |
 | **Host key verification** | Trust-on-first-use, with a hard stop when a key changes |
 | **Rebindable shortcuts** | Every shortcut is remappable per context, with conflict detection and export/import |
-| **Chat** | A chat tab for Codex, signed in with your own ChatGPT account and no API key, already connected to PMF Ops under the profile you pick. Earlier conversations are kept and searchable, PMF Ops approvals appear in the conversation, and Codex asks before it runs a command on this computer. Attach images and files, edit sent messages, copy, export or delete. Needs the Codex CLI installed |
+| **Chat** | A chat tab for Codex, signed in with your own ChatGPT account and no API key, already connected to PMF Ops under the profile you pick. Earlier conversations are kept and searchable, PMF Ops approvals appear in the conversation, and Codex asks before it runs a command on this computer. Attach images and files, edit sent messages, copy, export or delete. Type `/` for your Codex skills, as Codex reports them. Needs the Codex CLI installed |
 | **AI & MCP** | Let Claude Code, Claude Desktop, Codex and other MCP clients operate your servers — scoped by access group, with human approval on sensitive actions |
 
 Fleet operations — <kbd>Ctrl</kbd>+<kbd>M</kbd>. Most of these are optional **modules** in

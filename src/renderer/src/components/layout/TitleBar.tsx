@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Search, Minus, Square, Copy, X } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+import { SidebarToggle } from './SidebarToggle'
 import { NotificationBell } from './NotificationBell'
 import { useShortcutHint } from '../../hooks/useShortcutHint'
 import { bridgeOn } from '../../lib/bridge'
@@ -38,6 +39,8 @@ export function TitleBar(): React.JSX.Element {
           <span className="wm-primary">PMF</span> <span className="wm-accent">Ops</span>
         </span>
       </div>
+
+      <SidebarToggle />
 
       <WorkspaceSwitcher />
 

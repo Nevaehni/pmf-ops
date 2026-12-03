@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readCodexSkills } from '../src/shared/chatCommands'
 import { CodexChat, approvalAnswer, buildRequest, overridesFor, saveAttachment, type CodexChatDeps } from '../src/main/services/codexChat'
 import {
   CHAT_MCP_SERVER_KEY,
@@ -342,6 +343,19 @@ describe('CodexChat', () => {
     expect(released).toEqual(['sess-chat'])
     expect(chat.getStatus()).toEqual({ state: 'stopped' })
     expect(chat.sessionId()).toBeNull()
+  })
+
+  it("reads Codex's version and skills for the / menu, from main only and only once Codex runs", async () => {
+    const { chat, events } = make()
+    expect(await chat.listSkills()).toEqual({ ok: false, error: 'Codex is not running.' })
+    await chat.start()
+    expect(chat.providerVersion()).toBe('0.173.0')
+    const r = await chat.listSkills()
+    expect(r).toMatchObject({ ok: true })
+    expect(readCodexSkills((r as { result: unknown }).result).map((c) => c.insert)).toEqual(['$fake-skill '])
+    // Asked for the chat's own folder, and not a call the window can make.
+    expect(seen(events, 'skills/list')!.params).toEqual({ cwds: [expect.stringContaining('chat-test-')] })
+    expect(await chat.call({ method: 'skills/list', params: {} })).toEqual({ ok: false, error: 'That request is not available to the chat.' })
   })
 
   it('refuses a call the chat does not offer without starting anything', async () => {
