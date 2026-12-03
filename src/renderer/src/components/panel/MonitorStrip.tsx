@@ -1,3 +1,4 @@
+import { LiveIntervalPicker } from '../common/LiveIntervalPicker'
 import { Activity, ChevronDown, ChevronUp, Cpu, HardDrive, MemoryStick, Wifi } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { useServerMetrics } from '../../hooks/useServerMetrics'
@@ -80,8 +81,9 @@ export function MonitorStrip({
         {m.error ? (
           <span className="ms-err">{m.error}</span>
         ) : (
-          <span className="faint" style={{ fontSize: 'var(--fs-xs)' }}>
-            {m.loading ? t('panel.monitorStrip.sampling') : t('panel.monitorStrip.live')}
+          <span className="faint ms-live" style={{ fontSize: 'var(--fs-xs)' }}>
+            {m.loading ? t('panel.monitorStrip.sampling') : t('panel.monitorStrip.liveEvery')}
+            {!m.loading && <LiveIntervalPicker compact />}
           </span>
         )}
         <span className="spacer" />

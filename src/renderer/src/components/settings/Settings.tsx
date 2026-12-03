@@ -1,3 +1,4 @@
+import { LiveIntervalPicker } from '../common/LiveIntervalPicker'
 import { RAIL_ITEMS, hiddenRailItems, railShown } from '../../lib/rail'
 import { useCallback, useEffect, useState } from 'react'
 import { ENGINES, ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
@@ -1589,6 +1590,13 @@ export function Settings(): React.JSX.Element {
                 onChange={(v) => setSettings({ dbSizeSamplingEnabled: v })}
               />
               <WebhookAlertSettings />
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.monitoring.interval.title')}</div>
+                  <div className="s-desc">{t('settingsPage.monitoring.interval.desc')}</div>
+                </div>
+                <LiveIntervalPicker />
+              </div>
               <SettingSwitch
                 label={t('settingsPage.monitoring.strip.title')}
                 desc={t('settingsPage.monitoring.strip.desc')}

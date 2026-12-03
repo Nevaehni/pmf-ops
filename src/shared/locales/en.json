@@ -4223,7 +4223,6 @@
   "panel.monitorStrip.hide": "Hide server metrics",
   "panel.monitorStrip.title": "Monitor",
   "panel.monitorStrip.sampling": "sampling…",
-  "panel.monitorStrip.live": "live · every 2s",
   "panel.monitorStrip.host": "{{host}} · {{cores}} vCPU",
   "panel.monitorStrip.cpu": "CPU",
   "panel.monitorStrip.memory": "Memory",
@@ -6793,8 +6792,6 @@
   "panel.monitor.collecting": "Collecting live metrics from {{host}}…",
   "panel.monitor.unavailable": "Metrics unavailable",
   "panel.monitor.live": "live",
-  "panel.monitor.pollingLocal": "polling every 2s on this machine",
-  "panel.monitor.pollingSsh": "polling every 2s over SSH",
   "panel.monitor.download": "Download",
   "panel.monitor.upload": "Upload",
   "panel.monitor.filesystems": "Filesystems",
@@ -8910,5 +8907,14 @@
   "vault.pinOffer.subtitle": "Your vault is ready. A PIN unlocks it on this computer without typing the master password each time.",
   "vault.pinOffer.notNow": "Not now",
   "vault.pinOffer.where": "You can set, change or remove it later in Settings › Security.",
-  "vault.pinOffer.later": "Set a PIN any time in Settings › Security."
+  "vault.pinOffer.later": "Set a PIN any time in Settings › Security.",
+  "panel.monitorStrip.liveEvery": "live · every",
+  "panel.monitor.pollingLocalEvery": "polling on this machine every",
+  "panel.monitor.pollingSshEvery": "polling over SSH every",
+  "liveInterval.label": "How often live metrics are read, for every server",
+  "liveInterval.custom": "Custom…",
+  "liveInterval.customLabel": "Custom interval",
+  "liveInterval.customHint": "From 0.25 s to 120 min, for example 0.5s, 90s, 5m or 2h. Enter to apply, Escape to cancel.",
+  "settingsPage.monitoring.interval.title": "Live metrics interval",
+  "settingsPage.monitoring.interval.desc": "How often the live CPU, memory, disk and network readings are taken, in the strip, the Monitor tab and on the fleet cards. Shorter is more detail and more traffic on the connection."
 }

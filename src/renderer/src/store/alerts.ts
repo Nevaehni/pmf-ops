@@ -361,7 +361,7 @@ const clearLine = (kind: NumericAlertKind, threshold: number): number =>
     : Math.max(0, threshold - RECOVER_MARGIN[kind])
 
 // Last notification time per server+metric, so a sustained problem repeats on
-// its kind's window instead of on every 2s sample.
+// its kind's window instead of on every live sample.
 const lastNotified = new Map<string, number>()
 
 // The value we last said out loud, per server+metric. Deleted on a real

@@ -1,3 +1,4 @@
+import { LiveIntervalPicker } from '../common/LiveIntervalPicker'
 import { Cpu, MemoryStick, HardDrive, ArrowDown, ArrowUp, Loader2, AlertTriangle } from 'lucide-react'
 import { useServerMetrics } from '../../hooks/useServerMetrics'
 import { MonitorSection } from './MonitorSection'
@@ -412,8 +413,9 @@ export function MonitorView({
           <span className="muted" style={{ fontSize: 12 }}>
             {/* This machine is not reached over SSH, and saying so would be a
                 small lie in the one place the panel explains itself. */}
-            {local ? t('panel.monitor.pollingLocal') : t('panel.monitor.pollingSsh')}
+            {local ? t('panel.monitor.pollingLocalEvery') : t('panel.monitor.pollingSshEvery')}
           </span>
+          <LiveIntervalPicker compact />
         </div>
       )}
       {/* What this machine is, first: the facts people open this view to

@@ -7346,3 +7346,26 @@ body.popout-window {
 .monitor-section.folded {
   padding-block: var(--sp-2);
 }
+
+/* The live metrics interval (components/common/LiveIntervalPicker.tsx). In the
+   strip's title it sits inline with "live · every", so it is small there. */
+.ms-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.live-interval.sm,
+.live-interval-input.sm {
+  height: 22px;
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.live-interval-input {
+  width: 120px;
+}
+.live-interval-input.sm {
+  width: 96px;
+}
+.live-interval-input.invalid {
+  border-color: var(--danger);
+}
