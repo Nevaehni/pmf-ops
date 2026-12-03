@@ -169,6 +169,13 @@ export type AgentConfigRequest =
   // Add-only. There is no update or remove: an agent may put a credential it
   // was given into the vault, and nothing here lets it touch one it was not.
   | { kind: 'vault.add'; workspaceId: string; entry: AgentVaultEntry }
+  // How servers are sorted for monitoring. Labels only: a tag or a group grants
+  // and restricts nothing, though an alert rule may be aimed at one.
+  /** Replace the server's tags. Main has normalised them (lowercase, at most 8). */
+  | { kind: 'server.tags'; serverId: string; tags: string[] }
+  /** Move a server into a monitoring group in its own workspace. `groupId` null
+   *  is Ungrouped; `newGroupName` creates the group first (groupId ignored). */
+  | { kind: 'monitorGroup.assign'; serverId: string; groupId: string | null; newGroupName?: string }
 
 export interface AgentConfigResult {
   ok: boolean

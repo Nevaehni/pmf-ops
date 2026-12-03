@@ -525,8 +525,13 @@ import {
   listCachedServers,
   listCachedDatabases,
   getCachedServer,
-  serverToSshConfig
+  serverToSshConfig,
+  listCachedFolders,
+  listCachedMonitorGroups
 } from './services/mcpDataCache'
+import { AlertCheckEngine, setActiveAlertCheckEngine } from './services/alertChecks'
+import { ALERT_CHECKS_FILE } from '../shared/alertChecks'
+import type { AlertCheckDraft, AlertCheckPatch } from '../shared/alertChecks'
 import {
   listGroups,
   createGroup,
@@ -2472,6 +2477,7 @@ async function closeLiveSessions(): Promise<void> {
   broadcast.disposeAll()
   jobRunner.disposeAll()
   ruleEngine.stop()
+  alertCheckEngine.stop()
   serviceChecks.dispose()
   cicd.dispose()
 
@@ -3762,6 +3768,90 @@ ipcMain.handle('rules:enable', (_e, id: string, enabled: boolean) =>
   ruleEngine.setEnabled(id, enabled === true)
 )
 ipcMain.handle('rules:remove', (_e, id: string) => ruleEngine.remove(id))
+
+// ---- Alert rules (Monitoring > Alerts) -----------------------------------
+//
+// The rules a person writes: a metric line, a log match or a command check, on
+// a server, a group, a tag, a folder or the workspace. Notification only; see
+// services/alertChecks.ts. Its own file, beside the automation rules' rather
+// than inside it, so the two engines never write one file.
+const ALERT_CHECKS_PATH = join(app.getPath('userData'), ALERT_CHECKS_FILE)
+
+const alertCheckEngine = new AlertCheckEngine({
+  now: () => Date.now(),
+  read: () => {
+    try {
+      if (existsSync(ALERT_CHECKS_PATH)) return JSON.parse(readFileSync(ALERT_CHECKS_PATH, 'utf8'))
+    } catch (err) {
+      console.error('[alert-checks] file unreadable, starting with none:', err)
+    }
+    return null
+  },
+  write: (file) => {
+    try {
+      atomicWriteFileSync(ALERT_CHECKS_PATH, JSON.stringify(file))
+    } catch (err) {
+      console.error('[alert-checks] save failed:', err)
+    }
+  },
+  newId: () => randomUUID(),
+  inventory: () => {
+    const workspaces = listCachedWorkspaces()
+    return {
+      servers: listCachedServers(),
+      groups: listCachedMonitorGroups().filter((g) => !g.system),
+      folders: workspaces.flatMap((w) => listCachedFolders(w.id))
+    }
+  },
+  exec: async (serverId, command, timeoutMs) => {
+    const server = getCachedServer(serverId)
+    if (!server) return { ok: false, code: null, stdout: '', stderr: '', error: 'this server is not in the workspace any more' }
+    const cfg = preparedSshTarget({ ...serverToSshConfig(server), sessionId: `alert:${serverId}` })
+    // allowPrompt false: nobody is at the keyboard for a background check, and
+    // a host-key question with nobody to answer it is a hang, not a check.
+    const r = await sshExec(cfg, command, timeoutMs, false)
+    return { ok: r.ok, code: r.code ?? null, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error }
+  },
+  metrics: async (serverId) => {
+    // The sampler's reading when it is fresh: a metric rule then costs no
+    // connection at all. Otherwise one probe, shared with the Fleet Monitor's
+    // own short-lived cache.
+    const cached = fleetCached(serverId)
+    if (cached?.entry.host && cached.entry.at && Date.now() - cached.entry.at < Math.max(2 * cached.intervalMs, 180_000)) {
+      return cached.entry.host
+    }
+    const server = getCachedServer(serverId)
+    if (!server) return new Error('this server is not in the workspace any more')
+    const r = await metricsSample(`alert:${serverId}`, preparedSshTarget(serverToSshConfig(server)), false)
+    return r.ok && r.data ? r.data : new Error(r.error || 'no reading')
+  },
+  notify: (check, ev) => {
+    const raised = ev.event === 'raised'
+    const title = raised ? `Alert: ${check.name}` : `Resolved: ${check.name}`
+    const body = `${ev.serverName}: ${ev.detail}`.slice(0, 240)
+    if (Notification.isSupported()) new Notification({ title, body, silent: false, icon: appIcon() }).show()
+    webhookNotify({
+      event: ev.event,
+      kind: 'custom-alert',
+      server: ev.serverName,
+      summary: `PMF Ops alert rule "${check.name}" ${raised ? 'fired' : 'cleared'} on ${ev.serverName}.`,
+      version: app.getVersion()
+    })
+  },
+  changed: () => mainWindow?.webContents.send('alertChecks:changed')
+})
+setActiveAlertCheckEngine(alertCheckEngine)
+
+ipcMain.handle('alertChecks:list', () => alertCheckEngine.list())
+ipcMain.handle('alertChecks:create', (_e, draft: AlertCheckDraft) => alertCheckEngine.create(draft))
+ipcMain.handle('alertChecks:update', (_e, id: string, patch: AlertCheckPatch) => alertCheckEngine.update(id, patch))
+ipcMain.handle('alertChecks:enable', (_e, id: string, enabled: boolean) =>
+  alertCheckEngine.setEnabled(id, enabled === true).ok
+)
+ipcMain.handle('alertChecks:remove', (_e, id: string) => alertCheckEngine.remove(id))
+ipcMain.handle('alertChecks:test', (_e, id: string) => alertCheckEngine.test(id))
+ipcMain.handle('alertChecks:testDraft', (_e, draft: AlertCheckDraft) => alertCheckEngine.test(draft))
+ipcMain.handle('alertChecks:events', (_e, limit?: number) => alertCheckEngine.history(typeof limit === 'number' ? limit : 200))
 
 ipcMain.handle('jobs:list', (_e, limit?: number) => jobRunner.list(limit))
 ipcMain.handle('jobs:get', (_e, jobId: string) => jobRunner.get(jobId))
@@ -7311,6 +7401,7 @@ app.whenReady().then(() => {
   // engine's first sweep sets its watermark to "now" and acts on nothing
   // behind it, so starting it early cannot replay a backlog.
   ruleEngine.start()
+  alertCheckEngine.start()
   createWindow()
   installMenu()
   // After the window, so the icon's menu has something to show.

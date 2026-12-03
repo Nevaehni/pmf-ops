@@ -212,6 +212,16 @@ function structuralCopy(c: StructuralChange): { reason: string; consequence: str
         reason: st('shared.approvalRisk.reason.vaultEntryCreate'),
         consequence: st('shared.approvalRisk.consequence.vaultEntryCreate', { name: c.name, workspace: c.workspace })
       }
+    case 'alertRule':
+      return {
+        reason: st(`shared.approvalRisk.reason.alertRule.${c.verb}`),
+        consequence: st(`shared.approvalRisk.consequence.alertRule.${c.verb}`, { rule: c.rule, sentence: c.sentence })
+      }
+    case 'serverLabel':
+      return {
+        reason: st('shared.approvalRisk.reason.serverLabel'),
+        consequence: st('shared.approvalRisk.consequence.serverLabel', { what: c.what })
+      }
   }
 }
 

@@ -96,6 +96,15 @@ import type { CapacityBridge, CapacityReport } from '../shared/capacity'
 import type { HostDrift } from '../shared/drift'
 import type { RuleDraftWire, RuleView, RulesBridge } from '../shared/rules'
 import type {
+  AlertCheckDraft,
+  AlertCheckEvent,
+  AlertCheckPatch,
+  AlertCheckSaveResult,
+  AlertCheckTestResult,
+  AlertCheckView,
+  AlertChecksBridge
+} from '../shared/alertChecks'
+import type {
   ManagedProcessView,
   ProcessDraft,
   ProcessLogLine,
@@ -1346,6 +1355,24 @@ const api = {
       ipcRenderer.invoke('rules:enable', id, enabled),
     remove: (id: string): Promise<boolean> => ipcRenderer.invoke('rules:remove', id)
   } satisfies RulesBridge,
+  // The alert rules a person writes in Monitoring > Alerts. Main validates every
+  // draft itself (services/alertChecks.ts); nothing here is trusted.
+  alertChecks: {
+    list: (): Promise<AlertCheckView[]> => ipcRenderer.invoke('alertChecks:list'),
+    create: (draft: AlertCheckDraft): Promise<AlertCheckSaveResult> => ipcRenderer.invoke('alertChecks:create', draft),
+    update: (id: string, patch: AlertCheckPatch): Promise<AlertCheckSaveResult> =>
+      ipcRenderer.invoke('alertChecks:update', id, patch),
+    setEnabled: (id: string, enabled: boolean): Promise<boolean> => ipcRenderer.invoke('alertChecks:enable', id, enabled),
+    remove: (id: string): Promise<boolean> => ipcRenderer.invoke('alertChecks:remove', id),
+    test: (id: string): Promise<AlertCheckTestResult> => ipcRenderer.invoke('alertChecks:test', id),
+    testDraft: (draft: AlertCheckDraft): Promise<AlertCheckTestResult> => ipcRenderer.invoke('alertChecks:testDraft', draft),
+    events: (limit?: number): Promise<AlertCheckEvent[]> => ipcRenderer.invoke('alertChecks:events', limit),
+    onChanged: (cb: () => void): (() => void) => {
+      const h = (): void => cb()
+      ipcRenderer.on('alertChecks:changed', h)
+      return () => ipcRenderer.removeListener('alertChecks:changed', h)
+    }
+  } satisfies AlertChecksBridge,
   // Roadmap item 1 — supervised LOCAL processes.
   //
   // Eight channels and no subscription, deliberately. A crash-looping process

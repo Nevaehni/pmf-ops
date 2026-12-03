@@ -139,9 +139,15 @@ function prepareForCapture(outdir: string): void {
       setTimeout(() => {
         void import('./capture').then(async ({ runCapture }) => {
           const { SHOTS } = await import('./shots')
-          // PMF_OPS_DEMO_SHOTS=http,vault captures only those, for checking one screen.
-          const only = (process.env.PMF_OPS_DEMO_SHOTS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-          await runCapture(outdir, only.length ? SHOTS.filter((s) => only.includes(s.name)) : SHOTS, '.app')
+          // PMF_OPS_DEMO_SHOTS=http,monitor- captures only the shots whose names
+          // start with one of those, for checking one screen without the lot.
+          // PMF_OPS_DEMO_ONLY is the same switch under its other name.
+          const only = (process.env.PMF_OPS_DEMO_SHOTS ?? process.env.PMF_OPS_DEMO_ONLY ?? '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+          const walk = only.length ? SHOTS.filter((s) => only.some((o) => s.name.startsWith(o))) : SHOTS
+          await runCapture(outdir, walk, '.app')
         })
       }, 6_000)
     })

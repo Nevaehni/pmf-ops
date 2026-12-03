@@ -178,6 +178,28 @@ const ALLOWED_TOOLS = [
   // HAPPENED; it does not rank hosts by how exposed they are, which is the
   // line drift sits on the wrong side of.
   'list_alerts',
+  // Alert rules (roadmap: monitoring overhaul). The durability argument at
+  // JOB_TOOL applies, and is answered the way it has to be: an agent PROPOSES.
+  // create_alert_check and update_alert_check store the rule paused and marked
+  // for review, and nothing on this bridge turns one on: the engine refuses an
+  // agent's resume (main/services/alertChecks.ts setEnabled), so the standing
+  // authorisation is always a person's, given in the app. What remains is
+  // reading, a one-shot test that is gated per server like the direct call it
+  // stands in for and finishes before it returns, pausing (which only takes
+  // power away), and deleting (asks per call). The names avoid "rule" on
+  // purpose: these are not automation rules and cannot act on anything.
+  'list_alert_checks',
+  'create_alert_check',
+  'update_alert_check',
+  'pause_alert_check',
+  'delete_alert_check',
+  'test_alert_check',
+  // Monitoring groups and tags: labels in PMF Ops's own records that sort the
+  // Monitoring page and can be an alert rule's target. They grant and restrict
+  // nothing and start nothing.
+  'list_server_groups',
+  'set_server_group',
+  'set_server_tags',
   // The same container read as list_containers, grouped. No second command and
   // therefore no second thing that can be true of the host at a different
   // moment; on the `containers` capability for the same reason.

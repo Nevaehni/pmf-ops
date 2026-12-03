@@ -48,6 +48,124 @@ async function typeLines(p: Page, lines: string[]): Promise<void> {
   }
 }
 
+
+/**
+ * Open a Monitoring tab by its label, from the strip or from behind `More`.
+ * Scrolls the page back to the top so every tab is framed the same way.
+ */
+async function monitorTab(p: Page, label: string): Promise<void> {
+  // A tab behind More is only in the DOM once the menu has rendered, so the
+  // menu is opened in one step and the tab looked for in the next.
+  const click = (orMore: boolean): Promise<string> =>
+    p.js<string>(`(() => {
+      const t = ${JSON.stringify(label)}
+      const strip = document.querySelector('.monitor-strip')
+      if (!strip) return 'none'
+      const b = [...strip.querySelectorAll('button')].find((x) => (x.textContent || '').trim().startsWith(t))
+      if (b) {
+        b.click()
+        document.querySelector('.content')?.scrollTo(0, 0)
+        return 'tab'
+      }
+      if (!${orMore}) return 'none'
+      const more = [...strip.querySelectorAll('button')].find((x) => (x.textContent || '').trim().startsWith('More'))
+      more?.click()
+      return more ? 'more' : 'none'
+    })()`)
+  let r = await click(true)
+  if (r === 'more') {
+    await p.sleep(300)
+    r = await click(false)
+  }
+  if (r !== 'tab') throw new Error(`no Monitoring tab "${label}"`)
+  await p.sleep(1_200)
+}
+
+/** Click a button by its visible text, inside `scope`. */
+async function clickText(p: Page, scope: string, text: string): Promise<void> {
+  const ok = await p.js<boolean>(`(() => {
+    const root = document.querySelector(${JSON.stringify(scope)}) || document
+    const b = [...root.querySelectorAll('button, [role=tab]')].find((x) => (x.textContent || '').trim().startsWith(${JSON.stringify(text)}))
+    if (b) b.click()
+    return !!b
+  })()`)
+  if (!ok) throw new Error(`no button "${text}"`)
+  await p.sleep(900)
+}
+
+/** One shot per Monitoring tab, so a change to the destination can be seen whole. */
+const MONITOR_TABS: [string, string][] = [
+  ['monitor-alerts', 'Alerts'],
+  ['monitor-logs', 'Live log tailing'],
+  ['monitor-checks', 'Service checks'],
+  ['monitor-search', 'Fleet-wide search'],
+  ['monitor-inventory', 'Inventory'],
+  ['monitor-capacity', 'Capacity'],
+  ['monitor-drift', 'Configuration drift'],
+  ['monitor-access', 'Fleet keys'],
+  ['monitor-cron', 'Scheduled jobs'],
+  ['monitor-services', 'Server services'],
+  ['monitor-changelog', 'Change log'],
+  ['monitor-net', 'Network tools'],
+  ['monitor-overview', 'Overview']
+]
+
+const MONITOR_SHOTS: Shot[] = [
+  ...MONITOR_TABS.map(([name, label]): Shot => ({
+    name,
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, label)
+    }
+  })),
+  {
+    name: 'monitor-alert-rules',
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Alerts')
+      await clickText(p, '.content', 'Alert rules')
+    }
+  },
+  {
+    name: 'monitor-alert-editor',
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Alerts')
+      await clickText(p, '.content', 'New alert rule')
+      await clickText(p, '.modal', 'Log match')
+    }
+  },
+  {
+    name: 'monitor-automations',
+    async run(p) {
+      // The editor shot leaves its dialog open.
+      await p.js<boolean>(`(() => {
+        const x = document.querySelector('.modal .close')
+        if (x) x.click()
+        return !!x
+      })()`)
+      await p.sleep(300)
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Alerts')
+      await clickText(p, '.content', 'Automations')
+    }
+  },
+  {
+    name: 'monitor-move-group',
+    async run(p) {
+      await section(p, 'Monitoring')
+      await monitorTab(p, 'Overview')
+      const ok = await p.js<boolean>(`(() => {
+        const b = document.querySelector('.mg-move')
+        if (b) b.click()
+        return !!b
+      })()`)
+      if (!ok) throw new Error('no Move to group button')
+      await p.sleep(700)
+    }
+  }
+]
+
 export const SHOTS: Shot[] = [
   {
     name: 'fleet',
@@ -66,6 +184,7 @@ export const SHOTS: Shot[] = [
       await p.sleep(8_000)
     }
   },
+  ...MONITOR_SHOTS,
   {
     name: 'terminal',
     async run(p) {

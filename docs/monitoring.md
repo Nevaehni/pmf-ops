@@ -14,10 +14,16 @@ CPU, memory, disk and network for each, with the estate totalled across the top.
 
 ![PMF Ops Fleet Monitor showing servers grouped into Databases, Application and Edge & bastions, each card with live CPU, memory and network](images/fleet-monitor.png)
 
-Cards are **grouped**, so databases, application servers and bastions stay visually
-separate rather than becoming one long list. Drag a card between groups, or create a
-group from the button in the top right; anything unplaced collects in **Ungrouped**, and
-groups collapse when you want them out of the way.
+Cards can be **grouped**, so databases, application servers and bastions stay visually
+separate rather than becoming one long list, and so one alert rule can watch a whole group.
+Make a group with **New group** in the top right, then use **Move to group** on a card (the
+folder icon that appears when you point at it) or drag the card onto the group. Move to group
+can also create the group on the spot. Until you have a group the wall is one plain list; once
+you do, anything not placed yet collects in **Ungrouped**. Groups collapse when you want them
+out of the way. A group is a label on this page and a target for alert rules: it grants and
+restricts nothing.
+
+Each tab says what it is for in one line under the tab strip.
 
 The header totals what you actually have: servers reporting, vCPU across the fleet, and
 RAM and disk as used-against-capacity. Every figure comes from metrics already being
@@ -38,12 +44,62 @@ Two more actions sit beside them:
   [Handing an alert to an agent](ai-agents.md#handing-an-alert-to-an-agent). Alert cards in the
   Alerts inbox have the same button.
 
+## Alerts
+
+The **Alerts** tab has three views:
+
+- **Now**: what is firing at this moment, from the built-in alerts and from your own alert
+  rules, then what happened before. A firing rule can be paused or edited from its card.
+- **Alert rules**: the rules you wrote, and the switch and thresholds for the built-in alerts.
+- **Automations** (when that module is on): what to run when an alert fires. These used to be
+  the separate *Rules* tab.
+
+**Built-in alerts** need no setup: CPU and memory over a threshold, disk, inodes, load,
+certificates, unreachable servers and database checks, on every server.
+
+### Writing an alert rule
+
+Press **New alert rule** (on any Alerts view). The dialog asks three things and reads the rule
+back as one sentence before you save it:
+
+1. **What to watch for**
+   - **Metric**: CPU, memory, disk, inodes or load at or above (or below) a line, optionally for
+     several checks in a row. It reuses the Fleet Monitor's latest reading when there is a fresh
+     one, so it usually costs no extra SSH connection.
+   - **Log match**: new lines in a file or a systemd unit that contain some text or match a
+     regex, at least N of them between two checks. It behaves like `tail -F | grep`: only lines
+     written after the rule starts count, and a rotated file is followed. The file is read with
+     `sudo -n` only when your login user cannot read it.
+   - **Command check**: a read-only command run over SSH as your login user, alerting on a
+     non-zero exit code, on output that matches (or does not match) a text or regex, or on the
+     first number it prints compared with a value.
+2. **On which servers**: every server (including ones you add later), servers you pick, a
+   monitoring group, a tag or a server folder.
+3. **How often**: every 1, 5 or 15 minutes, or every hour.
+
+**Test now** runs the rule once on its servers without saving it, and shows where it would fire
+and why. The rule list shows each rule's status (OK, firing, error, waiting, paused, needs
+review), when it last checked and last fired, and edits, pauses, resumes and deletes in place.
+You are notified, on the desktop and through your webhooks, when a rule starts firing and when
+it resolves, not on every check.
+
+The same safety rules as the rest of PMF Ops apply to command checks. A command that deletes or
+changes things is refused. One that needs extra privileges (`sudo`, for example) is saved only
+after you tick that you have read it and want it run on a timer. A command that cannot run is an
+error on the rule, never a silent "ok".
+
+**AI agents can propose alert rules** through the MCP bridge (see
+[AI-MCP.md](AI-MCP.md#alert-rules-and-server-groups)). A proposal is saved paused and marked
+**Needs review**, with the agent's name on it; it only starts when you press **Approve and
+start**. An agent can also test, pause and delete rules, and move servers between groups and
+tags, each through the usual approvals.
+
 ## Fleet operations
 
 
 The same <kbd>Ctrl</kbd>+<kbd>M</kbd> view carries the work that is about the estate rather than
 one server: inventory, patching, broadcast, log tailing, search, Docker, Compose, Kubernetes,
-database operations, backups, posture, firewall rules, drift, capacity, rules, cron, runbooks,
+database operations, backups, posture, firewall rules, drift, capacity, automations, cron, runbooks,
 CI/CD, the change log, access and keys.
 
 Docker and Kubernetes share one page, **Containers**, with its own entry in the activity bar and

@@ -495,6 +495,12 @@ export type StructuralChange =
   | { kind: 'folderRename'; from: string; to: string }
   | { kind: 'folderMove'; server: string; to: string | null }
   | { kind: 'vaultEntryCreate'; name: string; workspace: string }
+  /** An alert rule an agent proposes, changes, pauses or deletes. `sentence` is
+   *  the rule as PMF Ops will run it (describeAlertCheck). */
+  | { kind: 'alertRule'; verb: 'propose' | 'change' | 'pause' | 'delete'; rule: string; sentence: string }
+  /** A monitoring group or tags on one server: labels only. `what` is the
+   *  change in words, e.g. "Moves web-1 to the group db". */
+  | { kind: 'serverLabel'; what: string }
 
 export interface ApprovalRequest {
   id: string

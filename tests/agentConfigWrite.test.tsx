@@ -764,3 +764,57 @@ describe('saving a vault entry for an agent', () => {
     expect(replies[0].result.ok).toBe(false)
   })
 })
+
+// set_server_tags and set_server_group. Labels only, so the things worth
+// pinning are what must NOT happen: a tag change retiring live connections
+// (updateServer does), and a group move reaching another workspace's groups.
+describe('labelling a server', () => {
+  it('replaces the tags, normalised, without going through updateServer', async () => {
+    const updateServer = vi.spyOn(useApp.getState(), 'updateServer')
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'server.tags', serverId: 's1', tags: ['Prod', 'db', 'prod'] } })
+
+    await waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies[0].result.ok).toBe(true)
+    expect(useApp.getState().servers[0].tags).toEqual(['prod', 'db'])
+    expect(updateServer).not.toHaveBeenCalled()
+    updateServer.mockRestore()
+  })
+
+  it('moves a server into a group, out of the one it was in, and only in its own workspace', async () => {
+    useApp.setState({
+      monitorGroups: [
+        { id: 'g-un', workspaceId: 'w1', name: 'Ungrouped', collapsed: false, serverIds: ['s1'], system: true },
+        { id: 'g-db', workspaceId: 'w1', name: 'db', collapsed: false, serverIds: [] },
+        { id: 'g-other', workspaceId: 'w2', name: 'db', collapsed: false, serverIds: ['s1'] }
+      ]
+    } as never)
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'monitorGroup.assign', serverId: 's1', groupId: 'g-db' } })
+
+    await waitFor(() => expect(replies).toHaveLength(1))
+    const groups = useApp.getState().monitorGroups
+    expect(groups.find((g) => g.id === 'g-db')?.serverIds).toEqual(['s1'])
+    expect(groups.find((g) => g.id === 'g-un')?.serverIds).toEqual([])
+    // Another workspace's group is not this tool's to touch.
+    expect(groups.find((g) => g.id === 'g-other')?.serverIds).toEqual(['s1'])
+  })
+
+  it('makes the group when it is new, and takes a server back to Ungrouped', async () => {
+    useApp.setState({
+      monitorGroups: [{ id: 'g-un', workspaceId: 'w1', name: 'Ungrouped', collapsed: false, serverIds: ['s1'], system: true }]
+    } as never)
+    mount()
+    fire?.({ id: 'r1', request: { kind: 'monitorGroup.assign', serverId: 's1', groupId: null, newGroupName: 'web' } })
+    await waitFor(() => expect(replies).toHaveLength(1))
+    const web = useApp.getState().monitorGroups.find((g) => g.name === 'web')
+    expect(web?.workspaceId).toBe('w1')
+    expect(web?.serverIds).toEqual(['s1'])
+
+    fire?.({ id: 'r2', request: { kind: 'monitorGroup.assign', serverId: 's1', groupId: null } })
+    await waitFor(() => expect(replies).toHaveLength(2))
+    const after = useApp.getState().monitorGroups
+    expect(after.find((g) => g.id === 'g-un')?.serverIds).toEqual(['s1'])
+    expect(after.find((g) => g.name === 'web')?.serverIds).toEqual([])
+  })
+})
