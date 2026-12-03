@@ -23,14 +23,14 @@ describe('the rail', () => {
     for (const n of [/^Connections/, /^HTTP Client/, /^Monitoring/, /^Operations/, /^Vault/, /^Chat/, /^AI & MCP/]) expect(label(n)).toBeTruthy()
   })
 
-  it('leaves out what is hidden, and keeps Docker when Monitoring is hidden', () => {
+  it('leaves out what is hidden, and keeps Containers when Monitoring is hidden', () => {
     useApp.getState().setSettings({ hiddenRail: ['monitor', 'operations', 'http'] })
     render(<ActivityBar />)
     expect(label(/^Monitoring/)).toBeNull()
     expect(label(/^Operations/)).toBeNull()
     expect(label(/^HTTP Client/)).toBeNull()
     expect(label(/^Connections/)).toBeTruthy()
-    expect(label(/^Docker/)).toBeTruthy()
+    expect(label(/^Containers/)).toBeTruthy()
   })
 
   it('ignores ids it does not know, from another version', () => {
