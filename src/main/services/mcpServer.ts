@@ -37,6 +37,7 @@ import {
   listCachedVpns,
   listCachedCicdConnections,
   serverToSshConfig,
+  listCachedMonitorGroups,
   type CachedServer,
   type CachedFolder,
   type CachedDatabase,
@@ -150,6 +151,21 @@ import { FACT_STATUS_HELP, SECURITY_COUNT_SUPPORT, factSource } from '../../shar
 import { AI_CAPABILITIES, CONDITIONAL_ASK, SESSION_MODES, sessionModeLabel, sessionModeOf } from '../../shared/mcp'
 import { VAULT_LOCKED } from '../../shared/vault'
 import { nameKey } from '../../shared/workspace'
+import { TEST_MAX_SERVERS, activeAlertCheckEngine } from './alertChecks'
+import {
+  describeAlertCheck,
+  resolveCheckTargets,
+  sanitiseSpec,
+  suggestName,
+  validateSpec,
+  type AlertCheckPatch,
+  type AlertCheckSpec,
+  type AlertCheckTarget,
+  type AlertCheckView,
+  type AlertMetric,
+  type CommandCondition,
+  type TargetInventory
+} from '../../shared/alertChecks'
 import type {
   AccessGroup,
   AiCapability,
@@ -1733,6 +1749,12 @@ Not available
   asked you to store; nothing lists, reads, changes or deletes an entry, or attaches one to a
   server. If the vault is locked, ask the user to unlock it in PMF Ops. Never ask them for the
   master password, and never repeat a secret back in the chat once it is saved.
+- Monitoring: create_alert_check PROPOSES an alert rule (a metric threshold, a log match like
+  tail -F | grep, or a command check) on a server, group, tag, folder or every server. It is
+  saved paused, and only the user can turn it on, in PMF Ops; say so when you make one, and use
+  test_alert_check to show what it would find. list_alert_checks shows status and recent events;
+  list_server_groups, set_server_group and set_server_tags sort servers so one rule can cover a
+  group. Do not imitate an alert rule with a loop or a cron job through execute_command.
 - No tool edits a crontab or a systemd timer, and doing it through execute_command instead is
   working around that. A scheduled command keeps running after this session ends, where the
   stop-all-AI-access switch cannot reach it, so changing a schedule is left to the user in PMF Ops.
@@ -8152,7 +8174,8 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         .join('\n\n')
       return text(
         `${header}\n\nWhat this session may do ${scope}:\n\n${body}\n\n` +
-          `Not present at any setting, by design: running jobs, defining rules, a shell on the ` +
+          `Not present at any setting, by design: running jobs, defining rules (automations that act when an alert fires), turning ` +
+          `on an alert rule (create_alert_check proposes one; a person approves it), a shell on the ` +
           `PMF Ops machine itself, reading the vault (create_vault_entry only adds to it), restoring ` +
           `a backup, deleting a workspace, and ` +
           `adding a workspace to an AI session. create_workspace makes one, only the user grants it.`
@@ -8228,6 +8251,858 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
             )
             .join('\n\n')
       )
+    }
+  )
+
+  // -------------------------------------------------------------------------
+  // Alert rules ("alert checks"), and how servers are grouped for them.
+  //
+  // What an agent may do here is shaped by the argument in
+  // tests/jobsNotExposed.test.ts: something that runs on its own after the
+  // session that wrote it is gone cannot be revoked by revoking the session.
+  // So an agent PROPOSES. Every rule it creates or re-aims is stored paused and
+  // marked for review, and only a person, in Monitoring > Alerts, turns one on
+  // (main/services/alertChecks.ts enforces that, not this file). It may read
+  // them, test one now (a single gated run that finishes before the call
+  // returns), pause one, and delete one. It may never resume or approve.
+  // -------------------------------------------------------------------------
+
+  /** One workspace's servers, groups and folders, as rule targets see them. */
+  const alertInventory = (workspaceId: string): TargetInventory => ({
+    servers: listCachedServers([workspaceId]).map((s) => ({
+      id: s.id,
+      name: s.name,
+      workspaceId: s.workspaceId,
+      tags: s.tags,
+      folderId: s.folderId ?? null
+    })),
+    groups: listCachedMonitorGroups(workspaceId)
+      .filter((g) => !g.system)
+      .map((g) => ({ id: g.id, workspaceId: g.workspaceId, name: g.name, serverIds: g.serverIds })),
+    folders: listCachedFolders(workspaceId).map((f) => ({
+      id: f.id,
+      workspaceId: f.workspaceId,
+      name: f.name,
+      parentId: f.parentId
+    }))
+  })
+
+  /** Servers this session may see at all; nothing about the rest is said. */
+  const seenBy = (session: McpAgentSession, serverIds: readonly string[]): Set<string> =>
+    new Set(serverIds.filter((id) => effectiveCapability(session, id, 'viewServer').decision !== 'deny'))
+
+  /** The audit and approval subject for rule edits in one workspace, like folderCtx. */
+  const alertCtx = (session: McpAgentSession, workspace: { id: string; name: string }, action: string): AuditContext => ({
+    session,
+    workspaceId: workspace.id,
+    workspaceName: workspace.name,
+    // Per workspace, so an approval for one workspace's rules is not spent on another's.
+    serverId: `alert-rules:${workspace.id}`,
+    serverName: `alert rules in ${workspace.name}`,
+    action,
+    capability: 'manageServers'
+  })
+
+  const ALERT_WHAT = {
+    type: z
+      .enum(['metric', 'log', 'command'])
+      .describe(
+        'metric: CPU, memory, disk, inodes or load over or under a line. log: new lines in a file or systemd unit ' +
+          'that match text or a regex, like tail -F | grep. command: a read-only command, alerting on its exit code, ' +
+          'its output, or the first number it prints.'
+      ),
+    metric: z.enum(['cpu', 'memory', 'disk', 'inode', 'load']).optional().describe('metric: which reading. disk and inode are the root filesystem; load is per core.'),
+    above: z.number().optional().describe('metric: alert at or above this (percent, or load per core).'),
+    below: z.number().optional().describe('metric: alert at or below this, instead of above.'),
+    forChecks: z.number().int().min(1).max(20).optional().describe('metric: consecutive readings over the line before it fires. Default 2.'),
+    logFile: z.string().optional().describe('log: absolute path of the file to follow, e.g. /var/log/nginx/error.log'),
+    logUnit: z.string().optional().describe('log: a systemd unit to follow instead of a file, e.g. nginx.service'),
+    pattern: z.string().optional().describe('log, or a command output condition: the text or regex to look for.'),
+    regex: z.boolean().optional().describe('Treat pattern as a regular expression. Default false (plain text).'),
+    caseSensitive: z.boolean().optional().describe('Default false.'),
+    minMatches: z.number().int().min(1).max(10_000).optional().describe('log: matching new lines in one check before it fires. Default 1.'),
+    command: z.string().optional().describe('command: one line. Destructive commands are refused.'),
+    alertWhen: z
+      .enum(['exit-nonzero', 'output-matches', 'output-missing', 'number'])
+      .optional()
+      .describe('command: when to alert. number compares the first number printed with numberOp and numberValue.'),
+    numberOp: z.enum(['>', '>=', '<', '<=', '==', '!=']).optional().describe('command with alertWhen number: how to compare.'),
+    numberValue: z.number().optional().describe('command with alertWhen number: the value to compare with.'),
+    timeoutSeconds: z.number().int().min(1).max(120).optional().describe('command: default 20.')
+  }
+
+  const ALERT_WHERE = {
+    target: z
+      .enum(['all', 'servers', 'group', 'tag', 'folder'])
+      .describe(
+        'Which servers: every server in the workspace, named servers, a monitoring group (list_server_groups), ' +
+          'every server with a tag, or a server folder. Group, tag, folder and all include servers added later.'
+      ),
+    servers: z.array(z.string()).optional().describe('target servers: names from list_servers.'),
+    group: z.string().optional().describe('target group: the group name.'),
+    tag: z.string().optional().describe('target tag: the tag.'),
+    folder: z.string().optional().describe('target folder: the folder path, e.g. "Prod/EU".')
+  }
+
+  type AlertWhatArgs = {
+    type: 'metric' | 'log' | 'command'
+    metric?: AlertMetric
+    above?: number
+    below?: number
+    forChecks?: number
+    logFile?: string
+    logUnit?: string
+    pattern?: string
+    regex?: boolean
+    caseSensitive?: boolean
+    minMatches?: number
+    command?: string
+    alertWhen?: 'exit-nonzero' | 'output-matches' | 'output-missing' | 'number'
+    numberOp?: '>' | '>=' | '<' | '<=' | '==' | '!='
+    numberValue?: number
+    timeoutSeconds?: number
+  }
+
+  const specFromArgs = (a: AlertWhatArgs): { spec: AlertCheckSpec } | { error: string } => {
+    const match = { mode: a.regex ? ('regex' as const) : ('text' as const), pattern: a.pattern ?? '', caseSensitive: a.caseSensitive === true }
+    let spec: AlertCheckSpec
+    if (a.type === 'metric') {
+      if (!a.metric) return { error: 'A metric rule needs metric.' }
+      if ((a.above === undefined) === (a.below === undefined)) return { error: 'A metric rule needs exactly one of above or below.' }
+      spec = {
+        type: 'metric',
+        metric: a.metric,
+        op: a.above !== undefined ? 'above' : 'below',
+        value: (a.above ?? a.below) as number,
+        forChecks: a.forChecks ?? 2
+      }
+    } else if (a.type === 'log') {
+      if (!!a.logFile === !!a.logUnit) return { error: 'A log rule needs exactly one of logFile or logUnit.' }
+      if (!a.pattern) return { error: 'A log rule needs pattern.' }
+      spec = {
+        type: 'log',
+        source: a.logFile ? 'file' : 'unit',
+        target: (a.logFile ?? a.logUnit ?? '').trim(),
+        match,
+        minMatches: a.minMatches ?? 1
+      }
+    } else {
+      if (!a.command) return { error: 'A command rule needs command.' }
+      const when = a.alertWhen ?? 'exit-nonzero'
+      let condition: CommandCondition
+      if (when === 'number') {
+        if (!a.numberOp || a.numberValue === undefined) return { error: 'alertWhen number needs numberOp and numberValue.' }
+        condition = { kind: 'number', op: a.numberOp, value: a.numberValue }
+      } else if (when === 'exit-nonzero') condition = { kind: 'exit-nonzero' }
+      else {
+        if (!a.pattern) return { error: `alertWhen ${when} needs pattern.` }
+        condition = { kind: when, match }
+      }
+      spec = { type: 'command', command: a.command.trim(), condition, timeoutSec: a.timeoutSeconds ?? 20 }
+    }
+    const sane = sanitiseSpec(spec)
+    if (!sane) return { error: 'That rule is not complete.' }
+    const v = validateSpec(sane)
+    return v.ok ? { spec: sane } : { error: v.error }
+  }
+
+  /**
+   * A target from names, inside ONE workspace, refused unless every server it
+   * means today is one this session may see. A rule aimed at a server the user
+   * has kept from AI access would report on it to whoever reads the rule.
+   */
+  const targetFromArgs = (
+    session: McpAgentSession,
+    workspace: { id: string; name: string },
+    a: { target: 'all' | 'servers' | 'group' | 'tag' | 'folder'; servers?: string[]; group?: string; tag?: string; folder?: string }
+  ): { target: AlertCheckTarget } | { error: string } => {
+    const inv = alertInventory(workspace.id)
+    let target: AlertCheckTarget
+    switch (a.target) {
+      case 'all':
+        target = { kind: 'all' }
+        break
+      case 'servers': {
+        if (!a.servers?.length) return { error: 'target servers needs servers.' }
+        const visible = inv.servers.filter((s) => effectiveCapability(session, s.id, 'viewServer').decision !== 'deny')
+        const ids: string[] = []
+        for (const name of a.servers) {
+          const hits = visible.filter((s) => nameKey(s.name.trim()) === nameKey(name.trim()))
+          if (hits.length === 0) return { error: `No server named "${name}" in ${workspace.name}.` }
+          if (hits.length > 1) return { error: `Two servers in ${workspace.name} are named "${name}"; ask the user to rename one.` }
+          if (!ids.includes(hits[0].id)) ids.push(hits[0].id)
+        }
+        target = { kind: 'servers', serverIds: ids }
+        break
+      }
+      case 'group': {
+        if (!a.group) return { error: 'target group needs group.' }
+        const hits = inv.groups.filter((g) => nameKey(g.name.trim()) === nameKey(a.group!.trim()))
+        if (hits.length === 0) return { error: `No monitoring group named "${a.group}" in ${workspace.name}. list_server_groups shows them.` }
+        if (hits.length > 1) return { error: `Two groups in ${workspace.name} are named "${a.group}"; ask the user to rename one.` }
+        target = { kind: 'group', groupId: hits[0].id }
+        break
+      }
+      case 'tag': {
+        const tag = (a.tag ?? '').trim().toLowerCase()
+        if (!tag) return { error: 'target tag needs tag.' }
+        target = { kind: 'tag', tag }
+        break
+      }
+      case 'folder': {
+        if (!a.folder) return { error: 'target folder needs folder.' }
+        if (foldersHidden(session, workspace.id)) return { error: 'Server folders are not available in this workspace.' }
+        const f = resolveFolderPath(workspace, a.folder)
+        if ('error' in f) return { error: f.error }
+        if (!f.folder) return { error: 'Name a folder; for every server use target all.' }
+        target = { kind: 'folder', folderId: f.folder.id }
+        break
+      }
+    }
+    const ids = resolveCheckTargets(target, workspace.id, inv)
+    if (ids.length === 0) return { error: 'No servers match that target.' }
+    const seen = seenBy(session, ids)
+    if (seen.size < ids.length)
+      return {
+        error:
+          `That target includes ${ids.length - seen.size} server(s) this session may not see. ` +
+          'Aim the rule at named servers or a narrower group.'
+      }
+    return { target }
+  }
+
+  /** A rule by name or id, in the session's workspaces, or why not. */
+  const findAlertCheck = (
+    session: McpAgentSession,
+    nameOrId: string
+  ): { check: AlertCheckView; workspace: { id: string; name: string } } | { error: CallToolResult } => {
+    const engine = activeAlertCheckEngine()
+    if (!engine) return { error: errorText('Alert rules are not running on this machine right now.') }
+    const workspaces = sessionWorkspaces(session)
+    const all = engine.list(workspaces.map((w) => w.id))
+    const hits = all.filter((c) => c.id === nameOrId || nameKey(c.name.trim()) === nameKey(nameOrId.trim()))
+    if (hits.length === 0) return { error: errorText(`No alert rule "${nameOrId}". list_alert_checks shows them.`) }
+    if (hits.length > 1) return { error: errorText(`Several alert rules are called "${nameOrId}"; pass the id from list_alert_checks.`) }
+    const workspace = workspaces.find((w) => w.id === hits[0].workspaceId)!
+    return { check: hits[0], workspace }
+  }
+
+  const whenWords = (at: number | undefined): string => (at ? agePhrase(Date.now() - at) : 'never')
+
+  server.registerTool(
+    'list_alert_checks',
+    {
+      title: 'List alert rules and their status',
+      description:
+        'The alert rules set up in Monitoring > Alerts: what each watches for and where, whether it is ok, ' +
+        'firing, erroring, paused or waiting for a person to approve it, when it last checked and last fired, ' +
+        'and which servers are firing now. Also the recent raised and resolved events. ' +
+        'The built-in alerts (CPU, memory, disk, load, certificates) are in list_alerts.',
+      inputSchema: {
+        history: z.number().int().min(0).max(100).optional().describe('How many recent events to include. Default 20.'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ history, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const workspaces = sessionWorkspaces(auth.session)
+      if (workspaces.length === 0) return errorText('This session has no workspaces.')
+      const checked = workspaces
+        .map((w) => ({ workspace: w, check: effectiveWorkspaceCapability(auth.session, w.id, 'fleetRead') }))
+        .filter((c) => c.check.decision !== 'deny')
+      if (checked.length === 0) return errorText('This session is not permitted to read the fleet in any of its workspaces.')
+      const gated = await gateWorkspaces(
+        { session: auth.session, action: 'list_alert_checks', capability: 'fleetRead' },
+        checked,
+        { toolName: 'list_alert_checks', level: 'low', because: 'it returns the alert rules and their state for this workspace', intent },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const { ctx } = gated
+      const engine = activeAlertCheckEngine()
+      if (!engine) {
+        auditError(ctx, gated.approval, 'alert rules are not running')
+        return errorText('Alert rules are not running on this machine right now.')
+      }
+      const ids = checked.map((c) => c.workspace.id)
+      const checks = engine.list(ids)
+      // Host rows and events only for servers this session may see. A rule can
+      // be aimed (by a person) at a server kept from AI access.
+      const visible = seenBy(auth.session, listCachedServers(ids).map((s) => s.id))
+      const events = engine.history(history ?? 20, ids).filter((e) => visible.has(e.serverId))
+      auditSuccess(ctx, gated.approval)
+      if (checks.length === 0)
+        return text(
+          'No alert rules are set up. create_alert_check proposes one; a person approves it in Monitoring > Alerts.'
+        )
+      const body = checks
+        .map((c) => {
+          const hosts = c.hosts.filter((h) => visible.has(h.serverId))
+          const firing = hosts.filter((h) => h.status === 'firing')
+          const errors = hosts.filter((h) => h.status === 'error')
+          const lines = [
+            `${c.name}  [${c.status}]  id ${c.id}`,
+            `    ${c.summary}`,
+            `    every ${Math.round(c.intervalSec / 60)} min; last checked ${whenWords(c.lastCheckedAt)}; last fired ${whenWords(c.lastFiredAt)}` +
+              (c.author.kind === 'agent' ? `; proposed by ${c.author.name}` : '')
+          ]
+          if (c.needsReview) lines.push('    waiting for a person to approve it in Monitoring > Alerts')
+          for (const h of firing) lines.push(`    FIRING on ${h.serverName}: ${h.detail ?? ''}`)
+          for (const h of errors) lines.push(`    error on ${h.serverName}: ${h.detail ?? ''}`)
+          return lines.join('\n')
+        })
+        .join('\n\n')
+      const ev = events.length
+        ? `\n\nRecent events, newest first:\n` +
+          events.map((e) => `${e.event === 'raised' ? 'raised  ' : 'resolved'} ${e.checkName} on ${e.serverName}, ${whenWords(e.at)}${e.detail ? `: ${e.detail}` : ''}`).join('\n')
+        : ''
+      return text(`${checks.length} alert rule(s):\n\n${body}${ev}`)
+    }
+  )
+
+  server.registerTool(
+    'create_alert_check',
+    {
+      title: 'Propose an alert rule',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      description:
+        'Proposes an alert rule in Monitoring > Alerts: a metric threshold, a match in a log file or systemd unit ' +
+        '(new lines only, like tail -F | grep, text or regex), or a command check (exit code, output text or regex, ' +
+        'or a number it prints against a threshold), on one server, several, a monitoring group, a tag, a folder or ' +
+        'every server. When it fires, the user gets a desktop notification and their webhooks. ' +
+        'THE RULE IS CREATED PAUSED. It runs on its own schedule after this session ends, so a person must read it ' +
+        'and press Approve and start in the app; nothing you can call turns it on. Tell the user it is waiting. ' +
+        'Use test_alert_check to show what it would find before they approve. Destructive commands are refused. ' +
+        'Requires manageServers in that workspace.',
+      inputSchema: {
+        name: z.string().max(120).optional().describe('A short name. Default: one is made from the condition.'),
+        ...ALERT_WHAT,
+        ...ALERT_WHERE,
+        intervalMinutes: z.number().int().min(1).max(1440).optional().describe('How often it checks. Default 5.'),
+        workspaceName: z.string().optional().describe('Which workspace. Optional when the session covers exactly one.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async (args, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const picked = pickSessionWorkspace(session, args.workspaceName)
+      if ('error' in picked) return picked.error
+      const { workspace } = picked
+      const check = effectiveWorkspaceCapability(session, workspace.id, 'manageServers', { mutating: true })
+      const early = alertCtx(session, workspace, `Propose an alert rule in ${workspace.name}`)
+      if (check.decision === 'deny') return deniedEarly(early, check, 'create_alert_check')
+      const engine = activeAlertCheckEngine()
+      if (!engine) return errorText('Alert rules are not running on this machine right now.')
+      const s = specFromArgs(args)
+      if ('error' in s) return errorText(s.error)
+      const t = targetFromArgs(session, workspace, args)
+      if ('error' in t) return errorText(t.error)
+      const sentence = describeAlertCheck({ spec: s.spec, target: t.target, workspaceId: workspace.id }, alertInventory(workspace.id))
+      const ctx = alertCtx(session, workspace, `Propose alert rule: ${sentence}`)
+      const gated = await gate(
+        ctx,
+        check,
+        {
+          toolName: 'create_alert_check',
+          level: 'low',
+          because: 'it saves an alert rule, paused. It runs nothing until you approve it in Monitoring > Alerts',
+          intent: args.intent,
+          elevationScope: 'alert_checks',
+          structural: { kind: 'alertRule', verb: 'propose', rule: args.name?.trim() || suggestName(s.spec), sentence }
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const r = engine.create(
+        {
+          workspaceId: workspace.id,
+          name: args.name,
+          target: t.target,
+          spec: s.spec,
+          intervalSec: (args.intervalMinutes ?? 5) * 60
+        },
+        { kind: 'agent', name: session.agentName }
+      )
+      if (!r.ok) {
+        auditError(ctx, gated.approval, r.error)
+        return errorText(`Could not save the rule: ${r.error}`)
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(
+        `Proposed "${r.check.name}" (id ${r.check.id}): ${r.check.summary}\n\n` +
+          'It is PAUSED and waiting for the user to approve it in Monitoring > Alerts > Alert rules. ' +
+          'Nothing runs until they do. test_alert_check runs it once now, if they want to see what it finds first.'
+      )
+    }
+  )
+
+  server.registerTool(
+    'update_alert_check',
+    {
+      title: 'Change an alert rule',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      description:
+        'Changes an alert rule. Pass only what changes; to change what it watches for, pass type and its fields ' +
+        'again in full, and likewise target and its field. Changing what it watches for, where, or how often ' +
+        'PAUSES it again until a person approves the new version in Monitoring > Alerts. A rename alone does not. ' +
+        'Requires manageServers in its workspace.',
+      inputSchema: {
+        check: z.string().describe('The rule, by name or id from list_alert_checks.'),
+        name: z.string().max(120).optional().describe('A new name. A rename alone does not pause the rule.'),
+        ...Object.fromEntries(Object.entries(ALERT_WHAT).map(([k, v]) => [k, k === 'type' ? (v as z.ZodTypeAny).optional() : v])),
+        ...Object.fromEntries(Object.entries(ALERT_WHERE).map(([k, v]) => [k, k === 'target' ? (v as z.ZodTypeAny).optional() : v])),
+        intervalMinutes: z.number().int().min(1).max(1440).optional().describe('How often it checks, in minutes.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async (rawArgs, extra) => {
+      const args = rawArgs as unknown as Partial<AlertWhatArgs> & {
+        check: string
+        name?: string
+        target?: 'all' | 'servers' | 'group' | 'tag' | 'folder'
+        servers?: string[]
+        group?: string
+        tag?: string
+        folder?: string
+        intervalMinutes?: number
+        intent?: string
+      }
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const found = findAlertCheck(session, args.check)
+      if ('error' in found) return found.error
+      const { workspace } = found
+      const check = effectiveWorkspaceCapability(session, workspace.id, 'manageServers', { mutating: true })
+      const early = alertCtx(session, workspace, `Change alert rule "${found.check.name}"`)
+      if (check.decision === 'deny') return deniedEarly(early, check, 'update_alert_check')
+      const engine = activeAlertCheckEngine()!
+      const patch: AlertCheckPatch = {}
+      if (args.name !== undefined) patch.name = args.name
+      if (args.type !== undefined) {
+        const s = specFromArgs(args as AlertWhatArgs)
+        if ('error' in s) return errorText(s.error)
+        patch.spec = s.spec
+      }
+      if (args.target !== undefined) {
+        const t = targetFromArgs(session, workspace, { ...args, target: args.target })
+        if ('error' in t) return errorText(t.error)
+        patch.target = t.target
+      } else {
+        // The current target must still be one this session may see, or an
+        // edit would be a way to keep a rule pointed at a hidden server.
+        const ids = resolveCheckTargets(found.check.target, workspace.id, alertInventory(workspace.id))
+        if (seenBy(session, ids).size < ids.length)
+          return errorText('This rule watches servers this session may not see, so it cannot change it.')
+      }
+      if (args.intervalMinutes !== undefined) patch.intervalSec = args.intervalMinutes * 60
+      if (Object.keys(patch).length === 0) return errorText('Nothing to change.')
+      const after = {
+        spec: patch.spec ?? found.check.spec,
+        target: patch.target ?? found.check.target,
+        workspaceId: workspace.id
+      }
+      const sentence = describeAlertCheck(after, alertInventory(workspace.id))
+      const ctx = alertCtx(session, workspace, `Change alert rule "${found.check.name}": ${sentence}`)
+      const gated = await gate(
+        ctx,
+        check,
+        {
+          toolName: 'update_alert_check',
+          level: 'low',
+          because: 'it changes an alert rule. A changed condition, target or interval is paused until you approve it',
+          intent: args.intent,
+          elevationScope: 'alert_checks',
+          structural: { kind: 'alertRule', verb: 'change', rule: found.check.name, sentence }
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const r = engine.update(found.check.id, patch, { kind: 'agent', name: session.agentName })
+      if (!r.ok) {
+        auditError(ctx, gated.approval, r.error)
+        return errorText(`Could not change the rule: ${r.error}`)
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(
+        `Changed "${r.check.name}": ${r.check.summary}` +
+          (r.check.needsReview ? '\n\nIt is paused until the user approves this version in Monitoring > Alerts.' : '')
+      )
+    }
+  )
+
+  server.registerTool(
+    'pause_alert_check',
+    {
+      title: 'Pause an alert rule',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      description:
+        'Pauses an alert rule: it stops checking and anything it had raised is cleared from the inbox. ' +
+        'There is no resume here: turning a rule on is a standing authorisation, so only a person does that, in ' +
+        'Monitoring > Alerts. Requires manageServers in its workspace.',
+      inputSchema: {
+        check: z.string().describe('The rule, by name or id from list_alert_checks.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async ({ check: which, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const found = findAlertCheck(session, which)
+      if ('error' in found) return found.error
+      const { workspace } = found
+      const check = effectiveWorkspaceCapability(session, workspace.id, 'manageServers', { mutating: true })
+      const ctx = alertCtx(session, workspace, `Pause alert rule "${found.check.name}"`)
+      if (check.decision === 'deny') return deniedEarly(ctx, check, 'pause_alert_check')
+      if (!found.check.enabled) return text(`"${found.check.name}" is already paused.`)
+      const gated = await gate(
+        ctx,
+        check,
+        {
+          toolName: 'pause_alert_check',
+          level: 'low',
+          because: 'it pauses an alert rule; you can resume it in Monitoring > Alerts',
+          intent,
+          structural: { kind: 'alertRule', verb: 'pause', rule: found.check.name, sentence: found.check.summary }
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const r = activeAlertCheckEngine()!.setEnabled(found.check.id, false, { kind: 'agent', name: session.agentName })
+      if (!r.ok) {
+        auditError(ctx, gated.approval, r.error ?? 'unknown error')
+        return errorText(`Could not pause it: ${r.error ?? 'unknown error'}`)
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(`Paused "${found.check.name}". The user can resume it in Monitoring > Alerts.`)
+    }
+  )
+
+  server.registerTool(
+    'delete_alert_check',
+    {
+      title: 'Delete an alert rule',
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      description:
+        'Deletes an alert rule and its history. Prefer pause_alert_check unless the user asked for it to go. ' +
+        'Asked like removing a saved server: an access group that lets you add without asking still asks here. ' +
+        'Requires manageServers in its workspace.',
+      inputSchema: {
+        check: z.string().describe('The rule, by name or id from list_alert_checks.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async ({ check: which, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const found = findAlertCheck(session, which)
+      if ('error' in found) return found.error
+      const { workspace } = found
+      // Not the plain capability, for remove_server's reason: an `allow` on
+      // manageServers reads as "may add", not as consent to delete.
+      const check = workspaceCheck(session, workspace.id, (g) => evaluateServerWrite(g, 'delete'), true)
+      const ctx = alertCtx(session, workspace, `Delete alert rule "${found.check.name}": ${found.check.summary}`)
+      if (check.decision === 'deny') return deniedEarly(ctx, check, 'delete_alert_check')
+      const gated = await gate(
+        ctx,
+        check,
+        {
+          toolName: 'delete_alert_check',
+          level: 'medium',
+          because: 'it removes monitoring the user set up, and its history',
+          intent,
+          perCall: true,
+          structural: { kind: 'alertRule', verb: 'delete', rule: found.check.name, sentence: found.check.summary }
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const ok = activeAlertCheckEngine()!.remove(found.check.id)
+      if (!ok) {
+        auditError(ctx, gated.approval, 'already gone')
+        return errorText('That rule was already deleted.')
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(`Deleted "${found.check.name}".`)
+    }
+  )
+
+  server.registerTool(
+    'test_alert_check',
+    {
+      title: 'Run an alert rule once now',
+      annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: false },
+      description:
+        'Runs an alert rule once, now, and says on which servers it would fire and why. Records nothing and ' +
+        `notifies nobody. At most ${TEST_MAX_SERVERS} servers. ` +
+        'Each server is checked against this session like a direct call: a metric rule needs serverMetrics, a log ' +
+        'rule reads the last 200 lines of the log and needs readFiles for that path (and is never read with sudo ' +
+        'here), and a command rule runs its command and is approved like execute_command, per server. ' +
+        'Works on a rule that is still waiting for approval, which is the point of it.',
+      inputSchema: {
+        check: z.string().describe('The rule, by name or id from list_alert_checks.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async ({ check: which, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const found = findAlertCheck(session, which)
+      if ('error' in found) return found.error
+      const { check: c, workspace } = found
+      const inv = alertInventory(workspace.id)
+      const ids = resolveCheckTargets(c.target, workspace.id, inv).slice(0, TEST_MAX_SERVERS)
+      const visible = seenBy(session, ids)
+      const approved: string[] = []
+      const ctxs: { ctx: AuditContext; approval: GateApproval }[] = []
+      for (const id of ids) {
+        if (!visible.has(id)) continue
+        const s = { id, name: inv.servers.find((x) => x.id === id)?.name ?? id }
+        const spec = c.spec
+        if (spec.type === 'command') {
+          const shell = await gateShellCommand(session, s, workspace, spec.command, intent, 'test_alert_check', extra)
+          if (!shell.ok) return shell.result
+          ctxs.push({ ctx: shell.ctx, approval: shell.approval })
+        } else {
+          const decision =
+            spec.type === 'metric'
+              ? effectiveCapability(session, id, 'serverMetrics')
+              : spec.source === 'file'
+                ? effectiveFilePath(session, id, spec.target, 'read')
+                : effectiveCapability(session, id, 'readFiles')
+          const ctx: AuditContext = {
+            session,
+            workspaceId: workspace.id,
+            workspaceName: workspace.name,
+            serverId: id,
+            serverName: s.name,
+            action: `Test alert rule "${c.name}"`,
+            capability: spec.type === 'metric' ? 'serverMetrics' : 'readFiles'
+          }
+          const gated = await gate(
+            ctx,
+            decision,
+            {
+              toolName: 'test_alert_check',
+              level: spec.type === 'metric' ? 'low' : 'medium',
+              because:
+                spec.type === 'metric'
+                  ? 'it reads this server’s current metrics once'
+                  : `it reads the last 200 lines of ${spec.target} and returns up to five matching lines`,
+              intent
+            },
+            extra
+          )
+          if (!gated.ok) return gated.result
+          ctxs.push({ ctx, approval: gated.approval })
+        }
+        approved.push(id)
+      }
+      if (approved.length === 0) return errorText('This session may not see any of the servers this rule watches.')
+      const result = await activeAlertCheckEngine()!.test(c.id, { onlyServerIds: approved, allowSudo: false })
+      for (const x of ctxs) {
+        if (result.ok) auditSuccess(x.ctx, x.approval)
+        else auditError(x.ctx, x.approval, result.error ?? 'failed')
+      }
+      if (!result.ok) return errorText(`The test did not run: ${result.error ?? 'unknown error'}`)
+      const rows = result.hosts.map(
+        (h) =>
+          `${h.state === 'firing' ? 'WOULD FIRE' : h.state === 'error' ? 'error     ' : 'ok        '} ${h.serverName}: ${h.detail}` +
+          (h.sample?.length ? `\n    ${h.sample.join('\n    ')}` : '')
+      )
+      return text(`${result.summary ?? ''}\n\n${rows.join('\n')}`)
+    }
+  )
+
+  server.registerTool(
+    'list_server_groups',
+    {
+      title: 'List monitoring groups and tags',
+      description:
+        'How servers are sorted on the Monitoring page: the monitoring groups (and which servers are in each, ' +
+        'Ungrouped last), and every tag in use. Alert rules can target a group or a tag. Groups and tags grant ' +
+        'and restrict nothing.',
+      inputSchema: {
+        workspaceName: z.string().optional().describe('Which workspace. Optional when the session covers exactly one.'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ workspaceName, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const picked = pickSessionWorkspace(session, workspaceName)
+      if ('error' in picked) return picked.error
+      const { workspace } = picked
+      const check = effectiveWorkspaceCapability(session, workspace.id, 'viewServer', { mutating: false })
+      const gated = await gateWorkspaces(
+        { session, action: 'list_server_groups', capability: 'viewServer' },
+        [{ workspace, check }],
+        { toolName: 'list_server_groups', level: 'low', because: 'it lists how the servers in this workspace are grouped and tagged', intent },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const servers = listCachedServers([workspace.id]).filter((s) => effectiveCapability(session, s.id, 'viewServer').decision !== 'deny')
+      const byId = new Map(servers.map((s) => [s.id, s.name]))
+      const groups = listCachedMonitorGroups(workspace.id)
+      const ordered = [...groups.filter((g) => !g.system), ...groups.filter((g) => g.system)]
+      const lines = ordered.map((g) => {
+        const names = g.serverIds.map((id) => byId.get(id)).filter((n): n is string => !!n)
+        return `${g.system ? 'Ungrouped' : g.name} (${names.length}): ${names.join(', ') || '-'}`
+      })
+      const tags = new Map<string, string[]>()
+      for (const s of servers) for (const tg of s.tags ?? []) tags.set(tg, [...(tags.get(tg) ?? []), s.name])
+      const tagLines = [...tags.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([tg, names]) => `${tg}: ${names.join(', ')}`)
+      auditSuccess(gated.ctx, gated.approval)
+      return text(
+        `Monitoring groups in ${workspace.name}:\n${lines.join('\n') || 'none yet'}\n\n` +
+          `Tags:\n${tagLines.join('\n') || 'none yet'}\n\n` +
+          'set_server_group moves a server into a group (or makes one); set_server_tags sets its tags.'
+      )
+    }
+  )
+
+  server.registerTool(
+    'set_server_group',
+    {
+      title: 'Put a server in a monitoring group',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      description:
+        'Moves a server into a monitoring group, making the group if needed, or back to Ungrouped. Groups sort ' +
+        'the Monitoring page and can be the target of an alert rule; they grant and restrict nothing. ' +
+        'Requires manageServers in the server’s workspace.',
+      inputSchema: {
+        serverName: z.string().describe('The server, as returned by list_servers.'),
+        group: z.string().describe('The group name. Created if it does not exist. "Ungrouped" takes it out of every group.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async ({ serverName, group, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const resolved = resolveServerOrError(session, serverName)
+      if ('error' in resolved) return resolved.error
+      const s = resolved.match.server
+      const workspace = sessionWorkspaces(session).find((w) => w.id === s.workspaceId)
+      if (!workspace) return errorText('That server is not in this session’s workspaces.')
+      const check = effectiveCapability(session, s.id, 'manageServers', { mutating: true })
+      const name = group.trim().slice(0, 64)
+      if (!name) return errorText('Name a group.')
+      const ctx: AuditContext = {
+        session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: `Move ${s.name} to monitoring group "${name}"`,
+        capability: 'manageServers'
+      }
+      if (check.decision === 'deny') return deniedEarly(ctx, check, 'set_server_group')
+      const gated = await gate(
+        ctx,
+        check,
+        {
+          toolName: 'set_server_group',
+          level: 'low',
+          because: 'it changes how the Monitoring page sorts this server. Groups grant nothing',
+          intent,
+          elevationScope: 'server_groups',
+          structural: { kind: 'serverLabel', what: `Moves ${s.name} to the monitoring group “${name}”` }
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const ungroup = nameKey(name) === nameKey('Ungrouped')
+      const existing = listCachedMonitorGroups(workspace.id).find((g) => !g.system && nameKey(g.name.trim()) === nameKey(name))
+      const result = await writeConfigForAgent(
+        ungroup
+          ? { kind: 'monitorGroup.assign', serverId: s.id, groupId: null }
+          : existing
+            ? { kind: 'monitorGroup.assign', serverId: s.id, groupId: existing.id }
+            : { kind: 'monitorGroup.assign', serverId: s.id, groupId: null, newGroupName: name }
+      )
+      if (!result.ok) {
+        auditError(ctx, gated.approval, result.error ?? 'unknown error')
+        return errorText(`Could not move it: ${result.error ?? 'unknown error'}`)
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(ungroup ? `${s.name} is now Ungrouped.` : `${s.name} is now in the group "${name}"${existing ? '' : ' (new)'}.`)
+    }
+  )
+
+  server.registerTool(
+    'set_server_tags',
+    {
+      title: 'Set a server’s tags',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      description:
+        'Replaces a server’s tags (lowercase, at most 8, 24 characters each). Tags label servers in the ' +
+        'sidebar and search, and an alert rule can target every server with a tag. They grant and restrict nothing. ' +
+        'Requires manageServers on that server.',
+      inputSchema: {
+        serverName: z.string().describe('The server, as returned by list_servers.'),
+        tags: z.array(z.string()).max(16).describe('The full new list. An empty list removes every tag.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async ({ serverName, tags, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const resolved = resolveServerOrError(session, serverName)
+      if ('error' in resolved) return resolved.error
+      const s = resolved.match.server
+      const workspace = sessionWorkspaces(session).find((w) => w.id === s.workspaceId)
+      if (!workspace) return errorText('That server is not in this session’s workspaces.')
+      // The renderer's normalizeTags, again here so the approval shows what
+      // will actually be stored.
+      const clean: string[] = []
+      for (const raw of tags) {
+        const tg = raw.trim().toLowerCase().slice(0, 24).trim()
+        if (tg && !clean.includes(tg)) clean.push(tg)
+        if (clean.length === 8) break
+      }
+      const check = effectiveCapability(session, s.id, 'manageServers', { mutating: true })
+      const ctx: AuditContext = {
+        session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: `Set tags of ${s.name} to: ${clean.join(', ') || '(none)'}`,
+        capability: 'manageServers'
+      }
+      if (check.decision === 'deny') return deniedEarly(ctx, check, 'set_server_tags')
+      const gated = await gate(
+        ctx,
+        check,
+        {
+          toolName: 'set_server_tags',
+          level: 'low',
+          because: 'it changes this server’s labels. Tags grant nothing',
+          intent,
+          elevationScope: 'server_tags',
+          structural: { kind: 'serverLabel', what: `Sets the tags of ${s.name} to: ${clean.join(', ') || '(none)'}` }
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const result = await writeConfigForAgent({ kind: 'server.tags', serverId: s.id, tags: clean })
+      if (!result.ok) {
+        auditError(ctx, gated.approval, result.error ?? 'unknown error')
+        return errorText(`Could not set the tags: ${result.error ?? 'unknown error'}`)
+      }
+      auditSuccess(ctx, gated.approval)
+      return text(`${s.name} now has the tags: ${clean.join(', ') || '(none)'}.`)
     }
   )
 
