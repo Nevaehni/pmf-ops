@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { defaults, type HttpTabState } from '../src/shared/apiModel'
 import { useApi } from '../src/renderer/src/store/api'
@@ -11,9 +11,9 @@ import { HttpSidebar } from '../src/renderer/src/components/http/HttpSidebar'
 import { VariablesPopover, referencedVariables } from '../src/renderer/src/components/http/env/VariablesPopover'
 
 describe('HttpSidebar', () => {
-  it('shows the header, an empty state, and makes a collection ready to rename', async () => {
+  it('shows New and Import, an empty state, and makes a collection ready to rename', async () => {
     render(<HttpSidebar />)
-    expect(screen.getByRole('heading', { name: 'Collections (formerly APIs)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy()
     expect(screen.getByText('No collections yet')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'New collection' }))
     expect(useApi.getState().collections.map((c) => c.name)).toEqual(['New collection'])
@@ -41,6 +41,36 @@ describe('HttpSidebar', () => {
     render(<HttpSidebar />)
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
     expect([useHttp.getState().overlay, useHttp.getState().importTarget]).toEqual(['import', null])
+  })
+
+  it('opens Import with a file dropped on it', async () => {
+    const { container } = render(<HttpSidebar />)
+    const file = new File(['{"info":{"name":"x"},"item":[]}'], 'x.postman_collection.json')
+    fireEvent.drop(container.firstElementChild!, { dataTransfer: { types: ['Files'], files: [file] } })
+    await waitFor(() => expect(useHttp.getState().overlay).toBe('import'))
+  })
+
+  it('sorts and filters the tree from Sort and filter, and remembers the sort', async () => {
+    const ws = useApp.getState().activeWorkspaceId
+    const req = (id: string, name: string, method: string) => ({ ...defaults.http(), id, name, method })
+    useApi.setState({
+      collections: [{ ...defaults.collection(ws, 'Shop'), id: 'col_s', items: [req('r_b', 'Beta', 'POST'), req('r_a', 'Alpha', 'GET')] }]
+    })
+    useHttp.setState({ expanded: ['col_s'] })
+    render(<HttpSidebar />)
+    const names = (): string[] => screen.getAllByRole('treeitem').map((t) => t.textContent ?? '')
+    expect(names()).toEqual(['Shop', 'POSTBeta', 'GETAlpha'])
+    await userEvent.click(screen.getByRole('button', { name: 'Sort and filter' }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Name/ }))
+    expect(names()).toEqual(['Shop', 'GETAlpha', 'POSTBeta'])
+    expect(localStorage.getItem('pmf-ops.http.treeSort')).toBe('name')
+    await userEvent.click(screen.getByRole('button', { name: 'Sort and filter' }))
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /POST/ }))
+    expect(names()).toEqual(['Shop', 'POSTBeta'])
+    // The filter shows as a chip that removes it.
+    await userEvent.click(screen.getByRole('button', { name: 'Stop showing only POST' }))
+    expect(names()).toEqual(['Shop', 'GETAlpha', 'POSTBeta'])
+    localStorage.removeItem('pmf-ops.http.treeSort')
   })
 })
 

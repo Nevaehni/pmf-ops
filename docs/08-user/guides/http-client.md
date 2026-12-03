@@ -90,6 +90,11 @@ A URL typed without a scheme gets one:
 - **Saving.** **⌘S** (Ctrl+S) saves a request into a collection. A collection holds folders and requests, and has its own variables, default auth and connection settings.
   - **A saved request is sent from its collection's route.** The save dialog says so when that differs from the route the request used.
   - In the tree, **F2** renames, **Delete** (macOS **⌘⌫**) deletes, and **⌘Z** (Ctrl+Z) undoes the last delete.
+- **Organising the tree.**
+  - Drag a request or folder onto a folder or collection to move it there, or between two rows to put it there. **Move to…** in a row's menu does the same for requests and folders, and **Alt+↑** / **Alt+↓** move the focused row among its neighbours.
+  - The filter matches names, URLs, methods and the names of the folders a request is in, and every word must match: `orders post` finds the POST requests in the Orders folder.
+  - **Sort and filter** (the button beside the filter) sorts by your own order, name, method or when a request was last sent, shows only some methods, and expands or collapses everything. A sort only changes what you see: dragging between rows, and **Alt+↑** / **Alt+↓**, work in your own order. The chosen sort is remembered on this device.
+  - Drop an exported file anywhere on the sidebar to open **Import** with it.
 - **Environments** hold variables for each environment. **⌘E** (Ctrl+E) opens the picker. The narrowest scope wins: environment, then collection, then globals.
   - Tick **Production** on an environment. It is pre-ticked when the name contains `prod` or `production`.
   - A production target shows a red rule on the URL row and a `PROD` badge.
@@ -198,6 +203,7 @@ The **Layout** menu (at the right of the tab strip) offers:
 | Beautify a WebSocket message or GraphQL query | ⌥⌘B | Ctrl+Alt+B |
 | Toggle sidebar | ⌘B | Ctrl+B |
 | Tree: rename / delete / undo delete | F2 / ⌘⌫ / ⌘Z | F2 / Delete / Ctrl+Z |
+| Tree: move the row up / down | ⌥↑ / ⌥↓ | Alt+↑ / Alt+↓ |
 
 - On Windows and Linux, Ctrl+1–9 pick request tabs in the HTTP client, not workspaces.
 - On macOS, an HTTP shortcut shown with ⌘ needs ⌘, so ⌃E in a text field keeps its usual meaning.

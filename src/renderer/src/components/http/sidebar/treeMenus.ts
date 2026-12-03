@@ -73,6 +73,7 @@ export function folderMenu(colId: Id, folderId: Id, a: TreeActions): MenuEntry[]
     SEP,
     { label: t('http.treeMenu.rename'), shortcut: 'F2', onClick: () => a.rename(folderId) },
     { label: t('http.treeMenu.duplicate'), shortcut: k.dup, onClick: () => a.duplicate(colId, folderId) },
+    { label: t('http.treeMenu.moveTo'), onClick: () => a.moveTo(colId, folderId) },
     SEP,
     { label: t('http.treeMenu.deleteFolder'), shortcut: k.del, danger: true, onClick: () => a.remove(colId, folderId) }
   ]

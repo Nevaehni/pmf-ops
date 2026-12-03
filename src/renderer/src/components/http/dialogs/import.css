@@ -2,7 +2,7 @@
 
 .hc-imp {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 210px minmax(0, 1fr);
   gap: var(--sp-4);
   min-height: 340px;
 }
@@ -112,7 +112,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--accent-text);
+  color: var(--accent-ink);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;

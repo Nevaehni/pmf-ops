@@ -163,6 +163,16 @@ export const SHOTS: Shot[] = [
     }
   },
   {
+    name: 'http-import-postman',
+    focus: '.modal',
+    async run(p) {
+      await section(p, 'HTTP Client')
+      await tap(p, 'Import', '.sidebar')
+      await tap(p, 'Postman', '.modal')
+      await p.sleep(1_000)
+    }
+  },
+  {
     name: 'vault',
     async run(p) {
       await section(p, 'Vault')
