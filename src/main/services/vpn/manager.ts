@@ -24,6 +24,7 @@ import { isVpnRunning } from '../../../shared/vpn'
 import { ipv6LeakCheck } from '../../../shared/vpnChecks'
 import { normalizeCidr, routeManagerFor } from './routing/index'
 import { isVaultLockedError, resolveVpnSecrets } from '../credentialResolver'
+import { vaultStatus } from '../vault'
 import { listCachedVpns } from '../mcpDataCache'
 import { redactOutput } from '../secretRedaction'
 import { loadData } from '../store'
@@ -784,8 +785,19 @@ export async function vpnInit(): Promise<void> {
 
   await sweepRunDirs([]).catch(() => undefined)
 
+  // Asked once, before any attempt: the vault is shut at nearly every launch.
+  const vaultOpen = vaultStatus().unlocked
   for (const p of vpnProfiles()) {
     if (!p.autoStart) continue
+    // A profile whose secrets are in a vault that is still shut is not tried
+    // at all. Trying it failed it, and a failed start is an error state, a
+    // red row and a toast, every launch, about something nobody did wrong:
+    // the person has simply not unlocked yet. It waits instead, and
+    // `vpnRetryVaultBlockedAutostarts` starts it the moment the vault opens.
+    if (!vaultOpen && vpnProfileNeedsVault(p.spec)) {
+      vaultBlockedAutostarts.add(p.id)
+      continue
+    }
     // Auto-start is best effort: one profile that cannot come up must not stop
     // the app from finishing its startup.
     //
@@ -801,6 +813,34 @@ export async function vpnInit(): Promise<void> {
       })
       .catch((e) => console.error(`[vpn] autostart ${p.name} failed:`, e))
   }
+}
+
+/**
+ * How deep to look for a vault reference inside a VPN spec.
+ *
+ * The deepest one today is an frp plugin password —
+ * `spec.proxies[i].plugin.passwordRef.vaultEntryId`, four objects down from the
+ * spec — so six leaves room for a kind that nests one further without being an
+ * unbounded walk over a structure that arrives from a file on disk.
+ */
+const MAX_SPEC_DEPTH = 6
+
+/**
+ * Does this VPN profile need the vault to start?
+ *
+ * Asked as "is there a `vaultEntryId` anywhere in the spec" rather than as a
+ * per-kind list of ref slots. `VpnSecretRef` is the only thing on a profile
+ * that carries one — shared/vpn.ts says a literal secret must never appear on
+ * a profile, because profiles are persisted into plain JSON — so the scan is
+ * exact today and stays exact when a spec kind is added. An enumeration of
+ * slots would quietly answer "no" for the new kind.
+ */
+export function vpnProfileNeedsVault(v: unknown, depth = 0): boolean {
+  if (v === null || typeof v !== 'object' || depth > MAX_SPEC_DEPTH) return false
+  if (Array.isArray(v)) return v.some((x) => vpnProfileNeedsVault(x, depth + 1))
+  const o = v as Record<string, unknown>
+  if (typeof o.vaultEntryId === 'string' && o.vaultEntryId !== '') return true
+  return Object.values(o).some((x) => vpnProfileNeedsVault(x, depth + 1))
 }
 
 /**
