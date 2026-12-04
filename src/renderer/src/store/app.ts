@@ -403,6 +403,15 @@ export interface AppSettings {
    * as short as what is on screen.
    */
   dismissedNotices?: string[]
+  /**
+   * The VPN profile new servers and databases reach through unless the person
+   * picks otherwise. Absent, or naming a profile that no longer exists, means
+   * Direct.
+   */
+  defaultVpnProfileId?: string
+  /** VPN notices (see `VpnEngineInfo.advisories`) the person closed, by their
+   *  text, so a different notice still shows. */
+  dismissedVpnAdvisories?: string[]
   // Command used to open remote files. Empty means the OS default handler.
   externalEditorCommand: string
   // Double-clicking a file opens it externally rather than in the inline editor.
@@ -902,6 +911,9 @@ interface AppState {
   deleteTunnel: (id: string) => void
   setTunnelStatus: (id: string, status: Tunnel['status']) => void
   setVpnProfiles: (profiles: VpnProfile[]) => void
+  /** Put these profiles in this order, keeping every other profile where it
+   *  was. The list order is the order the VPN view shows. */
+  reorderVpnProfiles: (orderedIds: string[]) => void
   upsertVpnProfile: (profile: VpnProfile) => void
   setHttpChecks: (checks: HttpCheck[]) => void
   upsertCicdConnection: (connection: CicdConnection) => void
@@ -2766,6 +2778,16 @@ export const useApp = create<AppState>((set, get) => ({
     ),
 
   setVpnProfiles: (profiles) => set({ vpns: profiles }),
+  reorderVpnProfiles: (orderedIds) =>
+    set((s) => {
+      const moving = new Set(orderedIds)
+      const byId = new Map(s.vpns.map((v) => [v.id, v]))
+      const queue = orderedIds.map((id) => byId.get(id)).filter((v): v is VpnProfile => !!v)
+      // Each slot one of the moved profiles held gets the next one in the new
+      // order, so profiles from other workspaces and tabs stay where they were.
+      const vpns = s.vpns.map((v) => (moving.has(v.id) ? (queue.shift() ?? v) : v))
+      return vpns.every((v, i) => v === s.vpns[i]) ? s : { vpns }
+    }),
 
   setHttpChecks: (checks) => set({ httpChecks: checks }),
 
@@ -2836,7 +2858,12 @@ export const useApp = create<AppState>((set, get) => ({
         vpns: s.vpns.filter((v) => v.id !== id),
         servers: detachVpn(s.servers, doomedIds),
         databases: detachVpn(s.databases, doomedIds),
-        vpnStatuses
+        vpnStatuses,
+        // The default goes with it rather than pointing new connections at a
+        // profile that is not there.
+        ...(s.settings.defaultVpnProfileId === id
+          ? { settings: { ...s.settings, defaultVpnProfileId: undefined } }
+          : {})
       }
     }),
 

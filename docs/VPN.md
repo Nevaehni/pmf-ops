@@ -410,6 +410,26 @@ confirm, the sessions are closed before the transport, so nothing observes a
 half-dead network. If the tunnel drops on its own, dependent sessions are closed
 with an explicit reason — there is no silent fallback to an unprotected path.
 
+### A default VPN
+
+The star on a VPN row makes that profile the default: new servers and
+databases start out reaching through it instead of **Direct**, and each one can
+still pick another VPN or Direct. When you set it, PMF Ops offers to move the
+connections in the workspace that connect directly now as well; choose **Only
+new ones** to leave them alone. Deleting the profile clears the default.
+
+### The VPN list
+
+- The lightning bolt on a row connects that profile when PMF Ops starts. It is
+  the same setting as the switch in the profile's form.
+- Drag a row by its grip to change the order, or focus the grip and use the up
+  and down arrow keys.
+- **Cancel**, while a profile is connecting, stops the attempt at once rather
+  than waiting for it to time out.
+- Notices about other VPN software on the machine, such as OpenVPN Connect,
+  are shown inside a profile's details rather than under every row, and each
+  can be closed for good.
+
 ### There is no kill switch
 
 PMF Ops tears down what it started when a tunnel drops. It does **not**

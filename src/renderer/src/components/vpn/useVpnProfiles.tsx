@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronRight, Loader2, Pencil, Power, ScrollText, Trash2 } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Loader2, Pencil, Power, ScrollText, Star, Trash2, X, Zap } from 'lucide-react'
 import { Modal } from '../common/Modal'
 import { useApp, useWorkspaceVpns } from '../../store/app'
 import { toast, type ToastAction } from '../../store/toast'
@@ -36,6 +36,7 @@ import { VpnImportModal } from './VpnImportModal'
 import { VpnProfileForm, type VpnFormFocus } from './VpnProfileForm'
 import { NgrokSetup } from './NgrokSetup'
 import { VpnLogDrawer } from './VpnLogDrawer'
+import { isTransportKind } from './VpnTransportSelect'
 import { t as tr, useT } from '../../lib/i18n'
 import { englishT, type MessageKey } from '../../../../shared/i18n'
 
@@ -320,6 +321,12 @@ function errorSpoken(id: string): boolean {
   return useApp.getState().vpnStatuses[id]?.state === 'error'
 }
 
+/** True once the profile is gone: deleting it ended the start, which is not a
+ *  failure to tell anyone about. */
+function deleted(id: string): boolean {
+  return !useApp.getState().vpns.some((v) => v.id === id)
+}
+
 // `.tab .title` in global.css is these same three lines. `.list-row .r-title`
 // never got them, and neither did the wrapper's min-width, so a long endpoint
 // in the subtitle pushed Start off the right edge of the row.
@@ -331,8 +338,9 @@ const ELLIPSIS: React.CSSProperties = {
 
 /** Everything a profile list needs, minus the words around it. */
 export interface VpnProfiles {
-  /** One profile as a row: status, controls and whatever is blocking it. */
-  row: (profile: VpnProfile) => React.JSX.Element
+  /** One profile as a row: status, controls and whatever is blocking it.
+   *  `handle` goes at the start of the row, for a list that can be reordered. */
+  row: (profile: VpnProfile, extra?: { handle?: React.ReactNode }) => React.JSX.Element
   /** Every dialog the rows can open. Render it once, anywhere in the view. */
   dialogs: React.JSX.Element
   /** Open the importer for a kind of config file. */
@@ -360,9 +368,28 @@ export function useVpnProfiles(): VpnProfiles {
   const vpnStatuses = useApp((s) => s.vpnStatuses)
   const setVpnStatus = useApp((s) => s.setVpnStatus)
   const removeVpnProfile = useApp((s) => s.removeVpnProfile)
+  const upsertVpnProfile = useApp((s) => s.upsertVpnProfile)
   const setActivity = useApp((s) => s.setActivity)
+  const setSettings = useApp((s) => s.setSettings)
+  const defaultVpnId = useApp((s) => s.settings.defaultVpnProfileId)
+  const dismissedAdvisories = useApp((s) => s.settings.dismissedVpnAdvisories)
+  // Profiles being deleted. Hidden at once: the delete stops the tunnel first,
+  // and a profile that stayed on screen until its engine had gone looked like
+  // a delete that had not worked. It comes back if the stop fails.
+  const [deleting, setDeleting] = useState<Record<string, boolean>>({})
+  // Asked when a profile becomes the default: also move the connections that
+  // currently connect directly, or only the ones made from now on.
+  const [confirmDefault, setConfirmDefault] = useState<{
+    profile: VpnProfile
+    direct: { servers: string[]; databases: string[] }
+  } | null>(null)
 
   const [busy, setBusy] = useState<Record<string, boolean>>({})
+  // Starts this view is waiting on. Separate from `busy`, which a stop sets
+  // too: Cancel belongs to a start, whatever state the status stream has got
+  // to. Keying it on `starting`/`authenticating` hid it while the vault was
+  // read and the engine launched, which is when a start spends most of its time.
+  const [startingIds, setStartingIds] = useState<Record<string, boolean>>({})
   const [expanded, setExpanded] = useState<string | null>(null)
   // ImportableVpnKind, not VpnKind: Tailscale has no configuration file, so the
   // compiler refuses to route it here rather than the user reaching a parser
@@ -456,7 +483,11 @@ export function useVpnProfiles(): VpnProfiles {
     const offs = ids.map((id) =>
       window.pmfOps?.vpn.onStatus(id, (s) => {
         setVpnStatus(id, s)
-        if (s.state === 'error' && s.error) reportRef.current(id, s.error, s.errorCode)
+        // A start the user cancelled can still fail on its way down; that is
+        // not news to them.
+        if (s.state === 'error' && s.error && !cancelledStarts.current.has(id)) {
+          reportRef.current(id, s.error, s.errorCode)
+        }
       })
     )
     return () => offs.forEach((off) => off?.())
@@ -516,6 +547,7 @@ export function useVpnProfiles(): VpnProfiles {
 
   const start = useCallback(async (p: VpnProfile): Promise<void> => {
     setBusy((b) => ({ ...b, [p.id]: true }))
+    setStartingIds((b) => ({ ...b, [p.id]: true }))
     // docs/VPN.md promises that starting against a locked vault asks to unlock
     // it. The vault reports that as a code on a *resolved* result rather than as
     // a rejection, which withVaultUnlock now recognises too — so this is the
@@ -537,12 +569,13 @@ export function useVpnProfiles(): VpnProfiles {
       // Same suppression the resolved-failure tail below applies: Cancel and
       // the status stream have each already said what happened.
       const wasCancelled = cancelledStarts.current.delete(p.id)
-      if (!wasCancelled && !errorSpoken(p.id)) {
+      if (!wasCancelled && !errorSpoken(p.id) && !deleted(p.id)) {
         reportRef.current(p.id, err instanceof Error ? err.message : String(err))
       }
       return
     } finally {
       setBusy((b) => ({ ...b, [p.id]: false }))
+      setStartingIds((b) => ({ ...b, [p.id]: false }))
     }
     const cancelled = cancelledStarts.current.delete(p.id)
     if (r?.ok) {
@@ -560,7 +593,7 @@ export function useVpnProfiles(): VpnProfiles {
     }
     // Cancel has already said what happened, and so has the status stream when
     // it carried the error. Either way this failure is spoken for.
-    if (cancelled || errorSpoken(p.id)) return
+    if (cancelled || errorSpoken(p.id) || deleted(p.id)) return
     reportRef.current(p.id, r?.error ?? tr('vpn.profiles.startFailed'), r?.errorCode)
   }, [])
 
@@ -592,11 +625,17 @@ export function useVpnProfiles(): VpnProfiles {
 
   const stop = useCallback(async (p: VpnProfile, cancelling = false): Promise<void> => {
     setBusy((b) => ({ ...b, [p.id]: true }))
+    // Anything short of up is still connecting — a start of ours, an auto-start
+    // at launch, or a reconnect — and an ordinary stop waits in main's queue
+    // until that attempt gives up, which can be a minute. `force` interrupts it
+    // first; that is what Cancel always meant, and it never sent it.
+    const state = useApp.getState().vpnStatuses[p.id]?.state
+    const force = cancelling || (state !== 'connected' && state !== 'degraded')
     // Same reason as start: a rejected stop used to strand the row on its
     // spinner with no way back.
     let r: VpnResult | undefined
     try {
-      r = await window.pmfOps?.vpn.stop(p.id)
+      r = await window.pmfOps?.vpn.stop(p.id, force)
     } catch (err) {
       if (!errorSpoken(p.id)) {
         reportRef.current(p.id, err instanceof Error ? err.message : String(err))
@@ -662,8 +701,11 @@ export function useVpnProfiles(): VpnProfiles {
   // against an in-flight start, so the way out is the control that is already
   // there rather than a disabled spinner and the Force Quit menu.
   const cancel = useCallback(
-    async (p: VpnProfile): Promise<void> => {
-      cancelledStarts.current.add(p.id)
+    async (p: VpnProfile, ours: boolean): Promise<void> => {
+      // Only a start this view is awaiting removes the mark again; one main
+      // began by itself (auto-start, a reconnect) would leave it behind to
+      // silence that profile's next real failure.
+      if (ours) cancelledStarts.current.add(p.id)
       await stop(p, true)
     },
     [stop]
@@ -726,11 +768,22 @@ export function useVpnProfiles(): VpnProfiles {
       // "deleted" toast, with nothing left on screen able to stop it. So a
       // failed stop cancels the delete instead: the profile is still there, and
       // so is the Stop button.
+      setDeleting((d) => ({ ...d, [p.id]: true }))
+      // `force`: a profile still connecting (a Tailscale node waiting for its
+      // login, an OpenVPN server not answering) would otherwise keep the stop,
+      // and so the delete, waiting until that attempt gave up.
+      cancelledStarts.current.add(p.id)
       let r: VpnResult | undefined
       try {
-        r = await window.pmfOps?.vpn.stop(p.id)
+        r = await window.pmfOps?.vpn.stop(p.id, true)
       } catch (err) {
         r = { ok: false, error: err instanceof Error ? err.message : String(err) }
+      } finally {
+        cancelledStarts.current.delete(p.id)
+        setDeleting((d) => {
+          const { [p.id]: _done, ...rest } = d
+          return rest
+        })
       }
       if (r && !r.ok) {
         reportRef.current(
@@ -781,7 +834,53 @@ export function useVpnProfiles(): VpnProfiles {
     }
   }, [])
 
-  const row = (p: VpnProfile): React.JSX.Element => {
+  const toggleAutoStart = (p: VpnProfile): void => {
+    upsertVpnProfile({ ...p, autoStart: !p.autoStart })
+    toast(tr(p.autoStart ? 'vpn.profiles.autoStartOff' : 'vpn.profiles.autoStartOn', { name: p.name }), 'ok')
+  }
+
+  const toggleDefault = (p: VpnProfile): void => {
+    if (defaultVpnId === p.id) {
+      setSettings({ defaultVpnProfileId: undefined })
+      toast(tr('vpn.profiles.defaultCleared', { name: p.name }))
+      return
+    }
+    const st = useApp.getState()
+    const ws = st.activeId()
+    const direct = {
+      servers: st.servers
+        .filter((sv) => sv.workspaceId === ws && !sv.vpnProfileId && !sv.cloud)
+        .map((sv) => sv.id),
+      databases: st.databases.filter((d) => d.workspaceId === ws && !d.vpnProfileId).map((d) => d.id)
+    }
+    setSettings({ defaultVpnProfileId: p.id })
+    if (direct.servers.length + direct.databases.length > 0) {
+      setConfirmDefault({ profile: p, direct })
+    } else {
+      toast(tr('vpn.profiles.defaultSet', { name: p.name }), 'ok')
+    }
+  }
+
+  /** Point every connection that was direct when the default was set at it. */
+  const applyDefaultToExisting = (p: VpnProfile, direct: { servers: string[]; databases: string[] }): void => {
+    const servers = new Set(direct.servers)
+    const databases = new Set(direct.databases)
+    useApp.setState((s) => ({
+      servers: s.servers.map((sv) => (servers.has(sv.id) && !sv.vpnProfileId ? { ...sv, vpnProfileId: p.id } : sv)),
+      databases: s.databases.map((d) =>
+        databases.has(d.id) && !d.vpnProfileId ? { ...d, vpnProfileId: p.id } : d
+      )
+    }))
+    toast(tr('vpn.profiles.defaultApplied', { name: p.name, count: servers.size + databases.size }), 'ok')
+  }
+
+  const dismissAdvisory = (text: string): void => {
+    const held = useApp.getState().settings.dismissedVpnAdvisories ?? []
+    if (!held.includes(text)) setSettings({ dismissedVpnAdvisories: [...held, text] })
+  }
+
+  const row = (p: VpnProfile, extra?: { handle?: React.ReactNode }): React.JSX.Element => {
+    if (deleting[p.id]) return <div key={p.id} hidden />
     const status = vpnStatuses[p.id]
     const health = vpnHealth(status)
     const running = !!status && isVpnRunning(status.state)
@@ -803,11 +902,15 @@ export function useVpnProfiles(): VpnProfiles {
     const sub = subtitle(p)
     // Mid-start, and slow enough to be worth escaping from.
     const cancellable =
-      !!busy[p.id] && (status?.state === 'starting' || status?.state === 'authenticating')
+      !!startingIds[p.id] ||
+      status?.state === 'starting' ||
+      status?.state === 'authenticating' ||
+      status?.state === 'reconnecting'
 
     return (
       <div key={p.id} className="col" style={{ gap: 0 }}>
         <div className="list-row">
+          {extra?.handle}
           <HealthDot health={health} />
           <button
             className="row"
@@ -891,7 +994,7 @@ export function useVpnProfiles(): VpnProfiles {
                     ? engineProblem
                     : undefined
             }
-            onClick={() => void (cancellable ? cancel(p) : toggle(p))}
+            onClick={() => void (cancellable ? cancel(p, !!startingIds[p.id]) : toggle(p))}
           >
             {busy[p.id] ? <Loader2 size={13} className="spin" /> : <Power size={13} />}
             {cancellable
@@ -900,6 +1003,26 @@ export function useVpnProfiles(): VpnProfiles {
                 ? t('vpn.profiles.stop')
                 : t('vpn.profiles.start')}
           </button>
+          <button
+            className={clsx('icon-btn sm', p.autoStart && 'active')}
+            aria-pressed={p.autoStart}
+            title={p.autoStart ? t('vpn.profiles.autoStartOnTitle') : t('vpn.profiles.autoStartOffTitle')}
+            onClick={() => toggleAutoStart(p)}
+            style={p.autoStart ? { color: 'var(--accent-ink)' } : undefined}
+          >
+            <Zap size={14} fill={p.autoStart ? 'currentColor' : 'none'} />
+          </button>
+          {isTransportKind(p.spec.kind) && (
+            <button
+              className={clsx('icon-btn sm', defaultVpnId === p.id && 'active')}
+              aria-pressed={defaultVpnId === p.id}
+              title={defaultVpnId === p.id ? t('vpn.profiles.defaultOnTitle') : t('vpn.profiles.defaultOffTitle')}
+              onClick={() => toggleDefault(p)}
+              style={defaultVpnId === p.id ? { color: 'var(--warn)' } : undefined}
+            >
+              <Star size={14} fill={defaultVpnId === p.id ? 'currentColor' : 'none'} />
+            </button>
+          )}
           <button
             className="icon-btn sm"
             title={t('vpn.profiles.editProfile')}
@@ -984,20 +1107,6 @@ export function useVpnProfiles(): VpnProfiles {
           </div>
         )}
 
-        {/* ANOTHER CLIENT ALREADY HAS A TUNNEL UP.
-            Outside the engine-missing block deliberately: this matters most
-            when the engine IS available, because that is when Start is
-            enabled and the collision actually happens — two clients fighting
-            over the same TUN device and the default route. main computes
-            these on every resolve and nothing rendered them, so they were
-            being worked out and thrown away. */}
-        {!engineMissing && (engine?.advisories?.length ?? 0) > 0 && (
-          <div className="vpn-advisory">
-            <AlertTriangle size={13} className="faint" style={{ flexShrink: 0 }} />
-            <span className="faint">{engine?.advisories?.join(' ')}</span>
-          </div>
-        )}
-
         {gated && (
           // Naming the proxies is the point. "Acknowledge exposure to continue"
           // just sends the user hunting for the checkbox they missed — and so,
@@ -1024,6 +1133,27 @@ export function useVpnProfiles(): VpnProfiles {
 
         {open && (
           <div style={{ padding: '8px 0 0' }}>
+            {/* Another VPN client on this machine, or a tunnel already up.
+                Here rather than under every row: it is the same sentence for
+                every OpenVPN profile, and repeating it down the list made the
+                list about it. Each notice can be closed for good. */}
+            {!engineMissing &&
+              (engine?.advisories ?? [])
+                .filter((a) => !(dismissedAdvisories ?? []).includes(a))
+                .map((a) => (
+                  <div key={a} className="vpn-advisory">
+                    <AlertTriangle size={13} className="faint" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <span className="faint grow">{a}</span>
+                    <button
+                      className="icon-btn sm"
+                      title={t('vpn.profiles.dismissAdvisory')}
+                      aria-label={t('vpn.profiles.dismissAdvisory')}
+                      onClick={() => dismissAdvisory(a)}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))}
             <VpnStatusCard profile={p} status={status} onAllowFullTunnel={() => setConfirmFullTunnel(p)} />
           </div>
         )}
@@ -1129,6 +1259,45 @@ export function useVpnProfiles(): VpnProfiles {
               </button>
               <button className="btn sm primary" onClick={() => void allowFullTunnel(confirmFullTunnel, true)}>
                 {t('vpn.fullTunnel.always')}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {confirmDefault && (
+        <Modal
+          title={t('vpn.profiles.defaultTitle')}
+          subtitle={confirmDefault.profile.name}
+          onClose={() => setConfirmDefault(null)}
+        >
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span>{t('vpn.profiles.defaultBody', { name: confirmDefault.profile.name })}</span>
+            <span className="muted">
+              {t('vpn.profiles.defaultExisting', {
+                count: confirmDefault.direct.servers.length + confirmDefault.direct.databases.length
+              })}
+            </span>
+            <div className="row" style={{ gap: 8 }}>
+              <span className="grow" />
+              <button
+                className="btn sm"
+                onClick={() => {
+                  toast(tr('vpn.profiles.defaultSet', { name: confirmDefault.profile.name }), 'ok')
+                  setConfirmDefault(null)
+                }}
+              >
+                {t('vpn.profiles.defaultOnlyNew')}
+              </button>
+              <button
+                className="btn sm primary"
+                onClick={() => {
+                  applyDefaultToExisting(confirmDefault.profile, confirmDefault.direct)
+                  setConfirmDefault(null)
+                }}
+              >
+                {t('vpn.profiles.defaultAll', {
+                  count: confirmDefault.direct.servers.length + confirmDefault.direct.databases.length
+                })}
               </button>
             </div>
           </div>
