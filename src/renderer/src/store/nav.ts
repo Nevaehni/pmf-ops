@@ -250,6 +250,12 @@ interface NavState {
   operationsTab: OperationsTab
   /** Which of the two fleet destinations is showing. See FleetRail. */
   fleetRail: FleetRail
+  /**
+   * True while MonitorSidebar is drawing Monitoring's sections, which is what
+   * hides the page's own tab strip. Set by the sidebar on mount and cleared on
+   * unmount, so a collapsed sidebar brings the strip back with no setting.
+   */
+  monitorNavInSidebar: boolean
   /** Consumed by LogTailPanel's `jump` prop; see LogTailJumpRequest. */
   logTailJump: LogTailJumpRequest | null
   /** Consumed by JobsPanel; see JobComposerJump. */
@@ -285,6 +291,7 @@ export const useNav = create<NavState>((set) => ({
   // A person who has picked a tab since comes back to that one.
   operationsTab: 'overview',
   fleetRail: 'monitor',
+  monitorNavInSidebar: false,
   logTailJump: null,
   jobComposerJump: null,
   operationsJump: null,

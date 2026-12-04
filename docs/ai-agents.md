@@ -342,7 +342,7 @@ Conversations are Codex's own, so they also appear in `codex resume` when run fr
 
 ## Handing an alert to an agent
 
-**Ask AI**, on a failed unit or full disk in Fleet health and on an alert card in the Alerts
+**Ask AI**, on a failed unit or full disk in Server health and on an alert card in the Alerts
 inbox, starts Claude Code or Codex in a new local terminal to diagnose the problem and propose
 a fix. You pick the agent and one of two profiles:
 

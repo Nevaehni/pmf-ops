@@ -40,7 +40,7 @@ describe('Check now, refused because sampling is off', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /check now/i }))
 
-    await screen.findByText(/Fleet sampling is switched off/)
+    await screen.findByText(/Background checks are switched off/)
     await user.click(screen.getByRole('button', { name: /Open Monitoring settings/i }))
     expect(useApp.getState().activity).toBe('settings')
     expect(useNav.getState().settingsSection).toBe('monitoring')

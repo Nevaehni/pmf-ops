@@ -1,4 +1,5 @@
 import { moduleEnabled, type ModuleState, type OperateModuleId } from '../../../shared/modules'
+import type { MessageKey } from '../../../shared/i18n'
 
 // The tabs of the Operations page, and which module each one needs.
 //
@@ -34,6 +35,17 @@ export const OPERATIONS_TAB_MODULE: Record<OperationsTaskTab, OperateModuleId> =
   schedule: 'jobs',
   install: 'jobs',
   keyRevoke: 'keyRevoke'
+}
+
+/** What each tab is called, on the strip and in the sidebar. */
+export const OPERATIONS_TAB_LABEL: Record<OperationsTab, MessageKey> = {
+  overview: 'operations.tab.overview',
+  broadcast: 'operations.tab.broadcast',
+  patch: 'operations.tab.patch',
+  jobs: 'operations.tab.jobs',
+  schedule: 'operations.tab.schedule',
+  install: 'operations.tab.install',
+  keyRevoke: 'operations.tab.keyRevoke'
 }
 
 /** Strip order. */

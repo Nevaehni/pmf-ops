@@ -21,10 +21,8 @@ import { useUnitPolicy } from '../../lib/unitPolicy'
 import type { MonitorGroup, Server } from '../../types'
 import type { MessageKey } from '../../../../shared/i18n'
 import { AlertsPanel, type AlertsView } from './AlertsPanel'
-import { firingCount, useAlertChecks, watchAlertChecks } from '../../store/alertChecks'
 import { MoveToGroup } from './MoveToGroup'
 import './monitorGroups.css'
-import { useAlerts } from '../../store/alerts'
 import { FleetHealth } from './FleetHealth'
 import { summariseFleetHealth } from '../../../../shared/hostHealth'
 import { FleetKpis } from './FleetKpis'
@@ -41,19 +39,13 @@ import { CronPanel } from './CronPanel'
 import { ServicesPanel } from './ServicesPanel'
 import { ChangeLogPanel } from './ChangeLogPanel'
 import { AddyPanel } from '../addy/AddyPanel'
-import {
-  isOperateModule,
-  isPromotedModule,
-  moduleEnabled,
-  modulesOnSurface,
-  type ModuleDef,
-  type ModuleId
-} from '../../../../shared/modules'
+import { isPromotedModule, moduleEnabled, type ModuleId } from '../../../../shared/modules'
 import { openSettings, useNav } from '../../store/nav'
 import { useArmedRules } from '../../hooks/useArmedRules'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import { OperationsView } from '../operations/OperationsView'
 import { splitTabStrip } from './tabStrip'
+import { useMonitorSections } from './useMonitorSections'
 import { DockerPanel } from '../docker/DockerPanel'
 import { KubernetesPanel } from '../kubernetes/KubernetesPanel'
 import { ContainersHeader } from '../containers/ContainersHeader'
@@ -161,7 +153,10 @@ function GroupSection({
     ) : null
 
   return (
-    <section className={clsx('monitor-group', groupDrop === index && 'group-dragover')}>
+    <section
+      id={`monitor-group-${group.id}`}
+      className={clsx('monitor-group', groupDrop === index && 'group-dragover')}
+    >
       {!bare && (
       <div
         className={clsx('mg-head', draggingCard && dropAt?.groupId === group.id && 'dragover')}
@@ -306,13 +301,13 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
   // A disabled module is one more branch, not a new mechanism — the same way
   // the activity bar and viewbar already hide what does not apply.
   const modules = useApp((s) => s.settings.modules)
-  const builtinAlertCount = useAlerts((s) => Object.keys(s.active).length)
-  // Alert rules a person wrote count on the same badge: the tab says whether
-  // anything is firing, not which mechanism noticed.
-  const ruleChecks = useAlertChecks((s) => s.checks)
-  const activeWs = useApp((s) => s.activeWorkspaceId)
-  useEffect(() => watchAlertChecks(), [])
-  const alertCount = builtinAlertCount + firingCount(ruleChecks, activeWs)
+  // The sections, the alert count and the guarded active section, shared with
+  // the sidebar so the two cannot disagree. See useMonitorSections.
+  const { enabledRead, tabs, offTabs, activeTab, alertCount } = useMonitorSections()
+  // While the sidebar is showing it IS the navigation, so the strip goes: one
+  // list of sections, not the same list twice. Collapse the sidebar and the
+  // strip is back.
+  const navInSidebar = useNav((s) => s.monitorNavInSidebar)
   // Which view of the Alerts tab is showing. The old Rules tab is the
   // Automations view now; `monitorTab: 'rules'` (a deep link, a saved session,
   // the command palette) still lands on it.
@@ -379,78 +374,7 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
   // list and consumed several components away.
   const jobComposerJump = useNav((s) => s.jobComposerJump)
 
-  // Only the READ half. The modules that change servers moved to Operations —
-  // see ModuleSurface in src/shared/modules.ts for why, and OperationsView for
-  // what they moved into.
-  //
-  // TWO LISTS, and the difference between them is load-bearing. `enabledRead` is
-  // every read module that is on; `tabs` is the subset the STRIP draws. A
-  // promoted module (Docker, Kubernetes, CI/CD, local processes) is reached from
-  // the activity bar instead, but it is still a `monitorTab` whose panel is
-  // mounted in this very tree — see PROMOTED_MODULE_IDS for why it is not a
-  // destination of its own. So the guard and the panel mounts below must work
-  // off `enabledRead`; only the strip works off `tabs`.
-  //
-  // Collapsing these back into one list is the mistake to avoid: it would make
-  // `activeTab` fall back to Overview the moment somebody pressed Docker on the
-  // rail, because Docker is deliberately not in the strip any more.
-  //
-  // `rules` is the one module that can be in this list while switched OFF. The
-  // module toggle hides panels; it does not stop the rule engine, which sweeps
-  // in main and reads no module state. Hiding the tab while rules were still
-  // firing removed the only list of what is armed and the only control that
-  // disarms it — so when anything is armed, the tab stays whatever the switch
-  // says. Switching the module off still hides it once nothing is armed, which
-  // is the case the switch was for.
   const rulesArmed = useArmedRules()
-  const enabledRead = useMemo<ModuleDef[]>(
-    () =>
-      modulesOnSurface('read').filter(
-        (m) => moduleEnabled(modules, m.id) || (m.id === 'rules' && rulesArmed)
-      ),
-    [modules, rulesArmed]
-  )
-  const tabs = useMemo<ModuleDef[]>(
-    // Rules are the Automations view of the Alerts tab, not a tab of their own:
-    // "what happens when something fires" is looked for where things fire.
-    () => enabledRead.filter((m) => !isPromotedModule(m.id) && m.id !== 'rules'),
-    [enabledRead]
-  )
-  // The read modules a person has NOT switched on, so the strip can say they
-  // exist. Nothing in Monitoring used to: ten of the thirteen read modules ship
-  // off, and a user who never opened Settings never learned the product had
-  // them.
-  //
-  // A promoted module that is off stays in HERE on purpose. Its rail icon is
-  // hidden while it is off, so this popover is the only thing left that says
-  // Docker or CI/CD exist at all — dropping them would make promotion cost a
-  // user the ability to discover them.
-  const offTabs = useMemo<ModuleDef[]>(
-    () =>
-      modulesOnSurface('read').filter(
-        // Not `rules` while it is armed: it is on screen, so listing it under
-        // "switched off and available" would be the strip disagreeing with
-        // itself about a tab the reader can see.
-        (m) => !moduleEnabled(modules, m.id) && !(m.id === 'rules' && rulesArmed)
-      ),
-    [modules, rulesArmed]
-  )
-
-  // A module switched off while its tab is open would otherwise leave the page
-  // blank with no way back. `isOperateModule` is the new half of the same
-  // guard: an `operate` id can still reach `monitorTab` through a persisted
-  // store written before the split, and its panel is not mounted here any more.
-  //
-  // `enabledRead` rather than `tabs`, for the reason given above: a promoted tab
-  // is legitimately active even though it never appears in the strip.
-  const activeTab =
-    tab === 'rules'
-      ? 'alerts'
-      : tab === 'overview' ||
-    tab === 'alerts' ||
-    (!isOperateModule(tab) && enabledRead.some((t) => t.id === tab))
-      ? tab
-      : 'overview'
   const automationsOn = moduleEnabled(modules, 'rules') || rulesArmed
   const shownAlertsView: AlertsView = tab === 'rules' ? 'automations' : alertsView
   const purposeKey = PURPOSE[activeTab]
@@ -699,6 +623,7 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
         {/* Always rendered, where it used to appear only once a module was on.
             Overview and Alerts are both here whatever the module state is, and a
             bar that vanished would take the inbox with it. */}
+        {!navInSidebar && (
         <div className="segment monitor-tabs monitor-strip">
           <button
             className={clsx('seg-btn', activeTab === 'overview' && 'active')}
@@ -815,6 +740,7 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
             </div>
           )}
         </div>
+        )}
         {purposeKey && <div className="monitor-purpose">{t(purposeKey)}</div>}
           </>
         )}
