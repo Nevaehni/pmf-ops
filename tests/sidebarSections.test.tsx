@@ -133,4 +133,29 @@ describe('switching sections off', () => {
     expect(screen.getByText(/every section of this sidebar is switched off/i)).toBeTruthy()
     expect(screen.getByRole('button', { name: /choose sections/i })).toBeTruthy()
   })
+
+  it('hides a section from its own right-click menu, and shows it again from the top', async () => {
+    const u = userEvent.setup()
+    render(<ConnectionTree />)
+    // Recent, by its header.
+    await u.pointer({ keys: '[MouseRight]', target: screen.getByRole('button', { name: /recent/i }) })
+    await u.click(screen.getByText('Hide Recent'))
+    expect(useApp.getState().settings.hiddenSidebarSections).toEqual(['recent'])
+    expect(screen.queryByRole('button', { name: /^recent$/i })).toBeNull()
+
+    // The way back is on screen, not only in Settings.
+    await u.click(screen.getByRole('button', { name: /1 section hidden/i }))
+    await u.click(screen.getByText('Show Recent'))
+    expect(useApp.getState().settings.hiddenSidebarSections).toEqual([])
+    expect(screen.queryByRole('button', { name: /section hidden/i })).toBeNull()
+  })
+
+  it('offers hidden sections back from any other section header', async () => {
+    const u = userEvent.setup()
+    useApp.setState((s) => ({ settings: { ...s.settings, hiddenSidebarSections: ['favorites'] } }))
+    render(<ConnectionTree />)
+    await u.pointer({ keys: '[MouseRight]', target: screen.getByRole('button', { name: /^connections$/i }) })
+    await u.click(screen.getByText('Show Favorites'))
+    expect(useApp.getState().settings.hiddenSidebarSections).toEqual([])
+  })
 })

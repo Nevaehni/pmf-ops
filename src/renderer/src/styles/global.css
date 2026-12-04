@@ -2591,6 +2591,29 @@ details[open] > .disclosure-head .chev {
   min-width: 0;
   background: var(--bg-terminal);
 }
+/* "2 sections hidden — Show", under the sidebar search: the way back to a
+   section hidden from its own right-click menu. */
+.tree-hidden-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 var(--sp-2) var(--sp-1);
+  padding: 3px 8px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-faint);
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+.tree-hidden-hint:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+.tree-hidden-hint .spacer {
+  flex: 1;
+}
+
 /* A pane's place in its tab's grid, and the node its terminal lives in. The
    terminal is rendered elsewhere and moved in (see PaneLayer.tsx), so each
    layer between the pane and .terminal-wrap has to pass the height down. */
