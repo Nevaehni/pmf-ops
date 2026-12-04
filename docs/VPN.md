@@ -505,6 +505,8 @@ See [AI-SECURITY.md](AI-SECURITY.md).
 | "The program that runs this tunnel could not be found" | For WireGuard, and OpenVPN on macOS and Linux: reinstall PMF Ops — antivirus sometimes quarantines bundled binaries. For OpenVPN on Windows, and frp everywhere: install it yourself (see above). Details names any copy that was found and refused, such as an frpc older than 0.62.0 |
 | "does not match its expected checksum" | The bundled binary was altered. Reinstall; do not override |
 | OpenVPN asks for the code again after a reconnect | Expected. Codes are never cached |
+| OpenVPN: "No response from the server" | openvpn tried and heard nothing back: the endpoint, the port, a firewall, or a network you must sign in to first |
+| OpenVPN: "started but never began connecting" | openvpn was released and then reported no step at all, not even looking the server up. Try again, and send the log if it keeps happening. A Start right after a Stop now waits (up to 15 seconds) for the previous openvpn to finish closing, which on Windows it does by itself after putting routes and DNS back |
 | frp says "port already used" | Another proxy — possibly someone else's — already claims that remote port on that frp server |
 
 The per-profile log drawer holds the engine's own output, already scrubbed of

@@ -70,16 +70,38 @@ describe('the tab menu', () => {
 })
 
 describe('the toolbar', () => {
+  const layout = (): HTMLElement => screen.getByRole('button', { name: /^Layout/ })
+  // Checkable entries are menuitemcheckbox, the rest menuitem.
+  const entry = (name: string): HTMLButtonElement => screen.getByText(name).closest('button') as HTMLButtonElement
+
+  it('puts splitting, tiles and another pane under one Layout menu', () => {
+    render(<WorkspacePanel />)
+    // One button, not five.
+    expect(screen.queryByTitle('Split vertical')).toBeNull()
+    fireEvent.click(layout())
+    expect(entry('Split vertical')).toBeTruthy()
+    expect(entry('Split horizontal')).toBeTruthy()
+    expect(entry('Add a pane on the same target')).toBeTruthy()
+  })
+
   it('tiles three panes and more', () => {
     render(<WorkspacePanel />)
-    const tiles = screen.getByTitle('Tiles') as HTMLButtonElement
-    expect(tiles.disabled).toBe(true)
+    fireEvent.click(layout())
+    expect(entry('Tiles').disabled).toBe(true)
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     act(() => {
       s().splitPane(tabId(), 'v')
       s().splitPane(tabId(), 'v')
     })
-    expect(tiles.disabled).toBe(false)
-    fireEvent.click(tiles)
+    if (!screen.queryByText('Tiles')) fireEvent.click(layout())
+    expect(entry('Tiles').disabled).toBe(false)
+    fireEvent.click(entry('Tiles'))
     expect(s().panes[tabId()].direction).toBe('tiles')
+  })
+
+  it('names the shortcut of every button that has one', () => {
+    render(<WorkspacePanel />)
+    expect(screen.getByRole('button', { name: 'Find in terminal' }).title).toMatch(/\(.+\+F\)$/)
+    expect(screen.getByRole('button', { name: /AI command helper/ }).title).toMatch(/\(.+\+Space\)$/)
   })
 })

@@ -9,6 +9,7 @@ import { useApp } from '../../store/app'
 import { toast } from '../../store/toast'
 import { t, useT } from '../../lib/i18n'
 import { onCommandRecorded } from '../../lib/commandCapture'
+import { copyText as copyToClipboard } from '../../lib/clipboard'
 import type { CommandEntry } from '../../../../shared/commandHistory'
 
 /** What main puts where a credential was. */
@@ -148,8 +149,10 @@ export function HistoryView({
   )
 }
 
+// Through the app's copy, so what is copied from History is in the Clipboard
+// view too.
 function copyText(text: string): void {
-  void navigator.clipboard.writeText(text).then(() => toast(t('panel.history.copied'), 'ok'))
+  copyToClipboard(text, { notify: t('panel.history.copied'), origin: t('panel.view.history') })
 }
 
 /** Up to this many lines opens in place; more opens in a dialog. */

@@ -45,3 +45,21 @@ export function useShortcutHint(commandId: string, terminalCommandId?: string): 
   const keys = bindings.get(preferred) || (fallback ? bindings.get(fallback) : '') || ''
   return displayCombo(keys)
 }
+
+/**
+ * A function from command id to the keys it is bound to now, as one string
+ * ("Ctrl+Shift+F"), or '' when it is unbound. For tooltips and menu entries,
+ * which show one line rather than chips. Every toolbar button with a command
+ * behind it names its keys the same way, so a button without them is one
+ * with no shortcut, not one that forgot to say.
+ */
+export function useShortcutLabel(): (commandId: string) => string {
+  const overrides = useApp((s) => s.settings.shortcuts)
+  const bindings = resolveBindings(overrides)
+  return (commandId) => displayCombo(bindings.get(commandId) ?? '').join('+')
+}
+
+/** "Label (Ctrl+Shift+F)", or the label alone when there are no keys. */
+export function withKeys(label: string, keys: string): string {
+  return keys ? `${label} (${keys})` : label
+}

@@ -1048,3 +1048,19 @@
   color: var(--text-faint);
   text-align: center;
 }
+
+/* The popped-out Chat (store/chatPopout.ts): the page under its bar, and the
+   thread list only where the window is wide enough to keep it. */
+body.popout-chat #pmf-popout-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+@media (max-width: 720px) {
+  body.popout-chat .main.chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.popout-chat .chat-threads {
+    display: none;
+  }
+}

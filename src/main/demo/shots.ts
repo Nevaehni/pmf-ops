@@ -50,8 +50,9 @@ async function typeLines(p: Page, lines: string[]): Promise<void> {
 
 
 /**
- * Open a Monitoring tab by its label, from the strip or from behind `More`.
- * Scrolls the page back to the top so every tab is framed the same way.
+ * Open a Monitoring section by its label: from the sidebar, which is the
+ * navigation while it is showing, or else from the strip or behind `More`.
+ * Scrolls the page back to the top so every section is framed the same way.
  */
 async function monitorTab(p: Page, label: string): Promise<void> {
   // A tab behind More is only in the DOM once the menu has rendered, so the
@@ -59,6 +60,14 @@ async function monitorTab(p: Page, label: string): Promise<void> {
   const click = (orMore: boolean): Promise<string> =>
     p.js<string>(`(() => {
       const t = ${JSON.stringify(label)}
+      const row = [...document.querySelectorAll('.sidebar nav .tree-row')].find((x) =>
+        (x.querySelector('.label')?.textContent || '').trim().startsWith(t)
+      )
+      if (row) {
+        row.click()
+        document.querySelector('.content')?.scrollTo(0, 0)
+        return 'tab'
+      }
       const strip = document.querySelector('.monitor-strip')
       if (!strip) return 'none'
       const b = [...strip.querySelectorAll('button')].find((x) => (x.textContent || '').trim().startsWith(t))

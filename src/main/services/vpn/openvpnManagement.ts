@@ -342,6 +342,9 @@ export class OpenVpnManagement {
   private credentialsRejected = false
 
   private lastCode: VpnErrorCode | null = null
+  /** Whether openvpn has reported any `>STATE:` step: RESOLVE, TCP_CONNECT,
+   *  WAIT and so on. None by the connect deadline means it never tried. */
+  private progressed = false
 
   // What the server pushed in the connection being negotiated now. Reset when
   // a new attempt starts, because each one gets its own reply.
@@ -381,6 +384,10 @@ export class OpenVpnManagement {
 
   /** The last error code seen in a `>FATAL:` or `>LOG:` line. The driver uses
    *  it when openvpn dies without saying why on the way out. */
+  reportedProgress(): boolean {
+    return this.progressed
+  }
+
   lastErrorCode(): VpnErrorCode | null {
     return this.lastCode
   }
@@ -551,7 +558,10 @@ export class OpenVpnManagement {
         }
         return
       }
-      const line = this.buffer.subarray(0, i).toString('utf8')
+      // openvpn on Windows ends its lines with CRLF. Kept, the \r reached the
+      // log, where a repeat count printed on a line of its own.
+      let line = this.buffer.subarray(0, i).toString('utf8')
+      if (line.endsWith('\r')) line = line.slice(0, -1)
       this.buffer = this.buffer.subarray(i + 1)
       this.handleLine(line)
       if (this.closed) return
@@ -585,6 +595,7 @@ export class OpenVpnManagement {
         this.send('hold release')
         return
       case 'state':
+        this.progressed = true
         this.onState(event)
         return
       case 'password':

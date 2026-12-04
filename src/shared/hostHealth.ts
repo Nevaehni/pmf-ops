@@ -86,6 +86,8 @@ export interface HostRow {
    * has failed" are different answers and must never render the same.
    */
   failed: ServiceUnit[] | null
+  /** Failed units nobody chose to watch: listed, not counted. See UnitPolicy. */
+  unwatched: ServiceUnit[]
   /** Running unit count, or null for the same reason as `failed`. */
   running: number | null
   /** null when the host has neither ss nor netstat. */
@@ -169,15 +171,55 @@ export function isUnitIgnored(ignored: readonly string[] | undefined, serverId: 
   return ignored.includes(ignoreKey(serverId, unit)) || ignored.includes(ignoreKey(IGNORE_EVERYWHERE, unit))
 }
 
+/**
+ * Which failed services count as a problem, and alert.
+ *
+ * `watched` (the default, and what an absent mode means): only the services a
+ * person chose to watch. A server freshly added used to arrive with every
+ * failed unit it already had (a stale logrotate run, an apache2 nobody uses)
+ * counted, flagged and alerted, before its owner had said what they care
+ * about. Failed services are still LISTED; they just do not count until watched.
+ *
+ * `all`: every failed service counts, except the ignored ones.
+ *
+ * `watched` and `ignored` hold keys in ignoreKey's shape, `*` meaning every
+ * server. Ignoring wins over watching.
+ */
+export type UnitAlertMode = 'watched' | 'all'
+
+export interface UnitPolicy {
+  mode?: UnitAlertMode
+  watched?: readonly string[]
+  ignored?: readonly string[]
+}
+
+export function unitCounts(policy: UnitPolicy | readonly string[] | undefined, serverId: string, unit: string): boolean {
+  // A bare list is the older call shape: ignored units, everything else counts.
+  if (policy === undefined || Array.isArray(policy)) return !isUnitIgnored(policy as readonly string[] | undefined, serverId, unit)
+  const p = policy as UnitPolicy
+  if (isUnitIgnored(p.ignored, serverId, unit)) return false
+  if ((p.mode ?? 'watched') === 'all') return true
+  return isUnitIgnored(p.watched, serverId, unit)
+}
+
 function isFailed(u: ServiceUnit): boolean {
   return u.active === 'failed' || u.sub === 'failed'
 }
 
-function toRow(server: ServerRef, host: HostMetrics, ignored?: readonly string[]): HostRow {
+function toRow(server: ServerRef, host: HostMetrics, policy?: UnitPolicy | readonly string[]): HostRow {
   const failed =
     host.services === null
       ? null
-      : host.services.filter((u) => isFailed(u) && !isUnitIgnored(ignored, server.id, u.name))
+      : host.services.filter((u) => isFailed(u) && unitCounts(policy, server.id, u.name))
+  const unwatched =
+    host.services === null || policy === undefined || Array.isArray(policy)
+      ? []
+      : host.services.filter(
+          (u) =>
+            isFailed(u) &&
+            !unitCounts(policy, server.id, u.name) &&
+            !isUnitIgnored((policy as UnitPolicy).ignored, server.id, u.name)
+        )
   const running = host.services === null ? null : host.services.filter((u) => u.sub === 'running').length
   // A host that reported no disk at all must not read as a disk that is
   // empty. This used to ask `diskTotal > 0`, which was the same question
@@ -189,6 +231,7 @@ function toRow(server: ServerRef, host: HostMetrics, ignored?: readonly string[]
     name: server.name,
     status: server.status,
     failed,
+    unwatched,
     running,
     listeners: host.listeners,
     listenerSource: host.listenerSource,
@@ -218,8 +261,8 @@ export function summariseFleetHealth(
   servers: ServerRef[],
   hosts: Record<string, HostMetrics>,
   errors: Record<string, HostSampleError> = {},
-  /** Units the person ignored; see isUnitIgnored. */
-  ignored?: readonly string[]
+  /** Which failed units count; see UnitPolicy. A bare list is ignored units. */
+  ignored?: UnitPolicy | readonly string[]
 ): FleetHealth {
   const attention: HostRow[] = []
   const rest: HostRow[] = []

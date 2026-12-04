@@ -26,7 +26,7 @@ import {
   elevatedLauncher,
   supervisedLauncher
 } from '../src/main/services/vpn/drivers/openvpn'
-import type { OpenVpnDriver } from '../src/main/services/vpn/drivers/openvpn'
+import type { OpenVpnDriver, OpenVpnLauncher } from '../src/main/services/vpn/drivers/openvpn'
 
 // The whole OpenVPN lifecycle, end to end: the real `fake-openvpn.mjs` driven
 // through the real `Supervisor` and the real `OpenVpnManagement` over real
@@ -96,6 +96,8 @@ interface HarnessOptions {
   answers?: (string | null)[]
   /** Replaces the supervised launcher, for the elevation cases. */
   elevator?: Elevator
+  /** Replaces the launcher outright, for the cases about the process itself. */
+  launcher?: OpenVpnLauncher
   connectTimeoutMs?: number
   maxRestarts?: number
 }
@@ -174,7 +176,7 @@ function makeHarness(o: HarnessOptions = {}): Harness {
 
   const elevator = o.elevator
   const driver = createOpenVpnDriver({
-    launcher: elevator
+    launcher: o.launcher ?? (elevator
       ? elevatedLauncher({
           get method() {
             return elevator.method
@@ -193,7 +195,7 @@ function makeHarness(o: HarnessOptions = {}): Harness {
             return elevator.run(req)
           }
         })
-      : supervisedLauncher(),
+      : supervisedLauncher()),
     resolveEngine: async () => engine,
     connectTimeoutMs: o.connectTimeoutMs ?? 5_000,
     gracefulTimeoutMs: 500,
@@ -579,6 +581,54 @@ describe('OpenVPN driver failure handling', () => {
     await expect(h.driver.start(h.profile, h.ctx)).rejects.toMatchObject({
       code: 'handshake-timeout'
     })
+  })
+
+  it('says openvpn never began connecting when it reports no step at all, rather than blaming the server', async () => {
+    const h = makeHarness({ fail: ['--fail', 'silent'], connectTimeoutMs: 300 })
+
+    const err = await h.driver.start(h.profile, h.ctx).catch((e: unknown) => e)
+    expect(err).toMatchObject({ code: 'engine-failed' })
+    expect(String((err as Error).message)).toMatch(/never began connecting/)
+  })
+
+  it('asks openvpn to exit, and a quick Start waits for the previous engine to be gone', async () => {
+    // The Windows report: an elevated openvpn runs as SYSTEM, the kill cannot
+    // reach it, and it takes seconds to put routes, DNS and the adapter back.
+    // A Start 2.7s after a Stop then sat silent until the deadline.
+    let release!: () => void
+    const exited = new Promise<void>((r) => (release = r))
+    const launches: number[] = []
+    const asked: number[] = []
+    const launcher: OpenVpnLauncher = {
+      carriesStdin: false,
+      probe: async () => ({ available: true, method: 'stub' }),
+      launch: async (o) => {
+        launches.push(Date.now())
+        return {
+          pid: 0,
+          stop: async () => {
+            o.askToExit()
+            asked.push(launches.length)
+          },
+          exited: () => (launches.length === 1 ? exited : Promise.resolve())
+        }
+      }
+    }
+    const h = makeHarness({ launcher, connectTimeoutMs: 200 })
+
+    // Nothing connects back, so the first start times out and shuts down.
+    await expect(h.driver.start(h.profile, h.ctx)).rejects.toBeTruthy()
+    // Asked over its own channel (a failed start stops it twice, harmlessly).
+    expect(asked.length).toBeGreaterThan(0)
+
+    const second = h.driver.start(h.profile, h.ctx).catch((e: unknown) => e)
+    await new Promise((r) => setTimeout(r, 100))
+    expect(launches).toHaveLength(1)
+    expect(h.logs.some((l) => l.text.includes('waiting for the previous openvpn to finish closing'))).toBe(true)
+
+    release()
+    await second
+    expect(launches).toHaveLength(2)
   })
 
   it('gives up at once when the start is cancelled, instead of waiting out the deadline', async () => {

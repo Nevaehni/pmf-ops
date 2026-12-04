@@ -6,24 +6,29 @@ Watching a fleet, and running the same change across it safely.
 
 ---
 
-## Fleet Monitor
+## Monitoring overview
 
 
 Press <kbd>Ctrl</kbd>+<kbd>M</kbd> for a live wall of every server in the workspace —
 CPU, memory, disk and network for each, with the estate totalled across the top.
 
-![PMF Ops Fleet Monitor showing servers grouped into Databases, Application and Edge & bastions, each card with live CPU, memory and network](images/fleet-monitor.png)
+![PMF Ops Monitoring showing servers grouped into Databases, Application and Edge & bastions, each card with live CPU, memory and network](images/fleet-monitor.png)
 
 Cards can be **grouped**, so databases, application servers and bastions stay visually
 separate rather than becoming one long list, and so one alert rule can watch a whole group.
-Make a group with **New group** in the top right, then use **Move to group** on a card (the
+Make a group with **New group** in the top right or under **Groups** in the sidebar, then use **Move to group** on a card (the
 folder icon that appears when you point at it) or drag the card onto the group. Move to group
 can also create the group on the spot. Until you have a group the wall is one plain list; once
 you do, anything not placed yet collects in **Ungrouped**. Groups collapse when you want them
 out of the way. A group is a label on this page and a target for alert rules: it grants and
 restricts nothing.
 
-Each tab says what it is for in one line under the tab strip.
+The sidebar is the page's navigation: **Overview**, **Alerts** (with the number firing), then
+the checks you have switched on, and **N more checks available** to choose more in Settings →
+Modules. Under **Groups** it lists your groups; pressing one scrolls the Overview to it. With the
+sidebar collapsed the same sections appear as tabs across the top of the page. Operations works
+the same way, with its tasks in the sidebar. Each section says what it is for in one line under
+its title.
 
 The header totals what you actually have: servers reporting, vCPU across the fleet, and
 RAM and disk as used-against-capacity. Every figure comes from metrics already being
@@ -31,9 +36,31 @@ sampled — for open sessions, and for the whole workspace if **Check servers in
 background** is on — so opening this view adds no extra SSH load. With neither, a server
 you have not opened has nothing to show.
 
-### Failed services and disks: ignore, fix, or ask an agent
+### Charts and exporting the data
 
-Fleet health lists each failed systemd unit with **Logs** and, where it is safe, **Restart**.
+**Charts** on the Overview are your own. **Add chart**, pick up to eight servers, a metric (CPU,
+memory, disk, inodes, network in or network out) and a time range (the last hour, 24 hours, 7,
+30 or 90 days), and the chart is saved on the page for that workspace. Point at a chart to read
+each server's value at that moment; the range buttons on a chart switch it without editing.
+Lines are drawn from the history PMF Ops already keeps, so a chart costs no extra checks.
+That history is written only while **Check servers in the background** is on (Settings →
+Monitoring), which is off until you turn it on; the Charts block says so while it is off. A break in a line is a stretch where nothing was recorded. Network charts
+show bytes per second.
+
+**Export data** writes the same history to a CSV file: every recorded sample of the chosen
+metrics, for every server in the workspace, over the chosen range. The last 7 days are individual
+samples; older rows are hourly averages with their minimum, maximum and sample count. History is
+kept for 90 days.
+
+### Failed services and disks: watch, ignore, fix, or ask an agent
+
+A failed service counts as a problem, and alerts, only once you **watch** it. A server you have
+just added often has failed units nobody cares about (a stale `logrotate` run, an `apache2` that
+is not used), so they are listed under the server as *failed services you do not watch*, each
+with **Watch** (on that server, or on every server). To have every failed service count, as
+before, choose **Every failed service** under Settings → Monitoring → Failed services.
+
+Server health lists each watched failed unit with **Logs** and, where it is safe, **Restart**.
 Two more actions sit beside them:
 
 - **Ignore** stops counting a unit as a problem, on that server or on every server. The unit
@@ -54,8 +81,10 @@ The **Alerts** tab has three views:
 - **Automations** (when that module is on): what to run when an alert fires. These used to be
   the separate *Rules* tab.
 
-**Built-in alerts** need no setup: CPU and memory over a threshold, disk, inodes, load,
-certificates, unreachable servers and database checks, on every server.
+**Built-in alerts** are off until you switch them on (Settings → Monitoring, or the switch in
+**Alert rules**), so a new install is not a wall of alerts. Once on they need no further setup:
+CPU and memory over a threshold, disk, inodes, load, certificates, unreachable servers, database
+checks, and the failed services you watch, on every server.
 
 ### Writing an alert rule
 
@@ -64,7 +93,7 @@ back as one sentence before you save it:
 
 1. **What to watch for**
    - **Metric**: CPU, memory, disk, inodes or load at or above (or below) a line, optionally for
-     several checks in a row. It reuses the Fleet Monitor's latest reading when there is a fresh
+     several checks in a row. It reuses Monitoring's latest reading when there is a fresh
      one, so it usually costs no extra SSH connection.
    - **Log match**: new lines in a file or a systemd unit that contain some text or match a
      regex, at least N of them between two checks. It behaves like `tail -F | grep`: only lines

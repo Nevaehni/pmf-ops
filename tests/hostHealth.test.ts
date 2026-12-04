@@ -391,3 +391,27 @@ describe('summary copy', () => {
     expect(diskLine(h)).toBe('2 servers low on disk')
   })
 })
+
+describe('which failed services count (UnitPolicy)', () => {
+  const hosts = { a: host({ services: [failedUnit('logrotate.service'), failedUnit('nginx.service')] }) }
+
+  it('by default counts only watched services, and lists the rest as unwatched', () => {
+    const h = summariseFleetHealth([server('a')], hosts, {}, { watched: ['*|nginx.service'] })
+    expect(h.failedUnits).toBe(1)
+    expect(h.attention[0].failed?.map((u) => u.name)).toEqual(['nginx.service'])
+    expect(h.attention[0].unwatched.map((u) => u.name)).toEqual(['logrotate.service'])
+  })
+
+  it('with nothing watched, a server full of stale failures needs no attention', () => {
+    const h = summariseFleetHealth([server('a')], hosts, {}, { mode: 'watched' })
+    expect(h.attention).toHaveLength(0)
+    expect(h.failedUnits).toBe(0)
+    expect(h.rest[0].unwatched).toHaveLength(2)
+  })
+
+  it('counts every failed service in "all" mode, except ignored ones, which are not listed as unwatched either', () => {
+    const h = summariseFleetHealth([server('a')], hosts, {}, { mode: 'all', ignored: ['a|logrotate.service'] })
+    expect(h.failedUnits).toBe(1)
+    expect(h.attention[0].unwatched).toEqual([])
+  })
+})

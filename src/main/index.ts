@@ -368,6 +368,7 @@ import { ServiceCheckRunner } from './services/serviceChecks'
 import * as cicd from './services/cicd/wiring'
 import type { CicdConnection } from '../shared/cicd'
 import { setStartupPrefs, shouldStartHidden, startupPrefs } from './services/startupPrefs'
+import { chartData, parseExportRequest, writeExport } from './services/monitorCharts'
 import {
   markQuitting,
   noteHiddenToTray,
@@ -5076,6 +5077,31 @@ function capacityReportFor(hostId: unknown, windowDays: unknown): CapacityReport
 ipcMain.handle('capacity:trends', (_e, hostId: unknown, windowDays: unknown) =>
   capacityReportFor(hostId, windowDays)
 )
+
+// Monitoring's Charts section: one metric of a few servers over a fixed range,
+// bucketed here so a line crosses IPC rather than the samples behind it.
+ipcMain.handle('monitorCharts:series', (_e, serverIds: unknown, metric: unknown, range: unknown) =>
+  chartData(historyStore, serverIds, metric, range)
+)
+
+// The export of the same history. Main writes the file, so the samples never
+// cross IPC; the renderer only names the servers, the metrics and the range.
+ipcMain.handle('monitorCharts:exportCsv', async (_e, servers: unknown, metrics: unknown, range: unknown) => {
+  const req = parseExportRequest(servers, metrics, range)
+  if (!historyStore || !req || !mainWindow) return { saved: false, rows: 0 }
+  const stamp = new Date().toISOString().slice(0, 10)
+  const chosen = await dialog.showSaveDialog(mainWindow, {
+    title: mt('main.dialog.export'),
+    defaultPath: join(app.getPath('downloads'), `pmf-ops-monitoring-${req.range}-${stamp}.csv`),
+    filters: [{ name: 'CSV', extensions: ['csv'] }]
+  })
+  if (chosen.canceled || !chosen.filePath) return { saved: false, rows: 0 }
+  try {
+    return { saved: true, rows: await writeExport(historyStore, req, chosen.filePath) }
+  } catch (err) {
+    return { saved: false, rows: 0, error: err instanceof Error ? err.message : String(err) }
+  }
+})
 
 /**
  * A database's size series, and what it forecasts.

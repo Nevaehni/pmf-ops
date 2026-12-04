@@ -1,0 +1,195 @@
+/* Charts on the Monitoring overview (MonitorCharts.tsx). */
+.mc-section {
+  margin: var(--sp-4) 0;
+}
+.mc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.mc-head .grow,
+.mc-card-head .grow,
+.mc-tip-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.mc-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.mc-empty {
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-sm);
+}
+.mc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: var(--sp-3);
+}
+.mc-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.mc-editor,
+.mc-export {
+  margin-bottom: var(--sp-3);
+}
+.mc-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.mc-card-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-range {
+  align-self: flex-start;
+}
+.mc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.mc-servers {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+}
+.mc-servers legend {
+  padding: 0 var(--sp-1);
+}
+.mc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text);
+}
+.mc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+.mc-note {
+  padding: var(--sp-4) 0;
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.mc-plot-wrap {
+  display: flex;
+  gap: var(--sp-2);
+}
+.mc-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  min-width: 52px;
+  height: 160px;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.mc-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 160px;
+  cursor: crosshair;
+}
+.mc-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mc-grid-line {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.mc-cross {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.mc-plot-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-sm);
+}
+.mc-tip {
+  position: absolute;
+  top: 0;
+  z-index: var(--z-raised);
+  min-width: 180px;
+  margin-left: 10px;
+  padding: var(--sp-2);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-md);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+.mc-tip.left {
+  transform: translateX(-100%);
+  margin-left: -10px;
+}
+.mc-tip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+}
+.mc-xaxis {
+  display: flex;
+  justify-content: space-between;
+  padding-left: calc(52px + var(--sp-2));
+  font-size: var(--fs-sm);
+}
+.mc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.mc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.mc-swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.mc-sampling {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}

@@ -15,10 +15,11 @@ import { join } from 'node:path'
 
 const MAIN = readFileSync(join(__dirname, '../src/main/index.ts'), 'utf8')
 const MODULES = readFileSync(join(__dirname, '../src/shared/modules.ts'), 'utf8')
-const MONITOR = readFileSync(
-  join(__dirname, '../src/renderer/src/components/monitor/FleetMonitor.tsx'),
-  'utf8'
-)
+// The section lists moved into a hook the page and its sidebar share, so the
+// page is read together with it.
+const MONITOR = ['FleetMonitor.tsx', 'useMonitorSections.ts']
+  .map((f) => readFileSync(join(__dirname, '../src/renderer/src/components/monitor', f), 'utf8'))
+  .join('\n')
 
 describe('the engine survives a window closing', () => {
   // THE BUG: on macOS, ⌘W then a Dock click left every rule permanently dead.

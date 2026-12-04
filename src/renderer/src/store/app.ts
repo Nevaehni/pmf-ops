@@ -1,3 +1,5 @@
+import type { MonitorChart } from '../../../shared/monitorCharts'
+import type { UnitAlertMode } from '../../../shared/hostHealth'
 import { create } from 'zustand'
 import { currentTheme } from '../../../shared/legacyIdentity'
 import { useShallow } from 'zustand/react/shallow'
@@ -391,6 +393,16 @@ export interface AppSettings {
    *  `*|unit` (see shared/hostHealth.ts). Absent ignores nothing. */
   ignoredUnits?: string[]
   /**
+   * Which failed services count and alert: only the watched ones (absent, the
+   * default) or every one. See UnitPolicy in shared/hostHealth.ts.
+   */
+  unitAlertMode?: UnitAlertMode
+  /** Watched services, in ignoreKey's `serverId|unit` shape, `*` for every server. */
+  watchedUnits?: string[]
+  /** Charts a person built on the Monitoring overview, each in one workspace.
+   *  See shared/monitorCharts.ts. */
+  monitorCharts?: (MonitorChart & { workspaceId: string })[]
+  /**
    * Connection sidebar sections the user switched off in Settings. Absent
    * shows them all, for the reason `shellIntegration` gives: a default that
    * ever shipped as a value would outrank a later change.
@@ -462,6 +474,21 @@ export interface AppSettings {
    */
   terminalOsc52: boolean
   /**
+   * Copy a terminal selection the moment it is made, PuTTY-style. Optional,
+   * absence reads as ON: that is how the terminal has always behaved, and a
+   * shipped `true` would be written to disk and outrank nothing, but an absent
+   * key keeps the default changeable. Ctrl+Shift+C still copies when it is off.
+   */
+  terminalCopyOnSelect?: boolean
+  /** The one-time note that a selection is copied has been shown. */
+  copyOnSelectHintSeen?: boolean
+  /**
+   * Keep what the app copies in the Clipboard view, in memory only. Optional,
+   * absence reads as ON. See store/clipboardHistory.ts for what is and is not
+   * recorded.
+   */
+  clipboardHistory?: boolean
+  /**
    * Start local shells with OSC 133 prompt marks.
    *
    * Optional, and absence reads as OFF. This changes how every local shell
@@ -506,7 +533,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dbSizeSamplingEnabled: false,
   terminalFontSize: 13,
   showMonitorStrip: true,
-  resourceAlertsEnabled: true,
+  // Off for a new install. A server added to a fresh install used to arrive
+  // with alerts already firing about things its owner had not chosen to watch;
+  // alerting is switched on, and services picked, by the person.
+  resourceAlertsEnabled: false,
   resourceAlertThreshold: 80,
   resourceAlertThresholds: {},
   fleetSamplingEnabled: false,

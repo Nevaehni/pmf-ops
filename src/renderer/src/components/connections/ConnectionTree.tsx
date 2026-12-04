@@ -20,7 +20,9 @@ import {
   Unplug,
   ChevronsDownUp,
   ChevronsUpDown,
-  Settings2
+  Settings2,
+  Eye,
+  EyeOff
 } from 'lucide-react'
 import { useApp, useViewFolders, useViewIds, useViewServers } from '../../store/app'
 import { colorVar } from '../layout/WorkspaceSwitcher'
@@ -148,6 +150,16 @@ function foldProps(
   }
 }
 
+const NO_SECTIONS: SidebarSection[] = []
+
+/** What each section is called in its own header. */
+const SECTION_NAME: Record<SidebarSection, MessageKey> = {
+  thisMachine: 'connections.tree.thisMachine',
+  favorites: 'connections.tree.favorites',
+  connections: 'layout.activity.connections',
+  recent: 'connections.tree.recent'
+}
+
 /** Whether Settings has this sidebar section switched on. Absent shows it. */
 function useSectionShown(section: SidebarSection): boolean {
   return useApp((s) => !(s.settings.hiddenSidebarSections ?? []).includes(section))
@@ -169,7 +181,13 @@ function useSectionShown(section: SidebarSection): boolean {
  * The sidebar is mounted earlier and more often than the tab bar, so in practice
  * this is now what populates the list the palette and the hotkey read.
  */
-function LocalMachineSection({ query }: { query: string }): React.JSX.Element | null {
+function LocalMachineSection({
+  query,
+  onSectionMenu
+}: {
+  query: string
+  onSectionMenu: (e: React.MouseEvent) => void
+}): React.JSX.Element | null {
   const t = useT()
   const shells = useApp((s) => s.localShells)
   const refreshLocalShells = useApp((s) => s.refreshLocalShells)
@@ -204,7 +222,7 @@ function LocalMachineSection({ query }: { query: string }): React.JSX.Element | 
 
   return (
     <div className="tree-section">
-      <div className="tree-section-label toggle" {...foldProps(!collapsed, toggle)}>
+      <div className="tree-section-label toggle" {...foldProps(!collapsed, toggle)} onContextMenu={onSectionMenu}>
         <ChevronRight size={11} className={clsx('chev', !collapsed && 'open')} />
         <Monitor size={11} /> {t('connections.tree.thisMachine')}
       </div>
@@ -310,7 +328,32 @@ export function ConnectionTree(): React.JSX.Element {
 
   const [query, setQuery] = useState('')
   const [ctx, setCtx] = useState<Ctx | null>(null)
-  const [sectionCtx, setSectionCtx] = useState<{ x: number; y: number } | null>(null)
+  const [sectionCtx, setSectionCtx] = useState<{ x: number; y: number; section?: SidebarSection } | null>(null)
+  // Hidden from a section's own right-click menu, shown again from the same
+  // menu on any other section, or from the hint at the top of the sidebar.
+  // The same setting the Sidebar page of Settings switches.
+  const hiddenSections = useApp((s) => s.settings.hiddenSidebarSections) ?? NO_SECTIONS
+  const [hiddenMenu, setHiddenMenu] = useState<DOMRect | null>(null)
+  const setSectionHidden = (section: SidebarSection, hide: boolean): void =>
+    setSettings({
+      hiddenSidebarSections: hide
+        ? [...new Set([...hiddenSections, section])]
+        : hiddenSections.filter((h) => h !== section)
+    })
+  const sectionMenu =
+    (section: SidebarSection) =>
+    (e: React.MouseEvent): void => {
+      e.preventDefault()
+      e.stopPropagation()
+      setSectionCtx({ x: e.clientX, y: e.clientY, section })
+    }
+  const showHiddenEntries = (): MenuEntry[] =>
+    hiddenSections.map((h, i) => ({
+      label: t('connections.tree.showSection', { name: t(SECTION_NAME[h]) }),
+      icon: <Eye size={14} />,
+      section: i === 0 ? t('connections.tree.hiddenSections') : undefined,
+      onClick: () => setSectionHidden(h, false)
+    }))
   const [folderCtx, setFolderCtx] = useState<{ x: number; y: number; id: string } | null>(null)
   /**
    * The server waiting to be deleted.
@@ -911,9 +954,43 @@ export function ConnectionTree(): React.JSX.Element {
         />
       </div>
 
+      {hiddenSections.length > 0 && (
+        <button
+          className="tree-hidden-hint"
+          aria-haspopup="menu"
+          onClick={(e) => setHiddenMenu(e.currentTarget.getBoundingClientRect())}
+        >
+          <EyeOff size={12} />
+          {t('connections.tree.hiddenCount', { count: hiddenSections.length })}
+          <span className="spacer" />
+          {t('connections.tree.showHidden')}
+        </button>
+      )}
+      {hiddenMenu && (
+        <ContextMenu
+          x={hiddenMenu.left}
+          y={hiddenMenu.bottom}
+          anchor={hiddenMenu}
+          entries={[
+            ...showHiddenEntries(),
+            ...(hiddenSections.length > 1
+              ? [
+                  { separator: true, label: '' },
+                  {
+                    label: t('connections.tree.showAll'),
+                    icon: <Eye size={14} />,
+                    onClick: () => setSettings({ hiddenSidebarSections: [] })
+                  }
+                ]
+              : [])
+          ]}
+          onClose={() => setHiddenMenu(null)}
+        />
+      )}
+
       {/* Above Favorites: this machine is the one target that is always there,
           needs no credential and cannot fail to resolve. */}
-      <LocalMachineSection query={query} />
+      <LocalMachineSection query={query} onSectionMenu={sectionMenu('thisMachine')} />
 
       {/* Three trees — Favorites, Connections, Recent — under ONE keyboard
           handler, so the arrows walk straight from one list into the next. The
@@ -930,7 +1007,11 @@ export function ConnectionTree(): React.JSX.Element {
       >
         {showFavorites && favorites.length + favoriteFolders.length > 0 && (
           <div className="tree-section">
-            <div className="tree-section-label toggle" {...foldProps(!favoritesCollapsed, toggleFavorites)}>
+            <div
+              className="tree-section-label toggle"
+              {...foldProps(!favoritesCollapsed, toggleFavorites)}
+              onContextMenu={sectionMenu('favorites')}
+            >
               <ChevronRight size={11} className={clsx('chev', !favoritesCollapsed && 'open')} />
               <Star size={11} /> {t('connections.tree.favorites')}
               <span className="count">{favorites.length + favoriteFolders.length}</span>
@@ -990,10 +1071,7 @@ export function ConnectionTree(): React.JSX.Element {
           <div
             className={clsx('tree-section-label', dropHint?.key === 'root' && 'dragover')}
             {...folderDropTarget()}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              setSectionCtx({ x: e.clientX, y: e.clientY })
-            }}
+            onContextMenu={sectionMenu('connections')}
           >
             <span
               className="tree-section-fold"
@@ -1067,7 +1145,11 @@ export function ConnectionTree(): React.JSX.Element {
           <div className="tree-section">
             {/* Folds like a folder does. A button rather than a treeitem: it
                 sits between the trees, not in one. */}
-            <div className="tree-section-label toggle" {...foldProps(!recentCollapsed, toggleRecent)}>
+            <div
+              className="tree-section-label toggle"
+              {...foldProps(!recentCollapsed, toggleRecent)}
+              onContextMenu={sectionMenu('recent')}
+            >
               <ChevronRight size={11} className={clsx('chev', !recentCollapsed && 'open')} />
               <ServerIcon size={11} /> {t('connections.tree.recent')}
             </div>
@@ -1123,7 +1205,18 @@ export function ConnectionTree(): React.JSX.Element {
           x={sectionCtx.x}
           y={sectionCtx.y}
           entries={[
-            ...foldAllEntries,
+            ...(sectionCtx.section === 'connections' ? [...foldAllEntries, { separator: true, label: '' }] : []),
+            ...(sectionCtx.section
+              ? [
+                  {
+                    label: t('connections.tree.hideSection', { name: t(SECTION_NAME[sectionCtx.section]) }),
+                    icon: <EyeOff size={14} />,
+                    detail: t('connections.tree.hideSectionDetail'),
+                    onClick: () => sectionCtx.section && setSectionHidden(sectionCtx.section, true)
+                  }
+                ]
+              : []),
+            ...showHiddenEntries(),
             { separator: true, label: '' },
             {
               label: t('connections.tree.sidebarSettings'),

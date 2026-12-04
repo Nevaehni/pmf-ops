@@ -269,7 +269,7 @@ PMF Ops lives in `Nevaehni/pmf-ops` (default branch `main`) and is maintained as
 | Data files | `pmf-ops-*.json`, `pmf-ops-*.jsonl` |
 | MCP server key, link scheme | `pmf-ops`, `pmfops://` |
 | Environment variables | `PMF_OPS_*` |
-| Release URL | `https://github.com/Nevaehni/pmf-ops/releases/latest` |
+| Release URL | `https://github.com/Nevaehni/pmf-ops-releases/releases/latest` |
 
 An install from before the rename is migrated, not abandoned: the installer removes the old program and keeps its data (`build/installer.nsh`), and the first launch moves the data to the names above (`src/main/legacyMigration.ts`). `tests/productIdentity.test.ts` covers both.
 

@@ -93,6 +93,7 @@ import type {
 import type { LogLine, LogSource, LogTailState, UnitChoice } from '../shared/logtail'
 import type { CronEntry, CronSourceReport } from '../shared/cron'
 import type { CapacityBridge, CapacityReport } from '../shared/capacity'
+import type { MonitorChartsBridge } from '../shared/monitorCharts'
 import type { HostDrift } from '../shared/drift'
 import type { RuleDraftWire, RuleView, RulesBridge } from '../shared/rules'
 import type {
@@ -1332,6 +1333,12 @@ const api = {
     ): Promise<BytesReading | null> =>
       ipcRenderer.invoke('capacity:db-growth', connectionId, windowDays, ceilingBytes)
   } satisfies CapacityBridge,
+  // Monitoring's Charts section and its CSV export. Two named reads; see
+  // shared/monitorCharts.ts for why there is no third.
+  monitorCharts: {
+    series: (serverIds, metric, range) => ipcRenderer.invoke('monitorCharts:series', serverIds, metric, range),
+    exportCsv: (servers, metrics, range) => ipcRenderer.invoke('monitorCharts:exportCsv', servers, metrics, range)
+  } satisfies MonitorChartsBridge,
   // Roadmap item 27. Four channels and deliberately no fifth: there is no
   // `run` and no `test`, because a button that fired a rule on demand would be
   // a way to run a pinned job without the dialog that pins it.

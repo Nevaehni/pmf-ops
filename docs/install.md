@@ -9,12 +9,12 @@ How to install PMF Ops, and what to do about the first-run security warning.
 ## Install
 
 
-Download the latest build from the [Releases](https://github.com/Nevaehni/pmf-ops/releases/latest) page.
+Download the latest build from the [Releases](https://github.com/Nevaehni/pmf-ops-releases/releases/latest) page.
 
 | Platform | File | Notes |
 |---|---|---|
-| **Windows 10/11** | [`PMF-Ops-x.y.z-setup.exe`](https://github.com/Nevaehni/pmf-ops/releases/latest) | Installer, desktop + Start-menu shortcut. Pick this one if unsure. |
-| **Windows (portable)** | [`PMF-Ops-x.y.z-portable.exe`](https://github.com/Nevaehni/pmf-ops/releases/latest) | Single file, no install, keeps its data beside the `.exe` — runs from a USB stick |
+| **Windows 10/11** | [`PMF-Ops-x.y.z-setup.exe`](https://github.com/Nevaehni/pmf-ops-releases/releases/latest) | Installer, desktop + Start-menu shortcut. Pick this one if unsure. |
+| **Windows (portable)** | [`PMF-Ops-x.y.z-portable.exe`](https://github.com/Nevaehni/pmf-ops-releases/releases/latest) | Single file, no install, keeps its data beside the `.exe` — runs from a USB stick |
 
 Releases are Windows only. On macOS and Linux, [build from source](#build-from-source).
 
@@ -81,7 +81,7 @@ spctl -a -vvv /Applications/PMF Ops.app
 
 `source=Notarized Developer ID` means the app is fine and something else is wrong. Anything
 else means the copy on disk is not one of ours — download it again from the
-[releases page](https://github.com/Nevaehni/pmf-ops/releases/latest) and check its SHA-256
+[releases page](https://github.com/Nevaehni/pmf-ops-releases/releases/latest) and check its SHA-256
 against the release notes rather than clicking past the warning.
 
 On a pre-0.30.1 build the way through was **System Settings → Privacy & Security → Open

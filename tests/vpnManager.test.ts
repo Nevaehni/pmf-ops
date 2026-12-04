@@ -39,6 +39,11 @@ vi.mock('../src/main/services/credentialResolver', () => ({
 }))
 
 const disposedRunDirs: string[] = []
+// The launch check asks the vault directly, before any secret is resolved.
+vi.mock('../src/main/services/vault', () => ({
+  vaultStatus: () => ({ exists: true, unlocked: !vaultLocked, stage: 'ready', entryCount: 0 })
+}))
+
 vi.mock('../src/main/services/vpn/runDir', () => ({
   createRunDir: async (id: string) => `/tmp/vpn-run/${id}`,
   disposeRunDir: async (id: string) => {
@@ -699,12 +704,14 @@ describe('lifecycle', () => {
    * `{ ok: false, errorCode: 'vault-locked' }`, not by throwing, so the
    * `.catch` the autostart loop had never ran.
    */
-  it('retries an autostart the vault blocked, once the vault is open', async () => {
+  it('waits for the vault at launch instead of failing, and starts once it is open', async () => {
     vaultLocked = true
     profiles = [wgProfile({ autoStart: true })]
     await mgr.vpnInit()
-    // `void`-fired inside vpnInit, so the failure lands a tick later.
-    await vi.waitFor(() => expect(mgr.vpnStatus('v1')?.state).toBe('error'))
+    // Not tried at all while the vault is shut: a failed start is an error
+    // row and a toast at every launch, about nothing anyone did wrong.
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mgr.vpnStatus('v1')?.state).not.toBe('error')
     // The driver was never reached, so nothing started unprotected.
     expect(events).toEqual([])
 
@@ -732,14 +739,11 @@ describe('lifecycle', () => {
     vaultLocked = true
     profiles = [wgProfile({ autoStart: true })]
     await mgr.vpnInit()
-    // Waited for, so the profile is genuinely on the queue before the retry.
-    // Without this the retry can run against an empty set, return early, and
-    // the assertion below would pass on the ORIGINAL failure instead.
-    await vi.waitFor(() => expect(mgr.vpnStatus('v1')?.errorCode).toBe('vault-locked'))
 
     // A retry that hits the same wall must stay queued, or the second unlock
     // in a session would find nothing to do.
     mgr.vpnRetryVaultBlockedAutostarts()
+    await vi.waitFor(() => expect(mgr.vpnStatus('v1')?.errorCode).toBe('vault-locked'))
     await vi.waitFor(() => expect(supervisorCalls.filter((c) => c === 'reapOrphans')).toHaveLength(1))
 
     vaultLocked = false

@@ -10,12 +10,12 @@ copyright: Copyright © 2026 PM Factory
 # Chromium with --lang=en-US, which keeps a development run the same.
 electronLanguages: [en]
 
-# This fork's own releases, which is where its builds look for updates. See
+# The public releases repository, which is where builds look for updates. See
 # src/shared/releaseSource.ts; tests/forkRelease.test.ts keeps the two equal.
 publish:
   provider: github
   owner: Nevaehni
-  repo: pmf-ops
+  repo: pmf-ops-releases
 
 directories:
   buildResources: build

@@ -7,7 +7,8 @@ import { AiModelSelects, useAiModels } from '../settings/AiModelPicker'
 import { toast } from '../../store/toast'
 import { useT } from '../../lib/i18n'
 import { focusPane } from '../panel/PaneLayer'
-import type { Server, Tab } from '../../types'
+import type { Tab } from '../../types'
+import { currentFocusTarget } from '../../lib/focusTarget'
 
 /**
  * Describe a task, get one shell command back, insert it or copy it.
@@ -16,7 +17,7 @@ import type { Server, Tab } from '../../types'
  * Insert types the command into the tab's active terminal without Enter, so
  * running it is still the user's keypress.
  */
-export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undefined }): React.JSX.Element | null {
+export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
   const t = useT()
   const open = useAiCommand((s) => s.open)
   const close = useAiCommand((s) => s.close)
@@ -25,7 +26,6 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
   const checking = useAiEngines((s) => s.checking)
   const loadEngines = useAiEngines((s) => s.load)
   const setSettings = useApp((s) => s.setSettings)
-  const localShells = useApp((s) => s.localShells)
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
   const [command, setCommand] = useState<string | null>(null)
@@ -57,8 +57,12 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
     setBusy(true)
     setError(null)
     setCommand(null)
-    const shell = tab.kind === 'local' ? localShells.find((sh) => sh.id === tab.shellId) : undefined
-    const os = tab.kind === 'local' ? navigatorOs() : server?.os || 'Linux'
+    // The FOCUSED pane's shell and OS: a tab opened on a Linux server can
+    // hold a PowerShell pane beside it, and the command has to fit the pane
+    // it will be typed into.
+    const focus = currentFocusTarget(tab.id)
+    const shell = focus?.kind === 'local' ? focus.shell : undefined
+    const os = focus?.kind === 'local' ? navigatorOs() : focus?.server?.os || 'Linux'
     const r = await window.pmfOps?.aiCommand?.suggest({
       engine,
       ...(useApp.getState().settings.aiCommandChoice?.[engine] ?? {}),
@@ -80,7 +84,7 @@ export function AiCommandBar({ tab, server }: { tab: Tab; server: Server | undef
       toast(t('panel.history.noSession'), 'error')
       return
     }
-    if (tab.kind === 'local') window.pmfOps?.local?.write(session, command)
+    if (currentFocusTarget(tab.id)?.kind === 'local') window.pmfOps?.local?.write(session, command)
     else window.pmfOps?.ssh?.write(session, command)
     setCommand(null)
     setRequest('')

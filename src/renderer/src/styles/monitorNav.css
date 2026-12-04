@@ -169,3 +169,27 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Monitoring's sidebar navigation (MonitorSidebar). The rows are ordinary
+   tree rows; these are the pieces a tree has no equivalent for. */
+.tree-row .mon-nav-count {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+.tree-row.mon-nav-more {
+  color: var(--text-faint);
+}
+.tree-row.mon-nav-more:hover {
+  color: var(--text);
+}
+.mon-nav-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-muted);
+  white-space: normal;
+}
