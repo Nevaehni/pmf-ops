@@ -1,3 +1,4 @@
+import type { MonitorChart } from '../../../shared/monitorCharts'
 import type { UnitAlertMode } from '../../../shared/hostHealth'
 import { create } from 'zustand'
 import { currentTheme } from '../../../shared/legacyIdentity'
@@ -398,6 +399,9 @@ export interface AppSettings {
   unitAlertMode?: UnitAlertMode
   /** Watched services, in ignoreKey's `serverId|unit` shape, `*` for every server. */
   watchedUnits?: string[]
+  /** Charts a person built on the Monitoring overview, each in one workspace.
+   *  See shared/monitorCharts.ts. */
+  monitorCharts?: (MonitorChart & { workspaceId: string })[]
   /**
    * Connection sidebar sections the user switched off in Settings. Absent
    * shows them all, for the reason `shellIntegration` gives: a default that

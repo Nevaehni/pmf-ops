@@ -46,6 +46,7 @@ import { useClickOutside } from '../../hooks/useClickOutside'
 import { OperationsView } from '../operations/OperationsView'
 import { splitTabStrip } from './tabStrip'
 import { useMonitorSections } from './useMonitorSections'
+import { MonitorCharts } from './MonitorCharts'
 import { DockerPanel } from '../docker/DockerPanel'
 import { KubernetesPanel } from '../kubernetes/KubernetesPanel'
 import { ContainersHeader } from '../containers/ContainersHeader'
@@ -895,6 +896,11 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
         )}
 
         <FleetHealth servers={servers} />
+
+        {/* Charts a person built, from the history already kept. Between the
+            health summary and the server cards: after "is anything wrong",
+            before the cards that say what each server is doing right now. */}
+        <MonitorCharts servers={servers} />
 
       <div
         className="monitor-groups"

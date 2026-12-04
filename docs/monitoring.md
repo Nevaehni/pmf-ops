@@ -36,6 +36,22 @@ sampled — for open sessions, and for the whole workspace if **Check servers in
 background** is on — so opening this view adds no extra SSH load. With neither, a server
 you have not opened has nothing to show.
 
+### Charts and exporting the data
+
+**Charts** on the Overview are your own. **Add chart**, pick up to eight servers, a metric (CPU,
+memory, disk, inodes, network in or network out) and a time range (the last hour, 24 hours, 7,
+30 or 90 days), and the chart is saved on the page for that workspace. Point at a chart to read
+each server's value at that moment; the range buttons on a chart switch it without editing.
+Lines are drawn from the history PMF Ops already keeps, so a chart costs no extra checks.
+That history is written only while **Check servers in the background** is on (Settings →
+Monitoring), which is off until you turn it on; the Charts block says so while it is off. A break in a line is a stretch where nothing was recorded. Network charts
+show bytes per second.
+
+**Export data** writes the same history to a CSV file: every recorded sample of the chosen
+metrics, for every server in the workspace, over the chosen range. The last 7 days are individual
+samples; older rows are hourly averages with their minimum, maximum and sample count. History is
+kept for 90 days.
+
 ### Failed services and disks: watch, ignore, fix, or ask an agent
 
 A failed service counts as a problem, and alerts, only once you **watch** it. A server you have
