@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { useApp } from './app'
+import { useApp, vpnVaultEntryIds } from './app'
 import { bridgeOn } from '../lib/bridge'
 import { toast } from './toast'
 import { t } from '../lib/i18n'
@@ -215,7 +215,10 @@ export const useVault = create<VaultState>((set, get) => ({
     })
     if (open) {
       const r = await window.pmfOps?.vault.list()
-      if (r?.ok && r.entries) set({ entries: r.entries })
+      if (r?.ok && r.entries) {
+        set({ entries: r.entries })
+        renameStaleVpnEntries(r.entries)
+      }
     } else {
       set({ entries: [], selectedId: null })
     }
@@ -415,6 +418,29 @@ export const bioBlockedReason = (s: VaultState): string | null =>
     ? s.bioReason ?? t('store.vault.bioUnavailable')
     : null
 
+/**
+ * A VPN profile renamed while the vault was locked, or before renaming reached
+ * the vault at all, left its entry under the old name. Put right whenever the
+ * entries are read. Main does the write, from its own copy, and says so with
+ * `vault:changed`; the second pass finds nothing to do.
+ */
+function renameStaleVpnEntries(entries: VaultEntry[]): void {
+  const vpn = window.pmfOps?.vpn
+  if (typeof vpn?.renameSecrets !== 'function') return
+  const names = new Map(entries.filter((e) => e.kind === 'vpn').map((e) => [e.id, e.name]))
+  const profiles = useApp.getState().vpns
+  // An entry two profiles point at has no one right name, and renaming it for
+  // each in turn would never settle. Imports never share one; this is a guard.
+  const claims = new Map<string, number>()
+  for (const p of profiles) for (const id of new Set(vpnVaultEntryIds(p.spec))) claims.set(id, (claims.get(id) ?? 0) + 1)
+  for (const p of profiles) {
+    const ids = [...new Set(vpnVaultEntryIds(p.spec))].filter(
+      (id) => claims.get(id) === 1 && names.has(id) && names.get(id) !== p.name.trim()
+    )
+    if (ids.length && p.name.trim()) void vpn.renameSecrets(ids, p.name)
+  }
+}
+
 async function persist(
   entries: VaultEntry[],
   set: (partial: Partial<VaultState>) => void
@@ -471,10 +497,17 @@ export function startVaultLockWatch(): () => void {
     )
   })
 
+  // Main wrote the vault itself. Read the entries again, or the next edit made
+  // here saves this stale copy over what main wrote.
+  const offChanged = bridgeOn('vault.onChanged', window.pmfOps?.vault?.onChanged, () => {
+    if (useVault.getState().stage === 'open') void useVault.getState().refresh()
+  })
+
   return () => {
     offSecured()
     offLocked()
     offReplaced()
+    offChanged()
     watching = false
   }
 }

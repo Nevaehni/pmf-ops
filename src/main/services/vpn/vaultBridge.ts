@@ -133,6 +133,34 @@ export async function stageImportedSecrets(
   return { vaultEntryId, refs }
 }
 
+/**
+ * Gives a profile's vault entries the profile's name.
+ *
+ * An entry is named when the profile is imported, and renaming the profile
+ * afterwards left the vault showing whatever it was imported as. Only `vpn`
+ * entries with these ids are touched, and nothing is written when they already
+ * carry the name. False when the vault is not open: the renderer tries again
+ * once it is.
+ */
+export async function renameVpnSecrets(vaultEntryIds: string[], name: string): Promise<boolean> {
+  const trimmed = name.trim()
+  if (!trimmed || vaultEntryIds.length === 0) return true
+  const status = vaultStatus()
+  if (!status.exists || !status.unlocked) return false
+  const list = vaultList()
+  if (!list.ok || !list.entries) return false
+  const ids = new Set(vaultEntryIds)
+  const now = new Date().toISOString()
+  let changed = false
+  const next = list.entries.map((e) => {
+    if (!ids.has(e.id) || e.kind !== 'vpn' || e.name === trimmed) return e
+    changed = true
+    return { ...e, name: trimmed, updatedAt: now }
+  })
+  if (!changed) return true
+  return vaultSave(next).ok
+}
+
 /** Removes the vault entry a deleted profile owned.
  *
  *  An entry that is already gone is not an error: a profile whose credentials

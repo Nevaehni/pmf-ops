@@ -506,7 +506,21 @@ export function vaultEntriesForResolve(): VaultEntry[] | null {
   return key && cache ? cache : null
 }
 
-export function vaultSave(entries: VaultEntry[]): VaultResult {
+/**
+ * Called after the main process itself writes the vault: a VPN import storing
+ * its keys, a deleted profile releasing them, a CI/CD connection, a move to the
+ * vault. The renderer keeps its own copy of the entries and saves that whole
+ * list back on every edit, so a copy it was not told about would quietly undo
+ * those writes on the next one. The renderer's own save does not call it: that
+ * copy is already current.
+ */
+let writtenHere: (() => void) | null = null
+
+export function onVaultWrittenByMain(fn: (() => void) | null): void {
+  writtenHere = fn
+}
+
+export function vaultSave(entries: VaultEntry[], opts?: { fromRenderer?: boolean }): VaultResult {
   // A write is always a person, so it needs the vault fully open — and the
   // marker, so the modal that was saving offers the unlock instead of a dead
   // sentence.
@@ -517,6 +531,7 @@ export function vaultSave(entries: VaultEntry[]): VaultResult {
   try {
     writeEncrypted(entries, key, salt)
     cache = entries
+    if (!opts?.fromRenderer) writtenHere?.()
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }

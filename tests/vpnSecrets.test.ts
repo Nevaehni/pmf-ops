@@ -45,7 +45,7 @@ vi.mock('../src/main/services/vault', () => ({
 const { resolveVpnSecrets, VaultLockedError, isVaultLockedError } = await import(
   '../src/main/services/credentialResolver'
 )
-const { stageImportedSecrets, deleteVpnSecrets } = await import(
+const { stageImportedSecrets, deleteVpnSecrets, renameVpnSecrets } = await import(
   '../src/main/services/vpn/vaultBridge'
 )
 
@@ -514,5 +514,45 @@ describe('deleting a profile takes its credentials with it', () => {
     vaultEntries = [entry({ id: 'other', kind: 'login' })]
     await expect(deleteVpnSecrets('never-existed')).resolves.toBeUndefined()
     expect(vaultEntries).toHaveLength(1)
+  })
+})
+
+// The entry is named when the profile is imported. Renaming the profile used to
+// leave the vault showing the import's name for good.
+describe('renaming a profile renames its vault entry', () => {
+  it('gives the entry the new name and leaves everything else alone', async () => {
+    vaultUnlocked = true
+    vaultEntries = [entry({ id: 'v1', name: 'client' }), entry({ id: 'other', kind: 'login', name: 'client' })]
+    expect(await renameVpnSecrets(['v1'], '  Office OpenVPN ')).toBe(true)
+    expect(vaultEntries.map((e) => [e.id, e.name])).toEqual([
+      ['v1', 'Office OpenVPN'],
+      ['other', 'client']
+    ])
+    expect(vaultEntries[0].password).toBe('')
+    expect(vaultEntries[0].updatedAt).not.toBe('')
+  })
+
+  it('renames only vpn entries, whatever ids it is handed', async () => {
+    vaultEntries = [entry({ id: 'login-1', kind: 'login', name: 'GitHub' })]
+    expect(await renameVpnSecrets(['login-1'], 'Office OpenVPN')).toBe(true)
+    expect(vaultEntries[0].name).toBe('GitHub')
+  })
+
+  it('writes nothing when the name is already right', async () => {
+    const before = [entry({ id: 'v1', name: 'Office VPN' })]
+    vaultEntries = before
+    expect(await renameVpnSecrets(['v1'], 'Office VPN')).toBe(true)
+    expect(vaultEntries).toBe(before)
+  })
+
+  it('says so when the vault is locked, so it can be tried again once it opens', async () => {
+    vaultEntries = [entry({ id: 'v1', name: 'client' })]
+    vaultUnlocked = false
+    try {
+      expect(await renameVpnSecrets(['v1'], 'Office OpenVPN')).toBe(false)
+    } finally {
+      vaultUnlocked = true
+    }
+    expect(vaultEntries[0].name).toBe('client')
   })
 })

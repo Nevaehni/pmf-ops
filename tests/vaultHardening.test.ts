@@ -14,7 +14,8 @@ import {
   vaultSave,
   vaultChangePassword,
   setVaultAutoLock,
-  vaultDestroy
+  vaultDestroy,
+  onVaultWrittenByMain
 } from '../src/main/services/vault'
 import { VAULT_MIN_PASSWORD } from '../src/shared/vault'
 
@@ -238,5 +239,33 @@ describe('the two read paths', () => {
     // there is no such state, and reporting one would tell every background
     // gate that credentials resolve when they do not.
     expect(vaultStatus().stage).toBe('locked')
+  })
+})
+
+// The renderer keeps its own copy of the entries and saves that whole list back
+// on every edit. A write main makes on its own (a VPN import storing its keys,
+// a deleted profile releasing them) has to reach that copy, or the next edit in
+// the window saves the old list over it.
+describe('telling the window that main wrote the vault', () => {
+  afterEach(() => onVaultWrittenByMain(null))
+
+  it('fires for main\'s own writes, and not for the window\'s own save', async () => {
+    await vaultCreate('a-long-enough-password')
+    const fired = vi.fn()
+    onVaultWrittenByMain(fired)
+    const entries = vaultList().entries ?? []
+    expect(vaultSave([...entries], { fromRenderer: true }).ok).toBe(true)
+    expect(fired).not.toHaveBeenCalled()
+    expect(vaultSave([...entries]).ok).toBe(true)
+    expect(fired).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fire for a write that was refused', async () => {
+    await vaultCreate('a-long-enough-password')
+    vaultLock()
+    const fired = vi.fn()
+    onVaultWrittenByMain(fired)
+    expect(vaultSave([]).ok).toBe(false)
+    expect(fired).not.toHaveBeenCalled()
   })
 })

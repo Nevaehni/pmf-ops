@@ -1365,7 +1365,7 @@ function resolveWorkspaceId(workspaces: Workspace[], wanted: string): string {
 // Every vault entry a profile points at. A profile is plain JSON in the saved
 // blob and never holds key material itself, so deleting one has to tell main
 // which vault entries it just made unreachable.
-function vpnVaultEntryIds(spec: VpnSpec): string[] {
+export function vpnVaultEntryIds(spec: VpnSpec): string[] {
   const ids = new Set<string>()
   const take = (ref: { vaultEntryId: string } | undefined): void => {
     if (ref) ids.add(ref.vaultEntryId)
@@ -1446,6 +1446,13 @@ function hangUpServer(id: string): void {
 // Releases the vault entries a set of doomed profiles owned. Fire-and-forget:
 // the profile is already gone from the slice, and a failed release leaves an
 // unreferenced entry rather than a broken UI.
+function renameVpnSecrets(profile: VpnProfile): void {
+  if (typeof window === 'undefined') return
+  if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'renameSecrets')) return
+  const ids = vpnVaultEntryIds(profile.spec)
+  if (ids.length) void window.pmfOps?.vpn.renameSecrets(ids, profile.name)
+}
+
 function releaseVpnSecrets(profiles: VpnProfile[]): void {
   // `typeof window` rather than `window?.` — a bare reference to an undeclared
   // global is a ReferenceError, not undefined, so the optional chain below does
@@ -2836,11 +2843,17 @@ export const useApp = create<AppState>((set, get) => ({
     }),
 
   upsertVpnProfile: (profile) =>
-    set((s) => ({
+    set((s) => {
+      const before = s.vpns.find((v) => v.id === profile.id)
+      // The vault entry was named when the profile was imported. A locked
+      // vault refuses this; the vault store renames it once it opens.
+      if (before && before.name !== profile.name) renameVpnSecrets(profile)
+      return {
       vpns: s.vpns.some((v) => v.id === profile.id)
         ? s.vpns.map((v) => (v.id === profile.id ? profile : v))
         : [...s.vpns, profile]
-    })),
+      }
+    }),
 
   removeVpnProfile: (id) =>
     set((s) => {

@@ -2186,6 +2186,10 @@ const api = {
     // otherwise be orphaned there with no UI pointing at it.
     deleteSecrets: (vaultEntryId: string): Promise<void> =>
       ipcRenderer.invoke('vpn:deleteSecrets', vaultEntryId),
+    // Called when a profile is renamed, so its vault entry carries the new
+    // name. False while the vault is not open.
+    renameSecrets: (vaultEntryIds: string[], name: string): Promise<boolean> =>
+      ipcRenderer.invoke('vpn:renameSecrets', vaultEntryIds, name),
     /** Opens an edit of a stored .ovpn: the text comes back with its keys and
      *  certificates replaced by placeholders, which main holds until commit. */
     editRead: (profile: VpnProfile): Promise<VpnEditReadResult> => ipcRenderer.invoke('vpn:editRead', profile),
@@ -2365,6 +2369,13 @@ const api = {
       const h = (): void => cb()
       ipcRenderer.on('vault:replaced', h)
       return () => ipcRenderer.removeListener('vault:replaced', h)
+    },
+    /** Main wrote the vault itself (a VPN import, a deleted profile, a CI/CD
+     *  connection): the renderer's copy of the entries is out of date. */
+    onChanged: (cb: () => void): (() => void) => {
+      const h = (): void => cb()
+      ipcRenderer.on('vault:changed', h)
+      return () => ipcRenderer.removeListener('vault:changed', h)
     },
     bioDisable: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-disable'),
     bioUnlock: (): Promise<VaultResult> => ipcRenderer.invoke('vault:bio-unlock'),

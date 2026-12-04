@@ -609,7 +609,8 @@ import {
   type AgentConfigResult
 } from './services/agentConfigWrite'
 import { keyMaterialFor, listDefaultKeys, readKeyMaterialAt, sshDir } from './services/sshKeys'
-import { setVaultAutoLock } from './services/vault'
+import { onVaultWrittenByMain, setVaultAutoLock } from './services/vault'
+import { renameVpnSecrets } from './services/vpn/vaultBridge'
 import {
   biometricSupport,
   biometricEnabled,
@@ -6216,6 +6217,11 @@ ipcMain.handle(
     vpnCommitImportFile(name, workspaceId, kind, sourcePath)
 )
 ipcMain.handle('vpn:deleteSecrets', (_e, vaultEntryId: string) => vpnDeleteSecrets(vaultEntryId))
+ipcMain.handle('vpn:renameSecrets', (_e, vaultEntryIds: unknown, name: unknown) =>
+  Array.isArray(vaultEntryIds) && typeof name === 'string'
+    ? renameVpnSecrets(vaultEntryIds.filter((id): id is string => typeof id === 'string'), name)
+    : false
+)
 // Editing a stored .ovpn. Three channels, because an edit is a session: the
 // certificates and keys never leave main, so they have to be held between the
 // read and the commit, and cancel exists so they are not held for the TTL after
@@ -6448,7 +6454,10 @@ setVaultAutoLock(15, () => {
 
 ipcMain.handle('vault:lock', () => lockVaultFully())
 ipcMain.handle('vault:list', () => vaultList())
-ipcMain.handle('vault:save', (_e, entries: VaultEntry[]) => vaultSave(entries))
+ipcMain.handle('vault:save', (_e, entries: VaultEntry[]) => vaultSave(entries, { fromRenderer: true }))
+// Every other write is this process's own, and the renderer's copy of the
+// entries is stale after it. See onVaultWrittenByMain.
+onVaultWrittenByMain(() => notifyRenderer('vault:changed'))
 // The stored biometric key was derived from the old password and cannot open
 // the re-encrypted vault, so it is cleared here rather than left to fail on
 // the next unlock. The renderer re-reads bio-enabled after this and tells the
