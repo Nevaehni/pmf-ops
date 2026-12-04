@@ -207,3 +207,41 @@ describe('ActivityBar', () => {
     expect(settingsBtn().querySelector('.activity-badge')).toBeNull()
   })
 })
+
+describe('StatusBar: tunnels and VPNs beside Online', () => {
+  it('shows nothing while nothing runs', async () => {
+    stubBridge({ tunnel: { list: async () => [] }, vpn: { list: async () => [] } })
+    render(<StatusBar />)
+    await act(async () => {})
+    expect(screen.queryByText(/tunnel/i)).toBeNull()
+    expect(screen.queryByText(/VPN/)).toBeNull()
+  })
+
+  it('counts running tunnels, names the VPN, and opens the VPN tab on click', async () => {
+    useApp.setState({
+      tunnels: [{ id: 't1', workspaceId: 'w', name: 'db-forward', kind: 'local', status: 'active', serverId: null, listen: '', target: '' }],
+      vpns: [{ id: 'v1', name: 'Office' } as never]
+    })
+    stubBridge({
+      tunnel: {
+        list: async () => [
+          { id: 't1', state: 'active', connections: 0, listenPort: 5433 },
+          { id: 't2', state: 'stopped', connections: 0 }
+        ]
+      },
+      vpn: { list: async () => [{ id: 'v1', kind: 'wireguard', state: 'degraded', restarts: 0 }, { id: 'v2', kind: 'openvpn', state: 'stopped', restarts: 0 }] }
+    })
+    render(<StatusBar />)
+    await act(async () => {})
+
+    const tunnels = screen.getByText('1 tunnel').closest('button')!
+    expect(tunnels.getAttribute('title')).toContain('db-forward (:5433)')
+    const vpn = screen.getByText('VPN: Office').closest('button')!
+    expect(vpn.getAttribute('title')).toContain('Office: up, but not passing traffic')
+    expect(vpn.className).toContain('backup-warn')
+
+    fireEvent.click(vpn)
+    expect(useApp.getState().activity).toBe('tunnels')
+    expect(useApp.getState().tunnelsTab).toBe('vpn')
+  })
+})
