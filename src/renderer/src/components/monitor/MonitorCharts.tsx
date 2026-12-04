@@ -69,6 +69,11 @@ export function formatValue(metric: ChartMetric, v: number): string {
   return CHART_METRIC_UNIT[metric] === 'pct' ? `${v.toFixed(v < 10 ? 1 : 0)}%` : `${bytes(v)}/s`
 }
 
+/** An axis label: whole numbers, so the scale reads 0%, 35%, 70%. */
+function axisLabel(metric: ChartMetric, v: number): string {
+  return CHART_METRIC_UNIT[metric] === 'pct' ? `${Math.round(v)}%` : `${bytes(v)}/s`
+}
+
 /** A round top for the y axis: percentages stop at 100, rates round up to 1, 2 or 5 × 10ⁿ. */
 export function axisMax(metric: ChartMetric, dataMax: number): number {
   if (CHART_METRIC_UNIT[metric] === 'pct') {
@@ -378,9 +383,9 @@ function ChartCard({
         <>
           <div className="mc-plot-wrap">
             <div className="mc-yaxis faint" aria-hidden="true">
-              <span>{formatValue(chart.metric, drawn.max)}</span>
-              <span>{formatValue(chart.metric, drawn.max / 2)}</span>
-              <span>{formatValue(chart.metric, 0)}</span>
+              <span>{axisLabel(chart.metric, drawn.max)}</span>
+              <span>{axisLabel(chart.metric, drawn.max / 2)}</span>
+              <span>{axisLabel(chart.metric, 0)}</span>
             </div>
             <div
               ref={plot}
