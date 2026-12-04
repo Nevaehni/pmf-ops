@@ -251,7 +251,7 @@ describe('the server editor', () => {
     expect(api.setShares).toHaveBeenCalledWith(
       saved.id,
       [expect.objectContaining({ localDir: '/Users/someone/My Docs', mountpoint: '~/pmf-ops/My-Docs', readOnly: true })],
-      serverIdentity({ host: '10.0.0.5', port: 22, username: 'root' })
+      serverIdentity({ host: '10.0.0.5', port: 22, username: 'ubuntu' })
     )
   })
 
