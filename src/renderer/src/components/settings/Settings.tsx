@@ -1565,6 +1565,25 @@ export function Settings(): React.JSX.Element {
                   ))}
                 </div>
               </div>
+              {/* Which failed services alert. Watched only by default: a new
+                  server must not arrive alerting about services nobody chose. */}
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.monitoring.units.title')}</div>
+                  <div className="s-desc">{t('settingsPage.monitoring.units.desc', { count: (settings.watchedUnits ?? []).length })}</div>
+                </div>
+                <div className="segment">
+                  {(['watched', 'all'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      className={clsx('seg-btn', (settings.unitAlertMode ?? 'watched') === mode && 'active')}
+                      onClick={() => setSettings({ unitAlertMode: mode })}
+                    >
+                      {t(mode === 'watched' ? 'settingsPage.monitoring.units.watched' : 'settingsPage.monitoring.units.all')}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {/* Not SettingSwitch: this row needs the sampler's real state
                   under the description, and the switch component owns its own
                   desc. Same markup, so it stays visually identical. */}

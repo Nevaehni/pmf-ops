@@ -93,12 +93,30 @@ describe('unit alerts', () => {
   })
 
   it('stay quiet about an ignored unit, and still speak about the rest', () => {
-    app.useApp.getState().setSettings({ resourceAlertsEnabled: true, ignoredUnits: [ignoreKey('s1', 'logrotate.service')] })
+    app.useApp.getState().setSettings({
+      resourceAlertsEnabled: true,
+      unitAlertMode: 'all',
+      ignoredUnits: [ignoreKey('s1', 'logrotate.service')]
+    })
     alerts.checkUnitAlerts('s1', 'web-1', ['logrotate.service'])
     expect(shown).toEqual([])
     alerts.checkUnitAlerts('s1', 'web-1', ['logrotate.service', 'apache2.service'])
     expect(shown).toHaveLength(1)
     expect(shown[0]).toContain('apache2')
+  })
+
+  it('by default speak only about watched services, so a server just added is not a wall of alerts', () => {
+    app.useApp.getState().setSettings({
+      resourceAlertsEnabled: true,
+      unitAlertMode: undefined,
+      ignoredUnits: [],
+      watchedUnits: [ignoreKey('*', 'nginx.service')]
+    })
+    alerts.checkUnitAlerts('s1', 'web-1', ['logrotate.service', 'apache2.service'])
+    expect(shown).toEqual([])
+    alerts.checkUnitAlerts('s1', 'web-1', ['logrotate.service', 'apache2.service', 'nginx.service'])
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toContain('nginx')
   })
 })
 

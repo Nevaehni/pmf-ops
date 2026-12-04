@@ -1,3 +1,4 @@
+import type { UnitAlertMode } from '../../../shared/hostHealth'
 import { create } from 'zustand'
 import { currentTheme } from '../../../shared/legacyIdentity'
 import { useShallow } from 'zustand/react/shallow'
@@ -391,6 +392,13 @@ export interface AppSettings {
    *  `*|unit` (see shared/hostHealth.ts). Absent ignores nothing. */
   ignoredUnits?: string[]
   /**
+   * Which failed services count and alert: only the watched ones (absent, the
+   * default) or every one. See UnitPolicy in shared/hostHealth.ts.
+   */
+  unitAlertMode?: UnitAlertMode
+  /** Watched services, in ignoreKey's `serverId|unit` shape, `*` for every server. */
+  watchedUnits?: string[]
+  /**
    * Connection sidebar sections the user switched off in Settings. Absent
    * shows them all, for the reason `shellIntegration` gives: a default that
    * ever shipped as a value would outrank a later change.
@@ -521,7 +529,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dbSizeSamplingEnabled: false,
   terminalFontSize: 13,
   showMonitorStrip: true,
-  resourceAlertsEnabled: true,
+  // Off for a new install. A server added to a fresh install used to arrive
+  // with alerts already firing about things its owner had not chosen to watch;
+  // alerting is switched on, and services picked, by the person.
+  resourceAlertsEnabled: false,
   resourceAlertThreshold: 80,
   resourceAlertThresholds: {},
   fleetSamplingEnabled: false,

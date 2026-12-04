@@ -182,7 +182,7 @@ failed** raises one too, on the transition into failure rather than every check,
 so a service that has been down for a week does not re-announce itself.
 
 A **root filesystem more than 85% full** raises one as well — the same 85% at
-which the Fleet Monitor lists the server as needing attention and turns its disk
+which Monitoring lists the server as needing attention and turns its disk
 bar red, so the alert and the screen it sends you to can never disagree. The
 status-bar count is that same figure and nothing else: clean a disk from 90% to
 82% and the chip goes as soon as the next sample lands, because the Fleet
@@ -197,7 +197,7 @@ else, so a full `/var` on its own partition raises nothing here.
 **Recovery has a margin, for CPU and memory only.** They clear five points below
 the threshold rather than at it, so a server hovering on the line does not flicker
 between alerting and clear on every two-second sample. Disk has no such gap: it
-clears at 85% or below, the moment the Fleet Monitor stops flagging it.
+clears at 85% or below, the moment Monitoring stops flagging it.
 
 **Turning alerts on or off.** Go to **Settings → Monitoring** and use the
 **Alerts** toggle. It is the master switch: it is **on by default**, and
@@ -366,7 +366,7 @@ setting for where forwarded keys come from.
 
 | Group | What it does |
 |---|---|
-| **Actions** | Add Server, New Workspace, Import from `~/.ssh/config`, Open Fleet Monitor, Open Connections |
+| **Actions** | Add Server, New Workspace, Import from `~/.ssh/config`, Open Monitoring, Open Connections |
 | **Settings** | Jump straight into Settings |
 | **Workspaces** | Switch to any visible workspace by name |
 | **Servers** | Open a terminal on any server in the current workspace — matches on name *and* on `user@host` |
@@ -459,7 +459,7 @@ counts hidden workspaces is a setting.
 | Shortcut | Action | Context |
 |---|---|---|
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Open the Files view for the current tab | Everywhere |
-| <kbd>Ctrl</kbd>+<kbd>M</kbd> | Open the Fleet Monitor | Outside terminals |
+| <kbd>Ctrl</kbd>+<kbd>M</kbd> | Open Monitoring | Outside terminals |
 | <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> | Terminal font bigger / smaller / reset | Everywhere |
 | <kbd>Ctrl</kbd>+scroll | Zoom in / out | In terminals |
 | <kbd>F12</kbd> | Developer tools | |

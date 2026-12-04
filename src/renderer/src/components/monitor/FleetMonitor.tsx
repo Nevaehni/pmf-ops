@@ -17,6 +17,7 @@ import { fleetTotals, useFleet } from '../../store/fleet'
 import { bridgeHas } from '../../lib/bridge'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
+import { useUnitPolicy } from '../../lib/unitPolicy'
 import type { MonitorGroup, Server } from '../../types'
 import type { MessageKey } from '../../../../shared/i18n'
 import { AlertsPanel, type AlertsView } from './AlertsPanel'
@@ -505,7 +506,7 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
   // For the overview's KPI band: an unreachable host is a state the band has
   // to be able to show, and only the error map knows about it.
   const errors = useFleet((s) => s.errors)
-  const ignoredUnits = useApp((s) => s.settings.ignoredUnits)
+  const unitPolicy = useUnitPolicy()
   // The estate's own history, for the band's trend. See EstatePoint.
   const estateTrend = useFleet((s) => s.estate)
   const workspaceId = useApp((s) => s.activeWorkspaceId)
@@ -552,8 +553,8 @@ export function FleetMonitor({ hidden = false }: { hidden?: boolean }): React.JS
    * list showing two is worse than either number alone.
    */
   const overviewHealth = useMemo(
-    () => summariseFleetHealth(servers, hosts, errors, ignoredUnits),
-    [servers, hosts, errors, ignoredUnits]
+    () => summariseFleetHealth(servers, hosts, errors, unitPolicy),
+    [servers, hosts, errors, unitPolicy]
   )
 
   const commit = (): void => {
