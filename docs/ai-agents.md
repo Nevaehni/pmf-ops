@@ -104,7 +104,8 @@ the key, unless you chose **Always allow** for that key, host and server. The ag
 the key itself.
 
 **Working in your terminal.** When you are stuck, an agent can work in your own terminal with
-you: it lists the terminals you have open on servers, reads the screen and that server's command
+you: it lists the terminals you have open on servers, including where each sits in a split tab (so
+"the one on the right" means something to it), reads the screen and that server's command
 history, and types commands that you see typed and run. Those commands follow the same rules and
 approvals as any other command it runs. A tab with an agent in it shows a pulsing agent icon;
 hover it for who. Your local shells are never offered to an agent.

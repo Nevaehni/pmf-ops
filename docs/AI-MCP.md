@@ -63,12 +63,12 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `list_servers` | `viewServer` | Friendly names only, filtered to what the session can see |
 | `get_server_details` | `viewServer`; where that is Ask, it asks | Name, OS, session profile, access group, effective ALLOW/ASK/DENY per capability. **Never hostname/IP/username** |
 | `execute_command` | `terminal` (+ `sudo` if the command is sudo/doas, + file path rules for any absolute path it names); a destructive, elevated or run-time-computed command is **risky** | stdout/stderr/exit code, redacted |
-| `list_terminals` | `viewServer`, per terminal | The terminals open in the PMF Ops window **on servers this session can see**: an id, the server's name, whether it is connected, the one the user is looking at, whether a command is running. **Local shells are never listed** |
+| `list_terminals` | `viewServer`, per terminal | The terminals open in the PMF Ops window **on servers this session can see**: grouped by tab: an id, the server's name, where it sits when the tab is split ("left", "bottom right") and which pane has focus there, whether it is connected, the one the user is looking at, whether a command is running, and whether the tab is popped out. Tabs are numbered, not named, so a tab opened on a server the session cannot see is not named. **Local shells are never listed**; a server terminal split into a local tab is |
 | `read_terminal` | `terminal` | The last lines of one terminal's screen and scrollback, redacted |
 | `get_terminal_history` | `terminal` | The commands the user ran on one server (the History tab), newest first. Credentials typed as flags were redacted when they were recorded |
 | `run_in_terminal` | Exactly as `execute_command`: one gate serves both | Types one command line into the user's terminal and presses Enter, where the user sees it, then returns its output, redacted. Refused while a command runs there or a full-screen program is open |
 | `open_terminal` | `viewServer` | Opens a terminal tab on a server, running nothing |
-| `arrange_terminal` | `viewServer` to focus, split, pop out or put back; **closing** is `terminal` and **asks even at allow** (only Bypass skips it) | Rearranges the user's terminals. A terminal an agent is working in shows a pulsing agent icon on its tab |
+| `arrange_terminal` | `viewServer` to focus, split, pop out or put back; **closing** is `terminal` and **asks even at allow** (only Bypass skips it) | Rearranges the user's terminals; popping one out moves its tab into a window of its own. A terminal an agent is working in shows a pulsing agent icon on its tab |
 | `read_file` | `readFiles` + `sftpDownload` (+ file path rules) | File contents, redacted |
 | `write_file` | `writeFiles` + `sftpUpload` (+ file path rules) | How many bytes were written, counted as UTF-8 |
 | `list_files` | `readFiles` + `sftpDownload` (+ file path rules) | Directory listing |

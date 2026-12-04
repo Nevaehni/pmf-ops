@@ -78,7 +78,7 @@ import { remoteText, remoteName, hostReportedBlock } from '../../shared/remoteTe
 import { capacityDigest } from '../../shared/fleetForecast'
 import { recordAudit as appendAudit, AUDIT_LOG_PATH } from './auditLog'
 import { redactOutput } from './secretRedaction'
-import { askWindow, type BridgeTerminal } from './terminalBridge'
+import { askWindow, formatTerminalList, type BridgeTerminal } from './terminalBridge'
 import { listCommands } from './commandHistory'
 import {
   CLOUD_PROVIDER_LABEL,
@@ -3289,9 +3289,12 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
     {
       title: 'List open terminals',
       description:
-        "Lists the terminals open in the user's PMF Ops window on servers this session can see: an id for each, " +
-        'the server, whether it is connected, the one the user is looking at, and whether a command is running. ' +
-        'Use the id with read_terminal, run_in_terminal and arrange_terminal. Local shells are never listed.',
+        "Lists the terminals open in the user's PMF Ops window on servers this session can see, grouped by tab: " +
+        'an id for each, the server, where it sits when the tab is split (left, right, top, bottom right and so on), ' +
+        'whether it is connected, which pane of its tab has focus, the one the user is looking at, and whether a ' +
+        'command is running. A tab can hold terminals on different servers side by side, so use the position and ' +
+        'the server, not the tab title, to tell them apart. Use the id with read_terminal, run_in_terminal and ' +
+        'arrange_terminal. Local shells are never listed.',
       inputSchema: {},
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
     },
@@ -3304,16 +3307,7 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       } catch (err) {
         return errorText((err as Error).message)
       }
-      const rows: string[] = []
-      for (const t of all) {
-        const match = terminalServer(auth.session, t.serverId)
-        if (!match) continue
-        const flags = [t.live ? 'connected' : 'not connected', t.active ? 'the user is looking at it' : '', t.busy ? 'a command is running' : '']
-          .filter(Boolean)
-          .join(', ')
-        rows.push(`- ${t.terminal}: ${match.server.name} (${flags})`)
-      }
-      return text(rows.length ? `Open terminals:\n${rows.join('\n')}` : 'No terminal is open on a server this session can see.')
+      return text(formatTerminalList(all, (serverId) => terminalServer(auth.session, serverId)?.server.name ?? null))
     }
   )
 
@@ -3507,13 +3501,13 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       title: 'Arrange terminals',
       description:
         "Arranges the user's terminals: focus one, split it to the right or below (a new terminal on the same " +
-        'server), pop it out to float over the app or put it back, or close it. Closing ends that session, so it ' +
+        'server), pop its tab out into a window of its own or put it back, or close it. Closing ends that session, so it ' +
         `is asked about each time unless the session is in Bypass. Blocks while the user approves it when it ${CONDITIONAL_ASK}.`,
       inputSchema: {
         terminal: z.string().describe('A terminal id from list_terminals'),
         action: z
           .enum(['focus', 'split_right', 'split_down', 'pop_out', 'put_back', 'close'])
-          .describe('focus shows it; split_* opens another terminal on the same server beside or below it; pop_out floats it over the app; put_back docks it again; close ends its session'),
+          .describe('focus shows it and gives it focus within its tab; split_* opens another terminal on the same server beside or below it; pop_out moves its tab into a window of its own; put_back docks it again; close ends its session'),
         intent: INTENT_PARAM
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }

@@ -3,6 +3,7 @@ import { useApp } from '../store/app'
 import { usePopout } from '../store/popout'
 import { useAgentActivity } from '../store/agentActivity'
 import { liveTerminal, runVisibly, screenText } from '../lib/terminalRegistry'
+import { panePosition } from '../../../shared/panePosition'
 
 /**
  * Answers main's questions about terminals, for the MCP terminal tools.
@@ -33,22 +34,36 @@ export async function handleBridgeRequest(req: Request): Promise<unknown> {
   const activity = useAgentActivity.getState()
   switch (req.kind) {
     case 'list': {
+      // Every tab but a desktop, because an SSH pane can be dropped into a
+      // local tab and still be the user's terminal on that server. Only the
+      // SSH panes are listed: local shells are never reachable from here.
       const out: unknown[] = []
+      const popped = usePopout.getState().tabId
       for (const tab of s.tabs) {
-        if (tab.kind !== 'ssh') continue
+        if (tab.kind === 'rdp') continue
         const tp = s.panes[tab.id]
-        for (const pane of tp?.panes ?? []) {
-          if (pane.target.kind !== 'ssh') continue
+        const panes = tp?.panes ?? []
+        panes.forEach((pane, index) => {
+          if (pane.target.kind !== 'ssh') return
           const t = liveTerminal(pane.id)
+          const focused = (tp?.activePaneId ?? tab.id) === pane.id
           out.push({
             terminal: pane.id,
             tab: tab.title,
+            tabId: tab.id,
             serverId: pane.target.serverId,
             live: !!t,
-            active: s.activeTabId === tab.id && (tp?.activePaneId ?? tab.id) === pane.id,
+            active: s.activeTabId === tab.id && focused,
+            focused,
+            tabShown: s.activeTabId === tab.id,
+            poppedOut: popped === tab.id,
+            pane: index + 1,
+            panes: panes.length,
+            arrangement: tp?.direction ?? 'v',
+            position: panePosition(tp?.direction ?? 'v', panes.length, index),
             busy: t?.prompt().running ?? false
           })
-        }
+        })
       }
       return out
     }
