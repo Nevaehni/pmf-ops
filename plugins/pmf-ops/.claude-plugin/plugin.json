@@ -1,7 +1,7 @@
 {
   "name": "pmf-ops",
   "description": "Work on your own servers through the PMF Ops desktop app: scoped per capability, approved in the app, audited.",
-  "homepage": "https://github.com/Nevaehni/pmf-ops/releases",
+  "homepage": "https://github.com/Nevaehni/pmf-ops-releases/releases",
   "repository": "https://github.com/Nevaehni/pmf-ops",
   "license": "MIT"
 }
