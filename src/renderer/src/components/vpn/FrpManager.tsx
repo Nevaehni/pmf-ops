@@ -198,7 +198,7 @@ export function FrpManager(): React.JSX.Element {
         />
       ) : (
         <div className="col" style={{ gap: 8, paddingBottom: 16 }}>
-          {profiles.map(row)}
+          {profiles.map((p) => row(p))}
         </div>
       )}
 

@@ -35,7 +35,7 @@ import { useVault } from '../../store/vault'
 import { UnlockVaultButton } from '../common/UnlockVaultButton'
 import { useVaultPrompt } from '../../store/vaultPrompt'
 import type { VaultEntryDescriptor, VaultIndexResult } from '../../../../shared/vaultIndex'
-import { VpnTransportSelect } from '../vpn/VpnTransportSelect'
+import { VpnTransportSelect, defaultVpnForNewConnection } from '../vpn/VpnTransportSelect'
 import { classifyConnectionError, faultAdvice } from '../../lib/connectionError'
 import { MAX_TAGS, parseTags } from '../../lib/serverTags'
 import type { AuthMethod, Hop, UUID } from '../../types'
@@ -221,7 +221,7 @@ export function AddServerModal(): React.JSX.Element {
   const newServerFolderId = useApp((s) => s.newServerFolderId)
   const [folderId, setFolderId] = useState(existing ? existing.folderId : newServerFolderId)
   const [port, setPort] = useState(String(existing?.port ?? 22))
-  const [username, setUsername] = useState(existing?.username ?? 'root')
+  const [username, setUsername] = useState(existing?.username ?? 'ubuntu')
   const [auth, setAuth] = useState<AuthMethod>(existing?.auth ?? 'key')
   /**
    * Which kind of server this is. Seeded from the saved record so opening a
@@ -251,7 +251,9 @@ export function AddServerModal(): React.JSX.Element {
     { path: string; fileName: string; algorithm: string | null; encrypted: boolean }[]
   >([])
   const [hops, setHops] = useState<Hop[]>(existing?.route ?? [])
-  const [vpnProfileId, setVpnProfileId] = useState<UUID | null>(existing?.vpnProfileId ?? null)
+  const [vpnProfileId, setVpnProfileId] = useState<UUID | null>(() =>
+    existing ? (existing.vpnProfileId ?? null) : defaultVpnForNewConnection()
+  )
   const [sftpOnly, setSftpOnly] = useState(existing?.sftpOnly === true)
   const [forwardAgentFor, setForwardAgentFor] = useState(
     () => (existing && useApp.getState().settings.sshAgentForwarding?.[existing.id]) ?? null
@@ -462,7 +464,7 @@ export function AddServerModal(): React.JSX.Element {
   const sshDestination = {
     host: isCloud ? '' : host.trim(),
     port: Number(port) || 22,
-    username: username.trim() || 'root'
+    username: username.trim() || 'ubuntu'
   }
   const forwardingIdentity = serverIdentity({ ...sshDestination, cloud: cloudTarget })
 
@@ -575,7 +577,7 @@ export function AddServerModal(): React.JSX.Element {
         serverId: editId ?? undefined,
         host: host.trim(),
         port: Number(port) || 22,
-        username: username.trim() || 'root',
+        username: username.trim() || 'ubuntu',
         auth: auth === 'password' || auth === 'agent' || auth === 'certificate' ? auth : 'key',
         password: auth === 'password' ? password || undefined : undefined,
         keyPath: usesKeyFile ? keyPath || undefined : undefined,
@@ -609,7 +611,7 @@ export function AddServerModal(): React.JSX.Element {
           ok: true,
           text: isCloud
             ? t('connections.addServer.testOkCloud')
-            : t('connections.addServer.testOk', { host: host.trim(), user: username.trim() || 'root' })
+            : t('connections.addServer.testOk', { host: host.trim(), user: username.trim() || 'ubuntu' })
         })
         return
       }
@@ -1150,7 +1152,7 @@ export function AddServerModal(): React.JSX.Element {
           ref={sharesRef}
           shares={shares}
           onChange={setShares}
-          username={username.trim() || 'root'}
+          username={username.trim() || 'ubuntu'}
           unavailable={
             sftpOnly
               ? t('connections.addServer.sharesUnavailable')

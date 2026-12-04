@@ -8,7 +8,7 @@ import type { VaultEntryDescriptor, VaultIndexResult } from '../../../../shared/
 import { useVaultPrompt } from '../../store/vaultPrompt'
 import { clsx } from '../../lib/format'
 import { KIND_COLOR } from './DatabaseSidebar'
-import { VpnTransportSelect } from '../vpn/VpnTransportSelect'
+import { VpnTransportSelect, defaultVpnForNewConnection } from '../vpn/VpnTransportSelect'
 import { saveDatabaseEdit, useDbEditor } from '../../store/dbEditor'
 import { displayHostFromUri } from '../../../../shared/dbAddress'
 import { dbConnectConfig } from '../../lib/dbConfig'
@@ -145,7 +145,9 @@ export function AddDatabaseModal(): React.JSX.Element {
   // and resolution at connect time already prompts when it cannot read it.
   const usingVault = vaultEntryId !== ''
   const usingVaultUri = vaultUriEntryId !== ''
-  const [vpnProfileId, setVpnProfileId] = useState<UUID | null>(existing?.vpnProfileId ?? null)
+  const [vpnProfileId, setVpnProfileId] = useState<UUID | null>(() =>
+    existing ? (existing.vpnProfileId ?? null) : defaultVpnForNewConnection()
+  )
 
   // Whoever opened the dialog owns the target; leaving it set would make the
   // next plain "Add database" open on the connection edited before it.

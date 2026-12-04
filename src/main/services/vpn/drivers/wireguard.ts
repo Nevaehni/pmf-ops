@@ -1938,6 +1938,19 @@ export const wireguardDriver: VpnDriver<WireGuardSpec> & {
   start,
   stop,
 
+  /**
+   * Give up on a start that is still waiting: for the sidecar, the elevation
+   * helper, or the first handshake. `fail` rejects the promise the start is
+   * racing, so it unwinds through its own teardown at once rather than after
+   * the handshake deadline, and the stop queued behind it finds nothing left.
+   */
+  abortStart(id: string): void {
+    const run = runs.get(id)
+    if (!run || run.started) return
+    run.stopping = true
+    run.fail(new VpnError('internal', 'Connecting was cancelled.'))
+  },
+
   status(id: string): VpnStatus | null {
     return runs.get(id)?.status ?? null
   },

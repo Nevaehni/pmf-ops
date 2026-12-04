@@ -410,17 +410,29 @@ async function doStart(profile: VpnProfile): Promise<VpnStartResult> {
     const result = await driver.start(profile as VpnProfile & { spec: never }, ctx)
     if (!result.ok) {
       await cleanup(profile.id)
+      if (abortedStarts.delete(profile.id)) return cancelled(profile)
       emit(profile, { state: 'error', error: result.error, errorCode: result.errorCode })
       return result
     }
+    abortedStarts.delete(profile.id)
     emit(profile, { state: 'connected', listeners: result.listeners, error: undefined, errorCode: undefined })
     return result
   } catch (e) {
     await cleanup(profile.id)
+    if (abortedStarts.delete(profile.id)) return cancelled(profile)
     const r = toVpnResult(e)
     emit(profile, { state: 'error', error: r.error, errorCode: r.errorCode })
     return r
   }
+}
+
+/** Starts the Cancel button interrupted. See `vpnStop`. */
+const abortedStarts = new Set<string>()
+
+/** A start the user cancelled: stopped, with no error to report. */
+function cancelled(profile: VpnProfile): VpnStartResult {
+  emit(profile, { state: 'stopped', error: undefined, errorCode: undefined })
+  return { ok: false, error: 'Connecting was cancelled.' }
 }
 
 // ---------------------------------------------------------------------- stop
@@ -440,6 +452,9 @@ export function vpnStop(id: string, opts?: { force?: boolean }): Promise<VpnResu
   if (opts?.force) {
     const profile = live.get(id)?.profile ?? vpnProfile(id)
     if (profile) {
+      // Remembered so the start ends as `stopped`, which is what the user asked
+      // for, rather than as an error toast about a cancellation they made.
+      if (pending.has(id)) abortedStarts.add(id)
       try {
         driverFor(profile.spec.kind).abortStart?.(id)
       } catch {
@@ -449,6 +464,7 @@ export function vpnStop(id: string, opts?: { force?: boolean }): Promise<VpnResu
     }
   }
   return enqueue(id, async () => {
+    abortedStarts.delete(id)
     const profile = live.get(id)?.profile ?? vpnProfile(id)
     if (!profile) {
       // Nothing to stop. Not an error: a caller asking twice should get the

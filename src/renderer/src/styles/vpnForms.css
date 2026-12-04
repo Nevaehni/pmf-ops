@@ -1,0 +1,540 @@
+/* The VPN profile form (`vpnf-`) and the VPN details card (`vpnc-`).
+
+   Imported by the two components that use it, the way containers.css and
+   http.css are, so neither the global sheet nor the dialog contract grows
+   rules only these two screens need. Everything here is built on the shared
+   tokens and the existing `.field`, `.input`, `.disclosure`, `.segment` and
+   `.mini-table` primitives; nothing restyles them. */
+
+/* ============================================================ the form */
+
+.vpnf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+/* A titled group of fields, divided from the one before it by a hairline
+   rather than boxed: nested cards in a dialog read as clutter. */
+.vpnf-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.vpnf-section + .vpnf-section,
+.vpnf-section + .vpnf-advanced {
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.vpnf-section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+.vpnf-section-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.vpnf-section-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
+.vpnf-section-desc {
+  margin: 0;
+  max-width: 72ch;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+.vpnf-section-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+/* Two columns of fields, one below 720px. `minmax(0, …)` so a long value
+   shrinks the column instead of widening the dialog. */
+.vpnf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4) var(--sp-5);
+  align-items: start;
+}
+.vpnf-grid > .vpnf-wide {
+  grid-column: 1 / -1;
+}
+/* Address and port: the address gets the room, the port needs five digits. */
+.vpnf-grid.vpnf-grid-host {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+}
+/* Type, listen address, port; a forward's target wraps onto its own row. */
+.vpnf-grid.vpnf-grid-listener {
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) minmax(0, 8rem);
+}
+.vpnf-grid.vpnf-grid-listener > .vpnf-wide {
+  grid-column: 1 / 3;
+}
+@media (max-width: 720px) {
+  .vpnf-grid,
+  .vpnf-grid.vpnf-grid-host,
+  .vpnf-grid.vpnf-grid-listener {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vpnf-grid.vpnf-grid-listener > .vpnf-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.vpnf-field {
+  gap: 6px;
+}
+.vpnf-label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 18px;
+}
+.vpnf-label-row > .field-label {
+  flex: 1;
+  min-width: 0;
+}
+.vpnf-label-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex: none;
+}
+.vpnf-field .field-hint {
+  line-height: 1.45;
+}
+
+/* A warning from main or from a local shape check: amber, under the field. */
+.vpnf-warn {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--warn);
+}
+.vpnf-warn-text {
+  color: var(--warn);
+}
+.vpnf-danger {
+  color: var(--danger);
+}
+
+/* An input with icon buttons beside it (reveal, copy). */
+.vpnf-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.vpnf-input-row > .input {
+  flex: 1;
+  min-width: 0;
+}
+.field-control.invalid .vpnf-input-row > .input {
+  border-color: var(--danger);
+}
+
+.vpnf-inline-action {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* A value the form shows and does not edit: sized like an input so a row of
+   fields stays aligned, without looking like one. */
+.vpnf-value {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: var(--sp-1) 0;
+  font-size: var(--fs-md);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.vpnf-value.mono {
+  font-size: var(--fs-identifier);
+}
+.vpnf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-identifier);
+}
+
+.vpnf-segment {
+  align-self: flex-start;
+}
+.vpnf-segment .seg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A switch, its label and one line of help, as one clickable row. */
+.vpnf-toggle-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.vpnf-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  cursor: pointer;
+}
+.vpnf-toggle > .switch {
+  flex: none;
+  margin-top: 1px;
+}
+.vpnf-toggle.disabled {
+  cursor: not-allowed;
+}
+.vpnf-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.vpnf-toggle-label {
+  font-size: var(--fs-sm);
+  font-weight: 550;
+  color: var(--text);
+}
+/* In a two-column grid the toggle sits level with the inputs beside it. */
+.vpnf-grid > .vpnf-toggle-wrap:not(.vpnf-wide) {
+  padding-top: 24px;
+}
+
+/* An acknowledgement that unblocks a refused choice. Amber until ticked. */
+.vpnf-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.vpnf-confirm > input {
+  flex: none;
+  margin-top: 3px;
+}
+.vpnf-confirm.pending {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+/* A repeated item: a peer, a listener. */
+.vpnf-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-panel);
+  min-width: 0;
+}
+.vpnf-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.vpnf-card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* The public half of a WireGuard key: the value that leaves this machine. */
+.vpnf-pubkey {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-panel);
+}
+.vpnf-pubkey-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.vpnf-pubkey-value {
+  font-size: var(--fs-identifier);
+  overflow-wrap: anywhere;
+}
+.vpnf-pubkey-hint {
+  grid-column: 1 / -1;
+}
+
+.vpnf-effective {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.vpnf-effective code {
+  color: var(--text);
+}
+
+.vpnf-visitor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-identifier);
+}
+
+.vpnf-stripped {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vpnf-stripped code {
+  font-size: var(--fs-identifier);
+}
+
+.vpnf-advanced-summary {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+/* Said once at the top when the profile is running. */
+.vpnf-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--info-soft);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.vpnf-note > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--info);
+}
+
+/* The footer: why Save is disabled, next to Save. */
+.vpnf-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: 60ch;
+  color: var(--danger);
+}
+.vpnf-summary-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+.vpnf-summary-item {
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+}
+.vpnf-summary-item:hover,
+.vpnf-summary-item:focus-visible {
+  text-decoration-color: currentColor;
+}
+.vpnf-summary-more {
+  color: var(--text-faint);
+}
+.vpnf-summary-ok {
+  color: var(--text-faint);
+}
+
+/* ============================================================ the card */
+
+.vpnc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* Status, connection, routing and profile side by side where there is room,
+   stacked where there is not. */
+.vpnc-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4) var(--sp-6);
+  align-items: start;
+}
+.vpnc-group,
+.vpnc-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.vpnc-group-title {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Key and value in two columns. */
+.vpnc-kv {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+  margin: 0;
+  column-gap: var(--sp-4);
+}
+.vpnc-row {
+  display: contents;
+}
+.vpnc-row > dt,
+.vpnc-row > dd {
+  margin: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-sm);
+  min-width: 0;
+}
+.vpnc-row > dt {
+  color: var(--text-muted);
+}
+.vpnc-row > dd {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  color: var(--text);
+}
+.vpnc-row:last-child > dt,
+.vpnc-row:last-child > dd {
+  border-bottom: none;
+}
+.vpnc-v {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+.vpnc-v.mono {
+  font-size: var(--fs-identifier);
+  line-height: 1.6;
+}
+.vpnc-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.vpnc-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vpnc-warn {
+  color: var(--warn) !important;
+}
+.vpnc-danger {
+  color: var(--danger) !important;
+}
+.vpnc-muted {
+  color: var(--text-muted) !important;
+}
+
+.vpnc-copy {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  opacity: 0.55;
+}
+.vpnc-copy:hover,
+.vpnc-copy:focus-visible {
+  opacity: 1;
+}
+
+.vpnc-table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+.vpnc-table .vpnc-cell {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vpnc-peer-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.vpnc-url,
+.vpnc-device {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+.vpnc-url-name {
+  flex: none;
+  min-width: 90px;
+  font-size: var(--fs-xs);
+}
+.vpnc-url-local,
+.vpnc-device-os {
+  flex: none;
+  font-size: var(--fs-xs);
+}
+.vpnc-device-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.vpnc-device-dot.on {
+  background: var(--ok);
+}
+.vpnc-device-name {
+  flex: none;
+  min-width: 90px;
+}
+.vpnc-device-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+}

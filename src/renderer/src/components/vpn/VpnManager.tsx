@@ -1,4 +1,6 @@
-import { Globe, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { Globe, GripVertical, Plus } from 'lucide-react'
+import { clsx } from '../../lib/format'
 import { EmptyState } from '../common/EmptyState'
 import { FoundProfilesBanner } from './FoundProfilesBanner'
 import { useApp, useWorkspaceVpns } from '../../store/app'
@@ -20,6 +22,49 @@ export function VpnManager(): React.JSX.Element {
   const upsertVpnProfile = useApp((s) => s.upsertVpnProfile)
   const activeId = useApp((s) => s.activeId)
   const hasTailscale = profiles.some((p) => p.spec.kind === 'tailscale')
+  const reorderVpnProfiles = useApp((s) => s.reorderVpnProfiles)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
+
+  /** Move `id` to where `target` is, and save that order. */
+  const moveTo = (id: string, target: string): void => {
+    if (id === target) return
+    const ids = profiles.map((p) => p.id)
+    const from = ids.indexOf(id)
+    const to = ids.indexOf(target)
+    if (from === -1 || to === -1) return
+    ids.splice(from, 1)
+    ids.splice(to, 0, id)
+    reorderVpnProfiles(ids)
+  }
+
+  const handle = (p: VpnProfile, index: number): React.ReactNode => (
+    <button
+      className="icon-btn sm vpn-drag-handle"
+      draggable
+      title={t('vpn.manager.dragToReorder')}
+      aria-label={t('vpn.manager.dragToReorder')}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', p.id)
+        setDragId(p.id)
+      }}
+      onDragEnd={() => {
+        setDragId(null)
+        setOverId(null)
+      }}
+      // The keyboard way to do the same thing.
+      onKeyDown={(e) => {
+        const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+        const target = profiles[index + step]
+        if (!step || !target) return
+        e.preventDefault()
+        moveTo(p.id, target.id)
+      }}
+    >
+      <GripVertical size={14} />
+    </button>
+  )
 
   /**
    * Tailscale is ADDED, not imported.
@@ -106,7 +151,26 @@ export function VpnManager(): React.JSX.Element {
         />
       ) : (
         <div className="col" style={{ gap: 8, paddingBottom: 16 }}>
-          {profiles.map(row)}
+          {profiles.map((p, i) => (
+            <div
+              key={p.id}
+              className={clsx('vpn-drag-row', dragId === p.id && 'dragging', overId === p.id && dragId !== p.id && 'dragover')}
+              onDragOver={(e) => {
+                if (!dragId) return
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'move'
+                if (overId !== p.id) setOverId(p.id)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (dragId) moveTo(dragId, p.id)
+                setDragId(null)
+                setOverId(null)
+              }}
+            >
+              {row(p, { handle: profiles.length > 1 ? handle(p, i) : undefined })}
+            </div>
+          ))}
         </div>
       )}
 

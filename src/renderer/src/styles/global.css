@@ -4319,6 +4319,26 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   line-height: 1.45;
 }
 
+/* Reordering VPN profiles by dragging the grip at the start of a row. */
+.vpn-drag-handle {
+  cursor: grab;
+  color: var(--text-faint);
+}
+.vpn-drag-handle:active {
+  cursor: grabbing;
+}
+.vpn-drag-row {
+  border-radius: 8px;
+  outline: 2px solid transparent;
+  transition: outline-color 0.1s;
+}
+.vpn-drag-row.dragging {
+  opacity: 0.5;
+}
+.vpn-drag-row.dragover {
+  outline-color: var(--accent);
+}
+
 /* First-run walkthrough. Anchored bottom-right rather than centred over a
    scrim: each step switches to the view it is describing, and that view has to
    stay visible for the step to mean anything. */

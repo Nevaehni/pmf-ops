@@ -23,6 +23,26 @@ const KIND_LABEL: Record<VpnKind, string> = {
   ngrok: 'ngrok'
 }
 
+/** Profiles a connection can be dialled through. See the comment on `usable`
+ *  below for why frp and ngrok are not among them. */
+export function isTransportKind(kind: VpnKind): boolean {
+  return kind !== 'frp' && kind !== 'ngrok'
+}
+
+/**
+ * What a NEW server or database starts with: the default VPN from Settings,
+ * when it names a usable profile in the active workspace, otherwise Direct.
+ * Read once when a form opens, so changing the default never rewrites a form
+ * someone is filling in.
+ */
+export function defaultVpnForNewConnection(): UUID | null {
+  const s = useApp.getState()
+  const id = s.settings.defaultVpnProfileId
+  if (!id) return null
+  const p = s.workspaceVpns().find((v) => v.id === id)
+  return p && isTransportKind(p.spec.kind) ? p.id : null
+}
+
 interface VpnTransportSelectProps {
   /** The saved profile id, or null for a direct connection. */
   value: UUID | null
@@ -58,7 +78,8 @@ export function VpnTransportSelect({
    * not — a false statement about where traffic goes, on the screen whose
    * whole job is saying where traffic goes.
    */
-  const usable = profiles.filter((p) => p.spec.kind !== 'frp' && p.spec.kind !== 'ngrok')
+  const usable = profiles.filter((p) => isTransportKind(p.spec.kind))
+  const defaultId = useApp((s) => s.settings.defaultVpnProfileId)
 
   // The status map is only filled while the VPN pane is mounted, and this form
   // can be opened without ever going there. Without this reconcile the chip
@@ -90,6 +111,7 @@ export function VpnTransportSelect({
           {usable.map((p) => (
             <option key={p.id} value={p.id}>
               {t('vpn.transport.via', { name: p.name, kind: KIND_LABEL[p.spec.kind] })}
+              {p.id === defaultId ? ` · ${t('vpn.transport.defaultTag')}` : ''}
             </option>
           ))}
           {/* Kept selectable so the field shows what is actually stored. Picking
