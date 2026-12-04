@@ -2603,7 +2603,7 @@ details[open] > .disclosure-head .chev {
   border-radius: var(--r-sm);
   background: none;
   color: var(--text-faint);
-  font-size: var(--fs-caption);
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 .tree-hidden-hint:hover {
@@ -2633,11 +2633,11 @@ details[open] > .disclosure-head .chev {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-sm);
   color: var(--text-faint);
 }
 .split-pane.active .pane-label {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 /* The viewbar address, as a button: it copies itself. */
 button.server-meta {
