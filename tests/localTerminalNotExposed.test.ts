@@ -61,6 +61,14 @@ const ALLOWED_TOOLS = [
   'rename_file',
   'delete_file',
   'make_directory',
+  // Binary files over the same SFTP session. The server end is checked like
+  // read_file and write_file; the local end is ONE folder, Downloads/PMF Ops
+  // (agentTransfers.ts), never a path the agent picks. A download is created
+  // inside it without replacing anything, and an upload reads only a file that
+  // realpath puts inside it, so neither reaches the vault, the policy store or
+  // anything else on this machine. Neither runs anything here.
+  'download_file',
+  'upload_file',
   'get_server_metrics',
   // Item 47. A READ of history PMF Ops already stores: it opens no
   // connection, reaches no shell, and answers about a server that is offline.

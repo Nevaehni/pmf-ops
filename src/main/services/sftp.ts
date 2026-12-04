@@ -153,7 +153,7 @@ function xfer(
 }
 
 function progressSender(
-  wc: WebContents,
+  wc: WebContents | null,
   key: string,
   name: string,
   index: number,
@@ -161,7 +161,9 @@ function progressSender(
   direction: 'up' | 'down'
 ): (transferred: number, total: number) => void {
   return (transferred, total) => {
-    if (!wc.isDestroyed()) wc.send('sftp:progress', { key, name, transferred, total, index, count, direction })
+    // Null for a transfer an agent started over MCP: there is no Files view
+    // waiting on it, and the call returns when it is done.
+    if (wc && !wc.isDestroyed()) wc.send('sftp:progress', { key, name, transferred, total, index, count, direction })
   }
 }
 
@@ -430,13 +432,16 @@ async function planUpload(ch: SFTPWrapper, path: string, inPlace: boolean): Prom
 // it is complete, so a cancelled or failed upload never leaves the target
 // truncated — the file that was there before is untouched until the last step.
 // `inPlace` names the files the user has agreed may be overwritten directly
-// instead, because planUpload found they cannot be swapped.
+// instead, because planUpload found they cannot be swapped. `remoteNames`, when
+// given, is the name each file gets on the server in place of its local one;
+// upload_file uses it so an agent can say where a file goes in one path.
 export async function sftpUpload(
-  wc: WebContents,
+  wc: WebContents | null,
   key: string,
   localPaths: string[],
   remoteDir: string,
-  inPlace: string[] = []
+  inPlace: string[] = [],
+  remoteNames?: string[]
 ): Promise<SftpResult<SftpUploadSummary>> {
   const conn = conns.get(key)
   if (!conn) return { ok: false, error: mt('main.sftp.notConnected') }
@@ -457,7 +462,7 @@ export async function sftpUpload(
     const ch = await channelFor(conn, t)
     for (let i = 0; i < localPaths.length && !t.cancelled; i++) {
       const local = localPaths[i]
-      const name = basename(local)
+      const name = remoteNames?.[i] ?? basename(local)
       const send = progressSender(wc, key, name, i + 1, localPaths.length, 'up')
       let planning: Promise<UploadPlan> | undefined
       let plan: UploadPlan | undefined
@@ -547,7 +552,7 @@ export async function sftpUpload(
  * anything already there (transferName.ts).
  */
 export async function sftpDownload(
-  wc: WebContents,
+  wc: WebContents | null,
   key: string,
   remotePaths: string[],
   localDir: string

@@ -620,3 +620,32 @@ describe('what an upload keeps of the file it replaces', () => {
   })
 })
 
+
+// download_file and upload_file run these with no Files view behind them, so
+// there is no window to send progress to, and an upload is told the name the
+// file should have on the server rather than keeping its local one.
+describe('transfers an agent starts', () => {
+  it('upload under the name they were given, with no window to report to', async () => {
+    const local = join(dir, 'build-1234.tar.gz')
+    writeFileSync(local, 'x')
+    const run = sftpUpload(null, KEY, [local], '/opt/app', [], ['release.tar.gz'])
+    await started()
+    const tmp = transferCh().put[0]
+    expect(tmp).toMatch(/^\/opt\/app\/\.release\.tar\.gz\.opx-part-/)
+    transferCh().pending.shift()?.(null)
+    const r = await run
+    expect(r.ok).toBe(true)
+    expect(r.data?.uploaded).toEqual(['release.tar.gz'])
+    expect(transferCh().renamed).toEqual([[tmp, '/opt/app/release.tar.gz']])
+  })
+
+  it('download with no window to report to', async () => {
+    const run = sftpDownload(null, KEY, ['/var/backups/db.sql.gz'], dir)
+    await started()
+    transferCh().pending.shift()?.(null)
+    const r = await run
+    expect(r.ok).toBe(true)
+    expect(r.data?.saved).toEqual(['db.sql.gz'])
+    expect(readdirSync(dir)).toEqual(['db.sql.gz'])
+  })
+})

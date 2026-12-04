@@ -585,7 +585,7 @@ export function describeConsequence(s: ApprovalSubject): Consequence {
     return { text: st('shared.approvalRisk.noConsequence'), known: false }
   }
 
-  const path = action.replace(/^(read|write|list)\s+/, '').replace(/\s+\(\d+ bytes\)$/, '')
+  const path = action.replace(/^(read|write|list|download|upload)\s+/, '').replace(/\s+\(\d+ bytes\)$/, '')
   const starts = /^start\b/i.test(action)
 
   switch (s.capability) {

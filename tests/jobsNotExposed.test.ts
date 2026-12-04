@@ -91,6 +91,10 @@ const ALLOWED_TOOLS = [
   'rename_file',
   'delete_file',
   'make_directory',
+  // One file each, copied before the call returns: nothing is scheduled and
+  // nothing outlives the approval.
+  'download_file',
+  'upload_file',
   'get_server_metrics',
   // Item 47. A READ of history PMF Ops already stores: it opens no
   // connection, reaches no shell, and answers about a server that is offline.

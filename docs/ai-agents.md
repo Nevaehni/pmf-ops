@@ -9,8 +9,8 @@ How Claude Code, Claude Desktop, Codex and other MCP clients reach your infrastr
 
 
 Claude Code, Claude Desktop, Codex, Gemini CLI and anything else that speaks
-[MCP](https://modelcontextprotocol.io) can list your servers, run commands, browse/edit files and
-check metrics through PMF Ops. The agent asks for a server by its friendly name; PMF Ops
+[MCP](https://modelcontextprotocol.io) can list your servers, run commands, browse/edit files, copy files to and
+from servers, and check metrics through PMF Ops. The agent asks for a server by its friendly name; PMF Ops
 resolves the real connection, enforces per-capability policy, and can stop and ask you before
 anything sensitive runs.
 
@@ -108,6 +108,15 @@ you: it lists the terminals you have open on servers, reads the screen and that 
 history, and types commands that you see typed and run. Those commands follow the same rules and
 approvals as any other command it runs. A tab with an agent in it shows a pulsing agent icon;
 hover it for who. Your local shells are never offered to an agent.
+
+**Copying files.** An agent can copy a file between a server and your computer, binary or text,
+over SFTP, without you setting anything up: `download_file` fetches one, `upload_file` sends one.
+On your side the only folder involved is **Downloads/PMF Ops**: downloads are saved there, never
+replacing a file already in it, and only files in it can be uploaded. To send something else, put
+it in that folder first. On the server, a download is checked against the read path rules and an
+upload against the write path rules, like reading and writing a file, and they ask whenever the
+profile says so. To copy between two servers, ask the agent to download from one and upload to
+the other.
 
 ### Connecting an agent
 
@@ -285,7 +294,8 @@ the paperclip, by drag and drop or by pasting; text files are added to the messa
 A message appears in the conversation as soon as it is sent, marked *Sending…* until Codex has
 taken it up; if it cannot be sent it goes back into the message box.
 Sent messages can be edited, which continues the chat from that point as a new conversation and
-archives the old one. Each message has a copy button. The header starts a new chat, sets the
+archives the old one. Text anywhere in the conversation can be selected and copied with
+Ctrl+C (Cmd+C on macOS) or the right-click menu, and each message has a copy button. The header starts a new chat, sets the
 chat's width and exports it as Markdown, and conversations can be renamed, archived, deleted one
 by one or all at once. The list of chats is the page's sidebar: the sidebar button in the title
 bar, or Ctrl+B, hides and shows it.

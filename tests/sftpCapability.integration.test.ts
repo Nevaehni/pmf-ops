@@ -6,6 +6,10 @@ import { refreshMcpDataCache } from '../src/main/services/mcpDataCache'
 import { setAssignment, listGroups, saveGroup, resetPolicyCacheForTests } from '../src/main/services/policyStore'
 import { setMcpConfig, createSession, resetMcpAuthForTests } from '../src/main/services/mcpAuth'
 import { startMcpServer, stopMcpServer } from '../src/main/services/mcpServer'
+import { setAgentTransferFolderForTests } from '../src/main/services/agentTransfers'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 // "SFTP download" and "SFTP upload" are switches in the access-group editor.
 // They were never read by anything, so turning them off changed nothing — the
@@ -19,7 +23,15 @@ const sampleData = {
   ]
 }
 
+// upload_file checks the local file before it asks anything, so the tests that
+// reach its gate need one there.
+let transfers: string
+
 beforeAll(async () => {
+  transfers = mkdtempSync(join(tmpdir(), 'pmf-ops-sftpcap-'))
+  mkdirSync(join(transfers, 'PMF Ops'))
+  writeFileSync(join(transfers, 'PMF Ops', 'build.tar.gz'), Buffer.from([0x1f, 0x8b, 0, 0]))
+  setAgentTransferFolderForTests(join(transfers, 'PMF Ops'))
   resetPolicyCacheForTests()
   resetMcpAuthForTests()
   refreshMcpDataCache(sampleData)
@@ -28,7 +40,11 @@ beforeAll(async () => {
   await startMcpServer()
 })
 
-afterAll(async () => await stopMcpServer())
+afterAll(async () => {
+  await stopMcpServer()
+  setAgentTransferFolderForTests(null)
+  rmSync(transfers, { recursive: true, force: true })
+})
 
 async function connect(): Promise<Client> {
   const { token } = createSession({
@@ -64,6 +80,7 @@ describe('sftp transport capabilities are enforced', () => {
       // Denied before any connection is attempted, so no SSH server is needed.
       expect(await call(c, 'read_file', { serverName: 'Box', path: '/tmp/x' })).toContain('Denied')
       expect(await call(c, 'list_files', { serverName: 'Box', path: '/tmp' })).toContain('Denied')
+      expect(await call(c, 'download_file', { serverName: 'Box', path: '/tmp/x' })).toContain('Denied')
     } finally {
       setCapability('sftpDownload', 'allow')
       await c.close()
@@ -78,6 +95,9 @@ describe('sftp transport capabilities are enforced', () => {
       expect(await call(c, 'rename_file', { serverName: 'Box', from: '/tmp/x', to: '/tmp/y' })).toContain('Denied')
       expect(await call(c, 'delete_file', { serverName: 'Box', path: '/tmp/x' })).toContain('Denied')
       expect(await call(c, 'make_directory', { serverName: 'Box', path: '/tmp/d' })).toContain('Denied')
+      expect(
+        await call(c, 'upload_file', { serverName: 'Box', localFile: 'build.tar.gz', path: '/tmp/build.tar.gz' })
+      ).toContain('Denied')
     } finally {
       setCapability('sftpUpload', 'allow')
       await c.close()
@@ -138,6 +158,43 @@ describe('sftp transport capabilities are enforced', () => {
     try {
       expect(await call(c, 'delete_file', { serverName: 'Box', path: '/etc/shadow' })).toMatch(/^Denied: Path rule/)
       expect(await call(c, 'make_directory', { serverName: 'Box', path: '/root/.ssh/x' })).toMatch(/^Denied: Path rule/)
+    } finally {
+      await c.close()
+    }
+  })
+
+  it('download_file and upload_file follow the path rules, on the remote path', async () => {
+    const c = await connect()
+    try {
+      expect(await call(c, 'download_file', { serverName: 'Box', path: '/etc/shadow' })).toMatch(/^Denied: Path rule/)
+      expect(
+        await call(c, 'upload_file', { serverName: 'Box', localFile: 'build.tar.gz', path: '/root/.ssh/authorized_keys' })
+      ).toMatch(/^Denied: Path rule/)
+      // A directory target keeps the local name, and that full path is what is checked.
+      expect(await call(c, 'upload_file', { serverName: 'Box', localFile: 'build.tar.gz', path: '/root/.ssh/' })).toMatch(
+        /^Denied: Path rule/
+      )
+    } finally {
+      await c.close()
+    }
+  })
+
+  it('upload_file reads nothing on this machine outside the transfer folder', async () => {
+    const c = await connect()
+    try {
+      writeFileSync(join(transfers, 'outside.key'), 'secret')
+      const outside = await call(c, 'upload_file', {
+        serverName: 'Box',
+        localFile: join(transfers, 'outside.key'),
+        path: '/tmp/k'
+      })
+      expect(outside).toMatch(/not inside the transfer folder/)
+      const climbing = await call(c, 'upload_file', { serverName: 'Box', localFile: '../outside.key', path: '/tmp/k' })
+      expect(climbing).toMatch(/not inside the transfer folder/)
+      // A name that is not there says what is, so the agent can ask the user.
+      const missing = await call(c, 'upload_file', { serverName: 'Box', localFile: 'nope.zip', path: '/tmp/k' })
+      expect(missing).toMatch(/no file called "nope\.zip"/)
+      expect(missing).toContain('build.tar.gz')
     } finally {
       await c.close()
     }

@@ -112,13 +112,16 @@ describe('tool metadata', () => {
   })
 
   it('marks the mutating tools as not read-only', () => {
-    for (const n of ['execute_command', 'write_file', 'rename_file', 'delete_file', 'make_directory', 'add_server', 'set_vpn']) {
+    for (const n of ['execute_command', 'write_file', 'rename_file', 'delete_file', 'make_directory', 'download_file', 'upload_file', 'add_server', 'set_vpn']) {
       expect(byName(n).annotations?.readOnlyHint, n).toBe(false)
     }
     expect(byName('execute_command').annotations?.destructiveHint).toBe(true)
     expect(byName('write_file').annotations?.destructiveHint).toBe(true)
     expect(byName('rename_file').annotations?.destructiveHint).toBe(true)
     expect(byName('delete_file').annotations?.destructiveHint).toBe(true)
+    expect(byName('upload_file').annotations?.destructiveHint).toBe(true)
+    // It never replaces a file on this machine: a clash gets a new name.
+    expect(byName('download_file').annotations?.destructiveHint).toBe(false)
   })
 
   it('claims an open world only for the tools that reach outside PMF Ops', () => {

@@ -2,6 +2,7 @@ import { createServer, type Server as HttpServer, type IncomingMessage, type Ser
 import { createHmac, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { hostname, networkInterfaces } from 'node:os'
+import { basename, join, posix } from 'node:path'
 import { app } from 'electron'
 import { z } from 'zod'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -143,7 +144,22 @@ import {
 // The vault's status only. No entry, name included, is read on this side of
 // create_vault_entry: see the comment above that tool.
 import { vaultStatus } from './vault'
-import { sftpConnect, sftpList, sftpRead, sftpWrite, sftpMkdir, sftpRename, sftpDelete, sftpIsDirectory, sftpDisconnect } from './sftp'
+import {
+  sftpConnect,
+  sftpList,
+  sftpRead,
+  sftpWrite,
+  sftpMkdir,
+  sftpRename,
+  sftpDelete,
+  sftpIsDirectory,
+  sftpDisconnect,
+  sftpUpload,
+  sftpDownload
+} from './sftp'
+// The local end of download_file and upload_file: one folder, never a path the
+// agent chooses. See the module's header.
+import { ensureAgentTransferFolder, listAgentTransferFolder, resolveUploadSource } from './agentTransfers'
 import { metricsSample } from './metrics'
 import { HostFactsReader } from './hostFacts'
 import type { FactSourceId, HostFacts } from '../../shared/hostFacts'
@@ -1705,6 +1721,12 @@ Choosing a tool
   path rules apply precisely rather than being inferred from a command string, and they are
   less likely to need an approval prompt.
 - Use execute_command for work that genuinely needs a shell.
+- Files between this machine and a server: download_file and upload_file copy any file, binary
+  or text, over SFTP. The local end is always the PMF Ops transfer folder (Downloads/PMF Ops):
+  downloads land there, and only files in it can be uploaded. To send a file from elsewhere on
+  the user's computer, ask them to copy it into that folder; there is no other local path. To
+  copy between two servers, download from one and upload the result to the other. Do not move
+  files through execute_command (base64, scp, curl) instead.
 - For services and schedules, prefer list_services over \`systemctl --user list-units\`,
   service_action over \`sudo systemctl restart\`, and list_cron over \`crontab -l\` or reading
   /etc/cron.d. service_action is checked as the exact sudo command it runs, so it is never a way
@@ -1739,9 +1761,6 @@ Permissions
   a workaround to offer.
 
 Not available
-- No file upload or download: read_file and write_file carry text, and rename_file, delete_file
-  and make_directory act on paths, but nothing here moves binary content between this machine
-  and a server. Do not attempt a transfer through execute_command; say it is unsupported.
 - Running jobs, defining rules, a shell on the PMF Ops machine itself, reading the vault, and
   restoring a backup are not on this bridge at any permission setting. describe_capabilities
   says the same, and is the authority on what this session may actually do.
@@ -3752,9 +3771,12 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
     ctx: AuditContext,
     approval: GateApproval,
     verb: string,
-    run: (key: string) => Promise<{ ok: boolean; error?: string }>
+    run: (key: string) => Promise<{ ok: boolean; error?: string }>,
+    // A transfer can run for minutes. On the shared key, a second call to the
+    // same server would be refused as busy, and the first to finish would
+    // disconnect the other mid-copy. Transfers pass a key of their own.
+    key = `mcp:${s.id}`
   ): Promise<CallToolResult | null> {
-    const key = `mcp:${s.id}`
     const conn = await sftpConnect(key, preparedSshTarget(serverToSshConfig(s)))
     if (!conn.ok) {
       auditError(ctx, approval, `could not connect: ${conn.error}`)
@@ -3938,6 +3960,210 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       if (!gated.ok) return gated.result
       const failed = await sftpOnce(s, ctx, gated.approval, 'Create directory', (key) => sftpMkdir(key, path))
       return failed ?? text(`Created directory ${path}.`)
+    }
+  )
+
+  // Binary files, between a server and ONE folder on this machine. read_file
+  // and write_file carry text through the conversation; these carry bytes
+  // through SFTP and never put them in front of the agent at all. The local
+  // end is agentTransfers.ts's folder and nothing else, so neither tool is a
+  // way to read or write an arbitrary file on the PMF Ops machine.
+  const humanBytes = (n: number): string =>
+    n < 1024 ? `${n} bytes` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`
+
+  server.registerTool(
+    'download_file',
+    {
+      title: 'Download a file to this machine',
+      description:
+        "Copies ONE file from a server to the user's computer over SFTP, byte for byte, so it works for " +
+        'binaries, archives, images and dumps as well as text. The file is saved in the PMF Ops transfer ' +
+        'folder (Downloads/PMF Ops) on the machine running PMF Ops, never anywhere else, and never replaces ' +
+        'a file already there: a clash is saved as "name (1).ext". The result gives the full local path. ' +
+        'The contents are not returned to you; use read_file to look inside a text file. Directories are ' +
+        'refused: download the files in one individually. Checked against the read path rules, like read_file.',
+      inputSchema: {
+        serverName: z.string().describe('Friendly name or alias exactly as returned by list_servers'),
+        path: z.string().describe('Absolute remote path of the file to download, e.g. /var/backups/db.sql.gz'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+    },
+    async ({ serverName, path, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const resolved = resolveServerOrError(auth.session, serverName)
+      if ('error' in resolved) return resolved.error
+      const { server: s, workspace } = resolved.match
+      if (!path.startsWith('/')) return errorText(`${path} is not an absolute path. Give the full remote path, starting with /.`)
+      const ctx: AuditContext = {
+        session: auth.session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: `download ${path}`,
+        capability: 'sftpDownload'
+      }
+      const gated = await gate(
+        ctx,
+        effectiveFilePath(auth.session, s.id, path, 'read'),
+        {
+          toolName: 'download_file',
+          level: 'low',
+          because: "it copies a file off the host into the PMF Ops transfer folder on the user's computer",
+          intent,
+          // A yes to reading files is not a yes to copying them off the host
+          // in bulk, and the other way round.
+          elevationScope: 'download_file'
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+
+      let localDir: string
+      try {
+        localDir = await ensureAgentTransferFolder()
+      } catch (err) {
+        auditError(ctx, gated.approval, `could not create the transfer folder: ${(err as Error).message}`)
+        return errorText(`Could not create the transfer folder on this machine: ${(err as Error).message}`)
+      }
+      let saved: string | undefined
+      const failed = await sftpOnce(s, ctx, gated.approval, 'Download', async (key) => {
+        const isDir = await sftpIsDirectory(key, path)
+        if (!isDir.ok) return isDir
+        if (isDir.data) return { ok: false, error: `${path} is a directory, and download_file copies files only` }
+        const r = await sftpDownload(null, key, [path], localDir)
+        if (!r.ok) return { ok: false, error: r.error ?? r.data?.failed[0]?.error ?? 'the download did not finish' }
+        saved = r.data?.saved[0]
+        return saved ? { ok: true } : { ok: false, error: 'the download did not finish' }
+      }, `mcp:${s.id}:transfer:${randomUUID()}`)
+      if (failed) return failed
+      const local = join(localDir, saved as string)
+      let size = ''
+      try {
+        size = ` (${humanBytes(statSync(local).size)})`
+      } catch {
+        /* reported without a size */
+      }
+      return text(`Downloaded ${path} from ${s.name} to ${local}${size}.`)
+    }
+  )
+
+  server.registerTool(
+    'upload_file',
+    {
+      title: 'Upload a file from this machine',
+      description:
+        "Copies ONE file from the user's computer to a server over SFTP, byte for byte, so it works for " +
+        'binaries, archives and images as well as text. The file must be in the PMF Ops transfer folder ' +
+        '(Downloads/PMF Ops) on the machine running PMF Ops: name it relative to that folder, or by the full ' +
+        'local path download_file returned. Nothing outside that folder can be uploaded; if the user wants ' +
+        'to send another file, ask them to copy it there. The upload goes to a temporary name and replaces ' +
+        'the target only once complete, keeping its permissions and owner, so a failed upload leaves the old ' +
+        `file untouched. Checked against the write path rules, like write_file. Asks when a path rule or the ` +
+        "session's mode says so.",
+      inputSchema: {
+        serverName: z.string().describe('Friendly name or alias exactly as returned by list_servers'),
+        localFile: z
+          .string()
+          .describe('The file in the transfer folder, e.g. "release.tar.gz" or "site/logo.png", or its full local path'),
+        path: z
+          .string()
+          .describe(
+            'Absolute remote path the file should have, including its name, e.g. /opt/app/release.tar.gz. ' +
+              'A path ending in / is a directory, and the file keeps its local name in it.'
+          ),
+        overwriteInPlace: z
+          .boolean()
+          .optional()
+          .describe(
+            'Only after a previous call reported that the target cannot be replaced by a new copy: true writes ' +
+              'over the existing file directly, which a failed upload can leave truncated. Defaults to false.'
+          ),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
+    },
+    async ({ serverName, localFile, path, overwriteInPlace, intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const resolved = resolveServerOrError(auth.session, serverName)
+      if ('error' in resolved) return resolved.error
+      const { server: s, workspace } = resolved.match
+      if (!path.startsWith('/')) return errorText(`${path} is not an absolute path. Give the full remote path, starting with /.`)
+
+      // The local side first: a typo should cost nobody an approval.
+      const source = await resolveUploadSource(localFile)
+      if (!source.ok) {
+        if (!source.missing) return errorText(source.error)
+        const there = await listAgentTransferFolder()
+        return errorText(
+          `${source.error} ` +
+            (there.length
+              ? `It holds: ${there.map((f) => `${f.name} (${humanBytes(f.size)})`).join(', ')}.`
+              : 'It is empty. Ask the user to copy the file into it.')
+        )
+      }
+      const target = path.endsWith('/') ? posix.join(path, basename(source.path)) : posix.normalize(path)
+      const remoteName = posix.basename(target)
+      const remoteDir = posix.dirname(target)
+      if (!remoteName || remoteName === '.' || remoteName === '..' || remoteName === '/') {
+        return errorText(`${path} does not name a file. Give the full remote path including the file name.`)
+      }
+
+      const ctx: AuditContext = {
+        session: auth.session,
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        serverId: s.id,
+        serverName: s.name,
+        action: `upload ${target} (${source.size} bytes)`,
+        capability: 'sftpUpload'
+      }
+      const gated = await gate(
+        ctx,
+        effectiveFilePath(auth.session, s.id, target, 'write'),
+        {
+          toolName: 'upload_file',
+          level: 'medium',
+          because:
+            `it copies ${basename(source.path)} (${humanBytes(source.size)}) from the user's computer onto the host, ` +
+            'replacing any file already at that path',
+          intent,
+          // Its own grain: approving one upload does not buy write_file, and
+          // write_file's yes does not buy uploads of content nobody was shown.
+          elevationScope: 'upload_file'
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+
+      let leftover: string[] | undefined
+      const failed = await sftpOnce(s, ctx, gated.approval, 'Upload', async (key) => {
+        const r = await sftpUpload(null, key, [source.path], remoteDir, overwriteInPlace === true ? [remoteName] : [], [remoteName])
+        leftover = r.data?.leftover
+        const needs = r.data?.needsInPlace?.[0]
+        if (needs) {
+          return {
+            ok: false,
+            error:
+              (needs.reason === 'dir'
+                ? `${remoteDir} is not writable, so no temporary copy can be made beside ${target}`
+                : `the new copy could not be given the existing file's owner and permissions`) +
+              '. Nothing was changed. Call again with overwriteInPlace: true to write over the file directly, ' +
+              'after telling the user that a failed upload would leave it truncated.'
+          }
+        }
+        if (!r.ok) return { ok: false, error: r.error ?? r.data?.failed[0]?.error ?? 'the upload did not finish' }
+        return { ok: true }
+      }, `mcp:${s.id}:transfer:${randomUUID()}`)
+      const stranded = leftover?.length ? ` These temporary files were left on the server: ${leftover.join(', ')}.` : ''
+      if (failed) {
+        if (stranded) failed.content.push({ type: 'text', text: stranded.trim() })
+        return failed
+      }
+      return text(`Uploaded ${basename(source.path)} (${humanBytes(source.size)}) to ${target} on ${s.name}.${stranded}`)
     }
   )
 

@@ -53,7 +53,7 @@ another MCP client. For the short pitch and the security summary, see the
 
 ## The MCP server
 
-`src/main/services/mcpServer.ts` registers **74 tools** — 66 core, plus the 8-tool CI/CD set at
+`src/main/services/mcpServer.ts` registers **83 tools** — 75 core, plus the 8-tool CI/CD set at
 the end of the table. `tests/localTerminalNotExposed.test.ts` holds the same 74 as a reviewed
 whitelist, so a new tool cannot appear on the bridge without a diff somebody reads.
 
@@ -75,6 +75,8 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `rename_file` | `writeFiles` + `sftpUpload` (+ write path rules on **both** paths, and the read rules on the source); a session grant covers only further renames under the same rule | That it moved. **Files only** — a directory is refused, because the rules see the two paths named and not the subtree that would move with them. Whether an existing target is replaced is the SFTP server's call — OpenSSH refuses |
 | `delete_file` | `writeFiles` + `sftpUpload` (+ write path rules), **never cached** | That it is gone. One file, or with `directory: true` one **empty** directory — SFTP `rmdir` refuses a non-empty one, and nothing here recurses |
 | `make_directory` | `writeFiles` + `sftpUpload` (+ write path rules); a session grant covers only further mkdirs under the same rule | That it exists. No `-p`: the parent must exist |
+| `download_file` | `sftpDownload` + `readFiles` (+ read path rules on the remote path); a session grant covers only further downloads from that server | The full local path it was saved to, and its size. Any file, binary or text, copied over SFTP into the **transfer folder** (`Downloads/PMF Ops` on the machine running PMF Ops) and nowhere else. Never replaces a local file: a clash is saved as `name (1).ext`. The contents are not returned to the agent. Files only |
+| `upload_file` | `sftpUpload` + `writeFiles` (+ write path rules on the remote path); a session grant covers only further uploads to that server | That it was uploaded, with its size. The local file must be **inside the transfer folder**, checked after resolving symlinks, so nothing else on this machine can be read. Written to a temporary name and swapped in when complete, keeping the old file's mode and owner; where that is impossible it says so and changes nothing, and `overwriteInPlace: true` writes over the file directly |
 | `get_capacity_trends` | `serverMetrics` | Where CPU, memory, disk and inodes are heading, from history already stored — it opens no connection and answers for an offline server. Answers with a **sentence per metric**, not the samples behind them: a rate, a crossing date or the named rule that refused, and always the window it was drawn from plus how much of that window was actually sampled. Disk is measured in bytes, because the stored percentage is df's rounded integer and too coarse to forecast |
 | `get_server_metrics` | `serverMetrics` | CPU/memory/disk/uptime — and every failed systemd unit and listening port with its owning process, which is a service and port inventory as much as a capacity read |
 | `get_host_facts` | `hostFacts` | Distribution, architecture, CPU model, virtualisation, package manager, pending updates and how many are security updates, and whether a reboot is owed. Its own capability rather than a widening of metrics, because it is a patch-status report. It never refreshes a package cache. A count reported as NOT AVAILABLE is not zero |

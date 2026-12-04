@@ -38,8 +38,19 @@ vi.mock('../src/main/services/sftp', () => ({
   sftpDelete: () => Promise.resolve({ ok: true }),
   sftpMkdir: () => Promise.resolve({ ok: true }),
   sftpIsDirectory: () => Promise.resolve({ ok: true, data: isDirectory }),
+  sftpUpload: () => Promise.resolve({ ok: true, data: { uploaded: ['b.bin'], failed: [] } }),
+  sftpDownload: () => Promise.resolve({ ok: true, data: { saved: ['x'], failed: [] } }),
   sftpDisconnect: () => undefined
 }))
+
+// upload_file looks for its local file before the gate; one is put there.
+const { setAgentTransferFolderForTests } = await import('../src/main/services/agentTransfers')
+const { mkdtempSync, writeFileSync } = await import('node:fs')
+const { tmpdir } = await import('node:os')
+const { join } = await import('node:path')
+const transfers = mkdtempSync(join(tmpdir(), 'pmf-ops-audit-'))
+writeFileSync(join(transfers, 'b.bin'), Buffer.from([0, 255]))
+setAgentTransferFolderForTests(transfers)
 
 const { refreshMcpDataCache } = await import('../src/main/services/mcpDataCache')
 const { setAssignment, saveGroup, getGroup, resetPolicyCacheForTests } = await import('../src/main/services/policyStore')
@@ -147,7 +158,9 @@ const TOOLS: Case[] = [
   { tool: 'list_files', args: { serverName: 'Box', path: '/tmp' }, connect: () => (sftpOk = false) },
   { tool: 'rename_file', args: { serverName: 'Box', from: '/tmp/x', to: '/tmp/y' }, connect: () => (sftpOk = false) },
   { tool: 'delete_file', args: { serverName: 'Box', path: '/tmp/x' }, connect: () => (sftpOk = false) },
-  { tool: 'make_directory', args: { serverName: 'Box', path: '/tmp/d' }, connect: () => (sftpOk = false) }
+  { tool: 'make_directory', args: { serverName: 'Box', path: '/tmp/d' }, connect: () => (sftpOk = false) },
+  { tool: 'download_file', args: { serverName: 'Box', path: '/tmp/x' }, connect: () => (sftpOk = false) },
+  { tool: 'upload_file', args: { serverName: 'Box', localFile: 'b.bin', path: '/tmp/b.bin' }, connect: () => (sftpOk = false) }
 ]
 
 describe('one audit row per gated call', () => {
