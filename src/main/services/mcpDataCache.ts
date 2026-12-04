@@ -456,6 +456,37 @@ let tunnels: CachedTunnel[] = []
 let vpns: CachedVpn[] = []
 let cicdConnections: CachedCicdConnection[] = []
 let monitorGroups: CachedMonitorGroup[] = []
+let monitoring: CachedMonitoringSettings = parseMonitoring(undefined)
+
+/** The app-wide monitoring settings, as last saved. See get_monitoring_settings. */
+export interface CachedMonitoringSettings {
+  alertsEnabled: boolean
+  threshold: number
+  unitAlertMode: 'watched' | 'all'
+  /** `serverId|unit` or `*|unit`, as in shared/hostHealth.ts. */
+  watchedUnits: string[]
+  ignoredUnits: string[]
+  backgroundChecks: boolean
+  intervalMs: number
+}
+
+function parseMonitoring(raw: unknown): CachedMonitoringSettings {
+  const s = isRecord(raw) ? raw : {}
+  const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+  return {
+    alertsEnabled: s.resourceAlertsEnabled === true,
+    threshold: typeof s.resourceAlertThreshold === 'number' ? s.resourceAlertThreshold : 80,
+    unitAlertMode: s.unitAlertMode === 'all' ? 'all' : 'watched',
+    watchedUnits: strings(s.watchedUnits),
+    ignoredUnits: strings(s.ignoredUnits),
+    backgroundChecks: s.fleetSamplingEnabled === true,
+    intervalMs: typeof s.fleetSamplingIntervalMs === 'number' ? s.fleetSamplingIntervalMs : 120_000
+  }
+}
+
+export function cachedMonitoringSettings(): CachedMonitoringSettings {
+  return monitoring
+}
 
 function parseMonitorGroups(raw: unknown): CachedMonitorGroup[] {
   if (!Array.isArray(raw)) return []
@@ -483,6 +514,7 @@ export function refreshMcpDataCache(data?: unknown): void {
   vpns = parseVpns(raw?.vpns)
   cicdConnections = parseCicdConnections(raw?.cicdConnections)
   monitorGroups = parseMonitorGroups(raw?.monitorGroups)
+  monitoring = parseMonitoring(raw?.settings)
 }
 
 export function listCachedMonitorGroups(workspaceId?: string | string[]): CachedMonitorGroup[] {

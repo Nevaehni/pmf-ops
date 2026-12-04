@@ -87,6 +87,21 @@ type ConfigRequest =
   | { kind: 'vault.add'; workspaceId: string; entry: VaultAdd }
   | { kind: 'server.tags'; serverId: string; tags: string[] }
   | { kind: 'monitorGroup.assign'; serverId: string; groupId: string | null; newGroupName?: string }
+  /** Monitoring settings, app-wide. Main has validated every value. Watch
+   *  and unwatch keys are `serverId|unit` or `*|unit`, for servers the session
+   *  may manage. */
+  | {
+      kind: 'monitoring.settings'
+      patch: {
+        resourceAlertsEnabled?: boolean
+        resourceAlertThreshold?: number
+        unitAlertMode?: 'watched' | 'all'
+        fleetSamplingEnabled?: boolean
+        fleetSamplingIntervalMs?: number
+      }
+      watch: string[]
+      unwatch: string[]
+    }
 
 /** main/services/agentConfigWrite.ts AgentVaultEntry, already validated there. */
 interface VaultAdd {
@@ -618,6 +633,24 @@ export function AgentConfigWatcher(): null {
               toast(t('ai.agentConfig.serverTagged', { name: before.name, tags: tags.join(', ') || t('common.none').toLowerCase() }), 'ok')
               await saved()
               api?.replyConfigWrite?.(id, { ok: true, id: req.serverId })
+              return
+            }
+            case 'monitoring.settings': {
+              const before = useApp.getState().settings
+              const watched = new Set(before.watchedUnits ?? [])
+              for (const k of req.unwatch) watched.delete(k)
+              for (const k of req.watch) watched.add(k)
+              const patch: Partial<typeof before> = { watchedUnits: [...watched] }
+              const p = req.patch
+              if (typeof p.resourceAlertsEnabled === 'boolean') patch.resourceAlertsEnabled = p.resourceAlertsEnabled
+              if (typeof p.resourceAlertThreshold === 'number') patch.resourceAlertThreshold = p.resourceAlertThreshold
+              if (p.unitAlertMode === 'watched' || p.unitAlertMode === 'all') patch.unitAlertMode = p.unitAlertMode
+              if (typeof p.fleetSamplingEnabled === 'boolean') patch.fleetSamplingEnabled = p.fleetSamplingEnabled
+              if (typeof p.fleetSamplingIntervalMs === 'number') patch.fleetSamplingIntervalMs = p.fleetSamplingIntervalMs
+              useApp.getState().setSettings(patch)
+              toast(t('ai.agentConfig.monitoringChanged'), 'ok')
+              await saved()
+              api?.replyConfigWrite?.(id, { ok: true })
               return
             }
             case 'monitorGroup.assign': {

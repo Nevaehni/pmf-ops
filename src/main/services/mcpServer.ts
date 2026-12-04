@@ -39,6 +39,7 @@ import {
   listCachedCicdConnections,
   serverToSshConfig,
   listCachedMonitorGroups,
+  cachedMonitoringSettings,
   type CachedServer,
   type CachedFolder,
   type CachedDatabase,
@@ -139,7 +140,8 @@ import {
   type AgentDatabaseFields,
   type AgentHop,
   type AgentServerPatch,
-  type AgentVaultEntry
+  type AgentVaultEntry,
+  type AgentConfigRequest
 } from './agentConfigWrite'
 // The vault's status only. No entry, name included, is read on this side of
 // create_vault_entry: see the comment above that tool.
@@ -9323,6 +9325,189 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       }
       auditSuccess(ctx, gated.approval)
       return text(`${s.name} now has the tags: ${clean.join(', ') || '(none)'}.`)
+    }
+  )
+
+  // ------------------------------------------------- monitoring settings
+  //
+  // The built-in alerting, which failed services count, and background checks.
+  // App-wide settings rather than a workspace's, so changing them needs
+  // manageServers in EVERY workspace of the session, and a watch or unwatch on
+  // one server needs it on that server too. Watched services are shown only for
+  // servers the session can see; another workspace's are not this session's to
+  // read.
+  const unitLabel = (session: McpAgentSession, key: string): string | null => {
+    const at = key.indexOf('|')
+    if (at <= 0) return null
+    const serverId = key.slice(0, at)
+    const unit = key.slice(at + 1)
+    if (serverId === '*') return `${unit} on every server`
+    const srv = listCachedServers(session.workspaces.map((w) => w.id)).find((x) => x.id === serverId)
+    return srv ? `${unit} on ${srv.name}` : null
+  }
+
+  server.registerTool(
+    'get_monitoring_settings',
+    {
+      title: 'Read the monitoring settings',
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+      description:
+        'How monitoring is set up in PMF Ops: whether the built-in alerts are on and their CPU/memory threshold, ' +
+        'which failed services count as a problem (only the watched ones, the default, or every one), the watched ' +
+        'and ignored services, and whether servers are checked in the background and how often. ' +
+        'Change them with set_monitoring_settings. Requires fleetRead.',
+      inputSchema: { intent: INTENT_PARAM }
+    },
+    async ({ intent }, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const workspaces = sessionWorkspaces(auth.session)
+      if (workspaces.length === 0) return errorText('This session has no workspaces.')
+      const checked = workspaces
+        .map((w) => ({ workspace: w, check: effectiveWorkspaceCapability(auth.session, w.id, 'fleetRead') }))
+        .filter((c) => c.check.decision !== 'deny')
+      if (checked.length === 0) return errorText('This session is not permitted to read the fleet in any of its workspaces.')
+      const gated = await gateWorkspaces(
+        { session: auth.session, action: 'get_monitoring_settings', capability: 'fleetRead' },
+        checked,
+        { toolName: 'get_monitoring_settings', level: 'low', because: 'it reads how monitoring is set up', intent },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const m = cachedMonitoringSettings()
+      const list = (keys: string[]): string => {
+        const shown = keys.map((k) => unitLabel(auth.session, k)).filter((x): x is string => x !== null)
+        return shown.length ? shown.join('; ') : 'none'
+      }
+      auditSuccess(gated.ctx, gated.approval)
+      return text(
+        [
+          `Built-in alerts: ${m.alertsEnabled ? 'on' : 'off'} (CPU and memory threshold ${m.threshold}%).`,
+          `Failed services that count and alert: ${m.unitAlertMode === 'all' ? 'every failed service, except ignored ones' : 'only watched services'}.`,
+          `Watched services: ${list(m.watchedUnits)}.`,
+          `Ignored services: ${list(m.ignoredUnits)}.`,
+          `Background checks: ${m.backgroundChecks ? `on, every ${Math.round(m.intervalMs / 60_000)} min` : 'off (servers are checked only while open)'}.`
+        ].join('\n')
+      )
+    }
+  )
+
+  const UNIT_REF = z.object({
+    service: z.string().min(1).max(128).describe('The systemd unit, e.g. "nginx.service".'),
+    serverName: z.string().optional().describe('The server, as returned by list_servers. Omit for every server.')
+  })
+
+  server.registerTool(
+    'set_monitoring_settings',
+    {
+      title: 'Change the monitoring settings',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      description:
+        'Changes how PMF Ops monitors: turns the built-in alerts on or off and sets their CPU/memory threshold, ' +
+        'chooses which failed services count (only watched ones, or every one), watches or unwatches services, ' +
+        'and turns background checks on or off and sets how often they run. Only the fields given change. ' +
+        'Prefer watching the services the user named over counting every failed service: a fresh server ' +
+        'usually has failed units nobody cares about. Background checks open an SSH connection to every server ' +
+        'in the workspace on a timer, so turning them on always asks. ' +
+        'Requires manageServers in every workspace of this session, and on each server named.',
+      inputSchema: {
+        alerts: z.boolean().optional().describe('Built-in alerts on or off.'),
+        threshold: z.number().int().min(50).max(99).optional().describe('CPU and memory alert threshold, in percent.'),
+        failedServices: z.enum(['watched', 'all']).optional().describe('"watched": only watched services count. "all": every failed service.'),
+        watch: z.array(UNIT_REF).max(50).optional().describe('Services to watch.'),
+        unwatch: z.array(UNIT_REF).max(50).optional().describe('Services to stop watching.'),
+        backgroundChecks: z.boolean().optional().describe('Check every server in the background, not only open ones.'),
+        checkEveryMinutes: z.union([z.literal(1), z.literal(2), z.literal(5), z.literal(15)]).optional().describe('How often background checks run.'),
+        intent: INTENT_PARAM
+      }
+    },
+    async (args, extra) => {
+      const auth = authenticateExtra(extra)
+      if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
+      const { session } = auth
+      const workspaces = sessionWorkspaces(session)
+      if (workspaces.length === 0) return errorText('This session has no workspaces.')
+
+      const keys = (refs: z.infer<typeof UNIT_REF>[] | undefined): { keys: string[] } | { error: CallToolResult } => {
+        const out: string[] = []
+        for (const r of refs ?? []) {
+          const unit = r.service.trim().replace(/[^A-Za-z0-9._@:\-\\]/g, '')
+          if (!unit) return { error: errorText(`"${r.service}" is not a service name.`) }
+          if (r.serverName === undefined) {
+            out.push(`*|${unit}`)
+            continue
+          }
+          const resolved = resolveServerOrError(session, r.serverName)
+          if ('error' in resolved) return resolved
+          const s = resolved.match.server
+          if (effectiveCapability(session, s.id, 'manageServers', { mutating: true }).decision === 'deny') {
+            return { error: errorText(`This session may not change monitoring for ${s.name}.`) }
+          }
+          out.push(`${s.id}|${unit}`)
+        }
+        return { keys: out }
+      }
+      const watch = keys(args.watch)
+      if ('error' in watch) return watch.error
+      const unwatch = keys(args.unwatch)
+      if ('error' in unwatch) return unwatch.error
+
+      const patch: Extract<AgentConfigRequest, { kind: 'monitoring.settings' }>['patch'] = {}
+      const said: string[] = []
+      if (args.alerts !== undefined) {
+        patch.resourceAlertsEnabled = args.alerts
+        said.push(`built-in alerts ${args.alerts ? 'on' : 'off'}`)
+      }
+      if (args.threshold !== undefined) {
+        patch.resourceAlertThreshold = args.threshold
+        said.push(`threshold ${args.threshold}%`)
+      }
+      if (args.failedServices !== undefined) {
+        patch.unitAlertMode = args.failedServices
+        said.push(args.failedServices === 'all' ? 'every failed service counts' : 'only watched services count')
+      }
+      if (args.backgroundChecks !== undefined) {
+        patch.fleetSamplingEnabled = args.backgroundChecks
+        said.push(`background checks ${args.backgroundChecks ? 'on' : 'off'}`)
+      }
+      if (args.checkEveryMinutes !== undefined) {
+        patch.fleetSamplingIntervalMs = args.checkEveryMinutes * 60_000
+        said.push(`checks every ${args.checkEveryMinutes} min`)
+      }
+      const label = (k: string): string => unitLabel(session, k) ?? k
+      if (watch.keys.length) said.push(`watch ${watch.keys.map(label).join(', ')}`)
+      if (unwatch.keys.length) said.push(`stop watching ${unwatch.keys.map(label).join(', ')}`)
+      if (said.length === 0) return errorText('Nothing to change: give at least one setting.')
+
+      const checked = workspaces.map((w) => ({
+        workspace: w,
+        check: effectiveWorkspaceCapability(session, w.id, 'manageServers', { mutating: true })
+      }))
+      if (checked.some((c) => c.check.decision === 'deny')) {
+        return errorText('Monitoring settings apply to every workspace, and this session may not manage servers in all of its workspaces.')
+      }
+      // Background checks are a standing authorisation to connect to every
+      // server on a timer: asked even where the profile would allow.
+      const askAlways = args.backgroundChecks === true
+      const gated = await gateWorkspaces(
+        { session, action: 'set_monitoring_settings', capability: 'manageServers' },
+        askAlways ? checked.map((c) => ({ ...c, check: c.check.decision === 'allow' ? { ...c.check, decision: 'ask' as const } : c.check })) : checked,
+        {
+          toolName: 'set_monitoring_settings',
+          level: askAlways ? 'medium' : 'low',
+          because: `it changes how PMF Ops monitors: ${said.join('; ')}`,
+          intent: args.intent
+        },
+        extra
+      )
+      if (!gated.ok) return gated.result
+      const result = await writeConfigForAgent({ kind: 'monitoring.settings', patch, watch: watch.keys, unwatch: unwatch.keys })
+      if (!result.ok) {
+        auditError(gated.ctx, gated.approval, result.error ?? 'unknown error')
+        return errorText(`Could not change them: ${result.error ?? 'unknown error'}`)
+      }
+      auditSuccess(gated.ctx, gated.approval)
+      return text(`Monitoring updated: ${said.join('; ')}.`)
     }
   )
 

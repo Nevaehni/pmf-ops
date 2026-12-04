@@ -3926,6 +3926,7 @@
   "ai.agentConfig.serverTagged": "An AI agent set the tags of {{name}} to {{tags}}.",
   "ai.agentConfig.serverGrouped": "An AI agent moved {{name}} to the monitoring group {{group}}.",
   "ai.agentConfig.writeFailed": "An AI agent tried to change the PMF Ops configuration and it did not work: {{reason}}",
+  "ai.agentConfig.monitoringChanged": "An agent changed the monitoring settings. See Settings → Monitoring.",
   "ai.accessGroups.permButton.allow": "ALLOW",
   "ai.accessGroups.permButton.ask": "ASK",
   "ai.accessGroups.permButton.deny": "DENY",

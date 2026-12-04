@@ -208,6 +208,8 @@ const ALLOWED_TOOLS = [
   'list_server_groups',
   'set_server_group',
   'set_server_tags',
+  'get_monitoring_settings',
+  'set_monitoring_settings',
   // The same container read as list_containers, grouped. No second command and
   // therefore no second thing that can be true of the host at a different
   // moment; on the `containers` capability for the same reason.

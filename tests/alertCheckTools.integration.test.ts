@@ -306,3 +306,49 @@ describe('server groups and tags', () => {
     })
   })
 })
+
+describe('monitoring settings on the bridge', () => {
+  const withSettings = (settings: Record<string, unknown>): void => refreshMcpDataCache({ ...sampleData, settings })
+
+  it('reads them, naming only the watched services of servers this session can see', async () => {
+    withSettings({
+      resourceAlertsEnabled: false,
+      resourceAlertThreshold: 90,
+      watchedUnits: ['*|nginx.service', 's1|apache2.service', 'sh|secret.service'],
+      fleetSamplingEnabled: false
+    })
+    await withClient('grp-full', async (c) => {
+      const out = await call(c, 'get_monitoring_settings', {})
+      expect(out).toContain('Built-in alerts: off (CPU and memory threshold 90%)')
+      expect(out).toContain('only watched services')
+      expect(out).toContain('nginx.service on every server; apache2.service on web-1')
+      expect(out).not.toContain('secret.service')
+      expect(out).not.toContain('vault-1')
+    })
+  })
+
+  it('watches a service on a named server and turns alerts on, through the renderer', async () => {
+    await withClient('grp-full', async (c) => {
+      const out = await call(c, 'set_monitoring_settings', {
+        alerts: true,
+        watch: [{ service: 'nginx.service', serverName: 'web-1' }, { service: 'cron.service' }]
+      })
+      expect(out).toContain('Monitoring updated')
+    })
+    expect(written).toEqual([
+      { kind: 'monitoring.settings', patch: { resourceAlertsEnabled: true }, watch: ['s1|nginx.service', '*|cron.service'], unwatch: [] }
+    ])
+  })
+
+  it('cannot reach a server outside the session, and is refused without manageServers', async () => {
+    await withClient('grp-full', async (c) => {
+      const out = await call(c, 'set_monitoring_settings', { watch: [{ service: 'x.service', serverName: 'vault-1' }] })
+      expect(out).not.toContain('Monitoring updated')
+    })
+    await withClient('grp-no-manage', async (c) => {
+      const out = await call(c, 'set_monitoring_settings', { alerts: false })
+      expect(out).toMatch(/may not manage servers/)
+    })
+    expect(written).toEqual([])
+  })
+})
