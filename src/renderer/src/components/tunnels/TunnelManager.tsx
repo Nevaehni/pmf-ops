@@ -308,7 +308,7 @@ export function TunnelManager(): React.JSX.Element {
         const on = st?.state === 'active'
         const server = servers.find((s) => s.id === t.serverId)
         return (
-          <div key={t.id} className="list-row">
+          <div key={t.id} className="list-row" data-tunnels-row={t.id}>
             <span className={clsx('status-dot', on ? 'online' : st?.state === 'error' ? 'error' : 'offline')} />
             <div>
               <div className="r-title">{t.name}</div>

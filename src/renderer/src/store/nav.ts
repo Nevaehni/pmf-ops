@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { useApp } from './app'
+import { useApp, type TunnelsTab } from './app'
 import { isOperateModule, moduleEnabled, type ModuleId, type OperateModuleId } from '../../../shared/modules'
 import { operationsTabForModule, type OperationsTab } from '../lib/operationsTabs'
 import type { LogPriority } from '../../../shared/logtail'
@@ -259,6 +259,12 @@ interface NavState {
   operationsJump: OperationsJump | null
   /** Consumed and cleared by TunnelManager; see TunnelIntent. */
   tunnelIntent: TunnelIntent | null
+  /**
+   * The tunnel or VPN profile picked in the Tunnels sidebar. It stays marked
+   * there; `seq` changes on every pick, so picking the same row again scrolls
+   * to it again. See revealInTunnels.
+   */
+  tunnelsPick: { id: string; seq: number } | null
   setAiSection: (s: AiSection) => void
   setSettingsSection: (s: SettingsSection) => void
   setMonitorTab: (t: MonitorTab) => void
@@ -283,6 +289,7 @@ export const useNav = create<NavState>((set) => ({
   jobComposerJump: null,
   operationsJump: null,
   tunnelIntent: null,
+  tunnelsPick: null,
   setAiSection: (s) => set({ aiSection: s, aiGroupId: null }),
   setSettingsSection: (s) => set({ settingsSection: s }),
   setMonitorTab: (t) => set({ monitorTab: t }),
@@ -461,6 +468,18 @@ export function openUnitInstall(serverId: string): void {
  * delivered while the user was last on VPN would sit on a panel that is not on
  * screen — a pointer that opens the wrong page, which is worse than no pointer.
  */
+/**
+ * A row picked in the Tunnels sidebar: show the tab it lives on, and the row.
+ * TunnelsView scrolls it into view and marks it for a moment.
+ */
+export function revealInTunnels(tab: TunnelsTab, id: string): void {
+  const prev = useNav.getState().tunnelsPick
+  useNav.setState({ tunnelsPick: { id, seq: (prev?.seq ?? 0) + 1 } })
+  const app = useApp.getState()
+  app.setTunnelsTab(tab)
+  app.setActivity('tunnels')
+}
+
 export function openTunnels(intent?: TunnelIntent): void {
   useNav.setState({ tunnelIntent: intent ?? null })
   const app = useApp.getState()

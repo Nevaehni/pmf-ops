@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { Globe, Network, Radar, Share2 } from 'lucide-react'
 import { useApp, useWorkspaceTunnels, useWorkspaceVpns } from '../../store/app'
+import { useNav } from '../../store/nav'
 import type { TunnelsTab } from '../../store/app'
 import type { VpnProfile } from '../../types'
 import { isReverseProxyKind } from '../../../../shared/vpn'
@@ -33,6 +35,22 @@ export function TunnelsView(): React.JSX.Element {
   const tunnels = useWorkspaceTunnels()
   const vpns = useWorkspaceVpns()
   const flowCount = useInspect((s) => s.flows.length)
+  const pick = useNav((s) => s.tunnelsPick)
+
+  // A row picked in the sidebar: bring it into view on its tab and mark it for
+  // a moment, so the eye lands on it in a list of look-alike rows. Runs after
+  // the tab's list has rendered; the tab switch happened in the same update.
+  useEffect(() => {
+    if (!pick) return
+    const el = document.querySelector<HTMLElement>(`[data-tunnels-row="${CSS.escape(pick.id)}"]`)
+    if (!el) return
+    el.scrollIntoView({ block: 'nearest' })
+    el.classList.remove('tunnels-row-picked')
+    void el.offsetWidth // restart the animation on a second pick
+    el.classList.add('tunnels-row-picked')
+    const done = window.setTimeout(() => el.classList.remove('tunnels-row-picked'), 1600)
+    return () => window.clearTimeout(done)
+  }, [pick])
 
   const tabs: { id: TunnelsTab; label: string; icon: React.ReactNode; count: number }[] = [
     { id: 'tunnels', label: t('tunnels.tab.tunnels'), icon: <Network size={14} />, count: tunnels.length },

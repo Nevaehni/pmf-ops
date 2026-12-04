@@ -908,7 +908,7 @@ export function useVpnProfiles(): VpnProfiles {
       status?.state === 'reconnecting'
 
     return (
-      <div key={p.id} className="col" style={{ gap: 0 }}>
+      <div key={p.id} className="col" style={{ gap: 0 }} data-tunnels-row={p.id}>
         <div className="list-row">
           {extra?.handle}
           <HealthDot health={health} />

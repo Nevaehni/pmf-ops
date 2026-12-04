@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react'
-import { Plus, FolderPlus, Network, Download } from 'lucide-react'
+import { Plus, FolderPlus, Download } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { clsx } from '../../lib/format'
 import { ConnectionTree } from '../connections/ConnectionTree'
@@ -12,7 +12,7 @@ import { DatabaseSidebar } from '../databases/DatabaseSidebar'
 import { HttpSidebar } from '../http/HttpSidebar'
 import { VaultSidebar } from '../vault/VaultSidebar'
 import { useVault } from '../../store/vault'
-import { openTunnels, useNav } from '../../store/nav'
+import { useNav } from '../../store/nav'
 import { MODULES, isPromotedModule, type ModuleId } from '../../../../shared/modules'
 import { useT } from '../../lib/i18n'
 import type { MessageKey } from '../../../../shared/i18n'
@@ -114,15 +114,10 @@ export function Sidebar(): React.JSX.Element | null {
               <Plus size={16} />
             </button>
           )}
-          {activity === 'tunnels' && (
-            <button
-              className="icon-btn"
-              title={t('layout.sidebar.newTunnel')}
-              onClick={() => openTunnels({ kind: 'create' })}
-            >
-              <Network size={15} />
-            </button>
-          )}
+          {/* No add button for Tunnels. The page holds four kinds of thing,
+              each tab has its own add in its header, and one icon here could
+              only ever add one kind: it opened the SSH tunnel form, and took
+              someone on the VPN tab off it to get there. */}
           {/* Monitoring only. A monitor group is a Monitoring layout, and the
               two rails share one ActivityView — so gating on `activity` alone
               put "New monitor group" in the header of the Operations pane,

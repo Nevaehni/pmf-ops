@@ -2455,6 +2455,31 @@ details[open] > .disclosure-head .chev {
 .list-row + .list-row {
   margin-top: var(--sp-2);
 }
+/* A row picked in the Tunnels sidebar (TunnelsView): an accent ring that
+   fades, on the row the eye is meant to land on. The VPN card wraps its
+   row, so the ring goes on whichever .list-row is the picked element or
+   inside it. */
+.tunnels-row-picked.list-row,
+.tunnels-row-picked > .list-row {
+  animation: tunnels-picked 1.6s ease-out;
+}
+@keyframes tunnels-picked {
+  0%,
+  40% {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tunnels-row-picked.list-row,
+  .tunnels-row-picked > .list-row {
+    animation: none;
+    border-color: var(--accent);
+  }
+}
 .list-row .r-title {
   font-weight: 600;
 }

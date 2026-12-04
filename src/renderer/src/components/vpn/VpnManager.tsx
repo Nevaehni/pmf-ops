@@ -3,6 +3,7 @@ import { Globe, GripVertical, Plus } from 'lucide-react'
 import { clsx } from '../../lib/format'
 import { EmptyState } from '../common/EmptyState'
 import { FoundProfilesBanner } from './FoundProfilesBanner'
+import { MenuButton } from '../common/MenuButton'
 import { useApp, useWorkspaceVpns } from '../../store/app'
 import { useVpnProfiles } from './useVpnProfiles'
 import { isReverseProxyKind } from '../../../../shared/vpn'
@@ -104,16 +105,33 @@ export function VpnManager(): React.JSX.Element {
           <div className="sub">{t('vpn.manager.subtitle')}</div>
         </div>
         <div className="spacer" />
-        <button className="btn secondary size-28" onClick={() => importProfile('wireguard')}>
-          <Plus size={14} /> {t('vpn.manager.importWireguard')}
-        </button>
-        <button className="btn secondary size-28" onClick={() => importProfile('openvpn')}>
-          <Plus size={14} /> {t('vpn.manager.importOpenvpn')}
-        </button>
-        {/* Not "Import": there is no file. See addTailscale. */}
-        <button className="btn secondary size-28" disabled={hasTailscale} onClick={addTailscale}>
-          <Plus size={14} /> {t('vpn.manager.addTailscale')}
-        </button>
+        {/* One way in, like the other tabs, rather than three buttons that all
+            start with "+". The empty state below still lays all three out. */}
+        <MenuButton
+          variant="primary"
+          size="size-32"
+          icon={<Plus size={15} />}
+          label={t('vpn.manager.addVpn')}
+          entries={[
+            {
+              label: t('vpn.manager.importWireguard'),
+              detail: t('vpn.manager.importWireguardDetail'),
+              onClick: () => importProfile('wireguard')
+            },
+            {
+              label: t('vpn.manager.importOpenvpn'),
+              detail: t('vpn.manager.importOpenvpnDetail'),
+              onClick: () => importProfile('openvpn')
+            },
+            // Not "Import": there is no file. See addTailscale.
+            {
+              label: t('vpn.manager.addTailscale'),
+              detail: hasTailscale ? t('vpn.manager.tailscaleExists') : t('vpn.manager.addTailscaleDetail'),
+              disabled: hasTailscale,
+              onClick: addTailscale
+            }
+          ]}
+        />
       </div>
 
       {/* Above both the empty state and the list. A machine that already has

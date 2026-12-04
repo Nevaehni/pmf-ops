@@ -6,7 +6,7 @@ import { Sidebar } from '../src/renderer/src/components/layout/Sidebar'
 import { CommandPalette } from '../src/renderer/src/components/palette/CommandPalette'
 import { TunnelsView } from '../src/renderer/src/components/tunnels/TunnelsView'
 import { useApp } from '../src/renderer/src/store/app'
-import { useNav } from '../src/renderer/src/store/nav'
+import { openTunnels, useNav } from '../src/renderer/src/store/nav'
 import type { Tunnel } from '../src/renderer/src/types'
 
 // Two controls that named a thing and then could not reach it.
@@ -59,11 +59,19 @@ beforeEach(() => {
   })
 })
 
-describe('the sidebar "New tunnel" button', () => {
+// The sidebar's button is gone since: each of the four tabs has its own add in
+// its header, and one icon above all four could only ever add SSH tunnels. The
+// intent it used stays, for anything that sends the user to make one.
+describe('an intent to create a tunnel', () => {
+  it('has no button in the sidebar header, where it could only add one of four kinds', () => {
+    render(<App />)
+    expect(screen.queryByTitle('New tunnel')).toBeNull()
+  })
+
   it('opens the creation form', () => {
     render(<App />)
 
-    fireEvent.click(screen.getByTitle('New tunnel'))
+    act(() => openTunnels({ kind: 'create' }))
 
     const form = dialog()
     expect(form).not.toBeNull()
@@ -73,11 +81,11 @@ describe('the sidebar "New tunnel" button', () => {
   it('shows the tunnel list even when the user was last on another tab', () => {
     // Tunnels, VPN, reverse proxies and Traffic share one destination, and the
     // creation form lives in the first of them. Landing on VPN with the intent
-    // set would be the button doing nothing, again.
+    // set would be the request doing nothing.
     useApp.setState({ tunnelsTab: 'vpn' })
     render(<App />)
 
-    fireEvent.click(screen.getByTitle('New tunnel'))
+    act(() => openTunnels({ kind: 'create' }))
 
     expect(useApp.getState().tunnelsTab).toBe('tunnels')
     expect(dialog()).not.toBeNull()
@@ -112,7 +120,7 @@ describe('a palette entry named after a tunnel', () => {
 describe('the intent does not outlive the visit', () => {
   it('does not re-open the form when Tunnels is opened again by other means', () => {
     render(<App />)
-    fireEvent.click(screen.getByTitle('New tunnel'))
+    act(() => openTunnels({ kind: 'create' }))
     expect(dialog()).not.toBeNull()
 
     fireEvent.click(screen.getByLabelText('Close'))

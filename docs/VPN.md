@@ -420,6 +420,11 @@ new ones** to leave them alone. Deleting the profile clears the default.
 
 ### The VPN list
 
+- **Add VPN** at the top of the VPN tab imports a WireGuard or OpenVPN file or
+  adds Tailscale. On the Reverse proxies tab, **Add** makes a new frp client,
+  imports an frpc config or adds ngrok.
+- Clicking a profile in the sidebar opens the tab it is on and points to its
+  row. SSH tunnels in the sidebar work the same way.
 - The lightning bolt on a row connects that profile when PMF Ops starts. It is
   the same setting as the switch in the profile's form.
 - Drag a row by its grip to change the order, or focus the grip and use the up

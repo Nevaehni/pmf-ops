@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Copy, Globe, Share2 } from 'lucide-react'
+import { Copy, Globe, Plus, Share2 } from 'lucide-react'
 import { EmptyState } from '../common/EmptyState'
+import { MenuButton } from '../common/MenuButton'
 import { useApp, useWorkspaceVpns } from '../../store/app'
 import { toast } from '../../store/toast'
 import type { VpnProfile } from '../../types'
@@ -109,21 +110,32 @@ export function FrpManager(): React.JSX.Element {
           <div className="sub">{t('vpn.frp.manager.subtitle')}</div>
         </div>
         <div className="spacer" />
-        {/* Demoted, both of them. This screen used to stack four things that
+        {/* Secondary, on purpose. This screen used to stack four things that
             all looked like the way in — "Import frpc config", "New frp client",
             "Get a public URL", and a filled "New frp client" in the middle of
             the empty state. Three of the four are named in frp's own
             vocabulary and none of those three is what a person came here to
-            do. One primary survives, below. */}
-        <button className="btn quiet size-28" onClick={() => importProfile('frp')}>
-          {t('vpn.frp.manager.importConfig')}
-        </button>
-        <button className="btn quiet size-28" onClick={newClient}>
-          {t('vpn.frp.manager.newClient')}
-        </button>
-        <button className="btn quiet size-28" onClick={() => setAddingNgrok(true)}>
-          {t('vpn.frp.manager.addNgrok')}
-        </button>
+            do, so the one primary is "Get a public URL", below. The three
+            live under one Add, in the same place as every other tab's. */}
+        <MenuButton
+          variant="secondary"
+          size="size-32"
+          icon={<Plus size={15} />}
+          label={t('vpn.frp.manager.add')}
+          entries={[
+            { label: t('vpn.frp.manager.newClient'), detail: t('vpn.frp.manager.newClientDetail'), onClick: newClient },
+            {
+              label: t('vpn.frp.manager.importConfig'),
+              detail: t('vpn.frp.manager.importConfigDetail'),
+              onClick: () => importProfile('frp')
+            },
+            {
+              label: t('vpn.frp.manager.addNgrok'),
+              detail: t('vpn.frp.manager.addNgrokDetail'),
+              onClick: () => setAddingNgrok(true)
+            }
+          ]}
+        />
       </div>
 
       <div className="hop-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

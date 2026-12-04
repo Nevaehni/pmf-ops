@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { stubBridge } from './setup/renderer'
 import { EmptyState } from '../src/renderer/src/components/common/EmptyState'
 import { VpnManager } from '../src/renderer/src/components/vpn/VpnManager'
@@ -124,8 +124,10 @@ describe('one primary per screen', () => {
     // machinery to someone who has not yet decided to care about it.
     expect(primaries()).toEqual(['Get a public URL'])
     // Demoted, not deleted. Someone who does know what an frpc.toml is can
-    // still import one.
-    expect(screen.getByRole('button', { name: 'Import frpc config' })).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: /New frp client/ }).length).toBeGreaterThan(0)
+    // still import one: under Add, where every tab keeps its ways to add.
+    fireEvent.click(screen.getByRole('button', { name: /^\s*Add\s*$/ }))
+    expect(screen.getByRole('menuitem', { name: /Import frpc config/ })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: /New frp client/ })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: /Add ngrok/ })).toBeTruthy()
   })
 })

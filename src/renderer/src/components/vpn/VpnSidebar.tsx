@@ -1,5 +1,8 @@
 import { Globe, Share2 } from 'lucide-react'
 import { useApp, useWorkspaceVpns } from '../../store/app'
+import { revealInTunnels, useNav } from '../../store/nav'
+import { isReverseProxyKind } from '../../../../shared/vpn'
+import { pickOnKey } from '../tunnels/sidebarPick'
 import { clsx } from '../../lib/format'
 import type { VpnProfile, VpnStatus } from '../../types'
 import { HealthDot, frpSummary, handshakeLabel, vpnHealth } from './VpnStatusCard'
@@ -40,18 +43,29 @@ export function VpnSidebar(): React.JSX.Element {
   const t = useT()
   const profiles = useWorkspaceVpns()
   const vpnStatuses = useApp((s) => s.vpnStatuses)
-  // See TunnelSidebar: a marker, not a control. The tabs above the content do
-  // the navigating.
   const tab = useApp((s) => s.tunnelsTab)
+  const picked = useNav((s) => s.tunnelsPick?.id)
 
-  const vpns = profiles.filter((p) => p.spec.kind !== 'frp')
-  const frps = profiles.filter((p) => p.spec.kind === 'frp')
+  // The same split as the tabs, so a profile is listed under the heading of
+  // the tab a click takes you to. Splitting on frp alone put ngrok under VPN
+  // here and under Reverse proxies there, and the two counts disagreed.
+  const vpns = profiles.filter((p) => !isReverseProxyKind(p.spec.kind))
+  const frps = profiles.filter((p) => isReverseProxyKind(p.spec.kind))
 
-  const rows = (list: VpnProfile[]): React.JSX.Element[] =>
+  const rows = (list: VpnProfile[], on: 'vpn' | 'frp'): React.JSX.Element[] =>
     list.map((p) => {
       const status = vpnStatuses[p.id]
+      const pick = (): void => revealInTunnels(on, p.id)
       return (
-        <div key={p.id} className="tree-row" title={hover(p, status)}>
+        <div
+          key={p.id}
+          className={clsx('tree-row', tab === on && picked === p.id && 'active')}
+          title={hover(p, status)}
+          role="button"
+          tabIndex={0}
+          onClick={pick}
+          onKeyDown={pickOnKey(pick)}
+        >
           <HealthDot health={vpnHealth(status)} />
           <span className="label">{p.name}</span>
           <span className="spacer" />
@@ -68,13 +82,13 @@ export function VpnSidebar(): React.JSX.Element {
         <div className={clsx('tree-section-label', tab === 'vpn' && 'active')}>
           <Globe size={11} /> {t('vpn.sidebar.vpn')} <span className="count">{vpns.length}</span>
         </div>
-        {rows(vpns)}
+        {rows(vpns, 'vpn')}
       </div>
       <div className="tree-section">
         <div className={clsx('tree-section-label', tab === 'frp' && 'active')}>
           <Share2 size={11} /> {t('vpn.sidebar.reverseProxies')} <span className="count">{frps.length}</span>
         </div>
-        {rows(frps)}
+        {rows(frps, 'frp')}
       </div>
     </>
   )
