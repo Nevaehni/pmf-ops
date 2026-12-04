@@ -319,6 +319,11 @@ describe('OpenVPN driver argv', () => {
       'reject',
       'setenv opt ',
       ...DEFAULT_ROUTE_PULL_FILTERS.flatMap((f) => ['--pull-filter', 'ignore', f]),
+      '--server-poll-timeout',
+      '10',
+      '--connect-retry',
+      '1',
+      '5',
       '--auth-nocache',
       '--verb',
       '3'
@@ -574,6 +579,20 @@ describe('OpenVPN driver failure handling', () => {
     await expect(h.driver.start(h.profile, h.ctx)).rejects.toMatchObject({
       code: 'handshake-timeout'
     })
+  })
+
+  it('gives up at once when the start is cancelled, instead of waiting out the deadline', async () => {
+    const h = makeHarness({ fail: ['--fail', 'wedge'], connectTimeoutMs: 20_000 })
+
+    const started = Date.now()
+    const run = h.driver.start(h.profile, h.ctx)
+    // Wedged at CONNECTING: only the deadline would end this without a cancel.
+    await new Promise((r) => setTimeout(r, 300))
+    h.driver.abortStart?.(h.profile.id)
+
+    // A cancel is an answer, not a fault: no error code.
+    await expect(run).resolves.toEqual({ ok: false, error: 'Connecting was cancelled.' })
+    expect(Date.now() - started).toBeLessThan(10_000)
   })
 
   it('backs off, retries and then gives up when the binary dies on start', async () => {

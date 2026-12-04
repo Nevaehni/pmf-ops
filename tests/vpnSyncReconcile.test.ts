@@ -60,7 +60,8 @@ vi.mock('../src/main/services/vpn/supervisor', () => ({
 const behaviour = {
   start: async (): Promise<VpnStartResult> => ({ ok: true }),
   stop: async (): Promise<void> => undefined,
-  validate: (): VpnValidation => ({ ok: true, issues: [] })
+  validate: (): VpnValidation => ({ ok: true, issues: [] }),
+  abort: (): void => undefined
 }
 const stopped: string[] = []
 const aborted: string[] = []
@@ -76,6 +77,7 @@ const fakeDriver: VpnDriver = {
   },
   abortStart: (id: string) => {
     aborted.push(id)
+    behaviour.abort()
   },
   status: () => null,
   stats: async () => null
@@ -124,6 +126,7 @@ beforeEach(() => {
   behaviour.start = async () => ({ ok: true })
   behaviour.stop = async () => undefined
   behaviour.validate = () => ({ ok: true, issues: [] })
+  behaviour.abort = () => undefined
   mgr.resetVpnManagerState()
 })
 
@@ -217,5 +220,32 @@ describe('a vpns collection arriving from another device', () => {
 
     expect(mgr.vpnStatus('v1')?.state).toBe('error')
     expect(mgr.vpnStatus('v1')?.error).toContain('openvpn would not exit')
+  })
+})
+
+describe('cancelling a start', () => {
+  it('interrupts it, and ends stopped rather than in an error', async () => {
+    // A start that only ends when it is interrupted, the way a wedged engine
+    // only ends at its deadline.
+    behaviour.start = () =>
+      new Promise<VpnStartResult>((resolve) => {
+        behaviour.abort = () => resolve({ ok: false, error: 'interrupted', errorCode: 'internal' })
+      })
+    const start = mgr.vpnStart('v1')
+    await settle()
+
+    const stop = await mgr.vpnStop('v1', { force: true })
+
+    expect(aborted).toEqual(['v1'])
+    expect(stop.ok).toBe(true)
+    expect(await start).toEqual({ ok: false, error: 'Connecting was cancelled.' })
+    expect(mgr.vpnStatus('v1')?.state).toBe('stopped')
+    expect(mgr.vpnStatus('v1')?.error).toBeUndefined()
+  })
+
+  it('still reports a real failure of a start nobody cancelled', async () => {
+    behaviour.start = async () => ({ ok: false, error: 'nope', errorCode: 'server-rejected' })
+    await mgr.vpnStart('v1')
+    expect(mgr.vpnStatus('v1')?.state).toBe('error')
   })
 })

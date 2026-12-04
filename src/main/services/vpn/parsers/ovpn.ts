@@ -1295,6 +1295,14 @@ export function ovpnArgs(spec: OpenVpnSpec, opts: OvpnArgOptions): string[] {
     for (const f of DEFAULT_ROUTE_PULL_FILTERS) args.push('--pull-filter', 'ignore', f)
   }
 
+  // Move on from a server that does not answer after 10 seconds, not openvpn's
+  // default of 120. Most downloaded profiles list several servers, and with the
+  // default a single silent one used up the driver's whole connect deadline
+  // before the next was even tried: the connect was slow, then it failed.
+  // After the config on the command line, so it takes precedence over the
+  // file's own value. And retries between attempts stay short (1 s, at most 5).
+  args.push('--server-poll-timeout', '10', '--connect-retry', '1', '5')
+
   // Credentials come back over the management channel on every reconnect
   // instead of sitting in the process for the life of the tunnel.
   args.push('--auth-nocache')

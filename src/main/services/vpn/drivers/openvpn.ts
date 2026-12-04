@@ -605,6 +605,21 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
       return { ok: true }
     },
 
+    /**
+     * Give up on a start that has not connected yet.
+     *
+     * Without this the Cancel button queued its stop behind a start that could
+     * wait out the whole connect deadline, so the row kept spinning for up to a
+     * minute after the user had said no. Settling the outcome here makes the
+     * start's own `await session.outcome` throw at once, and its catch shuts the
+     * engine down. A null error: the user cancelling is an answer, not a fault.
+     */
+    abortStart(id: string): void {
+      const session = sessions.get(id)
+      if (!session || session.connected) return
+      fail(session, null, 'Connecting was cancelled.')
+    },
+
     async stop(id: string, options?: { force?: boolean }): Promise<void> {
       const session = sessions.get(id)
       if (!session) return
