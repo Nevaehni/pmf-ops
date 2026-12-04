@@ -79,6 +79,27 @@ artifact. They say so when they skip. A fresh git worktree also has no
 `node_modules` of its own (dependencies live at the main checkout), so anything
 resolving a package should ask the resolver rather than assume a relative path.
 
+### Known failures in a cloud container
+
+Claude Code's cloud sessions run the suite as **root**, in a container with no
+systemd-logind and no `ping`. There, 41 tests in 12 files fail for reasons that
+have nothing to do with the code, and pass on a normal machine:
+
+- **Root ignores permission bits**, so tests that `chmod` a file or folder
+  shut and expect a refusal get `ok` instead: `access`, `addySync`,
+  `atomicWrite`, `backup`, `cron`, `drift`, `driftCommandRuns`, `localFiles`
+  and `posture`.
+- **No logind to ask.** The staged key change refuses when it cannot tell whether
+  `KillUserProcesses` would kill its rollback, so `accessWrite` and
+  `accessConfirm` fail from their first real run (later tests then trip
+  over the backups the earlier ones left behind).
+- **No `ping`**: `netTools`'s loopback test.
+
+To tell whether a change broke one of these, run that file with the change
+stashed: if it fails the same way, it was already failing. Do not report them
+as caused by a change, and do not "fix" them by weakening the assertions.
+Failures in any other file are real.
+
 ## Claims about the product
 
 The audience checks things. Two claims that were once wrong and had to be
