@@ -39,6 +39,7 @@ import { VpnLogDrawer } from './VpnLogDrawer'
 import { isTransportKind } from './VpnTransportSelect'
 import { t as tr, useT } from '../../lib/i18n'
 import { englishT, type MessageKey } from '../../../../shared/i18n'
+import { RELEASES_PAGE } from '../../../../shared/releaseSource'
 
 const KIND_LABEL: Record<VpnKind, string> = {
   wireguard: 'WireGuard',
@@ -162,7 +163,7 @@ export function installAction(kind: VpnKind, platform: NodeJS.Platform | null): 
 /** Where a damaged install is repaired from. Reaching for this is not the
  *  user having failed to install something: the engine shipped inside the app
  *  and is not on disk any more, which in practice means antivirus took it. */
-const PMF_OPS_DOWNLOAD = 'https://github.com/Nevaehni/pmf-ops/releases'
+const PMF_OPS_DOWNLOAD = RELEASES_PAGE
 
 /** What a missing *bundled* engine says on the row, in place of the message
  *  main composed.

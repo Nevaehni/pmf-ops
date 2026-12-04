@@ -4,4 +4,4 @@
 # exactly — updater.ts only reads this when app.isPackaged is false.
 provider: github
 owner: Nevaehni
-repo: pmf-ops
+repo: pmf-ops-releases

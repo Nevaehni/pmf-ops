@@ -52,15 +52,24 @@ releases only: there is no test job, so the typecheck, lint, build and the whole
 suite are run locally before merging, and nothing else stops a broken main from
 being released.
 
+**Releases are published to `Nevaehni/pmf-ops-releases`, not to this repository.**
+The code stays here, so this repository can be private. The workflow writes there
+with the `RELEASES_TOKEN` secret (a fine-grained token with Contents: read and
+write on that repository), and refuses to start without it.
+`src/shared/releaseSource.ts`, the `publish` block of `electron-builder.yml`,
+`dev-app-update.yml` and the workflow's `RELEASE_REPO` all name it, and
+`tests/forkRelease.test.ts` keeps them equal. Builds from before the move check
+`Nevaehni/pmf-ops` for updates, so while this repository is public each release
+is mirrored here too; that stops by itself once it is private.
+
 `scripts/fork-version.mjs` chooses the version: 0.1.0 first, then one patch past
-the newest release, skipping any tag that already exists. `package.json`'s version
-is not used for releases; do not bump it, and do not push tags.
-`src/shared/releaseSource.ts`, the `publish` block of `electron-builder.yml` and
-`dev-app-update.yml` all name `Nevaehni/pmf-ops`, and `tests/forkRelease.test.ts`
-keeps them equal.
+the newest release in either repository, skipping any tag that already exists.
+`package.json`'s version is not used for releases; do not bump it, and do not push
+tags: the workflow tags each release here itself.
 
 The updater reads the releases without a token, so it only works while the
-repository is public. A private repository answers its request with a 404.
+releases repository is public. A private one answers its request with a 404, and
+the workflow refuses to publish to it.
 
 Release notes are written from the commits since the previous release by
 `scripts/release-notes.mjs`: `feat` commits become the New features list (with

@@ -1,12 +1,22 @@
 name: Fork release
 
-# Builds and publishes PMF Ops releases, which is where installed builds look
-# for their updates (electron-builder.yml `publish`, src/shared/releaseSource.ts).
+# Builds PMF Ops and publishes it to the public releases repository, which is
+# where installed builds look for their updates (electron-builder.yml `publish`,
+# src/shared/releaseSource.ts). The code lives here; the releases live there,
+# so this repository can be private.
 #
 # WHEN: on every push to main. It builds and releases only: the typecheck,
 # lint and test suite are run locally before merging, not here. A failing
 # build publishes nothing. Or by hand, from the Actions tab, which releases the
 # current main even if nothing the app is built from has changed.
+#
+# WHERE: every release goes to RELEASE_REPO below, with the RELEASES_TOKEN
+# secret (a fine-grained token with Contents: read and write on that one
+# repository; GITHUB_TOKEN cannot write to another repository). While THIS
+# repository is still public, each release is also mirrored here, because
+# builds from before the move check this repository for updates: the mirror is
+# how they find the release that moves them over. It stops by itself once this
+# repository is private, when nobody outside could read it anyway.
 #
 # WHAT: Windows only (installer and portable), plus the update manifest
 # (latest.yml) the updater reads. Linux is switched off for now: it is one
@@ -17,7 +27,9 @@ name: Fork release
 # macOS build could be downloaded but never updated.
 #
 # VERSION: scripts/fork-version.mjs numbers releases from 0.1.0, each one patch
-# above the previous one. package.json's version is not used for releases.
+# above the previous one, counting releases in both repositories. package.json's
+# version is not used for releases. Every release is also tagged here, so the
+# "has anything changed" check and the release notes can diff against it.
 
 on:
   push:
@@ -26,6 +38,14 @@ on:
 
 permissions:
   contents: write
+
+env:
+  # Where builds look for their updates. scripts/fork-version.mjs
+  # --check-publish refuses to release if electron-builder.yml says otherwise,
+  # and tests/forkRelease.test.ts keeps the two equal.
+  RELEASE_REPO: Nevaehni/pmf-ops-releases
+  # Mirror into this repository while it is public; see WHERE above.
+  MIRROR_HERE: ${{ github.event.repository.private == false }}
 
 # One release at a time. A second push waits here, and GitHub keeps only
 # the newest waiting run, so a burst of pushes ends in one release of the last.
@@ -43,24 +63,39 @@ jobs:
       previous: ${{ steps.decide.outputs.previous }}
       sha: ${{ steps.decide.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           # Every tag and all of history: the version skips tags that exist, and
           # "has anything changed" diffs against the previous release's tag.
           fetch-depth: 0
           ref: ${{ github.sha }}
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      # Node is on the runner already, and nothing here installs packages.
+      - name: Check that builds released from here update from the releases repository
+        run: node scripts/fork-version.mjs --check-publish "$RELEASE_REPO"
 
-      - name: Check that builds released here update from here
-        run: node scripts/fork-version.mjs --check-publish "$GITHUB_REPOSITORY"
+      - name: Check the releases repository and the token for it
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The RELEASES_TOKEN secret is not set. Create a fine-grained token with Contents: read and write on $RELEASE_REPO and save it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          # The updater reads releases without a token, so a private releases
+          # repository answers every update check with a 404.
+          private=$(gh api "repos/$RELEASE_REPO" --jq .private)
+          if [ "$private" != "false" ]; then
+            echo "::error::$RELEASE_REPO is private. Installed builds read their updates without a token, so it has to be public."
+            exit 1
+          fi
+          echo "releasing to $RELEASE_REPO"
 
       - name: Decide
         id: decide
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           SHA: ${{ github.sha }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
@@ -74,15 +109,24 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --exclude-drafts \
-            --json tagName --jq '.[].tagName' > released.txt
-          git tag --list 'v*' > tags.txt
+          # Releases and tags in both repositories: the releases from before the
+          # move are here, the ones after it there.
+          {
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --exclude-drafts --json tagName --jq '.[].tagName'
+            GH_TOKEN="$RELEASES_TOKEN" gh release list --repo "$RELEASE_REPO" --limit 200 --exclude-drafts --json tagName --jq '.[].tagName'
+          } | sort -u > released.txt
+          {
+            git tag --list 'v*'
+            GH_TOKEN="$RELEASES_TOKEN" gh api "repos/$RELEASE_REPO/tags?per_page=100" --jq '.[].name' || true
+          } | sort -u > tags.txt
           plan=$(node scripts/fork-version.mjs --released released.txt --tags tags.txt)
           version=$(node -p 'JSON.parse(process.argv[1]).version' "$plan")
           previous=$(node -p 'JSON.parse(process.argv[1]).previous ?? ""' "$plan")
           # Only documentation and tests changed since the previous release, so
-          # there is no new build to give anyone.
+          # there is no new build to give anyone. A previous release with no tag
+          # here cannot be diffed against, so it counts as changed.
           if [ "$MANUAL" != "true" ] && [ -n "$previous" ] &&
+             git rev-parse -q --verify "refs/tags/$previous" >/dev/null &&
              git diff --quiet "$previous" "$SHA" -- . ':(exclude)docs' ':(exclude)tests' ':(exclude)*.md'; then
             echo "Nothing the app is built from has changed since $previous."
             echo "release=false" >> "$GITHUB_OUTPUT"
@@ -113,31 +157,56 @@ jobs:
           # - os: ubuntu-latest
           #   targets: --linux
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ needs.plan.outputs.sha }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-go@v5
+      # The tunnel engines change far less often than the app, and building
+      # them is the slowest step (about five minutes, mostly compiling
+      # tailscale and gvisor). Keyed on everything they are built from, so a
+      # change to any of it builds them again; "Verify engine manifest" below
+      # still checks every file against its hash either way. A reused engine
+      # reports the version of the release that built it, which is the last
+      # release it changed in.
+      - name: Reuse the tunnel engines when nothing they are built from changed
+        id: engines
+        uses: actions/cache@v5
         with:
-          go-version-file: sidecar/netd/go.mod
+          path: |
+            resources/bin
+            resources/licenses
+          key: engines-${{ runner.os }}-${{ hashFiles('sidecar/**', 'scripts/build-sidecar.sh', 'scripts/build-addyd.sh', 'scripts/build-openvpn.sh', 'scripts/fetch-wintun.sh', 'scripts/lib/**', 'scripts/update-bin-manifest.mjs', 'scripts/verify-bin-manifest.mjs', 'resources/bin/manifest.json') }}
+
+      - uses: actions/setup-go@v6
+        if: steps.engines.outputs.cache-hit != 'true'
+        with:
+          # addyd's go.mod asks for the newer toolchain, and netd's go line is
+          # satisfied by it: one toolchain, not a second one downloaded midway.
+          go-version-file: sidecar/addyd/go.mod
           cache-dependency-path: sidecar/netd/go.sum
-          # Off on Windows, where it never hits and costs minutes to save. See
-          # the same setting in release.yml.
+          # Off on Windows, where it never hits and costs minutes to save.
           cache: ${{ runner.os != 'Windows' }}
 
       - name: Install the OpenVPN build toolchain
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.engines.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq autoconf automake libtool pkg-config libcap-ng-dev
 
-      # The engines, built exactly as release.yml builds them. See the comments
-      # there for why the target list comes from the manifest script.
+      # The target list comes from the manifest script, so a platform the
+      # manifest requires cannot be left out. The versions are passed in: the
+      # scripts' own fallback reads package.json through a path Git Bash
+      # rewrites, which Node on Windows cannot open, and every engine shipped
+      # reporting 0.0.0-dev.
       - name: Build tunnel engines
+        if: steps.engines.outputs.cache-hit != 'true'
         shell: bash
+        env:
+          PMF_OPS_NETD_VERSION: ${{ needs.plan.outputs.version }}
+          PMF_OPS_ADDYD_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           read -r -a targets <<<"$(node scripts/verify-bin-manifest.mjs --print-required-dirs)"
           echo "building sidecars for: ${targets[*]}"
@@ -152,7 +221,7 @@ jobs:
       # installers.
       - name: Keep the OpenVPN corresponding source
         if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: fork-openvpn-source
           path: .openvpn-src/*.tar.gz
@@ -165,7 +234,7 @@ jobs:
         shell: bash
         run: node scripts/verify-bin-manifest.mjs
 
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
 
       # Into package.json, where electron-builder and app.getVersion() both read
       # it. Never committed: see scripts/fork-version.mjs.
@@ -189,7 +258,7 @@ jobs:
         shell: bash
         run: node scripts/verify-local-pty-pack.mjs release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: fork-${{ matrix.os }}
           # latest*.yml are the manifests the updater reads to decide whether an
@@ -201,6 +270,8 @@ jobs:
             release/*.blockmap
             release/latest*.yml
           if-no-files-found: error
+          # Installers are compressed already; zipping them again only costs time.
+          compression-level: 0
 
   release:
     name: Publish v${{ needs.plan.outputs.version }}
@@ -210,61 +281,123 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       PREVIOUS: ${{ needs.plan.outputs.previous }}
       SHA: ${{ needs.plan.outputs.sha }}
-      GH_TOKEN: ${{ github.token }}
     steps:
-      # gh resolves the repository from the checkout, and the notes read the log.
-      # Node is on the runner already; the notes script needs no packages.
-      - uses: actions/checkout@v4
+      # The notes read the log, and the tag is pushed from here.
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           ref: ${{ needs.plan.outputs.sha }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
           merge-multiple: true
 
+      # One clamscan per file, side by side: a single clamscan reads one file
+      # at a time, and the installer and the portable build are each over
+      # 100 MB. Each run's own exit code is kept, so an infection (1) is never
+      # mistaken for a scanner error (2) or the other way round.
       - name: Scan with ClamAV
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq clamav
           sudo systemctl stop clamav-freshclam 2>/dev/null || true
           sudo freshclam --quiet || echo "::warning::freshclam could not update; using shipped signatures"
-          set +e
-          clamscan --recursive --infected --no-summary \
-                   --max-filesize=1024M --max-scansize=1024M artifacts
-          code=$?
-          set -e
-          case "$code" in
-            0) echo "no threats found" ;;
-            1) echo "::error::ClamAV reported an infected file"; exit 1 ;;
-            *) echo "::warning::ClamAV exited $code" ;;
-          esac
+          mkdir -p "$RUNNER_TEMP/scan"
+          i=0
+          while IFS= read -r -d '' f; do
+            i=$((i + 1))
+            ( clamscan --infected --no-summary --max-filesize=1024M --max-scansize=1024M "$f"
+              echo $? > "$RUNNER_TEMP/scan/$i" ) &
+          done < <(find artifacts -type f -print0)
+          wait
+          infected=0; failed=0
+          for c in "$RUNNER_TEMP"/scan/*; do
+            case "$(cat "$c")" in
+              0) ;;
+              1) infected=1 ;;
+              *) failed=1 ;;
+            esac
+          done
+          if [ "$infected" = 1 ]; then echo "::error::ClamAV reported an infected file"; exit 1; fi
+          if [ "$failed" = 1 ]; then echo "::warning::ClamAV could not scan every file"; fi
+          echo "scanned $i files"
 
       # Grouped from the commits since the previous release: new features
       # with what their commit says about them, fixes, improvements, the rest
-      # folded. See scripts/release-notes.mjs.
+      # folded. See scripts/release-notes.mjs. The commit links point into this
+      # repository, so they are left out once it is private: a link a reader
+      # cannot open is worse than none.
       - name: Write the release notes
+        env:
+          LINK_REPO: ${{ env.MIRROR_HERE == 'true' && github.repository || '' }}
         run: |
           set -euo pipefail
           # Without a previous release the notes compare with the upstream
           # release PMF Ops started from (STARTED_FROM in the script).
           node scripts/release-notes.mjs --version "$VERSION" --previous "$PREVIOUS" \
-            --sha "$SHA" --repo "$GITHUB_REPOSITORY" --artifacts artifacts > notes.md
+            --sha "$SHA" ${LINK_REPO:+--repo "$LINK_REPO"} --artifacts artifacts > notes.md
           cat notes.md
+
+      # Here, so the next release can tell what changed since this one. It is
+      # also the tag the mirrored release below is attached to.
+      - name: Tag the release in this repository
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "v$VERSION is already tagged"
+          else
+            git tag "v$VERSION" "$SHA"
+            git push origin "refs/tags/v$VERSION"
+          fi
+
+      # GitHub cannot tag a release in a repository with no commits, and the
+      # releases repository holds no code to give it one. A README is its first.
+      - name: Give the releases repository a first commit
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if gh api "repos/$RELEASE_REPO/commits?per_page=1" >/dev/null 2>&1; then exit 0; fi
+          printf '%s\n' '# PMF Ops releases' '' \
+            'Installers and updates for PMF Ops, the SSH, database, tunnel and vault desktop app by PM Factory.' '' \
+            'Download the newest version from the [latest release](../../releases/latest).' > README.md
+          gh api -X PUT "repos/$RELEASE_REPO/contents/README.md" \
+            -f message="Add README" -f content="$(base64 -w0 README.md)" >/dev/null
+          rm README.md
 
       # A draft first, made public only once every file is attached. A release
       # becomes /releases/latest the moment it is public, and an updater asking
       # while the upload is still running would find no latest.yml on it.
-      - uses: softprops/action-gh-release@v2
+      - name: Upload to the releases repository
+        uses: softprops/action-gh-release@v3
         with:
+          repository: ${{ env.RELEASE_REPO }}
+          token: ${{ secrets.RELEASES_TOKEN }}
           tag_name: v${{ needs.plan.outputs.version }}
-          target_commitish: ${{ needs.plan.outputs.sha }}
           name: PMF Ops ${{ needs.plan.outputs.version }}
           body_path: notes.md
           files: artifacts/**
           draft: true
           prerelease: false
 
+      - name: Upload the mirror here, for builds from before the move
+        if: env.MIRROR_HERE == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ needs.plan.outputs.version }}
+          name: PMF Ops ${{ needs.plan.outputs.version }}
+          body_path: notes.md
+          files: artifacts/**
+          draft: true
+          prerelease: false
+
+      # The releases repository first: a build that updates through the mirror
+      # checks there next, and should find this release already public.
       - name: Publish
-        run: gh release edit "v$VERSION" --draft=false --latest
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          GH_TOKEN="$RELEASES_TOKEN" gh release edit "v$VERSION" --repo "$RELEASE_REPO" --draft=false --latest
+          if [ "$MIRROR_HERE" = "true" ]; then
+            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          fi

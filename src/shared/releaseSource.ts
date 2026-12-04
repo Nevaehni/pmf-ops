@@ -3,11 +3,13 @@
  * checks, and the page a build that cannot install an update itself sends
  * people to instead.
  *
- * This is a fork, and it publishes its own releases from
- * .github/workflows/fork-release.yml, so its builds update from here rather
- * than from upstream's Nevaehni/pmf-ops. An upstream build would never offer a
- * fork's changes, and a fork build updating from upstream would quietly
- * replace itself with a build that does not have them.
+ * A repository of its own, apart from the code. The code is in
+ * Nevaehni/pmf-ops, which can then be private; the updater reads releases
+ * without a token, so the releases have to be somewhere public.
+ * .github/workflows/fork-release.yml builds in the code repository and
+ * publishes here. Builds from before the move check Nevaehni/pmf-ops instead,
+ * and the workflow mirrors each release there while that repository is still
+ * public, which is how they find the release that moves them over.
  *
  * The update check itself does not read this file. electron-updater reads the
  * app-update.yml that electron-builder bakes in from the `publish` block of
@@ -16,11 +18,11 @@
  * same answer, so the manual-download link can never point at a different
  * repository than the one the update check asked.
  *
- * Bug reports still go upstream (renderer/src/lib/reportBug.ts): GitHub turns
- * issues off on a fork by default.
+ * Bug reports go to the code repository's tracker (renderer/src/lib/reportBug.ts),
+ * where the issue forms are.
  */
 export const RELEASE_OWNER = 'Nevaehni'
-export const RELEASE_REPO = 'pmf-ops'
+export const RELEASE_REPO = 'pmf-ops-releases'
 
 /** GitHub resolves this to the newest release not marked as a prerelease. */
 export const RELEASES_PAGE = `https://github.com/${RELEASE_OWNER}/${RELEASE_REPO}/releases/latest`

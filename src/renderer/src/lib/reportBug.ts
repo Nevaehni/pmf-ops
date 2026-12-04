@@ -26,8 +26,10 @@ import type { ReportOs } from '../../../shared/debug'
  * The URL is the TEMPLATE rather than `/issues/new/choose`: GitHub prefills an
  * issue form's fields by their `id`, and only on this path.
  *
- * This repository's tracker (shared/releaseSource.ts names the same one): the
- * updater needs it public, so the form is always reachable.
+ * The code repository's tracker, where the issue forms are. Releases are
+ * published elsewhere (shared/releaseSource.ts); if this repository is made
+ * private, the form is only reachable by its collaborators, and this link has
+ * to move to a public tracker that carries the same bug_report.yml.
  */
 export const ISSUES_BASE = 'https://github.com/Nevaehni/pmf-ops/issues/new'
 
