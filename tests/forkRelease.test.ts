@@ -98,20 +98,16 @@ describe('the fork release workflow', () => {
   })
 
   it('releases from a push to main, within this one workflow', () => {
-    // The tests are a job here, not a separate workflow it waits on.
+    // Not a separate workflow it waits on.
     expect(wf.on.push?.branches).toEqual(['main'])
     expect(wf.on.workflow_run).toBeUndefined()
   })
 
-  it('builds and publishes only after the typecheck, lint, build and tests pass', () => {
-    for (const name of ['build', 'release']) expect(wf.jobs[name].needs).toContain('test')
-    const runs = steps('test').map((s) => s.run ?? '')
-    const at = (re: RegExp): number => runs.findIndex((r) => re.test(r))
-    for (const re of [/npm ci/, /npm run typecheck/, /npm run lint/, /npm run build/, /npm test/]) {
-      expect(at(re), String(re)).toBeGreaterThanOrEqual(0)
-    }
-    // The CLI the integration tests spawn is a build artifact.
-    expect(at(/npm run build/)).toBeLessThan(at(/npm test/))
+  it('builds and releases only, with no test job in the way', () => {
+    // The suite runs locally before merging (CLAUDE.md, Releases). A test job
+    // here held every release behind a full Linux run.
+    expect(wf.jobs.test).toBeUndefined()
+    for (const name of ['build', 'release']) expect(wf.jobs[name].needs).not.toContain('test')
   })
 
   it('checks where builds will update from before deciding anything', () => {
@@ -137,7 +133,7 @@ describe('the fork release workflow', () => {
 })
 
 describe('continuous integration', () => {
-  it('is the release workflow\'s test job, not a workflow of its own', () => {
+  it('has no workflow of its own', () => {
     expect(existsSync('.github/workflows/ci.yml')).toBe(false)
     expect(existsSync('.github/workflows/release.yml')).toBe(false)
   })
