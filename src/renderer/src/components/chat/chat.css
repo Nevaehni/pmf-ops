@@ -237,6 +237,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+  /* body sets user-select:none app-wide, which left nothing in a conversation
+     selectable, and so nothing to copy. Buttons stay out of a selection, so
+     copying a message does not pick up "Copy" and the step titles' chevrons. */
+  user-select: text;
+}
+.chat-column button {
+  user-select: none;
 }
 .chat-welcome {
   display: flex;
