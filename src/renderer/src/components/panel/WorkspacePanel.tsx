@@ -513,6 +513,7 @@ export function WorkspacePanel(): React.JSX.Element {
   const agentAt = useAgentActivity((s) => s.byTab)
   const toggleAi = useAiCommand((s) => s.toggle)
   const popWin = usePopout((s) => s.win)
+  const popFrame = usePopout((s) => s.frameName)
   const popOut = usePopout((s) => s.popOut)
   const popIn = usePopout((s) => s.popIn)
   // A closed tab cannot stay popped out.
@@ -983,7 +984,7 @@ export function WorkspacePanel(): React.JSX.Element {
           />
           </div>
         )}
-        {popWin && <PopoutBar win={popWin} />}
+        {popWin && <PopoutBar win={popWin} frameName={popFrame} popIn={popIn} />}
         {popWin && <PopoutStrip win={popWin} />}
         {active && active.view === 'terminal' && poppedTabId !== active.id && (
           <AiCommandBar tab={active} />

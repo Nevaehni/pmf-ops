@@ -301,6 +301,12 @@ chat's width and exports it as Markdown, and conversations can be renamed, archi
 by one or all at once. The list of chats is the page's sidebar: the sidebar button in the title
 bar, or Ctrl+B, hides and shows it.
 
+**In its own window.** The pop-out button in the chat's header moves the Chat into a window of
+its own, so it stays open while the main window shows a terminal or anything else. The pin in
+that window's bar keeps it above other windows. The conversation carries on as it was, nothing
+is reloaded, and **Put back** (in that window, or on the Chat page) or closing the window brings
+it back to the Chat tab. In a narrow window the list of chats is hidden.
+
 **The `/` menu.** Typing `/` at the start of a message opens a menu with two groups. Type to
 filter, use the arrow keys and Enter (or click) to choose, and Escape to close it.
 
