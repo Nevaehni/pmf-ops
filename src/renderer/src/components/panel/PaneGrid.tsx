@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { X, GripHorizontal } from 'lucide-react'
 import { useApp } from '../../store/app'
-import type { PaneEdge, TabPanes } from '../../store/app'
+import type { PaneEdge, PaneTarget, TabPanes } from '../../store/app'
+import { resolveTarget } from '../../lib/focusTarget'
 import { usePaneDrag } from '../../store/paneDrag'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
@@ -28,6 +29,13 @@ export function PaneGrid({ tabId, tp }: { tabId: string; tp: TabPanes }): React.
   const drag = usePaneDrag((s) => s.drag)
   const startDrag = usePaneDrag((s) => s.start)
   const endDrag = usePaneDrag((s) => s.end)
+
+  const servers = useApp((s) => s.servers)
+  const shells = useApp((s) => s.localShells)
+  const paneName = (target: PaneTarget): string => {
+    const r = resolveTarget(target, '', servers, shells)
+    return r.server?.name ?? r.shell?.label ?? ''
+  }
 
   const count = tp.panes.length
   const single = count < 2
@@ -65,14 +73,19 @@ export function PaneGrid({ tabId, tp }: { tabId: string; tp: TabPanes }): React.
             minHeight: 0,
             // Three tiles: the first takes the whole left column.
             gridRow: tiled && count === 3 && i === 0 ? '1 / span 2' : undefined,
-            // Only meaningful with a sibling to distinguish it from, and drawn
-            // inside the pane so it costs no layout.
-            outline: !single && p.id === tp.activePaneId ? '1px solid var(--accent)' : undefined,
-            outlineOffset: '-1px'
           }}
+          // Which pane has focus is drawn by .split-pane.active::after, ABOVE
+          // the terminal. An outline on this box was drawn under it: xterm's
+          // canvases cover the pane edge to edge, so it never showed.
+          aria-current={!single && p.id === tp.activePaneId ? 'true' : undefined}
         >
           {!single && (
             <div className="pane-controls">
+              {/* What each pane is connected to: with two servers side by side,
+                  the terminals themselves often look the same. */}
+              <span className="pane-label" title={paneName(p.target)}>
+                {paneName(p.target)}
+              </span>
               <button
                 className="icon-btn pane-grip"
                 draggable

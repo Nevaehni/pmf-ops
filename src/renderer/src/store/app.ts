@@ -462,6 +462,21 @@ export interface AppSettings {
    */
   terminalOsc52: boolean
   /**
+   * Copy a terminal selection the moment it is made, PuTTY-style. Optional,
+   * absence reads as ON: that is how the terminal has always behaved, and a
+   * shipped `true` would be written to disk and outrank nothing, but an absent
+   * key keeps the default changeable. Ctrl+Shift+C still copies when it is off.
+   */
+  terminalCopyOnSelect?: boolean
+  /** The one-time note that a selection is copied has been shown. */
+  copyOnSelectHintSeen?: boolean
+  /**
+   * Keep what the app copies in the Clipboard view, in memory only. Optional,
+   * absence reads as ON. See store/clipboardHistory.ts for what is and is not
+   * recorded.
+   */
+  clipboardHistory?: boolean
+  /**
    * Start local shells with OSC 133 prompt marks.
    *
    * Optional, and absence reads as OFF. This changes how every local shell

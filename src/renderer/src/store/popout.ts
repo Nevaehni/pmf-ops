@@ -77,7 +77,11 @@ function prepare(win: Window, title: string): HTMLElement {
   bar.id = 'pmf-popout-bar'
   const panes = d.createElement('div')
   panes.id = 'pmf-popout-panes'
-  d.body.append(bar, panes)
+  // The live monitor strip, as it sits under the terminal in the main window.
+  // PopoutStrip renders into it.
+  const strip = d.createElement('div')
+  strip.id = 'pmf-popout-strip'
+  d.body.append(bar, panes, strip)
   return panes
 }
 

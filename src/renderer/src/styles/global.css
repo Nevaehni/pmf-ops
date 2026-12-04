@@ -2614,6 +2614,59 @@ details[open] > .disclosure-head .chev {
   flex: 1;
 }
 
+/* The focused pane of a split tab: a light accent frame, drawn over the
+   terminal (whose canvases would cover anything under them) and never in the
+   way of a click. The panel around the panes describes this pane. */
+.split-pane.active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+  z-index: var(--z-pane-control);
+}
+.pane-label {
+  align-self: center;
+  max-width: 160px;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-caption);
+  color: var(--text-faint);
+}
+.split-pane.active .pane-label {
+  color: var(--accent);
+}
+/* The viewbar address, as a button: it copies itself. */
+button.server-meta {
+  background: none;
+  border: none;
+  font-family: var(--font-mono);
+  cursor: copy;
+  border-radius: var(--r-sm);
+  padding: 2px 6px;
+}
+button.server-meta:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.viewbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.viewbar-menu-btn {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 4px;
+}
+.clip-text {
+  display: block;
+}
 /* A pane's place in its tab's grid, and the node its terminal lives in. The
    terminal is rendered elsewhere and moved in (see PaneLayer.tsx), so each
    layer between the pane and .terminal-wrap has to pass the height down. */
@@ -6949,6 +7002,9 @@ body.popout-window {
   flex: 1;
   min-height: 0;
   display: flex;
+}
+#pmf-popout-strip {
+  flex: 0 0 auto;
 }
 #pmf-popout-panes > .pane-host {
   flex: 1;

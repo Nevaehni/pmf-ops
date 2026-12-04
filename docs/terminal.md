@@ -11,9 +11,9 @@ The terminal, the shell on this machine, the command palette and every keyboard 
 
 | Action | Shortcut |
 |---|---|
-| Search the scrollback | <kbd>Ctrl</kbd>+<kbd>F</kbd> |
+| Search the scrollback | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> (<kbd>Cmd</kbd>+<kbd>F</kbd> on macOS), or the search button |
 | Zoom in / out / reset | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>, or <kbd>Ctrl</kbd>+scroll |
-| Copy selection | Select (copy-on-select), or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> |
+| Copy selection | Select (copy-on-select, which **Settings → Terminal** can switch off), or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> |
 | Paste | Right-click, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
 | New session for this server | Double-click the server |
 | Next / previous tab | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> |
@@ -34,6 +34,25 @@ programs such as `vim` or `top` is not kept. Turn recording, or just the output,
 clear it, in **Settings → Terminal**. What is and is not recorded is in
 [SECURITY.md](../SECURITY.md).
 
+**Split panes.** A tab can hold up to four terminals: **Layout** in the toolbar splits it
+side by side or one above the other, tiles three or four panes, or adds another. Drag a tab onto
+another tab to put its terminal in there, even when it is a different server. The pane you last
+clicked has a light accent frame, and each pane is labelled with what it is connected to.
+Everything around the panes follows the focused one: the address in the toolbar, the monitor
+strip underneath, the Monitor, Files and History views, what the tab's right-click menu copies
+and where the AI command helper inserts.
+
+**Copying addresses.** Click the `user@host:port` in the toolbar to copy it; right-click it, or
+right-click the tab, for **Copy address**, **Copy SSH command** (the `ssh` line for a plain
+terminal, with the port and any jump hosts) and **Copy host**.
+
+**Clipboard.** The **Clipboard** view, beside History, lists what you copied in PMF Ops,
+newest first: terminal selections, addresses, commands from History. **Copy again** puts an
+entry back on the clipboard; **Paste** types it into the focused terminal without pressing
+Enter. **This tab** shows only what was copied in this tab. It is kept in memory until PMF Ops
+closes and is never written to disk; nothing copied from the vault is kept, and nothing other
+programs copy is read. Switch it off, which also clears it, in **Settings → Terminal**.
+
 **AI command helper.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in a terminal, or
 the sparkle button in the toolbar, describe what you want, and press Enter. You get one command
 back: **Insert** types it into the terminal without running it, **Copy** copies it. It runs your
@@ -46,7 +65,7 @@ request includes the target's OS, the shell and the current folder, nothing else
 **Pop out.** The pop-out button at the right of the toolbar (or **Pop out** on a tab's
 right-click menu, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) opens that terminal in its own
 window. It has the usual minimize, maximize and close buttons and stays open when you minimize the
-app. The pin keeps it above other windows. **Put back**, or closing that window, returns it to its
+app, and keeps its live monitor strip at the bottom. The pin keeps it above other windows. **Put back**, or closing that window, returns it to its
 tab. The session and scrollback carry on throughout.
 
 **SSH agent forwarding.** Edit a connection and select **Forward SSH agent** to let programs
@@ -416,6 +435,7 @@ and it shows whatever you have rebound them to.
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>\</kbd> | Split down | Outside terminals |
 | Double-click a server | Open an additional session in a new tab | |
 | Right-click a tab → **Split Vertically** / **Split Horizontally** | Another session on the same connection, inside that tab | |
+| Right-click a tab → **Copy address** / **Copy SSH command** / **Copy host** | The focused pane's server | |
 | Drag a tab onto another tab | Rest on it to open it, then drop on a layout: side by side, stacked or tiles | |
 | Drag a pane by its grip | Onto another pane to rearrange, or onto the tab bar to give it a tab of its own | |
 
