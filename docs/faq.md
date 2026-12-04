@@ -143,12 +143,10 @@ there while you keep working, you can drag it anywhere, minimise it or close it.
    box, your own Claude Code or Codex writes a short summary into the report first.
 4. Press **Prepare report…** and choose where to save the `.zip`.
 
-The panel then says what to do next: **send the file to the maintainer**. **Show in folder** opens
-it in your file manager, and **Open a new issue on GitHub** opens [the issue
-form](https://github.com/Nevaehni/pmf-ops/issues) in your browser with your version, operating
-system and a title filled in, so you can drag the file into it. PMF Ops never posts anything and
-needs no GitHub account or token. **Issues on GitHub are public**, so open the `.zip` and check it
-before you attach it there.
+The panel then says what to do next: **send the file to the maintainer**, by email, chat or
+however you normally reach them. **Show in folder** opens it in your file manager so you can attach
+it from there. PMF Ops never sends anything itself and needs no account or token. Hostnames and
+paths in error messages can be in the report, so open the `.zip` and check it before you send it.
 
 A recording alone is a complete report: typing a description is optional, because the recording
 says what you clicked and typed, which pages and dialogs you opened, what the app told you and what

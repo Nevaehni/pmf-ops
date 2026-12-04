@@ -18,8 +18,8 @@
  * same answer, so the manual-download link can never point at a different
  * repository than the one the update check asked.
  *
- * Bug reports go to the code repository's tracker (renderer/src/lib/reportBug.ts),
- * where the issue forms are.
+ * Bug reports go to no tracker: Report a bug saves a .zip the person sends to
+ * the maintainer (renderer/src/lib/reportBug.ts).
  */
 export const RELEASE_OWNER = 'Nevaehni'
 export const RELEASE_REPO = 'pmf-ops-releases'

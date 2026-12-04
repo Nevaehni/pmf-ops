@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bug, Check, ChevronUp, CircleCheck, Circle, ExternalLink, FolderOpen, Loader2, Minus, Square, X } from 'lucide-react'
+import { Bug, Check, ChevronUp, CircleCheck, Circle, FolderOpen, Loader2, Minus, Square, X } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
 import { useBugReport, type BugPosition, type RecordedInfo } from '../../store/bugReport'
-import { issueUrl } from '../../lib/reportBug'
 import { useT } from '../../lib/i18n'
 import { clsx } from '../../lib/format'
 import './bugReport.css'
@@ -22,9 +21,8 @@ import './bugReport.css'
  * the footer, which is always there.
  *
  * Prepare report builds a .zip in main (services/bugBundle.ts) and asks where
- * to save it. Nothing is sent: the person sends the file to the maintainer,
- * for instance by dragging it into a new GitHub issue, which the saved screen
- * opens with the version, OS and title filled in and no token involved.
+ * to save it. Nothing is sent: the person sends the file to the maintainer
+ * themselves. The saved screen shows where the file is and nothing else.
  */
 export function BugReportPanel(): React.JSX.Element | null {
   const t = useT()
@@ -146,13 +144,6 @@ export function BugReportPanel(): React.JSX.Element | null {
           <div className="bug-saved-actions">
             <button type="button" className="btn secondary size-28" onClick={() => void r.showInFolder()}>
               <FolderOpen size={13} aria-hidden /> {t('ui.reportBug.showInFolder')}
-            </button>
-            <button
-              type="button"
-              className="btn secondary size-28"
-              onClick={() => window.open(issueUrl(saved.version, saved.os, saved.title), '_blank', 'noopener,noreferrer')}
-            >
-              <ExternalLink size={13} aria-hidden /> {t('ui.reportBug.openIssue')}
             </button>
           </div>
           {r.aiError && <div className="bug-muted">{t('ui.reportBug.aiFailed', { error: r.aiError })}</div>}

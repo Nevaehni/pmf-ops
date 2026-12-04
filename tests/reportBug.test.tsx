@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { stubBridge } from './setup/renderer'
@@ -9,7 +8,6 @@ import { StatusBar } from '../src/renderer/src/components/layout/StatusBar'
 import { useBugReport } from '../src/renderer/src/store/bugReport'
 import { CommandPalette } from '../src/renderer/src/components/palette/CommandPalette'
 import { BugReportPanel } from '../src/renderer/src/components/common/BugReportPanel'
-import { ISSUES_BASE, ISSUE_TEMPLATE, issueUrl } from '../src/renderer/src/lib/reportBug'
 import { useApp } from '../src/renderer/src/store/app'
 import { useToasts } from '../src/renderer/src/store/toast'
 
@@ -310,13 +308,10 @@ describe('Prepare report saves a .zip', () => {
     await userEvent.click(screen.getByRole('button', { name: /Show in folder/ }))
     expect(revealFn).toHaveBeenCalled()
 
-    // Token-free: GitHub's own form in the browser, prefilled, no body.
-    await userEvent.click(screen.getByRole('button', { name: /Open a new issue on GitHub/ }))
-    const url = new URL(open.mock.calls[0][0] as string)
-    expect(url.origin + url.pathname).toBe(ISSUES_BASE)
-    expect(url.searchParams.get('title')).toBe(SAVED.ok ? SAVED.title : '')
-    expect(url.searchParams.get('version')).toBe('0.36.12')
-    expect(url.searchParams.get('body')).toBeNull()
+    // The file goes to a person, not to a tracker: nothing on this screen
+    // opens a web page.
+    expect(screen.queryByRole('button', { name: /issue|GitHub/i })).toBeNull()
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('Back to report keeps everything; Done clears it and closes', async () => {
@@ -417,60 +412,5 @@ describe('the store', () => {
     await act(() => s().discardRecording())
     expect(s().recorded).toBeNull()
     expect(s().description).toBe('Tunnels vanish')
-  })
-})
-
-describe('the issue URL carries the short fields and nothing else', () => {
-  // This was "carries no query string at all", and the reasoning behind that is
-  // unchanged and still binding: a pre-filled `?body=` puts the report in the
-  // address bar, the browser's history and every proxy log on the way, and
-  // GitHub truncates a long URL -- so the [config] section, the half four bugs
-  // needed, is exactly the part that would vanish. The file has neither problem.
-  //
-  // What changed is narrower than it looks. `version` and `os` are two short
-  // strings the app already prints on its own Settings screen, bounded by
-  // construction -- a semver and one of three literals. The reason a BLOCK
-  // cannot go in a URL is its length and its contents, and a version number has
-  // neither property. So the rule is not "no query string", it is "these three
-  // keys, and never the payload" -- which is what this pins.
-  const url = (): URL => new URL(issueUrl('0.40.1', 'macOS'))
-
-  it('permits only template, version, os and the title the person saw', () => {
-    expect([...url().searchParams.keys()].sort()).toEqual(['os', 'template', 'version'])
-    const titled = new URL(issueUrl('0.40.1', 'macOS', `  Tunnels\n vanish ${'x'.repeat(400)}`))
-    expect([...titled.searchParams.keys()].sort()).toEqual(['os', 'template', 'title', 'version'])
-    expect((titled.searchParams.get('title') ?? '').length).toBeLessThanOrEqual(200)
-    expect(titled.searchParams.get('title')).toMatch(/^Tunnels vanish x/)
-  })
-
-  it('never carries a body or a fragment', () => {
-    const u = url()
-    expect(u.searchParams.get('body')).toBeNull()
-    expect(u.searchParams.get('title')).toBeNull()
-    expect(u.hash).toBe('')
-  })
-
-  it('stays short enough that GitHub cannot truncate anything that matters', () => {
-    expect(issueUrl('0.40.1', 'macOS').length).toBeLessThan(300)
-  })
-
-  it('points at the bug template, not at the chooser', () => {
-    // The chooser asked every reporter to first classify their own bug, which
-    // is the question the button they pressed has already answered -- and it
-    // takes no parameters, so prefilling anything requires this path.
-    expect(url().pathname).toBe('/Nevaehni/pmf-ops/issues/new')
-    expect(url().searchParams.get('template')).toBe(ISSUE_TEMPLATE)
-    expect(ISSUES_BASE).toBe('https://github.com/Nevaehni/pmf-ops/issues/new')
-  })
-
-  it('prefills field ids the template actually has', () => {
-    // GitHub matches a query parameter to an issue-form field by its `id` and
-    // silently ignores one that matches nothing. Renaming a field in the
-    // template would otherwise break the prefill with no signal anywhere.
-    const yml = readFileSync('.github/ISSUE_TEMPLATE/bug_report.yml', 'utf8')
-    for (const id of ['version', 'os']) expect(yml).toContain(`id: ${id}`)
-    // And `os` is a dropdown, so the value has to be one of its option labels
-    // verbatim or it selects nothing at all.
-    for (const os of ['Windows', 'macOS', 'Linux']) expect(yml).toContain(os)
   })
 })

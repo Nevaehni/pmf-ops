@@ -18,8 +18,7 @@ export interface DebugStatus {
   dropped: number
 }
 
-/** The dropdown labels in .github/ISSUE_TEMPLATE/bug_report.yml, exactly. A
- *  prefill that does not match one of them silently selects nothing. */
+/** The operating system a bug report names, as a person would write it. */
 export type ReportOs = 'Windows' | 'macOS' | 'Linux'
 
 export interface DebugBundle {
