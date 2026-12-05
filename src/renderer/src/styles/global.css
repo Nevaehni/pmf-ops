@@ -9004,7 +9004,7 @@ body.popout-window {
 /* The import dialog's list of folders the scan looked in (vpn/VpnImportModal.tsx). */
 .vpn-import-places {
   color: var(--text-muted);
-  font-size: var(--fs-caption);
+  font-size: var(--fs-sm);
 }
 .vpn-import-places summary {
   cursor: pointer;

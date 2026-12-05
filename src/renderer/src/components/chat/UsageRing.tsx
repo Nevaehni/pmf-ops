@@ -53,8 +53,6 @@ export function usageText(t: Translate, usage: ChatUsage | null, now = new Date(
   return `${t('chat.ring.title')}: ${parts.join('. ')}`
 }
 
-const SIZES = { sm: 'sm', md: 'md' } as const
-
 /**
  * Codex's usage as short bars stacked on top of each other, one per window
  * (5-hour above weekly), each filled by how much is used: in Codex's ink,
@@ -67,7 +65,7 @@ export function UsageRing({
   className,
   onOpen
 }: {
-  size?: keyof typeof SIZES
+  size?: 'sm' | 'md'
   className?: string
   /** Instead of opening the Chat tab's usage card. */
   onOpen?: () => void

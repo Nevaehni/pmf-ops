@@ -207,6 +207,8 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
     'device-local HTTP state: the upgrade report until its banner is dismissed, and which collections\' certificate settings this device has not reviewed',
   chat:
     'images attached in this device\'s chats; a chat lives with the Codex on this machine, and an attachment can show anything that was on screen',
+  chatHelper:
+    'the working folder of this device\'s read-only Codex behind the command helper and Compare, holding its short-lived conversations; it is deleted after a week and means nothing to another device\'s Codex',
   chatCommands:
     'a cache of what this device\'s own Codex offers in the chat\'s "/" menu, keyed by its version; another device runs another Codex, and it is rebuilt on demand',
 }
