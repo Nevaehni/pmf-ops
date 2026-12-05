@@ -25,6 +25,7 @@ import { PanelShell } from './PanelShell'
 import { t as tr, useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import type { MessageKey } from '../../../../shared/i18n'
+import { confirmAction } from '../../store/confirm'
 
 // Rules — roadmap item 27.
 //
@@ -444,9 +445,15 @@ export function RulesPanel({
     await refresh()
   }
 
-  const remove = async (id: string): Promise<void> => {
+  const remove = async (id: string, name: string): Promise<void> => {
     const fn = bridge()?.remove
     if (typeof fn !== 'function') return
+    const ok = await confirmAction({
+      title: t('common.confirmDelete.title', { name }),
+      message: t('common.confirmDelete.cannotUndo'),
+      confirmLabel: t('common.delete')
+    })
+    if (!ok) return
     await fn(id)
     await refresh()
   }
@@ -734,7 +741,7 @@ export function RulesPanel({
             rule={r}
             servers={servers}
             onToggle={(enabled) => void toggle(r.id, enabled)}
-            onRemove={() => void remove(r.id)}
+            onRemove={() => void remove(r.id, r.name)}
           />
         ))
       )}

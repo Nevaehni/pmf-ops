@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, FileUp, KeyRound, Loader2, Network } from 'lucide-react'
+import { ArrowLeft, Check, FileUp, KeyRound, Loader2, Network } from 'lucide-react'
 import { Modal } from '../common/Modal'
 import { Switch } from '../common/Switch'
 import { useApp, useWorkspaceDatabases } from '../../store/app'
@@ -25,7 +25,7 @@ import {
   type FoundSshTunnel
 } from '../../../../shared/dbImport'
 import type { MessageKey, Translate } from '../../../../shared/i18n'
-import type { FolderKind } from '../../types'
+import type { FolderKind, Server } from '../../types'
 
 // Importing database connections from DBeaver and HeidiSQL.
 //
@@ -97,6 +97,21 @@ function address(r: FoundDbConnection): string {
 
 const importable = (r: FoundDbConnection): boolean => r.skip === null && r.kind !== null
 
+const APP_HINT: Record<DbImportSource, MessageKey> = {
+  dbeaver: 'databases.import.app.dbeaverHint',
+  heidisql: 'databases.import.app.heidisqlHint'
+}
+
+/**
+ * The saved server a tunnel goes through, when there is one already: the same
+ * host and port, and the same account when the tunnel names one.
+ */
+export function serverForTunnel(servers: Server[], ssh: FoundSshTunnel): Server | undefined {
+  return servers.find(
+    (s) => s.host.toLowerCase() === ssh.host.toLowerCase() && s.port === ssh.port && (!ssh.username || s.username === ssh.username)
+  )
+}
+
 /** How often an open dialog tells main to keep holding what it found. */
 const RENEW_MS = 5 * 60 * 1000
 
@@ -111,7 +126,10 @@ export function DbImport(): React.JSX.Element {
   const hasVault = useVault((s) => s.exists)
   const preferVault = useApp((s) => s.settings.preferVaultForNewCredentials)
 
-  const [phase, setPhase] = useState<'scanning' | 'ready' | 'importing'>('scanning')
+  // Which app to import from, asked first: nothing is looked at until then.
+  const [source, setSource] = useState<DbImportSource | null>(null)
+  const [phase, setPhase] = useState<'choose' | 'scanning' | 'ready' | 'importing'>('choose')
+  const workspaceServers = useApp((s) => s.workspaceServers)
   const [error, setError] = useState<string | null>(null)
   const [sources, setSources] = useState<DbImportSourceStatus[]>([])
   const [rows, setRows] = useState<FoundDbConnection[]>([])
@@ -156,8 +174,8 @@ export function DbImport(): React.JSX.Element {
     setRows(r.connections)
   }
 
-  /** Look in both apps. `note` stays above the list once the scan is done. */
-  const scanAll = (isLive: () => boolean, note: string | null = null): void => {
+  /** Look in the chosen app. `note` stays above the list once the scan is done. */
+  const scanAll = (from: DbImportSource, isLive: () => boolean, note: string | null = null): void => {
     setError(note)
     const scan = window.pmfOps?.dbImport?.scan
     if (!scan) {
@@ -165,7 +183,7 @@ export function DbImport(): React.JSX.Element {
       return
     }
     setPhase('scanning')
-    void scan({}).then((r) => {
+    void scan({ source: from }).then((r) => {
       if (!isLive()) {
         if (r.ok) void window.pmfOps?.dbImport?.discard(r.token)
         return
@@ -176,14 +194,23 @@ export function DbImport(): React.JSX.Element {
     })
   }
 
-  useEffect(() => {
-    let live = true
-    scanAll(() => live)
-    return () => {
-      live = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const choose = (from: DbImportSource): void => {
+    setSource(from)
+    scanAll(from, () => mounted.current)
+  }
+
+  /** Back to the choice, letting go of what was found. */
+  const startOver = (): void => {
+    if (token.current) void window.pmfOps?.dbImport?.discard(token.current)
+    token.current = null
+    setRows([])
+    setPicked({})
+    setSources([])
+    setPickNote(null)
+    setError(null)
+    setSource(null)
+    setPhase('choose')
+  }
 
   /**
    * Whether main still holds what was found. A computer that slept through the
@@ -198,7 +225,7 @@ export function DbImport(): React.JSX.Element {
     setPicked({})
     setSources([])
     setPickNote(null)
-    scanAll(() => mounted.current, t('databases.import.expired'))
+    if (source) scanAll(source, () => mounted.current, t('databases.import.expired'))
     return false
   }
 
@@ -297,9 +324,7 @@ export function DbImport(): React.JSX.Element {
       if (known) return known
       const from = tunnelFrom.get(k) ?? r
       const ssh = from.ssh ?? r.ssh
-      const existing = servers.find(
-        (s) => s.host.toLowerCase() === ssh.host.toLowerCase() && s.port === ssh.port && (!ssh.username || s.username === ssh.username)
-      )
+      const existing = serverForTunnel(servers, ssh)
       if (existing) {
         tunnelServer.set(k, existing.id)
         return existing.id
@@ -404,18 +429,39 @@ export function DbImport(): React.JSX.Element {
 
   const scanning = phase === 'scanning'
   const busy = phase === 'importing'
+  const known = workspaceServers()
+  const viaSsh = rows.filter((r) => importable(r) && r.ssh)
+
+  if (phase === 'choose' || !source)
+    return (
+      <Modal title={t('databases.import.title')} subtitle={t('databases.import.chooseSource')} onClose={() => setModal(null)}>
+        <div className="import-sources">
+          {DB_IMPORT_SOURCES.map((s) => (
+            <button key={s} className="import-source" onClick={() => choose(s)}>
+              <strong>{t(APP_NAME[s])}</strong>
+              <span className="muted">{t(APP_HINT[s])}</span>
+            </button>
+          ))}
+        </div>
+      </Modal>
+    )
 
   return (
     <Modal
-      title={t('databases.import.title')}
+      title={t('databases.import.titleFrom', { app: t(APP_NAME[source]) })}
       subtitle={t('databases.import.subtitle')}
       size="lg"
       onClose={() => setModal(null)}
       footerNote={chosen.length > 0 ? t('databases.import.selected', { count: chosen.length }) : undefined}
       footer={
-        <button className="btn" disabled={scanning || busy} onClick={() => void chooseFile()} title={t('databases.import.chooseFileHint')}>
-          <FileUp size={14} /> {t('databases.import.chooseFile')}
-        </button>
+        <>
+          <button className="btn ghost" disabled={busy} onClick={startOver}>
+            <ArrowLeft size={14} /> {t('databases.import.otherApp')}
+          </button>
+          <button className="btn" disabled={scanning || busy} onClick={() => void chooseFile()} title={t('databases.import.chooseFileHint')}>
+            <FileUp size={14} /> {t('databases.import.chooseFile')}
+          </button>
+        </>
       }
       confirm={{
         label: chosen.length ? t('databases.import.importCount', { count: chosen.length }) : t('databases.import.import'),
@@ -434,27 +480,35 @@ export function DbImport(): React.JSX.Element {
       {!scanning && (
         <>
           <div style={{ display: 'grid', gap: 6, marginBottom: 12 }}>
-            {DB_IMPORT_SOURCES.map((source) => {
-              const mine = rows.filter((r) => r.source === source)
+            {DB_IMPORT_SOURCES.filter((app) => app === source || rows.some((r) => r.source === app)).map((app) => {
+              const mine = rows.filter((r) => r.source === app)
               return (
-                <div key={source} className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-                  <strong style={{ minWidth: 80 }}>{t(APP_NAME[source])}</strong>
+                <div key={app} className="row" style={{ gap: 8, alignItems: 'baseline' }}>
+                  <strong style={{ minWidth: 80 }}>{t(APP_NAME[app])}</strong>
                   <span className="muted">
                     {statusText(
                       t,
-                      sources.find((s) => s.source === source),
+                      sources.find((s) => s.source === app),
                       mine
                     )}
                   </span>
                 </div>
               )
             })}
+            {viaSsh.length > 0 && (
+              // What "through an SSH server" will mean here, said once rather
+              // than on every row: where the server goes, and where to see the route.
+              <div className="import-ssh-note">
+                <Network size={13} aria-hidden />
+                <span>{t('databases.import.sshNote', { count: viaSsh.length })}</span>
+              </div>
+            )}
             {pickNote && <div className="faint">{pickNote}</div>}
           </div>
 
           {rows.length === 0 && (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <span className="faint">{t('databases.import.nothingFound')}</span>
+              <span className="faint">{t('databases.import.nothingFoundIn', { app: t(APP_NAME[source]) })}</span>
               <span className="spacer" />
               <button className="btn sm" onClick={() => setModal('add-database')}>
                 {t('databases.import.addManually')}
@@ -489,13 +543,13 @@ export function DbImport(): React.JSX.Element {
               </div>
 
               <div role="group" aria-label={t('databases.import.list')} style={{ maxHeight: 360, overflowY: 'auto' }}>
-                {DB_IMPORT_SOURCES.map((source) => {
-                  const mine = rows.filter((r) => r.source === source)
+                {DB_IMPORT_SOURCES.map((app) => {
+                  const mine = rows.filter((r) => r.source === app)
                   if (mine.length === 0) return null
                   return (
-                    <div key={source} style={{ marginBottom: 8 }}>
+                    <div key={app} style={{ marginBottom: 8 }}>
                       <div className="field-label" style={{ margin: '6px 0 2px' }}>
-                        {t(APP_NAME[source])}
+                        {t(APP_NAME[app])}
                       </div>
                       {mine.map((r) => (
                         <FoundRow
@@ -503,6 +557,7 @@ export function DbImport(): React.JSX.Element {
                           row={r}
                           on={!!picked[r.key] && importable(r)}
                           exists={already(r)}
+                          tunnelServer={r.ssh ? (serverForTunnel(known, r.ssh)?.name ?? null) : undefined}
                           disabled={busy}
                           onToggle={() => setPicked((p) => ({ ...p, [r.key]: !p[r.key] }))}
                         />
@@ -523,12 +578,15 @@ function FoundRow({
   row,
   on,
   exists,
+  tunnelServer,
   disabled,
   onToggle
 }: {
   row: FoundDbConnection
   on: boolean
   exists: boolean
+  /** The saved server its tunnel goes through; null when it will be added; absent without a tunnel. */
+  tunnelServer?: string | null
   disabled: boolean
   onToggle: () => void
 }): React.JSX.Element {
@@ -579,12 +637,6 @@ function FoundRow({
           ) : (
             <>
               {address(row)}
-              {row.ssh && (
-                <>
-                  {' · '}
-                  <Network size={11} /> {t('databases.import.viaSsh', { host: row.ssh.host })}
-                </>
-              )}
               {row.hasPassword && (
                 <>
                   {' · '}
@@ -594,6 +646,17 @@ function FoundRow({
             </>
           )}
         </div>
+        {!row.skip && row.ssh && (
+          <div className="import-route">
+            <Network size={12} aria-hidden />
+            <span>{t('databases.import.viaSsh', { host: row.ssh.host })}</span>
+            {tunnelServer ? (
+              <span className="chip ok">{t('databases.import.serverKnown', { name: tunnelServer })}</span>
+            ) : (
+              <span className="chip">{t('databases.import.serverAdded')}</span>
+            )}
+          </div>
+        )}
         {!row.skip && row.notes.length > 0 && (
           // A sentence, so body size: colour is what sets it back (see tokens.css).
           <div className="faint">{row.notes.map((n) => t(NOTE_TEXT[n])).join(' · ')}</div>

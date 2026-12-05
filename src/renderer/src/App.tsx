@@ -1,3 +1,4 @@
+import { ConfirmHost } from './components/common/ConfirmHost'
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from './store/app'
 import { RevokedScreen } from './components/addy/RevokedScreen'
@@ -310,6 +311,7 @@ export default function App(): React.JSX.Element {
       <AgentConfigWatcher />
       <FleetWatcher />
       <VaultUnlockModal />
+      <ConfirmHost />
       <PinOffer />
       {/* After FleetWatcher, and that order is load-bearing: this asks the
           sampler how many targets a shut vault is blocking, and FleetWatcher

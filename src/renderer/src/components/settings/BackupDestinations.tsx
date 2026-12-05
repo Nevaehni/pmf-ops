@@ -38,6 +38,7 @@ import { MasterPasswordPrompt } from './MasterPasswordPrompt'
 import { useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import type { Translate } from '../../../../shared/i18n'
+import { confirmAction } from '../../store/confirm'
 
 
 function uid(): string {
@@ -391,7 +392,15 @@ export function BackupDestinations(): React.JSX.Element {
                 <button
                   className="btn danger outline size-28"
                   title={t('settings.backupDest.card.removeTitle')}
-                  onClick={() => void persist(destinations.filter((d) => d.id !== dest.id))}
+                  onClick={() =>
+                    void confirmAction({
+                      title: t('common.confirmDelete.title', { name: dest.name || t('settings.backupDest.card.unnamed') }),
+                      message: t('settings.backupDest.confirmRemove'),
+                      confirmLabel: t('common.remove')
+                    }).then((ok) => {
+                      if (ok) void persist(destinations.filter((d) => d.id !== dest.id))
+                    })
+                  }
                 >
                   <Trash2 size={13} />
                 </button>

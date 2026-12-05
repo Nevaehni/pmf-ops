@@ -457,8 +457,8 @@ export function readPickedFile(path: string): { source: DbImportSource; rows: Pa
 /**
  * Look for connections.
  *
- * Without `pick`, a fresh import: both apps are looked for where they keep
- * their settings. With `pick`, a file the user chooses is read and added to
+ * Without `pick`, a fresh import: both apps, or only the one `source` names,
+ * are looked for where they keep their settings. With `pick`, a file the user chooses is read and added to
  * the import named by `token` (or to a new one), so a HeidiSQL settings file
  * can sit in the same list as what the scan found.
  */
@@ -481,29 +481,35 @@ export async function scanDbImport(request: unknown, deps: DbImportDeps = defaul
 
   const sources: DbImportSourceStatus[] = []
   const rows: ParsedDbConnection[] = []
+  // One app, when the person said which: the other is not looked at.
+  const only = req.source === 'dbeaver' || req.source === 'heidisql' ? req.source : null
 
-  try {
-    const dbeaver = scanDbeaver(dbeaverWorkspaceRoots(deps.platform, deps.env, deps.home, deps.list))
-    sources.push(dbeaver.length ? { source: 'dbeaver', state: 'found', origins: originsOf(dbeaver) } : { source: 'dbeaver', state: 'none' })
-    rows.push(...dbeaver)
-  } catch (e) {
-    sources.push({ source: 'dbeaver', state: 'error', error: e instanceof Error ? e.message : String(e) })
+  if (only !== 'heidisql') {
+    try {
+      const dbeaver = scanDbeaver(dbeaverWorkspaceRoots(deps.platform, deps.env, deps.home, deps.list))
+      sources.push(dbeaver.length ? { source: 'dbeaver', state: 'found', origins: originsOf(dbeaver) } : { source: 'dbeaver', state: 'none' })
+      rows.push(...dbeaver)
+    } catch (e) {
+      sources.push({ source: 'dbeaver', state: 'error', error: e instanceof Error ? e.message : String(e) })
+    }
   }
 
   // HeidiSQL: `settings.json` where a newer build keeps one, then the registry
   // on Windows. In that order because a newer build copies the registry's
   // sessions into its file once and edits them there, so where both hold a
   // session, the file's is the current one.
-  try {
-    const json = scanHeidiJson(heidiSettingsJsonPaths(deps.platform, deps.env, deps.home))
-    const registry = deps.platform === 'win32' ? await scanHeidiRegistry(deps.reg, deps.tmpDir) : null
-    const found = dedupeParsed([...json, ...(registry && registry.state !== 'error' ? registry.rows : [])])
-    if (found.length > 0) sources.push({ source: 'heidisql', state: 'found', origins: originsOf(found) })
-    else if (registry?.state === 'error') sources.push({ source: 'heidisql', state: 'error', error: registry.error })
-    else sources.push({ source: 'heidisql', state: 'none' })
-    rows.push(...found)
-  } catch (e) {
-    sources.push({ source: 'heidisql', state: 'error', error: e instanceof Error ? e.message : String(e) })
+  if (only !== 'dbeaver') {
+    try {
+      const json = scanHeidiJson(heidiSettingsJsonPaths(deps.platform, deps.env, deps.home))
+      const registry = deps.platform === 'win32' ? await scanHeidiRegistry(deps.reg, deps.tmpDir) : null
+      const found = dedupeParsed([...json, ...(registry && registry.state !== 'error' ? registry.rows : [])])
+      if (found.length > 0) sources.push({ source: 'heidisql', state: 'found', origins: originsOf(found) })
+      else if (registry?.state === 'error') sources.push({ source: 'heidisql', state: 'error', error: registry.error })
+      else sources.push({ source: 'heidisql', state: 'none' })
+      rows.push(...found)
+    } catch (e) {
+      sources.push({ source: 'heidisql', state: 'error', error: e instanceof Error ? e.message : String(e) })
+    }
   }
 
   const token = randomUUID()

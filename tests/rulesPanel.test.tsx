@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { stubBridge } from './setup/renderer'
 import { RulesPanel } from '../src/renderer/src/components/monitor/RulesPanel'
+import { ConfirmHost } from '../src/renderer/src/components/common/ConfirmHost'
 import { jobApprovalFor, verifyJobApproval } from '../src/shared/jobs'
 import type { JobSpec, JobTargetRef } from '../src/shared/jobs'
 import type { RuleDraftWire, RuleView } from '../src/shared/rules'
@@ -81,7 +82,17 @@ function mount(rules: RuleView[], over: Record<string, unknown> = {}) {
   const setEnabled = vi.fn(async () => true)
   const remove = vi.fn(async () => true)
   stubBridge({ rules: { list: async () => rules, create, setEnabled, remove, ...over } })
-  return { create, setEnabled, remove, ...render(<RulesPanel servers={SERVERS} />) }
+  return {
+    create,
+    setEnabled,
+    remove,
+    ...render(
+      <>
+        <RulesPanel servers={SERVERS} />
+        <ConfirmHost />
+      </>
+    )
+  }
 }
 
 describe('reading a rule back', () => {
@@ -408,6 +419,9 @@ describe('turning a rule off', () => {
     const user = userEvent.setup()
     const h = mount([jobRuleView()])
     await user.click(await screen.findByLabelText('Delete vacuum the journal'))
+    // Asked first; nothing is removed until the answer.
+    expect(h.remove).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(h.remove).toHaveBeenCalledWith('r1'))
   })
 })

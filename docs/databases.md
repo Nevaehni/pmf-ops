@@ -42,7 +42,11 @@ Every engine gets an **interactive shell** alongside the query editor:
 
 **ClickHouse** is reached over its HTTP interface — port 8123, or 8443 with TLS — not the native protocol on 9000. A connection string is an `http://` or `https://` URL, such as `https://user:pass@host:8443/default`. A JDBC string (`jdbc:clickhouse://host:8443/db?ssl=true`) works too. Each connection keeps one server session, so temporary tables, `SET` and `USE` carry over to the next statement, as they do in `clickhouse-client`. Behind a load balancer that doesn't keep a client on the same replica, the session can land on a fresh server. With TLS, the server certificate is checked by default against the system's trusted certificates as well as Node's bundled ones. The check uses the server's real name even through a bastion. *Verify server certificate* turns it off for a server with a self-signed certificate.
 
-**Databases over SSH:** pick a bastion in the *SSH tunnel* field and PMF Ops opens a forward automatically, so you can reach a database that is only routable from inside the network.
+**Databases over SSH:** pick a bastion in the *SSH tunnel* field and PMF Ops opens a forward automatically, so you can reach a database that is only routable from inside the network. The forward is opened when you open the database and closed with it, so it is not a tunnel you manage: a network icon beside the database in the sidebar names the server it goes through, and **Tunnels** lists these databases under *Via databases*, read-only, with whether each one is open now.
+
+## Many connections at once
+
+In the sidebar, **Ctrl+click** (Cmd+click on macOS) adds or removes one connection from a selection and **Shift+click** selects every connection between the last one clicked and this one; **Ctrl+A** selects them all and **Esc** lets go. Right-click the selection for what applies to all of it: open them, close the open ones, move them to a folder, or delete them. Drag a selection onto a folder, or onto the header for the top level, to move it all. Deleting a connection, one or many, asks first; it forgets the connection and its stored password, and leaves the database itself alone.
 
 **Databases over a VPN:** pick a WireGuard or OpenVPN profile in the *Network* field and the tunnel is brought up before the connection is attempted. A bastion and a VPN can both be set — the VPN is the outer transport, and the bastion is reached through it.
 
@@ -52,7 +56,7 @@ A replica reporting zero lag is not the same as a replica that is healthy — a 
 
 ## Import from DBeaver and HeidiSQL
 
-Bring over the connections you already have, in one go. In **Databases**, choose the import icon at the top of the sidebar (*Import from DBeaver or HeidiSQL*), or run **Import Databases from DBeaver or HeidiSQL** from the command palette. PMF Ops looks for both apps at once and lists everything it finds, under each app's name:
+Bring over the connections you already have, in one go. In **Databases**, choose the import icon at the top of the sidebar (*Import from DBeaver or HeidiSQL*), or run **Import Databases from DBeaver or HeidiSQL** from the command palette. Pick the app first; only then does PMF Ops look on this computer for that app's connections, and it lists everything it finds. *Other app* goes back to the choice.
 
 - Everything that can be imported and isn't in PMF Ops yet is selected. **Import** takes all of it; untick what you don't want first.
 - A connection that is already here (the same engine, address, port, database and user) says *already added* and starts unticked.
@@ -62,6 +66,8 @@ Bring over the connections you already have, in one go. In **Databases**, choose
 An imported database keeps its name, folder, engine, address, port, database, user name, TLS setting and saved password. It lands in an *Imported from DBeaver* or *Imported from HeidiSQL* folder, with the app's own folders inside it; switch off **A folder per app** to put the app's folders at the top level instead. Importing opens no tabs.
 
 **SSH tunnels become servers.** Connections that go through the same SSH server (the same user, host and port) share one server, added to **Servers** with the tag `imported` and given the tunnel's key file or saved password. Where a server for that address is already in PMF Ops, it is used as it is and its own credentials are left alone.
+
+Each connection that goes through an SSH server says so in the list, *Through the SSH server* and its address, with whether that server is already in your Connections (and under which name) or will be added by the import.
 
 **Passwords.** Both apps store saved passwords in a form that can be read back, which is what makes this one click. PMF Ops reads them in its main process and never hands them to the window. They are held in memory while the dialog is open, dropped if you close it without importing, and on import stored the way a password you type is stored. If you have a vault, **Save passwords in the vault** puts them there.
 

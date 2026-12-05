@@ -64,11 +64,13 @@ Click **This Machine** or **Recent** to collapse or expand that section. PMF Ops
 
 **Right-click any folder** → **New subfolder**. The same menu has **Rename** and **Delete**.
 
-Deleting a folder never deletes its contents — servers and subfolders move back to the top level.
+Deleting a folder asks first, and never deletes its contents: servers and subfolders move back to the top level.
 
 ### Reorder and move servers
 
 **Drag and drop.** Drop a server on the top or bottom half of another server row in Connections to place it before or after that server, including across folders. Drop it onto a folder to move it in, or onto the `CONNECTIONS` header to move it back to the root. Folders show a running count of everything inside them, including subfolders.
+
+**Several at once.** Ctrl+click (Cmd+click on macOS) adds or removes a server from a selection, Shift+click selects the range from the last one clicked, Ctrl+A selects everything shown and Esc clears it. A drag that starts on a selected server carries the whole selection. Right-clicking the selection gives a menu for all of it rather than the one-server menu: connect, disconnect the connected ones, add to or remove from favorites, move to a folder, or delete, which asks once and names every server. Delete on the keyboard deletes the selection, or the focused server, after asking.
 
 Databases have their own folder tree, so a "Staging" folder for servers does not clutter the database sidebar.
 

@@ -61,6 +61,7 @@ import {
 import { TableBrowser } from './TableBrowser'
 import { DataGrid } from './DataGrid'
 import { MenuButton } from '../common/MenuButton'
+import { deleteDatabasesConfirmed } from '../../lib/databaseActions'
 
 /** Where the connection has got to. Named because Results reads it too. */
 type ConnPhase = 'idle' | 'connecting' | 'ok' | 'error'
@@ -187,7 +188,6 @@ export function DatabaseView({
   visible: boolean
 }): React.JSX.Element {
   const t = useT()
-  const deleteDatabase = useApp((s) => s.deleteDatabase)
   const servers = useWorkspaceServers()
   // The bastion this database is reached through, when it has one. Named in
   // failures so "the key is missing" says whose key.
@@ -656,11 +656,9 @@ export function DatabaseView({
         </button>
         <button
           className="btn sm danger"
-          onClick={() => {
-            deleteDatabase(db.id)
-            void window.pmfOps?.secrets.delete(db.id)
-            toast(t('databases.deleted', { name: db.name }))
-          }}
+          title={t('common.delete')}
+          aria-label={t('common.delete')}
+          onClick={() => void deleteDatabasesConfirmed([{ id: db.id, name: db.name }])}
         >
           <Trash2 size={13} />
         </button>

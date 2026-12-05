@@ -22,7 +22,9 @@ import {
   ChevronsUpDown,
   Settings2,
   Eye,
-  EyeOff
+  EyeOff,
+  FolderInput,
+  X
 } from 'lucide-react'
 import { useApp, useViewFolders, useViewIds, useViewServers } from '../../store/app'
 import { colorVar } from '../layout/WorkspaceSwitcher'
@@ -38,8 +40,11 @@ import { toast } from '../../store/toast'
 import { confirmHeldRecord, heldSentence, useAddyUi } from '../../store/addy'
 import { ContextMenu, MenuEntry } from './ContextMenu'
 import { Modal } from '../common/Modal'
+import { MoveToFolderDialog, SelectionBar } from '../common/MoveToFolderDialog'
 import type { Folder as FolderRecord, Server, ServerStatus } from '../../types'
 import { useT } from '../../lib/i18n'
+import { setCountDragImage, useMultiSelect } from '../../lib/multiSelect'
+import { confirmAction } from '../../store/confirm'
 import type { MessageKey } from '../../../../shared/i18n'
 
 /**
@@ -119,6 +124,8 @@ interface Ctx {
   x: number
   y: number
   server: Server
+  /** The menu for the whole selection, not the one row. */
+  bulk?: boolean
 }
 
 type DropPosition = 'before' | 'after' | 'inside'
@@ -366,29 +373,34 @@ export function ConnectionTree(): React.JSX.Element {
    */
   const [pendingDelete, setPendingDelete] = useState<Server | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
-  const draggedServer = useRef<Server | null>(null)
+  // The servers being dragged: the selection when the drag starts on a selected
+  // row, otherwise just the row.
+  const draggedServers = useRef<Server[]>([])
   const [dropHint, setDropHint] = useState<{ key: string; position: DropPosition } | null>(null)
+  // Several servers at once, for the actions that make sense on many. Picked
+  // into a folder from its own dialog when there are too many folders for a menu.
+  const [movePicker, setMovePicker] = useState<Server[] | null>(null)
 
   const finishDrag = (): void => {
-    draggedServer.current = null
+    draggedServers.current = []
     setDropHint(null)
   }
 
   const dropTarget = <Position extends DropPosition>(
     key: string,
     positionFor: (e: RowDragEvent) => Position,
-    move: (serverId: string, position: Position) => void,
+    move: (servers: Server[], position: Position) => void,
     workspaceId: string,
     targetServerId?: string
   ): Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'> => {
-    const source = (e: RowDragEvent): Server | null => {
-      const server = draggedServer.current
-      return server &&
-        server.id !== targetServerId &&
+    const source = (e: RowDragEvent): Server[] | null => {
+      const dragged = draggedServers.current
+      return dragged.length > 0 &&
+        !dragged.some((d) => d.id === targetServerId) &&
         // Moves stay inside a workspace: dropping across groups does nothing.
-        server.workspaceId === workspaceId &&
+        dragged.every((d) => d.workspaceId === workspaceId) &&
         e.dataTransfer.types.includes(CONNECTION_DRAG_TYPE)
-        ? server
+        ? dragged
         : null
     }
     return {
@@ -404,11 +416,11 @@ export function ConnectionTree(): React.JSX.Element {
         setDropHint((hint) => (hint?.key === key ? null : hint))
       },
       onDrop: (e) => {
-        const server = source(e)
-        if (!server) return
+        const dragged = source(e)
+        if (!dragged) return
         e.preventDefault()
         finishDrag()
-        move(server.id, positionFor(e))
+        move(dragged, positionFor(e))
       }
     }
   }
@@ -417,12 +429,20 @@ export function ConnectionTree(): React.JSX.Element {
     dropTarget(
       folder ? `folder:${folder.id}` : multi ? `root:${rootOf}` : 'root',
       () => 'inside',
-      (serverId) => {
-        moveServerToFolder(serverId, folder?.id ?? null)
-        if (folder) toast(t('connections.tree.movedTo', { name: folder.name }))
-      },
+      (moving) => moveServersTo(moving, folder ?? null),
       folder?.workspaceId ?? rootOf
     )
+
+  const moveServersTo = (moving: Server[], folder: FolderRecord | null): void => {
+    for (const m of moving) moveServerToFolder(m.id, folder?.id ?? null)
+    if (moving.length > 1)
+      toast(
+        folder
+          ? t('connections.bulk.movedTo', { count: moving.length, name: folder.name })
+          : t('connections.bulk.movedToTop', { count: moving.length })
+      )
+    else if (folder) toast(t('connections.tree.movedTo', { name: folder.name }))
+  }
 
   /**
    * Keyboard operation, as a WAI-ARIA tree with a roving tabindex.
@@ -439,6 +459,21 @@ export function ConnectionTree(): React.JSX.Element {
    * rows to move between.
    */
   const treeRef = useRef<HTMLDivElement>(null)
+  const sel = useMultiSelect(treeRef)
+  const { clear: clearSelection, set: setSelection, selected: selectedIds } = sel
+  // A search starts a new selection: rows it hides must not stay selected
+  // where a bulk delete would take them without them being on screen.
+  useEffect(() => clearSelection(), [query, clearSelection])
+  // Deleted or moved out of view by something else: dropped from the selection.
+  useEffect(() => {
+    const known = new Set(servers.map((x) => x.id))
+    if ([...selectedIds].some((id) => !known.has(id))) setSelection([...selectedIds].filter((id) => known.has(id)))
+  }, [servers, selectedIds, setSelection])
+  const selectedServers = (): Server[] =>
+    sel
+      .ordered()
+      .map((id) => servers.find((x) => x.id === id))
+      .filter((x): x is Server => x !== undefined)
   const [focusKey, setFocusKey] = useState<string | null>(null)
   // The rows as of the last pass, so a row that has gone can be replaced by
   // its neighbour rather than by the top of the list.
@@ -470,9 +505,29 @@ export function ConnectionTree(): React.JSX.Element {
     // A folder being renamed is an input inside its row, and its arrow keys
     // move a caret, not the tree.
     if (el.getAttribute('role') !== 'treeitem') return
+    // Select every server row on screen, as in any list.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
+      e.preventDefault()
+      sel.selectAll()
+      return
+    }
     // Ctrl/Cmd/Alt chords belong to the app's shortcuts, not to the tree.
     // Shift is left alone: Shift+F10 is the menu.
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === 'Escape' && sel.selected.size > 0) {
+      e.preventDefault()
+      sel.clear()
+      return
+    }
+    if (e.key === 'Delete') {
+      e.preventDefault()
+      if (sel.selected.size > 1) void deleteMany(selectedServers())
+      else {
+        const one = servers.find((x) => x.id === el.dataset.selectId)
+        if (one) setPendingDelete(one)
+      }
+      return
+    }
     const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="treeitem"]')]
     const i = items.indexOf(el)
     const level = (it: HTMLElement | undefined): number => Number(it?.getAttribute('aria-level') ?? 0)
@@ -550,7 +605,19 @@ export function ConnectionTree(): React.JSX.Element {
     { separator: true, label: '' },
     ...foldAllEntries,
     { separator: true, label: '' },
-    { label: t('connections.tree.deleteFolder', { name }), icon: <Trash2 size={14} />, danger: true, onClick: () => deleteFolder(id) }
+    {
+      label: t('connections.tree.deleteFolder', { name }),
+      icon: <Trash2 size={14} />,
+      danger: true,
+      onClick: () =>
+        void confirmAction({
+          title: t('connections.tree.deleteFolderTitle', { name }),
+          message: t('connections.tree.deleteFolderBody'),
+          confirmLabel: t('common.delete')
+        }).then((ok) => {
+          if (ok) deleteFolder(id)
+        })
+    }
   ]
 
   // Called as a function, not rendered as <FolderLabel />: a component defined
@@ -730,6 +797,94 @@ export function ConnectionTree(): React.JSX.Element {
     }
   ]
 
+  /** Delete several servers, with their stored credentials, after one question. */
+  const deleteMany = async (list: Server[]): Promise<void> => {
+    if (list.length === 0) return
+    const ok = await confirmAction({
+      title: t('connections.bulk.deleteTitle', { count: list.length }),
+      message: t('connections.tree.deleteBody'),
+      items: list.map((x) => labels.get(x.id) ?? x.name),
+      confirmLabel: t('connections.bulk.delete', { count: list.length })
+    })
+    if (!ok) return
+    for (const x of list) {
+      deleteServer(x.id)
+      void window.pmfOps?.secrets.delete(x.id)
+      void window.pmfOps?.secrets.delete(rdpSecretId(x.id))
+    }
+    sel.clear()
+    toast(t('connections.bulk.deleted', { count: list.length }))
+  }
+
+  /**
+   * The menu for a selection of several servers: only what means the same
+   * thing for each of them. Editing a server or its route, a new session, the
+   * monitor and RDP are about one machine and stay on the single-row menu.
+   */
+  const bulkEntries = (): MenuEntry[] => {
+    const list = selectedServers()
+    const connected = list.filter(isConnected)
+    const allFavorite = list.every((x) => x.favorite)
+    const workspaces = new Set(list.map((x) => x.workspaceId))
+    return [
+      {
+        label: t('connections.bulk.connect', { count: list.length }),
+        icon: <Plug size={14} />,
+        section: t('connections.bulk.selected', { count: list.length }),
+        onClick: () => {
+          const go = (): void => {
+            for (const x of list) {
+              enter(x.workspaceId)
+              openServer(x.id, 'terminal')
+            }
+          }
+          // A tab each: past a handful that is worth a second look.
+          if (list.length <= 8) go()
+          else
+            void confirmAction({
+              title: t('connections.bulk.connectTitle', { count: list.length }),
+              message: t('connections.bulk.connectBody'),
+              confirmLabel: t('connections.bulk.connect', { count: list.length }),
+              destructive: false
+            }).then((ok) => ok && go())
+        }
+      },
+      {
+        label: t('connections.bulk.disconnect', { count: connected.length }),
+        icon: <Unplug size={14} />,
+        disabled: connected.length === 0,
+        onClick: () => {
+          for (const x of connected) disconnectServer(x.id)
+          toast(t('connections.bulk.disconnected', { count: connected.length }))
+        }
+      },
+      { separator: true, label: '' },
+      {
+        label: allFavorite ? t('connections.tree.removeFavorite') : t('connections.tree.addFavorite'),
+        icon: <Star size={14} />,
+        onClick: () => {
+          for (const x of list) if (allFavorite || !x.favorite) toggleFavorite(x.id)
+        }
+      },
+      {
+        label: t('connections.bulk.moveTo'),
+        icon: <FolderInput size={14} />,
+        // A folder belongs to one workspace, so servers from two cannot share one.
+        disabled: workspaces.size > 1,
+        detail: workspaces.size > 1 ? t('connections.bulk.moveAcross') : undefined,
+        onClick: () => setMovePicker(list)
+      },
+      { separator: true, label: '' },
+      {
+        label: t('connections.bulk.delete', { count: list.length }),
+        icon: <Trash2 size={14} />,
+        danger: true,
+        onClick: () => void deleteMany(list)
+      },
+      { label: t('connections.bulk.clear'), icon: <X size={14} />, onClick: () => sel.clear() }
+    ]
+  }
+
   // What a screen reader calls a server row: the name, the state its dot
   // shows, the distribution its icon shows, then every tag (the row draws two).
   const rowName = (s: Server): string => {
@@ -749,6 +904,7 @@ export function ConnectionTree(): React.JSX.Element {
   // moment focusing it re-rendered the tree.
   const serverRow = (s: Server, key: string, level: number): React.JSX.Element => {
     const active = activeTab?.kind === 'ssh' && activeTab.serverId === s.id
+    const selected = sel.selected.has(s.id)
     const distro = distroIcon(fleetFacts[s.id]?.facts?.distroId)
     const inConnections = key === `srv:${s.id}`
     return (
@@ -759,16 +915,24 @@ export function ConnectionTree(): React.JSX.Element {
         // tag chips — "api-01apiprod".
         aria-label={rowName(s)}
         aria-level={level}
-        aria-selected={active}
+        aria-selected={active || selected}
         data-key={key}
+        data-select-id={s.id}
         tabIndex={focusKey === key ? 0 : -1}
-        className={clsx('tree-row', active && 'active', dropHint?.key === key && `drop-${dropHint.position}`)}
+        className={clsx(
+          'tree-row',
+          active && 'active',
+          selected && 'selected',
+          dropHint?.key === key && `drop-${dropHint.position}`
+        )}
         style={level > 1 ? undefined : { paddingLeft: 8 }}
         draggable
         onDragStart={(e) => {
-          draggedServer.current = s
+          const many = selected && sel.selected.size > 1 ? selectedServers() : [s]
+          draggedServers.current = many
           e.dataTransfer.effectAllowed = 'move'
           e.dataTransfer.setData(CONNECTION_DRAG_TYPE, 'move')
+          if (many.length > 1) setCountDragImage(e, t('connections.bulk.dragging', { count: many.length }))
         }}
         onDragEnd={finishDrag}
         {...(inConnections &&
@@ -778,7 +942,12 @@ export function ConnectionTree(): React.JSX.Element {
               const row = e.currentTarget.getBoundingClientRect()
               return e.clientY < row.top + row.height / 2 ? 'before' : 'after'
             },
-            (serverId, position) => moveServerBeside(serverId, s.id, position),
+            (moving, position) => {
+              // Each lands next to the target in turn; placing "after" in
+              // reverse keeps them in the order they were in.
+              const order = position === 'after' ? [...moving].reverse() : moving
+              for (const m of order) moveServerBeside(m.id, s.id, position)
+            },
             s.workspaceId,
             s.id
           ))}
@@ -786,20 +955,27 @@ export function ConnectionTree(): React.JSX.Element {
         // the active tab, which re-renders this row, and a dblclick event that
         // lands on a replaced node never fires.
         onMouseDown={(e) => {
-          if (e.detail >= 2) {
+          // Shift+click selects rows, not the text across them.
+          if (e.shiftKey) e.preventDefault()
+          if (e.detail >= 2 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
             e.preventDefault()
             enter(s.workspaceId)
             newSession(s.id)
           }
         }}
         onClick={(e) => {
+          if (sel.click(s.id, e)) return
           if (e.detail >= 2) return
           enter(s.workspaceId)
           openServer(s.id)
         }}
         onContextMenu={(e) => {
           e.preventDefault()
-          setCtx({ x: e.clientX, y: e.clientY, server: s })
+          // Right-click inside a selection acts on all of it; outside one, on
+          // that row alone, and the selection is let go.
+          const bulk = selected && sel.selected.size > 1
+          if (!bulk) sel.clear()
+          setCtx({ x: e.clientX, y: e.clientY, server: s, bulk })
         }}
         // A cloud server has no address to describe itself with: `host` is empty
         // by construction, so the ordinary user@host:port tooltip would read
@@ -1188,6 +1364,15 @@ export function ConnectionTree(): React.JSX.Element {
         )}
       </div>
 
+      <SelectionBar
+        count={sel.selected.size}
+        onActions={(r) => {
+          const first = selectedServers()[0]
+          if (first) setCtx({ x: r.left, y: r.top, server: first, bulk: true })
+        }}
+        onClear={sel.clear}
+      />
+
       {!showMachine && !showFavorites && !showConnections && !showRecent && (
         <div className="sidebar-empty-hint">
           <p className="s-desc">{t('connections.tree.allHidden')}</p>
@@ -1198,7 +1383,12 @@ export function ConnectionTree(): React.JSX.Element {
       )}
 
       {ctx && (
-        <ContextMenu x={ctx.x} y={ctx.y} entries={entries(ctx.server)} onClose={() => setCtx(null)} />
+        <ContextMenu
+          x={ctx.x}
+          y={ctx.y}
+          entries={ctx.bulk ? bulkEntries() : entries(ctx.server)}
+          onClose={() => setCtx(null)}
+        />
       )}
       {sectionCtx && (
         <ContextMenu
@@ -1233,6 +1423,18 @@ export function ConnectionTree(): React.JSX.Element {
           y={folderCtx.y}
           entries={folderMenu(folderCtx.id, folders.find((f) => f.id === folderCtx.id)?.name ?? '')}
           onClose={() => setFolderCtx(null)}
+        />
+      )}
+      {movePicker && (
+        <MoveToFolderDialog
+          count={movePicker.length}
+          folders={folders.filter((f) => f.workspaceId === movePicker[0]?.workspaceId)}
+          onClose={() => setMovePicker(null)}
+          onMove={(folder) => {
+            moveServersTo(movePicker, folder)
+            setMovePicker(null)
+            sel.clear()
+          }}
         />
       )}
       {pendingDelete && (

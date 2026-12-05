@@ -17,6 +17,7 @@ import {
   type CheckState,
   type HttpCheck
 } from '../../../../shared/httpMonitor'
+import { confirmAction } from '../../store/confirm'
 
 /**
  * External service checks: is this URL up, how fast, and how often lately.
@@ -147,7 +148,13 @@ export function HttpMonitorPanel(): React.JSX.Element {
     toast(t('monitor.httpMonitor.watching', { name: check.name }), 'ok')
   }
 
-  const remove = (id: string): void => {
+  const remove = async (id: string, name: string): Promise<void> => {
+    const ok = await confirmAction({
+      title: t('monitor.httpMonitor.confirmStop', { name }),
+      message: t('monitor.httpMonitor.confirmStopDetail'),
+      confirmLabel: t('monitor.httpMonitor.stopWatching')
+    })
+    if (!ok) return
     setChecks(checks.filter((c) => c.id !== id))
     setHistory((h) => {
       const next = { ...h }
@@ -237,7 +244,7 @@ export function HttpMonitorPanel(): React.JSX.Element {
                         greyed-out button. */}
                     <RefreshCw size={12} className={running.has(check.id) ? 'spin' : undefined} />
                   </button>
-                  <button className="btn sm" title={t('monitor.httpMonitor.stopWatching')} onClick={() => remove(check.id)}>
+                  <button className="btn sm" title={t('monitor.httpMonitor.stopWatching')} onClick={() => void remove(check.id, check.name)}>
                     <Trash2 size={12} />
                   </button>
                 </div>

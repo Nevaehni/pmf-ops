@@ -18,6 +18,7 @@ import type {
   ProcessStatus,
   ProcessesBridge
 } from '../../../../shared/processes'
+import { confirmAction } from '../../store/confirm'
 
 // Roadmap item 1 — the local half. See src/shared/processes.ts for why there
 // is no remote half, no auto-start, and no environment VALUE anywhere in this
@@ -449,7 +450,15 @@ export function ProcessesPanel(): React.JSX.Element {
               <button
                 className="btn ghost size-24"
                 disabled={busy === p.id}
-                onClick={() => void act(p.id, () => bridge.remove(p.id))}
+                onClick={() =>
+                  void confirmAction({
+                    title: t('common.confirmDelete.title', { name: p.name }),
+                    message: t('processes.confirmRemove'),
+                    confirmLabel: t('common.delete')
+                  }).then((ok) => {
+                    if (ok) void act(p.id, () => bridge.remove(p.id))
+                  })
+                }
                 aria-label={t('common.delete')}
                 title={t('processes.removeTitle')}
               >

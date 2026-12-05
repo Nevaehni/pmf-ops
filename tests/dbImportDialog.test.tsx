@@ -125,11 +125,37 @@ function addReporting(): string {
   )
 }
 
+/** The dialog asks which app first, and looks nowhere until it is told. */
+async function choose(app: 'DBeaver' | 'HeidiSQL' = 'DBeaver'): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${app}`) }))
+}
+
 describe('the database import dialog', () => {
+  it('asks which app to import from before reading anything, then reads only that one', async () => {
+    const api = bridge()
+    render(<DbImport />)
+    await screen.findByText(/Nothing is read until you choose/)
+    expect(api.scan).not.toHaveBeenCalled()
+    await choose('HeidiSQL')
+    await screen.findByText('Orders')
+    expect(api.scan).toHaveBeenCalledWith({ source: 'heidisql' })
+  })
+
+  it('says which SSH server a connection goes through, and whether it is already saved', async () => {
+    bridge()
+    render(<DbImport />)
+    await choose()
+    await screen.findByText('Orders')
+    expect(box('Orders').textContent).toContain('Through the SSH server bastion.example.com')
+    expect(box('Orders').textContent).toContain('Not in your Connections: will be added')
+    expect(screen.getByText(/connections go through an SSH server/)).toBeTruthy()
+  })
+
   it('lists both apps, ticks what is new and can be imported, and says why the rest is not', async () => {
     bridge()
     addReporting()
     render(<DbImport />)
+    await choose()
     await screen.findByText('Orders')
 
     expect(screen.getByText('3 connections, in General')).toBeTruthy()
@@ -164,6 +190,7 @@ describe('the database import dialog', () => {
     useApp.setState({ modal: 'import-db' })
     const before = useApp.getState()
     const { unmount } = render(<DbImport />)
+    await choose()
     await screen.findByText('Orders')
     fireEvent.click(screen.getByRole('button', { name: 'Import 4' }))
     await waitFor(() => expect(api.commit).toHaveBeenCalled())
@@ -217,6 +244,7 @@ describe('the database import dialog', () => {
   it('lets main drop what it found when the dialog closes without importing', async () => {
     const api = bridge()
     const { unmount } = render(<DbImport />)
+    await choose()
     await screen.findByText('Orders')
     unmount()
     expect(api.discard).toHaveBeenCalledWith('tok-1')
@@ -226,6 +254,7 @@ describe('the database import dialog', () => {
     const api = bridge({ touch: vi.fn(async () => false) })
     const count = useApp.getState().databases.length
     render(<DbImport />)
+    await choose()
     await screen.findByText('Orders')
     fireEvent.click(screen.getByRole('button', { name: 'Import 4' }))
     await screen.findByText(/The passwords found earlier were no longer held/)
@@ -242,6 +271,7 @@ describe('the database import dialog', () => {
       })
     })
     render(<DbImport />)
+    await choose()
     await screen.findByText('Orders')
     fireEvent.click(screen.getByRole('button', { name: 'Import 4' }))
     await waitFor(() => expect(messages()).toContain('IPC went away'))
@@ -259,6 +289,7 @@ describe('the database import dialog', () => {
     )
     const api = bridge({ scan })
     render(<DbImport />)
+    await choose()
     await screen.findByText('Orders')
     fireEvent.click(screen.getByRole('button', { name: /Choose a file/ }))
     await screen.findByText('Added 1 connection from portable_settings.txt')
@@ -287,7 +318,8 @@ describe('the database import dialog', () => {
       }))
     })
     render(<DbImport />)
-    await screen.findByText('Neither DBeaver nor HeidiSQL has saved connections on this computer.')
+    await choose('HeidiSQL')
+    await screen.findByText('HeidiSQL has no saved connections on this computer.')
     // HeidiSQL's line says where a portable or another computer's sessions are.
     expect(screen.getByText(/portable_settings\.txt or settings\.json/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add a database manually' }))

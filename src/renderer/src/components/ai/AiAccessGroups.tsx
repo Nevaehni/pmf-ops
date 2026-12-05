@@ -27,6 +27,7 @@ import type {
   PolicyAssignment,
   PolicyScope
 } from '../../../../shared/mcp'
+import { confirmAction } from '../../store/confirm'
 
 const PERM_OPTIONS: PermissionValue[] = ['allow', 'ask', 'deny']
 const PERM_BUTTON_KEYS: Record<PermissionValue, MessageKey> = {
@@ -729,7 +730,12 @@ export function AiAccessGroups(): React.JSX.Element {
 
   const deleteGroup = async (): Promise<void> => {
     if (!draft) return
-    await deleteGroupById(draft.id, draft.name)
+    const ok = await confirmAction({
+      title: t('common.confirmDelete.title', { name: draft.name }),
+      message: t('ai.accessGroups.confirmDelete'),
+      confirmLabel: t('common.delete')
+    })
+    if (ok) await deleteGroupById(draft.id, draft.name)
   }
 
   const pendingName = groups.find((g) => g.id === pendingId)?.name ?? t('ai.accessGroups.anotherGroup')

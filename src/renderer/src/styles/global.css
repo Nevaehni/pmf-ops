@@ -4396,6 +4396,120 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 .cmd-explain-note {
   margin-top: var(--sp-2);
 }
+/* The tunnels page's read-only list of databases routed through a server. */
+.via-databases {
+  margin-top: var(--sp-4);
+}
+.via-databases-desc {
+  margin: var(--sp-1) 0 var(--sp-2);
+  color: var(--text-muted);
+  max-width: 70ch;
+}
+
+/* The database import: which app first, then each connection's route. */
+.import-sources {
+  display: grid;
+  gap: var(--sp-2);
+}
+.import-source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.import-source:hover,
+.import-source:focus-visible {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+.import-ssh-note,
+.import-route {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+}
+.import-ssh-note {
+  align-items: flex-start;
+  margin-top: var(--sp-1);
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-card);
+}
+.import-route {
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+/* Several rows selected in a sidebar list, and what to do with them. */
+.tree-row.selected {
+  background: var(--bg-active);
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-elevated);
+  font-size: var(--fs-sm);
+}
+.drag-count {
+  position: fixed;
+  top: -100px;
+  left: -100px;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.move-to-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+  overflow: auto;
+}
+.move-to-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.move-to-row:hover,
+.move-to-row:focus-visible {
+  background: var(--bg-hover);
+}
+
+/* The shared "are you sure" dialog. */
+.confirm-message {
+  margin-bottom: var(--sp-2);
+}
+.confirm-items {
+  margin: 0;
+  padding-left: 18px;
+  max-height: 40vh;
+  overflow: auto;
+}
+
 /* A password prompt at the cursor, and the vault entries to fill it from. */
 .pw-fill {
   display: flex;

@@ -23,6 +23,7 @@ import type {
 import type { VaultEntry } from '../../../../shared/vault'
 import { UnlockVaultButton } from '../common/UnlockVaultButton'
 import { Switch } from '../common/Switch'
+import { confirmAction } from '../../store/confirm'
 
 // The API credential proxy — roadmap item 7, settings half.
 //
@@ -246,7 +247,13 @@ export function CredProxyPanel(): React.JSX.Element {
     await refresh()
   }
 
-  const remove = async (id: string): Promise<void> => {
+  const remove = async (id: string, name: string): Promise<void> => {
+    const ok = await confirmAction({
+      title: t('common.confirmDelete.title', { name }),
+      message: t('settings.credProxy.confirmRemove'),
+      confirmLabel: t('common.remove')
+    })
+    if (!ok) return
     await window.pmfOps?.credproxy?.removeRule(id)
     await refresh()
   }
@@ -476,7 +483,7 @@ export function CredProxyPanel(): React.JSX.Element {
               >
                 {t('common.edit')}
               </button>
-              <button className="btn danger outline" onClick={() => void remove(r.id)}>
+              <button className="btn danger outline" onClick={() => void remove(r.id, r.name)}>
                 {t('common.remove')}
               </button>
             </div>

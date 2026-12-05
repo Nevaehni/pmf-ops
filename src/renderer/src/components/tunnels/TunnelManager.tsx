@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Network, Plus, Power, ArrowRight, Trash2, Loader2, Pencil } from 'lucide-react'
-import { useApp, useWorkspaceServers, useWorkspaceTunnels } from '../../store/app'
+import { useApp, useWorkspaceDatabases, useWorkspaceServers, useWorkspaceTunnels } from '../../store/app'
+import { formatDbAddress } from '../../../../shared/dbAddress'
 import { EmptyState } from '../common/EmptyState'
 import { Field, Modal } from '../common/Modal'
 import { clsx } from '../../lib/format'
@@ -17,6 +18,7 @@ import { bridgeHas } from '../../lib/bridge'
 import { t as tr, useT } from '../../lib/i18n'
 import type { MessageKey } from '../../../../shared/i18n'
 import { useCalmValidation } from '../../lib/calmValidation'
+import { confirmAction } from '../../store/confirm'
 
 /** Said the same way about both endpoints. `parseEndpoint` accepts a bare
  *  port, a host:port and an interface:host:port, so naming only one of those
@@ -286,6 +288,7 @@ export function TunnelManager(): React.JSX.Element {
             </button>
           }
         />
+        <ViaDatabases />
         {(creating || editing) && (
           <TunnelForm
             tunnel={editing}
@@ -355,17 +358,27 @@ export function TunnelManager(): React.JSX.Element {
             <button
               className="icon-btn sm"
               title={tr('tunnels.row.delete')}
-              onClick={() => {
-                void window.pmfOps?.tunnel.stop(t.id)
-                deleteTunnel(t.id)
-                toast(tr('tunnels.toast.deleted', { name: t.name }))
-              }}
+              onClick={() =>
+                void (async () => {
+                  const ok = await confirmAction({
+                    title: tr('common.confirmDelete.title', { name: t.name }),
+                    message: tr('tunnels.confirmDelete'),
+                    confirmLabel: tr('common.delete')
+                  })
+                  if (!ok) return
+                  void window.pmfOps?.tunnel.stop(t.id)
+                  deleteTunnel(t.id)
+                  toast(tr('tunnels.toast.deleted', { name: t.name }))
+                })()
+              }
             >
               <Trash2 size={14} />
             </button>
           </div>
         )
       })}
+
+      <ViaDatabases />
 
       {(creating || editing) && (
         <TunnelForm
@@ -377,6 +390,58 @@ export function TunnelManager(): React.JSX.Element {
         />
       )}
     </div>
+  )
+}
+
+/**
+ * Databases that are reached through an SSH server. They are not saved
+ * tunnels: the database opens its own route through the server when it is
+ * used, on no fixed local port, and closes it with the connection. Listed here
+ * all the same, read-only, because this is where someone looks to find out
+ * what goes through which server, and an empty page told them nothing did.
+ */
+function ViaDatabases(): React.JSX.Element | null {
+  const tr = useT()
+  const databases = useWorkspaceDatabases()
+  const servers = useWorkspaceServers()
+  const openIds = useApp((s) => s.openDatabaseIds)
+  const routed = databases.filter((d) => d.sshServerId)
+  if (routed.length === 0) return null
+  const show = (id: string): void => {
+    const st = useApp.getState()
+    st.setActivity('databases')
+    st.openDatabase(id)
+  }
+  return (
+    <section className="via-databases" aria-labelledby="via-databases-title">
+      <h2 id="via-databases-title" className="ui-section-title">
+        {tr('tunnels.viaDatabases.title')}
+      </h2>
+      <p className="via-databases-desc">{tr('tunnels.viaDatabases.desc')}</p>
+      {routed.map((d) => {
+        const server = servers.find((x) => x.id === d.sshServerId)
+        const open = openIds.includes(d.id)
+        return (
+          <div key={d.id} className="list-row">
+            <span className={clsx('status-dot', open ? 'online' : 'offline')} />
+            <div>
+              <div className="r-title">{d.name}</div>
+              <div className="r-sub">
+                {server ? tr('tunnels.row.via', { server: server.name }) : tr('tunnels.row.noServer')}
+                {' → '}
+                <span className="mono">{d.container ? d.container : formatDbAddress(d.host, d.port)}</span>
+                {' · '}
+                {open ? tr('tunnels.viaDatabases.inUse') : tr('tunnels.viaDatabases.onUse')}
+              </div>
+            </div>
+            <span className="spacer" />
+            <button className="btn sm" onClick={() => show(d.id)}>
+              {tr('tunnels.viaDatabases.show')} <ArrowRight size={13} />
+            </button>
+          </div>
+        )
+      })}
+    </section>
   )
 }
 

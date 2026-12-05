@@ -20,6 +20,7 @@ import {
   type MonitorChartsBridge
 } from '../../../../shared/monitorCharts'
 import './monitorCharts.css'
+import { confirmAction } from '../../store/confirm'
 
 // Charts a person builds on the Monitoring overview: some servers, one metric,
 // one range, drawn from the history PMF Ops already keeps. And the CSV export
@@ -111,7 +112,13 @@ export function MonitorCharts({ servers }: { servers: Server[] }): React.JSX.Ele
     })
     setEditing(null)
   }
-  const remove = (id: string): void => setSettings({ monitorCharts: (all ?? []).filter((x) => x.id !== id) })
+  const remove = async (id: string, name: string): Promise<void> => {
+    const ok = await confirmAction({
+      title: t('common.confirmDelete.title', { name: name || t('monitor.charts.untitled') }),
+      confirmLabel: t('common.delete')
+    })
+    if (ok) setSettings({ monitorCharts: (all ?? []).filter((x) => x.id !== id) })
+  }
   const startNew = (): void =>
     setEditing({
       id: `chart-${crypto.randomUUID()}`,
@@ -168,7 +175,7 @@ export function MonitorCharts({ servers }: { servers: Server[] }): React.JSX.Ele
               chart={c}
               servers={servers}
               onEdit={() => setEditing(c)}
-              onRemove={() => remove(c.id)}
+              onRemove={() => void remove(c.id, c.title)}
               onRange={(range) => save({ ...c, range })}
             />
           )

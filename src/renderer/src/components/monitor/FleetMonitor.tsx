@@ -53,6 +53,7 @@ import { ContainersHeader } from '../containers/ContainersHeader'
 import { isContainerMode } from '../../lib/containers'
 import { ProcessesPanel } from '../processes/ProcessesPanel'
 import { CicdPanel } from '../cicd/CicdPanel'
+import { confirmAction } from '../../store/confirm'
 
 /**
  * How many tabs may stand in the strip at once, Overview and Alerts included.
@@ -217,7 +218,11 @@ function GroupSection({
             title={t('monitor.fleet.deleteGroup')}
             onClick={(e) => {
               e.stopPropagation()
-              deleteMonitorGroup(group.id)
+              void confirmAction({
+                title: t('common.confirmDelete.title', { name: group.name }),
+                message: t('monitor.fleet.deleteGroupDetail'),
+                confirmLabel: t('common.delete')
+              }).then((ok) => ok && deleteMonitorGroup(group.id))
             }}
           >
             <Trash2 size={13} />

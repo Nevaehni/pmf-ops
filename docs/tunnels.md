@@ -11,6 +11,8 @@ Port forwards, SOCKS proxies, WireGuard, OpenVPN, frp reverse proxies and the tr
 
 Create local forwards, remote forwards or a SOCKS5 proxy over any saved server. Live connection counts are shown per tunnel, and a dropped SSH connection tears the listener down rather than leaving it accepting traffic that goes nowhere.
 
+A database set to go through a server (its *SSH tunnel* field) gets its own forward, opened when the database is opened and closed with it. Those are listed under **Via databases** on the Tunnels page: the database, the server and the address it reaches, and whether it is open now. They are not changed there; **Show** takes you to the database.
+
 While any tunnel or VPN is running, the status bar shows it next to **Online**: the number of tunnels, and the VPN by name (amber while it is up but not passing traffic). Hover for the list; click to open Tunnels or VPN.
 
 ## VPN and reverse-proxy tunnels
