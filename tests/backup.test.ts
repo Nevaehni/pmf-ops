@@ -168,6 +168,7 @@ describe('the hand-maintained userData list', () => {
 const DIRS_UNDER_USERDATA = [
   'addy-transfers',
   'chat',
+  'chat-helper',
   'external-edit',
   'fish',
   'inspect',

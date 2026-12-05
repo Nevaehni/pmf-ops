@@ -327,7 +327,7 @@ this computer either, and nothing it asks is ever approved (anything it asks is 
 It reaches the same workspaces as the Chat: the ones not locked, plus the ones unlocked since
 launch. Its token lives only in memory and in that Codex's environment, and the session is
 deleted when the process stops. Helper conversations are kept in their own folder,
-`<userData>/chat-helper`, and deleted after seven days; Compare's two copies are filed with
+`<userData>/chat-helper`, and deleted after seven days (*Delete all data* removes the folder); Compare's two copies are filed with
 the Chat's, and the one not kept is deleted.
 
 ### Local terminal

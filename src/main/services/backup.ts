@@ -636,6 +636,9 @@ export const ALL_DATA_DIRS = [
   // read it. Screenshots of servers and dashboards, whatever was on screen.
   // Codex keeps its own conversations in its own home folder, not here.
   'chat',
+  // The read-only Codex's folder (codexHelper.ts), and in it the images added
+  // to the command helper, as above.
+  'chat-helper',
   // The inspector's certificate authority, public half: the CERTIFICATE — the
   // one the user may have installed into the OS trust store, so a wipe that
   // leaves it behind leaves the artefact that matching trust decision points at
