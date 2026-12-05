@@ -315,6 +315,21 @@ using its credentials, but nothing new can be bound to a vault secret: no creden
 - The temporary folder holding an alert handoff's session token is removed when that session is
   revoked, deleted or found expired.
 
+### The read-only Codex behind the command helper
+
+The terminal's AI command helper (Command mode), improve-prompt and the Chat's Compare run on a
+second `codex app-server` that PMF Ops starts beside the Chat's. Its PMF Ops session
+(*Codex (PMF Ops read-only helper)*, kind `helper`) is created in the **Read only** profile, and
+the main process refuses to change that profile (`aiMcp:setSessionMode`). Read only refuses
+every shell command on a server, so this process can only use PMF Ops's own read tools. Every
+thread it starts is in Codex's `read-only` sandbox with approvals off, so it cannot write on
+this computer either, and nothing it asks is ever approved (anything it asks is answered no).
+It reaches the same workspaces as the Chat: the ones not locked, plus the ones unlocked since
+launch. Its token lives only in memory and in that Codex's environment, and the session is
+deleted when the process stops. Helper conversations are kept in their own folder,
+`<userData>/chat-helper`, and deleted after seven days; Compare's two copies are filed with
+the Chat's, and the one not kept is deleted.
+
 ### Local terminal
 
 PMF Ops can open a shell on the machine it is running on — your own zsh or

@@ -325,6 +325,16 @@ that window's bar keeps it above other windows. The conversation carries on as i
 is reloaded, and **Put back** (in that window, or on the Chat page) or closing the window brings
 it back to the Chat tab. In a narrow window the list of chats is hidden.
 
+**Improve prompt and Compare.** Beside the model picker, **Improve prompt** has a fast,
+low-cost model look at the server with read-only checks and rewrite your message with what it
+found before Codex answers (see the [terminal's command helper](terminal.md) for the details,
+which are the same). **Compare**, beside Send, answers a message twice, as written and with
+Improve prompt, side by side. Comparing runs in read-only mode: both answers come from the
+read-only Codex, each on a copy of the conversation, so neither can change anything on a
+server. **Keep this one** makes that copy the conversation, deletes the other, and moves the
+earlier conversation to the archive (it is never deleted); **Keep neither** deletes both
+copies. Compare does not send images.
+
 **The `/` menu.** Typing `/` at the start of a message opens a menu with two groups. Type to
 filter, use the arrow keys and Enter (or click) to choose, and Escape to close it.
 

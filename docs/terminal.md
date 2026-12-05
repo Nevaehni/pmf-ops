@@ -62,13 +62,43 @@ programs copy is read. It keeps as many entries as **Entries to keep** in Settin
 (200 unless you change it), dropping the oldest. Switch it off, which also clears it, in **Settings → Terminal**.
 
 **AI command helper.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in a terminal, or
-the sparkle button in the toolbar, describe what you want, and press Enter. You get one command
-back: **Insert** types it into the terminal without running it, **Copy** copies it. It runs your
-own Claude Code (or Codex, chosen in **Settings → Terminal**) on this computer, so the server
-needs neither. **Model and reasoning**, beside it, lists the models your CLI offers (read from the
-CLI, so new models appear without an update) and the reasoning levels the chosen one takes;
-leave either on its default to use the CLI's own. The CLI gets no tools, no MCP servers and an empty folder: it only answers. The
-request includes the target's OS, the shell and the current folder, nothing else.
+the sparkle button in the toolbar. It opens in the middle of the terminal, over a light shade
+of that pane; <kbd>Esc</kbd> or a click outside closes it and gives the terminal back. The box
+grows as you type (<kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line). Images and text files can
+be pasted, dropped on it or added with the paperclip, with the Chat's limits.
+
+- **Command** (the default) gives one command and a sentence on what it does. **Insert** types it
+  into the terminal without running it, **Copy** copies it, **Ask again** asks again; Enter
+  inserts the command shown, and asks again once you change the question. With Codex
+  installed it is asked of a second, **read-only Codex**: it may look at the server through
+  PMF Ops's read tools to get the command right, and can never run anything itself, whatever
+  profile the Chat is on. Its PMF Ops session, *Codex (PMF Ops read-only helper)*, is always
+  Read only, and its conversations are kept out of the Chat's list and deleted after a week.
+  The model is the Chat's unless **Settings → Terminal → Model for the command helper** names
+  one. The request carries the server's name as PMF Ops knows it, its OS, the shell and the
+  current folder.
+- **Chat** talks it through with Codex. It is a normal Chat conversation, under the Chat tab's
+  access profile, saved in the Chat tab; its first message says which terminal it came from.
+  **Open in Chat** continues it full size. Switching back to Command starts a new question and
+  leaves the conversation in the Chat. If Codex asks for an approval, the helper says so and
+  Open in Chat shows the question.
+- **Improve prompt** (both modes, off by default, remembered): before your question is
+  answered, a fast, low-cost model looks at the server with read-only checks (what is
+  installed, running and configured, recent logs) and rewrites the question with what it
+  found. Answers take a few seconds longer; it can never change anything on the server. It
+  has 20 seconds, then the question goes as written and the helper says so. What it rewrote
+  is shown folded as *Improved prompt*. The model is **Settings → Terminal → Model for
+  improving prompts**: Luna by default when Codex offers it, else Codex's default. In a
+  terminal on this computer it is off, since there is no server to look at. In Read only,
+  shell commands are refused, so it uses PMF Ops's own read tools (metrics, host facts, files,
+  services, cron, containers, logs).
+- Codex's usage ring is in the header.
+
+Without Codex, the helper works as it did: Command mode only, running your own Claude Code
+one-shot on this computer, with no tools, no MCP servers and an empty folder. **Model and
+reasoning**, beside it, lists the models the CLI offers; leave either on its default to use
+the CLI's own. The request includes the target's OS, the shell and the current folder, nothing
+else.
 
 **Commands as blocks.** Where the shell reports its commands, a small bar at the bottom right
 says how the last one went: still running (with a clock), done, or failed with its exit code,
