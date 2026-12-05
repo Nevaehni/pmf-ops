@@ -8912,3 +8912,91 @@ body.popout-window {
   margin-top: var(--sp-1);
   padding-left: 0;
 }
+
+/* The VPN spot in the status bar (layout/VpnQuickConnect.tsx). */
+.statusbar .vpn-quick.is-off {
+  color: var(--text-faint);
+}
+.statusbar .vpn-quick.is-on {
+  color: var(--state-ok);
+}
+.statusbar .vpn-quick.is-on > span {
+  color: var(--text);
+}
+.statusbar .vpn-quick.is-trouble {
+  color: var(--warn);
+}
+.vpn-quick-card {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.vpn-quick-head {
+  font-weight: 600;
+}
+.vpn-quick-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.vpn-quick-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.vpn-quick-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--state-unknown);
+}
+.vpn-quick-dot.is-on {
+  background: var(--state-ok);
+  border-color: var(--state-ok);
+}
+.vpn-quick-dot.is-busy,
+.vpn-quick-dot.is-trouble {
+  background: var(--state-watch);
+  border-color: var(--state-watch);
+}
+.vpn-quick-dot.is-error {
+  background: var(--state-alarm);
+  border-color: var(--state-alarm);
+  border-radius: 1px;
+}
+.vpn-quick-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vpn-quick-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vpn-quick-sub {
+  color: var(--text-muted);
+}
+.vpn-quick-error {
+  color: var(--danger);
+  padding-left: calc(8px + var(--sp-2));
+}
+.vpn-quick-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  color: var(--warn);
+}
+.vpn-quick-foot {
+  align-self: flex-start;
+  border-top: 1px solid var(--border-subtle);
+}

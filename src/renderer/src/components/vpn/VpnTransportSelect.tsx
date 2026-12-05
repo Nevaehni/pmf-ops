@@ -15,7 +15,7 @@ import { Trans } from '../../lib/Trans'
 // right — a profile that is stopped, and a profile that has been deleted — are
 // easy to get right once and tedious to get right twice.
 
-const KIND_LABEL: Record<VpnKind, string> = {
+export const KIND_LABEL: Record<VpnKind, string> = {
   wireguard: 'WireGuard',
   openvpn: 'OpenVPN',
   frp: 'frp',

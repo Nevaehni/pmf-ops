@@ -226,10 +226,9 @@ describe('StatusBar: tunnels and VPNs beside Online', () => {
     expect(screen.queryByText(/VPN/)).toBeNull()
   })
 
-  it('counts running tunnels, names the VPN, and opens the VPN tab on click', async () => {
+  it('counts running tunnels', async () => {
     useApp.setState({
-      tunnels: [{ id: 't1', workspaceId: 'w', name: 'db-forward', kind: 'local', status: 'active', serverId: null, listen: '', target: '' }],
-      vpns: [{ id: 'v1', name: 'Office' } as never]
+      tunnels: [{ id: 't1', workspaceId: 'w', name: 'db-forward', kind: 'local', status: 'active', serverId: null, listen: '', target: '' }]
     })
     stubBridge({
       tunnel: {
@@ -238,18 +237,73 @@ describe('StatusBar: tunnels and VPNs beside Online', () => {
           { id: 't2', state: 'stopped', connections: 0 }
         ]
       },
-      vpn: { list: async () => [{ id: 'v1', kind: 'wireguard', state: 'degraded', restarts: 0 }, { id: 'v2', kind: 'openvpn', state: 'stopped', restarts: 0 }] }
+      vpn: { list: async () => [] }
+    })
+    render(<StatusBar />)
+    await act(async () => {})
+    const tunnels = screen.getByText('1 tunnel').closest('button')!
+    expect(tunnels.getAttribute('title')).toContain('db-forward (:5433)')
+  })
+})
+
+// The VPN spot stays while the VPN is off, so it can turn it on: a list of the
+// workspace's VPNs with Connect and Disconnect, without going to Tunnels.
+describe('StatusBar: VPN quick connect', () => {
+  const office = (): void => {
+    const ws = useApp.getState().activeId()
+    useApp.setState({
+      vpns: [{ id: 'v1', workspaceId: ws, name: 'Office', autoStart: false, spec: { kind: 'wireguard' } } as never]
+    })
+  }
+
+  it('says the VPN is off, and connects from the list', async () => {
+    office()
+    const start = vi.fn(async () => ({ ok: true }))
+    stubBridge({ tunnel: { list: async () => [] }, vpn: { list: async () => [], start } })
+    render(<StatusBar />)
+    await act(async () => {})
+
+    const chip = screen.getByText('VPN off').closest('button')!
+    expect(chip.className).toContain('is-off')
+    fireEvent.click(chip)
+    const list = screen.getByRole('dialog', { name: 'VPN' })
+    expect(list.textContent).toContain('Office')
+    expect(list.textContent).toContain('WireGuard, off')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Connect' })))
+    expect(start).toHaveBeenCalledWith('v1')
+  })
+
+  it('names a VPN that is up, turns amber when it passes no traffic, and asks before cutting live sessions', async () => {
+    office()
+    const stop = vi.fn(async () => ({ ok: true }))
+    stubBridge({
+      tunnel: { list: async () => [] },
+      vpn: {
+        list: async () => [{ id: 'v1', kind: 'wireguard', state: 'degraded', restarts: 0 }],
+        dependents: async () => [{ id: 's1', kind: 'ssh', name: 'web-1', live: true }],
+        stop
+      }
     })
     render(<StatusBar />)
     await act(async () => {})
 
-    const tunnels = screen.getByText('1 tunnel').closest('button')!
-    expect(tunnels.getAttribute('title')).toContain('db-forward (:5433)')
-    const vpn = screen.getByText('VPN: Office').closest('button')!
-    expect(vpn.getAttribute('title')).toContain('Office: up, but not passing traffic')
-    expect(vpn.className).toContain('backup-warn')
+    const chip = screen.getByText('Office').closest('button')!
+    expect(chip.className).toContain('is-trouble')
+    fireEvent.click(chip)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Disconnect' })))
+    expect(stop).not.toHaveBeenCalled()
+    expect(screen.getByText('1 session is using this VPN.')).toBeTruthy()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop anyway' })))
+    expect(stop).toHaveBeenCalledWith('v1', false)
+  })
 
-    fireEvent.click(vpn)
+  it('opens the VPN page from the list', async () => {
+    office()
+    stubBridge({ tunnel: { list: async () => [] }, vpn: { list: async () => [] } })
+    render(<StatusBar />)
+    await act(async () => {})
+    fireEvent.click(screen.getByText('VPN off').closest('button')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Manage VPNs' }))
     expect(useApp.getState().activity).toBe('tunnels')
     expect(useApp.getState().tunnelsTab).toBe('vpn')
   })
