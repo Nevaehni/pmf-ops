@@ -1,4 +1,6 @@
 import { useApp } from './app'
+import { historyLimitSetting } from '../lib/historyLimit'
+import { useClipHistory } from './clipboardHistory'
 import { backfillModules, type ModuleState } from '../../../shared/modules'
 import type { Server, MonitorGroup } from '../types'
 import { hasBackupContent } from '../../../shared/backupContent'
@@ -211,6 +213,10 @@ async function hydrate(): Promise<void> {
   // Main owns the vault's idle timer, same as the connection pool below.
   void window.pmfOps?.vault?.setAutoLock?.(useApp.getState().settings.vaultAutoLockMinutes)
 
+  // Main trims nothing by count until it has heard this, so it is sent first
+  // thing, and again on every change.
+  void window.pmfOps?.history?.setLimit(historyLimitSetting(useApp.getState().settings))
+
   // Main owns the connection pool, so mirror the retention policy into it.
   void window.pmfOps?.ssh.setPoolIdle(useApp.getState().settings.sshMasterIdleMinutes)
   // Main defaults this ON and only ever hears otherwise from here, so a fresh
@@ -238,6 +244,12 @@ async function hydrate(): Promise<void> {
       void window.pmfOps?.addy?.setClipboardShortcuts?.(
         state.settings.addyClipboardShortcuts === true
       )
+    }
+    if (state.settings.historyLimit !== prev.settings.historyLimit) {
+      const limit = historyLimitSetting(state.settings)
+      void window.pmfOps?.history?.setLimit(limit)
+      // The clipboard is the renderer's own; a lower limit trims it now.
+      useClipHistory.setState((s) => (s.entries.length > limit ? { entries: s.entries.slice(0, limit) } : {}))
     }
     if (state.settings.sshMasterIdleMinutes !== prev.settings.sshMasterIdleMinutes) {
       void window.pmfOps?.ssh.setPoolIdle(state.settings.sshMasterIdleMinutes)

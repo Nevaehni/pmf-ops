@@ -13,7 +13,14 @@ vi.mock('../src/main/services/secretsBackend', () => ({
   secretsBackend: () => keyring.backend
 }))
 
-const { appendCommand, clearCommandHistory, listCommands, resetCommandHistoryForTests, setCommandOutput } = await import(
+const {
+  appendCommand,
+  clearCommandHistory,
+  listCommands,
+  resetCommandHistoryForTests,
+  setCommandHistoryLimit,
+  setCommandOutput
+} = await import(
   '../src/main/services/commandHistory'
 )
 
@@ -140,5 +147,56 @@ describe('the stored history', () => {
 
   it('ignores output for a command it never recorded', () => {
     expect(setCommandOutput('nope-not-an-id', 'x')).toBe(false)
+  })
+})
+
+describe('the number of commands kept', () => {
+  beforeEach(() => {
+    keyring.available = true
+    keyring.backend = null
+    rmSync(FILE, { force: true })
+    resetCommandHistoryForTests()
+  })
+
+  let clock = Date.now() - 60_000
+  const add = (command: string, target = 'server:s1'): ReturnType<typeof appendCommand> =>
+    appendCommand({ id: `id-${Math.random().toString(36).slice(2, 10)}`, at: ++clock, target, command })
+
+  it('keeps every command until the window has said what the limit is', () => {
+    for (let i = 0; i < 30; i++) add(`echo ${i}`)
+    expect(listCommands({ limit: 1000 })).toHaveLength(30)
+  })
+
+  it('removes the oldest of a connection when a new one would go over the limit', () => {
+    expect(setCommandHistoryLimit(20)).toBe(true)
+    for (let i = 0; i < 21; i++) add(`echo ${i}`)
+    const kept = listCommands({ targets: ['server:s1'], limit: 1000 }).map((e) => e.command)
+    expect(kept).toHaveLength(20)
+    expect(kept[0]).toBe('echo 20')
+    expect(kept).not.toContain('echo 0')
+  })
+
+  it('counts each connection on its own', () => {
+    setCommandHistoryLimit(20)
+    for (let i = 0; i < 25; i++) add(`echo ${i}`, 'server:busy')
+    add('uptime', 'server:quiet')
+    expect(listCommands({ targets: ['server:busy'], limit: 1000 })).toHaveLength(20)
+    expect(listCommands({ targets: ['server:quiet'] }).map((e) => e.command)).toEqual(['uptime'])
+  })
+
+  it('trims at once when the limit is lowered, on disk as well', () => {
+    for (let i = 0; i < 40; i++) add(`echo ${i}`)
+    setCommandHistoryLimit(20)
+    expect(listCommands({ limit: 1000 })).toHaveLength(20)
+    resetCommandHistoryForTests()
+    expect(listCommands({ limit: 1000 })).toHaveLength(20)
+  })
+
+  it('refuses a limit outside the range, and changes nothing', () => {
+    expect(setCommandHistoryLimit(5)).toBe(false)
+    expect(setCommandHistoryLimit(1e6)).toBe(false)
+    expect(setCommandHistoryLimit('200')).toBe(false)
+    for (let i = 0; i < 30; i++) add(`echo ${i}`)
+    expect(listCommands({ limit: 1000 })).toHaveLength(30)
   })
 })

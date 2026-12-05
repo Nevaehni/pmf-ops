@@ -8134,6 +8134,9 @@ body.popout-window {
   white-space: pre;
   word-break: normal;
 }
+.history-out-dropped {
+  font-size: var(--fs-sm);
+}
 .history-out-toggle {
   align-self: flex-start;
   display: inline-flex;

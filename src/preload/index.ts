@@ -1103,6 +1103,10 @@ const api = {
     setOutput: (id: string, output: string): Promise<boolean> => ipcRenderer.invoke('commandHistory:setOutput', id, output),
     sealed: (): Promise<boolean> => ipcRenderer.invoke('commandHistory:sealed')
   },
+  /** Settings → Terminal → Entries to keep, pushed the way ssh.setPoolIdle is. */
+  history: {
+    setLimit: (limit: number): Promise<boolean> => ipcRenderer.invoke('history:setLimit', limit)
+  },
   httpHistory: {
     /** `workspaceId` keeps a page to that workspace's entries (see historyInWorkspace). */
     list: (opts: { limit: number; before?: number; query?: string; workspaceId?: string }): Promise<HistoryEntry[]> =>

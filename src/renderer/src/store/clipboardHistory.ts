@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { useApp } from './app'
+import { historyLimitSetting } from '../lib/historyLimit'
 
 /**
  * What was copied in this app, most recent first, so text copied a minute ago
@@ -28,7 +30,7 @@ export interface ClipEntry {
   paneId?: string
 }
 
-/** Enough to scroll back through a working session; not a log. */
+/** The old fixed cap, kept for callers that need a number without settings. */
 export const CLIP_HISTORY_MAX = 50
 /** Past this a single entry is kept in part: a whole scrollback is not a clip. */
 export const CLIP_ENTRY_MAX_CHARS = 100_000
@@ -53,7 +55,11 @@ export const useClipHistory = create<ClipHistoryState>((set) => ({
       // be sure is not a second clip.
       const rest = s.entries.filter((x) => x.text !== text)
       return {
-        entries: [{ ...e, text, id: ++nextId, at: Date.now() }, ...rest].slice(0, CLIP_HISTORY_MAX)
+        // Settings → Terminal → Entries to keep, in total for the clipboard.
+        entries: [{ ...e, text, id: ++nextId, at: Date.now() }, ...rest].slice(
+          0,
+          historyLimitSetting(useApp.getState().settings)
+        )
       }
     }),
   remove: (id) => set((s) => ({ entries: s.entries.filter((x) => x.id !== id) })),

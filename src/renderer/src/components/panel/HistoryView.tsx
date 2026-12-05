@@ -128,6 +128,9 @@ export function HistoryView({
                   {e.command}
                 </code>
                 {e.output && <OutputBlock entry={e} />}
+                {!e.output && e.outputDropped && (
+                  <span className="faint history-out-dropped">{t('panel.history.outputDropped')}</span>
+                )}
               </div>
               <span className="history-actions">
                 {e.output && (

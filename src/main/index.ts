@@ -361,6 +361,7 @@ import {
   commandHistorySealed,
   listCommands,
   pruneCommandHistory,
+  setCommandHistoryLimit,
   setCommandOutput
 } from './services/commandHistory'
 import { draftBugReport, explainFailure, installedEngines, listModels, suggestCommand } from './services/aiCommand'
@@ -1722,6 +1723,7 @@ ipcMain.handle('commandHistory:list', (_e, opts: unknown) => listCommands(opts))
 ipcMain.handle('commandHistory:setOutput', (_e, id: unknown, output: unknown) => setCommandOutput(id, output))
 ipcMain.handle('commandHistory:clear', (_e, target: unknown) => clearCommandHistory(target))
 ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
+ipcMain.handle('history:setLimit', (_e, limit: unknown) => setCommandHistoryLimit(limit))
 
 // The terminal's AI command helper: the user's own Claude Code or Codex, run
 // tool-less in an empty folder; see services/aiCommand.ts.

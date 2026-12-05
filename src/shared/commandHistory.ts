@@ -15,6 +15,9 @@ export interface CommandEntry {
   /** What it printed, as it was on screen, redacted and capped. Absent when
    *  output is not recorded, or it ran in a full-screen program. */
   output?: string
+  /** The output was recorded and later dropped to keep the history file
+   *  within its size budget (shared/historyLimit.ts). */
+  outputDropped?: true
 }
 
 export const MAX_COMMAND_ENTRIES = 5000
@@ -62,6 +65,7 @@ export function sanitizeCommandEntry(raw: unknown): CommandEntry | null {
   const entry: CommandEntry = { id: r.id, at: r.at, target: r.target, command }
   if (typeof r.cwd === 'string' && r.cwd.length > 0 && r.cwd.length <= 1024) entry.cwd = r.cwd
   if (typeof r.output === 'string' && r.output.length > 0) entry.output = capOutput(r.output)
+  else if (r.outputDropped === true) entry.outputDropped = true
   return entry
 }
 

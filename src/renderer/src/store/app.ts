@@ -170,6 +170,12 @@ export interface AppSettings {
   aiCommandChoice?: { claude?: { model?: string; effort?: string }; codex?: { model?: string; effort?: string } }
   /** Record commands typed at a terminal prompt for the History view. On unless false. */
   commandHistory?: boolean
+  /**
+   * Entries to keep: per connection for terminal and database query history,
+   * in total for the clipboard. Absent means DEFAULT_HISTORY_LIMIT
+   * (shared/historyLimit.ts). Main is told by store/persist.ts.
+   */
+  historyLimit?: number
   /** Monitor sections folded on this device, by id. */
   monitorCollapsed?: string[]
   /** Keep each recorded command's output with it. On unless false. */

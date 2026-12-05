@@ -30,6 +30,8 @@ import { ShortcutManager } from './ShortcutManager'
 import { BackupPanel, DeleteAllData } from './BackupPanel'
 import { BackupCard } from './BackupCard'
 import { AiModelPicker } from './AiModelPicker'
+import { HistoryLimitInput } from './HistoryLimitInput'
+import { historyLimitSetting } from '../../lib/historyLimit'
 import { ConnectionTransfer } from './ConnectionTransfer'
 import { AgentPanel } from '../sshAgent/AgentPanel'
 import { BitwardenImport } from '../vault/BitwardenImport'
@@ -290,6 +292,7 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'terminal', titleKey: 'settingsPage.terminal.aiEngine.title', descKey: 'settingsPage.terminal.aiEngine.desc', aliases: 'ai command helper claude code codex suggest' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyOutput.title', descKey: 'settingsPage.terminal.historyOutput.desc', aliases: 'command output history record' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.historyLimit.title', descKey: 'settingsPage.terminal.historyLimit.desc', aliases: 'history limit entries keep maximum clipboard query oldest size' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyClear.title', descKey: 'settingsPage.terminal.historyClear.desc', aliases: 'delete commands history forget' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontFamily.title', descKey: 'settingsPage.terminal.fontFamily.desc', aliases: 'typeface monospace' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontSize.title', descKey: 'settingsPage.index.fontSize.desc', aliases: 'zoom bigger smaller text size' },
@@ -1254,6 +1257,18 @@ export function Settings(): React.JSX.Element {
                   onChange={(v) => setSettings({ commandHistoryOutput: v })}
                 />
               )}
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.terminal.historyLimit.title')}</div>
+                  <div className="s-desc">
+                    {t('settingsPage.terminal.historyLimit.desc')}
+                  </div>
+                </div>
+                <HistoryLimitInput
+                  value={historyLimitSetting(settings)}
+                  onCommit={(n) => setSettings({ historyLimit: n })}
+                />
+              </div>
               <div className="setting-row">
                 <div className="s-info">
                   <div className="s-title">{t('settingsPage.terminal.historyClear.title')}</div>

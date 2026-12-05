@@ -34,7 +34,11 @@ copy button. Output is highlighted (errors, warnings, paths, addresses, numbers)
 says when and where the command ran and shows the output as the terminal did, with long lines
 running off to the side so columns stay columns; **Wrap lines** folds them. Output from
 full-screen programs such as `vim` or `top` is not kept. Turn recording, or just the output,
-off, or clear it, in **Settings → Terminal**; **Clear** on the tab asks first. What is and is not recorded is in
+off, or clear it, in **Settings → Terminal**; **Clear** on the tab asks first.
+**Entries to keep**, in the same place, sets how many commands each connection keeps (200
+unless you change it, between 20 and 5,000). When a new command would go over it, the oldest is
+removed; a higher number keeps more from then on but does not bring back what was removed. The
+same number caps the Clipboard view and each database's query history. What is and is not recorded is in
 [SECURITY.md](../SECURITY.md).
 
 **Split panes.** A tab can hold up to four terminals: **Layout** in the toolbar splits it
@@ -54,7 +58,8 @@ newest first: terminal selections, addresses, commands from History. **Copy agai
 entry back on the clipboard; **Paste** types it into the focused terminal without pressing
 Enter. **This tab** shows only what was copied in this tab. It is kept in memory until PMF Ops
 closes and is never written to disk; nothing copied from the vault is kept, and nothing other
-programs copy is read. Switch it off, which also clears it, in **Settings → Terminal**.
+programs copy is read. It keeps as many entries as **Entries to keep** in Settings → Terminal
+(200 unless you change it), dropping the oldest. Switch it off, which also clears it, in **Settings → Terminal**.
 
 **AI command helper.** Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in a terminal, or
 the sparkle button in the toolbar, describe what you want, and press Enter. You get one command

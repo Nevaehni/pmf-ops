@@ -15,6 +15,7 @@ import {
   isTrivialCommand,
   type CommandEntry
 } from '../../shared/commandHistory'
+import { historyLimitOf, keepNewestPerKey, withinBudget } from '../../shared/historyLimit'
 
 /**
  * Terminal command history, kept in main.
@@ -32,10 +33,19 @@ import {
 
 const FILE_NAME = 'pmf-ops-command-history.jsonl'
 const historyFile = (): string => join(app.getPath('userData'), FILE_NAME)
-const PRUNE_EVERY = 100
+/** Appends between rewrites of the file. The list in memory, which is what
+ *  every reader sees, is trimmed on every append; the file catches up here. */
+const PRUNE_EVERY = 25
 
 let entries: CommandEntry[] | null = null
 let appendsSincePrune = 0
+/**
+ * Entries to keep per connection, as the user set it. Null until the window
+ * has sent it: until then nothing is trimmed by count beyond the old overall
+ * cap, so an append that comes before the setting can never cost a user who
+ * raised the limit.
+ */
+let perTarget: number | null = null
 
 export function commandHistorySealed(): boolean {
   return secretsAvailable() && secretsBackend() !== 'basic_text'
@@ -57,15 +67,41 @@ function decode(line: string): CommandEntry | null {
   }
 }
 
-/** Newest first, within the age and count caps. A later line for the same id
- *  (the entry again, with its output) replaces the earlier one. */
+const storedSize = (e: CommandEntry): number => JSON.stringify(e).length
+const withoutOutput = (e: CommandEntry): CommandEntry => {
+  if (e.output === undefined) return e
+  const { output: _dropped, ...rest } = e
+  return { ...rest, outputDropped: true }
+}
+
+/** Newest first, within the age cap, the per-connection limit and the file's
+ *  size budget. A later line for the same id (the entry again, with its
+ *  output) replaces the earlier one. */
 function retain(list: CommandEntry[], now: number): CommandEntry[] {
   const byId = new Map<string, CommandEntry>()
   for (const e of list) byId.set(e.id, e)
-  return [...byId.values()]
-    .filter((e) => now - e.at <= MAX_COMMAND_AGE_MS)
-    .sort((a, b) => b.at - a.at)
-    .slice(0, MAX_COMMAND_ENTRIES)
+  const recent = [...byId.values()].filter((e) => now - e.at <= MAX_COMMAND_AGE_MS).sort((a, b) => b.at - a.at)
+  const counted =
+    perTarget === null ? recent.slice(0, MAX_COMMAND_ENTRIES) : keepNewestPerKey(recent, (e) => e.target, perTarget)
+  return withinBudget(counted, storedSize, withoutOutput)
+}
+
+/** Has anything been dropped or slimmed, so the file needs writing again? */
+const changed = (before: CommandEntry[], after: CommandEntry[]): boolean =>
+  before.length !== after.length || before.some((e, i) => e !== after[i])
+
+/**
+ * Apply the limit the user set (Settings → Terminal → Entries to keep). A lower
+ * one trims every connection at once; a higher one keeps more from now on.
+ * Returns false for a value that is not a limit, which changes nothing.
+ */
+export function setCommandHistoryLimit(value: unknown): boolean {
+  const n = historyLimitOf(value)
+  if (n === null) return false
+  if (n === perTarget) return true
+  perTarget = n
+  pruneCommandHistory()
+  return true
 }
 
 function rewrite(list: CommandEntry[]): void {
@@ -93,7 +129,11 @@ function load(now = Date.now()): CommandEntry[] {
     }
   }
   entries = retain(loaded, now)
-  if (entries.length !== lines) {
+  // Rewritten when lines were dropped or merged, or an output was dropped to
+  // fit the budget (the file still holds it until then).
+  const latest = new Map(loaded.map((e) => [e.id, e]))
+  const slimmed = entries.some((e) => e.outputDropped && latest.get(e.id)?.output !== undefined)
+  if (entries.length !== lines || slimmed) {
     try {
       rewrite(entries)
     } catch (err) {
@@ -107,7 +147,7 @@ export function pruneCommandHistory(now = Date.now()): void {
   const before = load(now)
   entries = retain(before, now)
   appendsSincePrune = 0
-  if (entries.length !== before.length) {
+  if (changed(before, entries)) {
     try {
       rewrite(entries)
     } catch (err) {
@@ -133,7 +173,7 @@ export function appendCommand(raw: unknown): CommandEntry | null {
     }
   }
   if (++appendsSincePrune >= PRUNE_EVERY) pruneCommandHistory()
-  else if (entries.length > MAX_COMMAND_ENTRIES) entries = entries.slice(0, MAX_COMMAND_ENTRIES)
+  else entries = retain(entries, Date.now())
   return entry
 }
 
@@ -203,4 +243,5 @@ export function clearCommandHistory(target?: unknown): void {
 export function resetCommandHistoryForTests(): void {
   entries = null
   appendsSincePrune = 0
+  perTarget = null
 }
