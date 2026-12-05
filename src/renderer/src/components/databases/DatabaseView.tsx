@@ -16,7 +16,10 @@ import {
   Activity,
   Loader2,
   Pencil,
-  Trash2
+  Trash2,
+  Rows3,
+  Eye,
+  Download
 } from 'lucide-react'
 import { useApp, useWorkspaceServers } from '../../store/app'
 import { TabStrip } from '../panel/TabStrip'
@@ -43,6 +46,21 @@ import type { DbConnectConfig, DbInfo, DbQueryResult, DbTestResult } from '../..
 import type { MessageKey } from '../../../../shared/i18n'
 import { t as translate, useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
+import {
+  canBrowse,
+  isSqlKind,
+  objectLabel,
+  qualifiedName,
+  sameObject,
+  toCsv,
+  toJsonRows,
+  type BrowseFilter,
+  type DbObject,
+  type DbObjectRef
+} from '../../../../shared/dbBrowse'
+import { TableBrowser } from './TableBrowser'
+import { DataGrid } from './DataGrid'
+import { MenuButton } from '../common/MenuButton'
 
 /** Where the connection has got to. Named because Results reads it too. */
 type ConnPhase = 'idle' | 'connecting' | 'ok' | 'error'
@@ -191,7 +209,22 @@ export function DatabaseView({
   // just the ones matching the currently selected name.
   const [pickerOpen, setPickerOpen] = useState(false)
   const [typed, setTyped] = useState(false)
-  const [mode, setMode] = useState<'query' | 'shell' | 'ops' | 'monitor'>('query')
+  // Data first wherever a table can be opened: most people come here to look
+  // at rows, and the ones who came to write SQL are one click from the editor.
+  const browsable = canBrowse(db.kind)
+  const [mode, setMode] = useState<'data' | 'query' | 'shell' | 'ops' | 'monitor'>(browsable ? 'data' : 'query')
+  /**
+   * The table open in the Data view. `n` remounts the browser when the same
+   * table is opened again with other filters, as a foreign-key link does.
+   */
+  const [openTable, setOpenTable] = useState<{ ref: DbObjectRef; filters?: BrowseFilter[]; n: number } | null>(null)
+  const openNo = useRef(0)
+  const showTable = (ref: DbObjectRef, filters?: BrowseFilter[]): void => {
+    setOpenTable({ ref, filters, n: ++openNo.current })
+    setMode('data')
+  }
+  /** Tables and views with their schemas, for the SQL engines. Null until listed, or when listing failed. */
+  const [objs, setObjs] = useState<DbObject[] | null>(null)
   // Operational reads exist for PostgreSQL, MySQL/MariaDB, MongoDB and Redis.
   // The last two were held back from the first pass deliberately, because they
   // answer completely different questions — replica-set state and oplog window;
@@ -253,6 +286,13 @@ export function DatabaseView({
           setCollections((c) => ({ ...c, [dbn]: i.tables ?? [] }))
           setOpenDbs((o) => ({ ...o, [dbn]: true }))
         }
+        // The SQL engines' tables with their schemas and whether each is a
+        // view, which the flat name list in `info` does not say. When this
+        // cannot be had the plain names are still drawn.
+        if (i?.ok && isSqlKind(db.kind)) {
+          const o = await unlocked(async () => window.pmfOps?.db.objects(cfgWith(dbn))).catch(() => undefined)
+          setObjs(o?.ok && o.objects ? o.objects : null)
+        }
         return i
       } catch {
         // The connection banner already carries the failure; a second copy of
@@ -260,7 +300,7 @@ export function DatabaseView({
         return undefined
       }
     },
-    [cfgWith, unlocked]
+    [cfgWith, unlocked, db.kind]
   )
 
   const init = useCallback(
@@ -300,6 +340,9 @@ export function DatabaseView({
     setInfo(null)
     setCollections({})
     setOpenDbs({})
+    setObjs(null)
+    setOpenTable(null)
+    setMode(canBrowse(db.kind) ? 'data' : 'query')
     setDbName(db.database)
     void init(db.database)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -311,6 +354,7 @@ export function DatabaseView({
     setDbName(dbn)
     setTyped(false)
     setResult(null)
+    if (dbn !== dbName) setOpenTable(null)
     void loadInfo(dbn)
   }
 
@@ -351,7 +395,10 @@ export function DatabaseView({
   const isTree = db.kind === 'mongodb'
   const objectWord = db.kind === 'redis' ? 'keyspace' : isTree ? 'databases' : 'tables'
   const objectCopy = OBJECT_COPY[objectWord]
-  const objects = isTree ? (info?.databases ?? []) : (info?.tables ?? [])
+  // A SQL engine's tables come from `objs` when it could be listed, so each
+  // row knows its schema and whether it is a view; `info.tables` otherwise.
+  const sqlObjects: DbObject[] = objs ?? (info?.tables ?? []).map((name) => ({ name, kind: 'table' as const }))
+  const objects = isTree ? (info?.databases ?? []) : isSqlKind(db.kind) ? sqlObjects.map((o) => objectLabel(o, db.kind)) : (info?.tables ?? [])
   const [objectFilter, setObjectFilter] = useState('')
   const needle = objectFilter.trim().toLowerCase()
   /**
@@ -371,6 +418,7 @@ export function DatabaseView({
   const shownObjects = !needle
     ? objects
     : objects.filter(isTree ? matchesTree : (t) => t.toLowerCase().includes(needle))
+  const shownSql = sqlObjects.filter((o) => !needle || objectLabel(o, db.kind).toLowerCase().includes(needle))
 
   // Both dividers, persisted through settings so an arrangement survives a
   // restart. Clamped: a column dragged to nothing is a column the user cannot
@@ -457,10 +505,16 @@ export function DatabaseView({
    */
   const resultsOpen = result !== null || conn.phase === 'connecting' || conn.phase === 'error'
 
-  const insertTable = (t: string): void => {
-    if (db.kind === 'mongodb') setQuery(`{ "find": "${t}", "limit": 20 }`)
+  /**
+   * A table's starting query in the editor. The name is quoted for the engine,
+   * so a table called `order` or `Mixed Case` gives a statement that runs.
+   */
+  const insertTable = (ref: DbObjectRef): void => {
+    if (db.kind === 'mongodb') setQuery(`{ "find": ${JSON.stringify(ref.name)}, "limit": 20 }`)
     else if (db.kind === 'redis') setQuery(`KEYS *`)
-    else setQuery(`SELECT * FROM ${t} LIMIT 100;`)
+    else if (db.kind === 'mssql') setQuery(`SELECT TOP 100 * FROM ${qualifiedName(db.kind, ref)};`)
+    else if (isSqlKind(db.kind)) setQuery(`SELECT * FROM ${qualifiedName(db.kind, ref)} LIMIT 100;`)
+    setMode('query')
   }
 
   return (
@@ -544,6 +598,15 @@ export function DatabaseView({
           dbName && <span className="chip">{dbName}</span>
         )}
         <div className="row" style={{ gap: 4, marginLeft: 4 }}>
+          {browsable && (
+            <button
+              className={`btn sm${mode === 'data' ? ' primary' : ''}`}
+              onClick={() => setMode('data')}
+              title={t('databases.view.modeDataTitle')}
+            >
+              <Rows3 size={13} /> {t('databases.view.modeData')}
+            </button>
+          )}
           <button className={`btn sm${mode === 'query' ? ' primary' : ''}`} onClick={() => setMode('query')}>
             <FileCode2 size={13} /> {t('databases.view.modeQuery')}
           </button>
@@ -688,15 +751,48 @@ export function DatabaseView({
                   collections={collections[d]}
                   filter={needle}
                   onToggle={() => void toggleDb(d)}
+                  activeCollection={d === dbName && mode === 'data' ? openTable?.ref.name : undefined}
                   onPick={(coll) => {
                     if (d !== dbName) selectDb(d)
-                    insertTable(coll)
+                    insertTable({ name: coll })
+                    showTable({ name: coll })
                   }}
                 />
               ))
+            ) : isSqlKind(db.kind) ? (
+              shownSql.map((o) => {
+                const label = objectLabel(o, db.kind)
+                const active = mode === 'data' && openTable && sameObject(openTable.ref, o)
+                return (
+                  <div
+                    key={`${o.schema ?? ''}.${o.name}`}
+                    className={clsx('tree-row db-object', active && 'active')}
+                    onClick={() => {
+                      insertTable(o)
+                      showTable(o)
+                    }}
+                    title={o.kind === 'view' ? t('databases.view.openView', { name: label }) : t('databases.view.openTable', { name: label })}
+                  >
+                    {o.kind === 'view' ? <Eye size={13} className="faint" /> : <Table2 size={13} className="faint" />}
+                    <span className="label">{label}</span>
+                    <span className="spacer" />
+                    <button
+                      className="icon-btn sm db-object-action"
+                      aria-label={t('databases.view.queryTable', { name: label })}
+                      title={t('databases.view.queryTable', { name: label })}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        insertTable(o)
+                      }}
+                    >
+                      <FileCode2 size={12} />
+                    </button>
+                  </div>
+                )
+              })
             ) : (
               shownObjects.map((t) => (
-                <div key={t} className="tree-row" onClick={() => insertTable(t)}>
+                <div key={t} className="tree-row" onClick={() => insertTable({ name: t })}>
                   <Table2 size={13} className="faint" />
                   <span className="label" title={t}>
                     {t}
@@ -714,7 +810,31 @@ export function DatabaseView({
         />
 
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-          {mode === 'monitor' && isTree ? (
+          {mode === 'data' && browsable ? (
+            openTable && conn.phase === 'ok' ? (
+              <TableBrowser
+                key={`${dbName}|${openTable.n}`}
+                cfg={cfgWith(dbName)}
+                kind={db.kind}
+                table={openTable.ref}
+                initialFilters={openTable.filters}
+                unlocked={unlocked}
+                onOpenTable={showTable}
+                onOpenQuery={(text) => {
+                  setQuery(text)
+                  setMode('query')
+                }}
+              />
+            ) : conn.phase === 'error' ? (
+              <EmptyState compact title={t('databases.view.notConnected')} message={t('databases.view.notConnectedResults')} />
+            ) : (
+              <EmptyState
+                compact
+                title={t(isTree ? 'databases.view.pickCollectionTitle' : 'databases.view.pickTableTitle')}
+                message={t(isTree ? 'databases.view.pickCollection' : 'databases.view.pickTable')}
+              />
+            )
+          ) : mode === 'monitor' && isTree ? (
             <MongoMonitor cfg={cfgWith(dbName)} visible={visible} />
           ) : mode === 'ops' && hasOps ? (
             <DbOpsPanel cfg={cfgWith(dbName)} kind={db.kind} onVerdict={setOpsLevel} />
@@ -865,6 +985,7 @@ function DatabaseNode({
   selected,
   collections,
   filter,
+  activeCollection,
   onToggle,
   onPick
 }: {
@@ -875,6 +996,8 @@ function DatabaseNode({
   collections: string[] | 'loading' | 'denied' | undefined
   /** The active filter, already lowercased. */
   filter: string
+  /** The collection open in the Data view, when it is in this database. */
+  activeCollection?: string
   onToggle: () => void
   onPick: (collection: string) => void
 }): React.JSX.Element {
@@ -922,7 +1045,7 @@ function DatabaseNode({
             shown.map((c) => (
               <div
                 key={c}
-                className="tree-row"
+                className={clsx('tree-row', c === activeCollection && 'active')}
                 onClick={(e) => {
                   e.stopPropagation()
                   onPick(c)
@@ -941,10 +1064,39 @@ function DatabaseNode({
   )
 }
 
-// A JSON value is one unbroken run of text, so without this a single payload
-// column widens the table past the screen. Wrapped anywhere, kept whole, so
-// selecting a cell still copies the entire value.
-const CELL_STYLE: React.CSSProperties = { maxWidth: 480, overflowWrap: 'anywhere' }
+/**
+ * A query's rows, every one of them: the grid draws only the rows in view, so
+ * the old cap of 500 is gone. Sorting by a header sorts what came back; it
+ * does not run the query again.
+ */
+function ResultGrid({ columns, rows }: { columns: string[]; rows: unknown[][] }): React.JSX.Element {
+  const t = useT()
+  const save = async (format: 'csv' | 'json'): Promise<void> => {
+    const content = format === 'csv' ? toCsv(columns, rows, formatDbCell) : toJsonRows(columns, rows, (v) => v)
+    const r = await window.pmfOps?.db.exportRows('query-result', content, format)
+    if (r?.ok) toast(t('databases.data.exported', { count: rows.length, path: r.path ?? '' }))
+    else if (r && !r.cancelled) toast(r.error ?? t('databases.view.noAnswer'))
+  }
+  return (
+    <div className="db-result-grid">
+      <div className="db-result-bar">
+        <span className="faint">{t('databases.view.resultRows', { count: rows.length, shown: rows.length.toLocaleString() })}</span>
+        <span className="spacer" />
+        <MenuButton
+          label={t('databases.data.export')}
+          icon={<Download size={13} />}
+          variant="secondary"
+          size="sm"
+          entries={[
+            { label: t('databases.data.exportCsv'), onClick: () => void save('csv') },
+            { label: t('databases.data.exportJson'), onClick: () => void save('json') }
+          ]}
+        />
+      </div>
+      <DataGrid columns={columns.map((name) => ({ name }))} rows={rows} />
+    </div>
+  )
+}
 
 function Results({
   result,
@@ -1003,64 +1155,17 @@ function Results({
     )
   }
   if (result.kind === 'rows' && result.columns) {
-    const rows = (result.rows ?? []).slice(0, 500)
-    return (
-      <table className="table" style={{ fontSize: 12 }}>
-        <thead>
-          <tr>
-            <th style={{ width: 40 }}>#</th>
-            {result.columns.map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              <td className="faint">{i + 1}</td>
-              {r.map((v, j) => (
-                <td key={j} className="mono selectable" style={CELL_STYLE}>
-                  {v === null ? <span className="faint">NULL</span> : formatDbCell(v)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    )
+    return <ResultGrid columns={result.columns} rows={result.rows ?? []} />
   }
   if (result.kind === 'message') {
     return <div style={{ padding: 16 }}>{result.message}</div>
   }
-  // Array of documents (e.g. MongoDB find) → render as a table.
+  // Array of documents (e.g. MongoDB find) → render as a grid.
   const j = result.json
   if (Array.isArray(j) && j.length > 0 && j.every((x) => x && typeof x === 'object' && !Array.isArray(x))) {
-    const cols = Array.from(new Set(j.flatMap((o) => Object.keys(o as object)))).slice(0, 40)
-    const cell = formatDbCell
-    return (
-      <table className="table" style={{ fontSize: 12 }}>
-        <thead>
-          <tr>
-            <th style={{ width: 40 }}>#</th>
-            {cols.map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {(j as Record<string, unknown>[]).slice(0, 500).map((o, i) => (
-            <tr key={i}>
-              <td className="faint">{i + 1}</td>
-              {cols.map((c) => (
-                <td key={c} className="mono selectable" style={CELL_STYLE}>
-                  {c in o ? cell(o[c]) : <span className="faint">-</span>}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    )
+    const cols = Array.from(new Set(j.flatMap((o) => Object.keys(o as object))))
+    const rows = (j as Record<string, unknown>[]).map((o) => cols.map((c) => (c in o ? o[c] : undefined)))
+    return <ResultGrid columns={cols} rows={rows} />
   }
   return (
     <pre className="selectable" style={{ padding: 16, fontSize: 12, fontFamily: 'var(--font-mono)', whiteSpace: 'pre-wrap' }}>

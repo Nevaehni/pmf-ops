@@ -66,7 +66,8 @@ function PermSegment({
 
 // Every capability in AI_CAPABILITIES is now gated by at least one tool —
 // sshTunnel by list_tunnels/set_tunnel/create_tunnel/delete_tunnel,
-// databaseAccess by query_database, manageServers by
+// databaseAccess by query_database and the Data-view reads (list_tables,
+// describe_table, browse_table), manageServers by
 // add_server/update_server/remove_server, the workspace and folder tools and
 // create_vault_entry,
 // vpnControl by list_vpns/set_vpn —

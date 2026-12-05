@@ -215,6 +215,8 @@ import {
 import type { AlertPayload, StoredAlertRow, StoredDbAlertRow } from '../shared/webhook'
 import { ALERT_HISTORY_KIND, DB_ALERT_HISTORY_KINDS, sanitiseStoredAlert } from '../shared/webhook'
 import { dbTest, dbQuery, dbInfo, dbClose, dbDisposeAll } from './services/db'
+import { dbApplyChanges, dbBrowse, dbCount, dbDescribe, dbObjects } from './services/dbBrowse'
+import type { BrowseRequest, DbObjectRef, RowChange } from '../shared/dbBrowse'
 import { dbShell } from './services/dbshell'
 import { DB_OPS_ROW_LIMIT, dbOps } from './services/dbOps'
 import { reportSizeSample } from '../shared/dbSizeSample'
@@ -5304,6 +5306,48 @@ ipcMain.handle('db:shell', async (_e, cfg: DbConnectConfig, line: string) =>
   dbShell(await dbForPerson(cfg), line)
 )
 ipcMain.handle('db:close', (_e, id: string) => dbClose(id))
+// The Data and Structure views. Values are bound parameters and names quoted
+// identifiers (shared/dbBrowse.ts), so nothing a person types in a filter is
+// read as SQL.
+const isRef = (v: unknown): v is DbObjectRef =>
+  !!v && typeof v === 'object' && typeof (v as DbObjectRef).name === 'string' &&
+  ((v as DbObjectRef).schema === undefined || typeof (v as DbObjectRef).schema === 'string')
+const isBrowse = (v: unknown): v is BrowseRequest => !!v && typeof v === 'object' && isRef((v as BrowseRequest).table)
+ipcMain.handle('db:objects', async (_e, cfg: DbConnectConfig) => dbObjects(await dbForPerson(cfg), true))
+ipcMain.handle('db:describe', async (_e, cfg: DbConnectConfig, ref: unknown) =>
+  isRef(ref) ? dbDescribe(await dbForPerson(cfg), ref, true) : { ok: false, error: 'Name the table.', columns: [] }
+)
+ipcMain.handle('db:browse', async (_e, cfg: DbConnectConfig, req: unknown) =>
+  isBrowse(req) ? dbBrowse(await dbForPerson(cfg), req, true) : { ok: false, error: 'Name the table.', columns: [], rows: [], hasMore: false }
+)
+ipcMain.handle('db:count', async (_e, cfg: DbConnectConfig, req: unknown) =>
+  isBrowse(req) ? dbCount(await dbForPerson(cfg), req, true) : { ok: false, error: 'Name the table.' }
+)
+// A batch the person reviewed, statement by statement, before pressing Save.
+ipcMain.handle('db:apply', async (_e, cfg: DbConnectConfig, table: unknown, changes: unknown) =>
+  isRef(table) && Array.isArray(changes)
+    ? dbApplyChanges(await dbForPerson(cfg), table, changes as RowChange[], true)
+    : { ok: false, error: 'There is nothing to save.' }
+)
+// Rows exported from a grid, written where the person says.
+ipcMain.handle('db:export', async (e, name: unknown, content: unknown, ext: unknown) => {
+  if (typeof content !== 'string' || content.length > 200 * 1024 * 1024) return { ok: false, error: 'Nothing to export.' }
+  const format = ext === 'json' ? 'json' : 'csv'
+  const safe = (typeof name === 'string' ? name : 'rows').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim().slice(0, 80) || 'rows'
+  const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+  const opts = {
+    defaultPath: join(app.getPath('downloads'), `${safe}.${format}`),
+    filters: [format === 'json' ? { name: 'JSON', extensions: ['json'] } : { name: 'CSV', extensions: ['csv'] }]
+  }
+  const chosen = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+  if (chosen.canceled || !chosen.filePath) return { ok: false, cancelled: true }
+  try {
+    writeFileSync(chosen.filePath, content, { mode: 0o600 })
+    return { ok: true, path: chosen.filePath }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
+})
 // Operational reads (roadmap 18). Strictly read-only — see the refusal written
 // down at the top of src/shared/dbOps.ts. Notable states are recorded as
 // history events so item 19b can alert on them later; the alerting itself is

@@ -5,6 +5,7 @@ import { AUDIT_LOG_PATH } from '../services/auditLog'
 import { setDemoConnector } from '../services/ssh'
 import { setMcpConfig } from '../services/mcpAuth'
 import type { DbInfo, DbQueryResult, DbTestResult } from '../../shared/db'
+import type { DbColumn, DbTableInfo } from '../../shared/dbBrowse'
 import type { HttpResult } from '../../shared/httpClient'
 import { PostureReader } from '../services/posture'
 import { parsePosture, POSTURE_COMMAND } from '../../shared/posture'
@@ -60,6 +61,20 @@ export function installDemo(): void {
       tables: ['customers', 'invoices', 'order_items', 'orders', 'payments', 'products', 'refunds', 'shipments']
     }),
     'db:query': (): DbQueryResult => demoQueryResult(),
+    // The Data view, from the same rows, so a screenshot of it shows a table
+    // rather than a connection error.
+    'db:objects': () => ({
+      ok: true,
+      objects: ['customers', 'invoices', 'order_items', 'orders', 'payments', 'products', 'refunds', 'shipments'].map(
+        (name) => ({ schema: 'public', name, kind: 'table' })
+      )
+    }),
+    'db:describe': (_e: unknown, _cfg: unknown, ref: unknown) => demoTableInfo((ref as { name?: string } | undefined)?.name ?? 'orders'),
+    'db:browse': () => {
+      const q = demoQueryResult()
+      return { ok: true, columns: q.columns, rows: q.rows, hasMore: false, sql: 'SELECT * FROM "public"."orders" ORDER BY "id" ASC LIMIT 101', elapsedMs: 4 }
+    },
+    'db:count': () => ({ ok: true, count: demoQueryResult().rows?.length ?? 0 }),
     'http:request': (): HttpResult => demoHttpResult(),
     // "This machine" is a row in the posture and drift panels, and a real one
     // would read the Mac the demo runs on into a public screenshot. Posture is
@@ -152,6 +167,23 @@ function prepareForCapture(outdir: string): void {
       }, 6_000)
     })
   })
+}
+
+function demoTableInfo(name: string): DbTableInfo {
+  const col = (n: string, type: string, extra: Partial<DbColumn> = {}): DbColumn => ({ name: n, type, nullable: true, pk: false, ...extra })
+  return {
+    ok: true,
+    table: { schema: 'public', name },
+    kind: 'table',
+    rowEstimate: 48213,
+    columns: [
+      col('id', 'bigint', { pk: true, nullable: false, generated: true }),
+      col('customer', 'text', { nullable: false, references: { schema: 'public', table: 'customers', column: 'name' } }),
+      col('status', 'text', { defaultValue: "'pending'::text" }),
+      col('total', 'numeric(10,2)'),
+      col('created_at', 'timestamp without time zone', { defaultValue: 'now()' })
+    ]
+  }
 }
 
 function demoQueryResult(): DbQueryResult {

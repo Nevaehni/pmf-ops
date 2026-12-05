@@ -1254,6 +1254,452 @@ button {
   margin: auto;
 }
 
+/* A table or view in the schema column. The query button shows on hover, so
+   the click on the row itself is always "show me the rows". */
+.db-object .db-object-action {
+  opacity: 0;
+}
+.db-object:hover .db-object-action,
+.db-object .db-object-action:focus-visible {
+  opacity: 1;
+}
+
+/* A query's rows: a count and an export above the grid. */
+.db-result-grid {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.db-result-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* ---------------------------------------------------------------------------
+   The data grid (DataGrid.tsx).
+
+   Rows are a fixed 30px so the rows in view follow from the scroll position;
+   the spacer rows above and below stand in for the ones not drawn. The header
+   stays put while the body scrolls under it.
+   --------------------------------------------------------------------------- */
+.dg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+.dg {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: var(--fs-sm);
+}
+.dg th,
+.dg td {
+  height: 30px;
+  padding: 0 var(--sp-2);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.dg thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-panel);
+  font-weight: 600;
+  user-select: none;
+}
+.dg .dg-num {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg-panel);
+  color: var(--text-faint);
+  text-align: right;
+}
+.dg thead .dg-num {
+  z-index: 3;
+}
+.dg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dg-head:hover .dg-head-name {
+  color: var(--accent);
+}
+.dg-head-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-key {
+  color: var(--warn);
+  flex: none;
+}
+.dg-fk {
+  color: var(--accent);
+  flex: none;
+}
+.dg-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-type {
+  color: var(--text-faint);
+  font-weight: 400;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  margin-left: auto;
+  padding-left: var(--sp-2);
+  flex: none;
+}
+.dg thead th {
+  overflow: visible;
+}
+.dg-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 4;
+}
+.dg-resize:hover {
+  background: var(--accent-border);
+}
+.dg-spacer td {
+  padding: 0;
+  border: 0;
+  height: auto;
+}
+.dg tbody tr:hover td {
+  background: var(--bg-hover);
+}
+.dg-rownum {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dg-rownum:hover {
+  color: var(--accent);
+}
+.dg-cell {
+  font-family: var(--font-mono);
+  cursor: default;
+}
+.dg-cell-selected {
+  box-shadow: inset 0 0 0 2px var(--accent-border);
+}
+.dg-changed {
+  background: var(--warn-soft);
+}
+.dg tbody tr.dg-selected td {
+  background: var(--accent-soft);
+}
+.dg tbody tr.dg-added td {
+  background: var(--ok-soft);
+}
+.dg tbody tr.dg-deleted td {
+  background: var(--danger-soft);
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.dg-null {
+  color: var(--text-faint);
+  font-style: italic;
+}
+.dg-value {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow: hidden;
+}
+.dg-follow {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.dg-follow:hover {
+  color: var(--text);
+}
+.dg td.dg-editing {
+  position: relative;
+  padding: 0;
+}
+.dg-input {
+  width: 100%;
+  height: 100%;
+  padding-right: 30px;
+  border: 0;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  padding-left: var(--sp-2);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+.dg-null-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 26px;
+  height: 100%;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.dg-null-btn:hover {
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------------------
+   The table browser (TableBrowser.tsx): a toolbar, the filters, the grid with
+   a row panel beside it, the unsaved-changes bar and the paging footer.
+   --------------------------------------------------------------------------- */
+.tb {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tb-loading,
+.tb-error {
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  white-space: pre-wrap;
+}
+.tb-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tb-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.tb-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.tb-search .input {
+  height: 26px;
+  width: 200px;
+}
+.tb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+.tb-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px var(--sp-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-card);
+}
+.tb-filter .input {
+  height: 24px;
+  max-width: 180px;
+}
+.tb-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.tb-grid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tb-grid > .empty {
+  margin: auto;
+}
+.tb-row {
+  width: 340px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+.tb-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tb-row > .s-desc {
+  padding: var(--sp-2) var(--sp-3) 0;
+  margin: 0;
+}
+.tb-row-fields {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.tb-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.tb-field-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  min-width: 0;
+}
+.tb-field-label .faint {
+  font-size: var(--fs-sm);
+}
+.tb-field.changed .tb-field-label > .mono:first-of-type {
+  color: var(--warn);
+}
+.tb-field-edit {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+.tb-field-edit .input {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  font-size: var(--fs-sm);
+  padding: var(--sp-1) var(--sp-2);
+}
+.tb-field-value {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-card);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.tb-pending {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--warn);
+  background: var(--warn-soft);
+  font-size: var(--fs-sm);
+}
+.tb-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-sm);
+}
+.tb-range {
+  min-width: 90px;
+  text-align: center;
+}
+.tb-pagesize {
+  height: 24px;
+  width: auto;
+}
+.tb-sql {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+.tb-sql code {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tb-review {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.tb-structure {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tb-structure-meta {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.btn.active {
+  background: var(--bg-active);
+}
+
 /* ---------------------------------------------------------------------------
    The MongoDB live monitor.
 

@@ -135,13 +135,19 @@ describe('tool metadata', () => {
     // PMF Ops has never read and whose behaviour it cannot predict or stop.
     const open = tools.filter((t) => t.annotations?.openWorldHint).map((t) => t.name).sort()
     expect(open).toEqual([
+      // The Data view's reads. They run only statements PMF Ops built, but
+      // what comes back is the contents of a database PMF Ops does not model:
+      // test_database's reason, with the rows this time.
+      'browse_table',
       'cancel_run',
+      'describe_table',
       'execute_command',
       'get_run',
       'get_run_logs',
       'list_ci_connections',
       'list_pipelines',
       'list_runs',
+      'list_tables',
       // Arbitrary text run inside a container, whose effects PMF Ops does not
       // model -- execute_command's reason, one hop further in.
       'pod_command',

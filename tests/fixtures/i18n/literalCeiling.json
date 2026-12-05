@@ -7,7 +7,7 @@
   "components/connections/CloudTargetFields.tsx": 1,
   "components/connections/RouteHops.tsx": 1,
   "components/databases/AddDatabaseModal.tsx": 2,
-  "components/databases/DatabaseView.tsx": 2,
+  "components/databases/DatabaseView.tsx": 1,
   "components/docker/ComposePanel.tsx": 1,
   "components/docker/DockerPanel.tsx": 7,
   "components/http/collection/CollectionTab.tsx": 1,

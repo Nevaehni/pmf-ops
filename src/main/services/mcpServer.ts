@@ -59,6 +59,7 @@ import {
   evaluateCommand,
   evaluateFilePath,
   evaluateDatabaseStatement,
+  evaluateDatabaseRead,
   evaluateTunnelOpen,
   evaluateTunnelDefine,
   evaluateServerWrite,
@@ -113,6 +114,17 @@ import { sshExec, sshTest } from './ssh'
 import { preparedSshTarget } from './vpn/transport'
 import { classifyConnectionError, agentFaultSentence } from '../../shared/connectionError'
 import { dbQuery, dbTest } from './db'
+import { dbBrowse, dbCount, dbDescribe, dbObjects } from './dbBrowse'
+import {
+  FILTER_OPS,
+  canBrowse,
+  objectLabel,
+  parseObjectName,
+  type BrowseFilter,
+  type BrowseSort,
+  type DbColumn
+} from '../../shared/dbBrowse'
+import { formatDbCell } from '../../shared/dbCell'
 import { displayHostFromUri } from '../../shared/dbAddress'
 import type { DbKind } from '../../shared/db'
 import { tunnelStart, tunnelStop, tunnelList } from './tunnel'
@@ -1708,6 +1720,9 @@ Addressing
   returns. You never see a host, port or credential for one. add_database, update_database
   and remove_database edit PMF Ops's saved connections, not anything on the database server;
   test_database connects and hangs up. None of them can choose a VPN.
+- To look at a database's data, use list_tables, describe_table and browse_table: they read
+  only, filter with values PMF Ops binds itself, and are what the user's Data view shows. Use
+  query_database for joins, aggregates and changes.
 - A JUMP HOST is named the same way. add_server and update_server take jumpHosts as friendly
   names of servers that already exist, and each hop authenticates with that server's own stored
   credential. You cannot describe a bastion PMF Ops has not been told about, and you do not
@@ -4693,6 +4708,247 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         : `${base}\n\nWarning: the connection did not come up: ${probe.reason}. ${kept}`
     )
   }
+
+
+  // ------------------------------------------- the Data view, for agents
+  //
+  // What a person gets by clicking a table: its tables, its columns, and a
+  // page of its rows narrowed by filters. An agent could always reach the same
+  // through query_database, but only by writing catalogue SQL for each engine,
+  // quoting names itself and putting the filter values into the statement. These
+  // build the statement the Data view builds, with every value bound as a
+  // parameter, and can only ever read. So they are gated as the reads they are
+  // (databaseAccess, a session grant allowed) and never as a write.
+
+  /** The gate and audit every Data-view read goes through. */
+  const databaseRead = async (
+    extra: Parameters<typeof authenticateExtra>[0],
+    databaseName: string,
+    toolName: string,
+    action: string,
+    intent: string | undefined
+  ): Promise<{ db: CachedDatabase; ctx: AuditContext; approval: Parameters<typeof auditSuccess>[1] } | { result: CallToolResult }> => {
+    const auth = authenticateExtra(extra)
+    if ('error' in auth) return { result: errorText(AUTH_MESSAGES[auth.error]) }
+    const { session } = auth
+    const resolved = resolveDatabase(session, databaseName)
+    if ('error' in resolved) return { result: resolved.error }
+    const db = resolved.db
+    if (!canBrowse(db.kind)) {
+      return {
+        result: errorText(
+          `${db.name} is ${db.kind === 'redis' ? 'Redis, which has keys rather than tables' : `a ${db.kind} database`}. ` +
+            'Use query_database for it.'
+        )
+      }
+    }
+    const check = workspaceCheck(session, db.workspaceId, (g) => evaluateDatabaseRead(g), false, db.sshServerId ?? null)
+    const ctx: AuditContext = {
+      session,
+      workspaceId: db.workspaceId,
+      workspaceName: getCachedWorkspace(db.workspaceId)?.name ?? '',
+      serverId: db.id,
+      serverName: db.name,
+      action,
+      capability: 'databaseAccess'
+    }
+    const gated = await gate(
+      ctx,
+      check,
+      { toolName, level: 'low', because: 'PMF Ops builds this read itself, and it cannot change anything', intent, perCall: false },
+      extra
+    )
+    if (!gated.ok) return { result: gated.result }
+    return { db, ctx, approval: gated.approval }
+  }
+
+  const TABLE_PARAM = z
+    .string()
+    .describe('Table, view or collection, as list_tables names it: "orders", or "schema.orders" outside the default schema')
+
+  server.registerTool(
+    'list_tables',
+    {
+      title: 'List tables',
+      description:
+        'Lists the tables and views of a saved database (the collections, for MongoDB), with the schema ' +
+        'each is in. The same list the Data view shows. A read: governed by databaseAccess, and it ' +
+        'changes nothing. Not for Redis.',
+      inputSchema: {
+        databaseName: z.string().describe('Friendly name exactly as returned by list_databases'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true }
+    },
+    async ({ databaseName, intent }, extra) => {
+      const r = await databaseRead(extra, databaseName, 'list_tables', 'list tables', intent)
+      if ('result' in r) return r.result
+      const { db, ctx, approval } = r
+      try {
+        const out = await dbObjects(resolveDbSecrets(databaseConfig(db)))
+        if (!out.ok) {
+          recordAudit({ ...auditBase(ctx), approval, result: 'error', error: out.error ?? 'listing failed' })
+          return errorText(out.error ?? 'The tables could not be listed.')
+        }
+        auditSuccess(ctx, approval)
+        const objects = out.objects ?? []
+        if (objects.length === 0) return text(`${db.name} has no tables.`)
+        return text(objects.map((o) => `- ${objectLabel(o, db.kind)}${o.kind === 'view' ? ' (view)' : ''}`).join('\n'))
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        recordAudit({ ...auditBase(ctx), approval, result: 'error', error: message })
+        return errorText(message)
+      }
+    }
+  )
+
+  const describeColumn = (c: DbColumn, kind: CachedDatabase['kind']): string =>
+    [
+      `- ${c.name}: ${c.type}`,
+      c.pk ? 'primary key' : '',
+      c.nullable ? '' : 'not null',
+      c.generated ? 'filled in by the database' : c.defaultValue ? `default ${c.defaultValue}` : '',
+      c.references ? `references ${objectLabel({ schema: c.references.schema, name: c.references.table }, kind)}.${c.references.column}` : ''
+    ]
+      .filter(Boolean)
+      .join(', ')
+
+  server.registerTool(
+    'describe_table',
+    {
+      title: 'Describe a table',
+      description:
+        'The columns of one table, view or collection: type, whether it can be NULL, its default, the ' +
+        'primary key and where each foreign key points, plus an estimate of the row count. For MongoDB ' +
+        'the fields are read from a sample of documents. A read: governed by databaseAccess.',
+      inputSchema: {
+        databaseName: z.string().describe('Friendly name exactly as returned by list_databases'),
+        table: TABLE_PARAM,
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true }
+    },
+    async ({ databaseName, table, intent }, extra) => {
+      const ref = parseObjectName(table)
+      const r = await databaseRead(extra, databaseName, 'describe_table', `describe ${objectLabel(ref)}`, intent)
+      if ('result' in r) return r.result
+      const { db, ctx, approval } = r
+      try {
+        const info = await dbDescribe(resolveDbSecrets(databaseConfig(db)), ref)
+        if (!info.ok) {
+          recordAudit({ ...auditBase(ctx), approval, result: 'error', error: info.error ?? 'describe failed' })
+          return errorText(info.error ?? 'The table could not be described.')
+        }
+        auditSuccess(ctx, approval)
+        const label = objectLabel(info.table ?? ref, db.kind)
+        const head = [
+          `${info.kind === 'view' ? 'View' : db.kind === 'mongodb' ? 'Collection' : 'Table'} ${label}`,
+          info.rowEstimate !== undefined ? `about ${info.rowEstimate} rows` : '',
+          db.kind === 'mongodb' ? 'fields read from a sample of 100 documents' : ''
+        ]
+          .filter(Boolean)
+          .join(', ')
+        return text([head, '', ...info.columns.map((c) => describeColumn(c, db.kind))].join('\n'))
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        recordAudit({ ...auditBase(ctx), approval, result: 'error', error: message })
+        return errorText(message)
+      }
+    }
+  )
+
+  server.registerTool(
+    'browse_table',
+    {
+      title: 'Browse a table',
+      description:
+        'A page of rows from one table, view or collection, narrowed by filters on its columns and sorted, ' +
+        'as the Data view shows them. PMF Ops writes the statement, quotes the names and binds every ' +
+        'value as a parameter, so a value is never read as SQL; the statement that ran is returned with ' +
+        'the rows. It can only read: governed by databaseAccess. Prefer it to query_database for looking ' +
+        'at data; use query_database for joins, aggregates and anything else.',
+      inputSchema: {
+        databaseName: z.string().describe('Friendly name exactly as returned by list_databases'),
+        table: TABLE_PARAM,
+        filters: z
+          .array(
+            z.object({
+              column: z.string().describe('Column name, exactly as describe_table gives it'),
+              op: z
+                .enum(FILTER_OPS as unknown as [BrowseFilter['op'], ...BrowseFilter['op'][]])
+                .describe(
+                  'eq, ne (NULL counts as not equal), contains / not_contains / starts / ends (text, case-insensitive), ' +
+                    'gt, gte, lt, lte, null, not_null'
+                ),
+              value: z.string().optional().describe('The value, as text. Not used by null and not_null.')
+            })
+          )
+          .optional()
+          .describe('Conditions every returned row meets'),
+        search: z.string().optional().describe('Text to find in any text-like column, case-insensitive'),
+        sort: z
+          .object({
+            column: z.string().describe('Column to sort by'),
+            dir: z.enum(['asc', 'desc']).describe('asc or desc')
+          })
+          .optional()
+          .describe('Sort order. Without it, rows come in primary-key order.'),
+        offset: z.number().int().min(0).optional().describe('Rows to skip, for the next page. Default 0.'),
+        limit: z.number().int().min(1).max(MAX_ROWS).optional().describe(`Rows to return, at most ${MAX_ROWS}. Default 50.`),
+        count: z.boolean().optional().describe('Also count every row that matches. Costs a second query on a big table.'),
+        intent: INTENT_PARAM
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true }
+    },
+    async ({ databaseName, table, filters, search, sort, offset, limit, count, intent }, extra) => {
+      const ref = parseObjectName(table)
+      const req = {
+        table: ref,
+        filters: (filters ?? []) as BrowseFilter[],
+        search: search || undefined,
+        sort: sort as BrowseSort | undefined,
+        offset: offset ?? 0,
+        limit: limit ?? 50
+      }
+      const action = `browse ${objectLabel(ref)} ${JSON.stringify({ filters: req.filters, search: req.search, sort: req.sort, offset: req.offset, limit: req.limit })}`
+      const r = await databaseRead(extra, databaseName, 'browse_table', action.slice(0, 2000), intent)
+      if ('result' in r) return r.result
+      const { db, ctx, approval } = r
+      try {
+        const cfg = resolveDbSecrets(databaseConfig(db))
+        const out = await dbBrowse(cfg, req)
+        if (!out.ok) {
+          recordAudit({ ...auditBase(ctx), approval, result: 'error', error: out.error ?? 'browse failed' })
+          return errorText(out.error ?? 'The rows could not be read.')
+        }
+        const total = count ? await dbCount(cfg, req) : undefined
+        auditSuccess(ctx, approval)
+        const head = out.columns.join(' | ')
+        const body = out.rows.map((row) => row.map((c) => (c === null || c === undefined ? 'NULL' : formatDbCell(c))).join(' | '))
+        const range = out.rows.length
+          ? `Rows ${req.offset + 1}-${req.offset + out.rows.length}${total?.ok ? ` of ${total.count}` : ''}.`
+          : total?.ok
+            ? `No rows on this page; ${total.count} match in total.`
+            : 'No rows match.'
+        const more = out.hasMore ? ` More rows match: call again with offset ${req.offset + out.rows.length}.` : ''
+        return text(
+          [
+            `${range}${more}`,
+            out.sql ? `Ran: ${out.sql}` : '',
+            '',
+            out.rows.length ? `${head}\n${'-'.repeat(Math.min(head.length, 80))}\n${body.join('\n')}` : ''
+          ]
+            .filter((l, i) => l || i === 2)
+            .join('\n')
+            .trimEnd()
+        )
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        recordAudit({ ...auditBase(ctx), approval, result: 'error', error: message })
+        return errorText(message)
+      }
+    }
+  )
 
   const DB_CREDENTIAL_NOTE =
     'Pass password for a host/port connection, or uri for a full connection string (which usually ' +

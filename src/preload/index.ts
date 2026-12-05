@@ -202,6 +202,16 @@ export interface SshPromptRequest {
   prompts: { prompt: string; echo: boolean }[]
 }
 import type { DbConnectConfig, DbInfo, DbQueryResult, DbTestResult } from '../shared/db'
+import type {
+  ApplyResult,
+  BrowseRequest,
+  BrowseResult,
+  CountResult,
+  DbObject,
+  DbObjectRef,
+  DbTableInfo,
+  RowChange
+} from '../shared/dbBrowse'
 import type { DbShellResult } from '../shared/dbshell'
 import type { DbOpsReport } from '../shared/dbOps'
 import type { VaultEntry, VaultListResult, VaultPinUnlockResult, VaultResult, VaultStatus } from '../shared/vault'
@@ -1879,6 +1889,17 @@ const api = {
     shell: (cfg: DbConnectConfig, line: string): Promise<DbShellResult> =>
       ipcRenderer.invoke('db:shell', cfg, line),
     close: (id: string): Promise<void> => ipcRenderer.invoke('db:close', id),
+    // The Data and Structure views: tables, their columns, a page of rows,
+    // a count, and a batch of row edits saved in one transaction.
+    objects: (cfg: DbConnectConfig): Promise<{ ok: boolean; error?: string; objects?: DbObject[] }> =>
+      ipcRenderer.invoke('db:objects', cfg),
+    describe: (cfg: DbConnectConfig, ref: DbObjectRef): Promise<DbTableInfo> => ipcRenderer.invoke('db:describe', cfg, ref),
+    browse: (cfg: DbConnectConfig, req: BrowseRequest): Promise<BrowseResult> => ipcRenderer.invoke('db:browse', cfg, req),
+    count: (cfg: DbConnectConfig, req: BrowseRequest): Promise<CountResult> => ipcRenderer.invoke('db:count', cfg, req),
+    apply: (cfg: DbConnectConfig, table: DbObjectRef, changes: RowChange[]): Promise<ApplyResult> =>
+      ipcRenderer.invoke('db:apply', cfg, table, changes),
+    exportRows: (name: string, content: string, ext: 'csv' | 'json'): Promise<{ ok: boolean; cancelled?: boolean; error?: string; path?: string }> =>
+      ipcRenderer.invoke('db:export', name, content, ext),
     // Read-only operational answers for PostgreSQL and MySQL/MariaDB. There is
     // no write counterpart and there is not meant to be one.
     ops: (cfg: DbConnectConfig): Promise<DbOpsReport> => ipcRenderer.invoke('db:ops', cfg),

@@ -82,6 +82,9 @@ whitelist, so a new tool cannot appear on the bridge without a diff somebody rea
 | `get_host_facts` | `hostFacts` | Distribution, architecture, CPU model, virtualisation, package manager, pending updates and how many are security updates, and whether a reboot is owed. Its own capability rather than a widening of metrics, because it is a patch-status report. It never refreshes a package cache. A count reported as NOT AVAILABLE is not zero |
 | `list_databases` | `databaseAccess`, resolved per **workspace** | Friendly names and engines, never a hostname or credential. A workspace whose group denies `databaseAccess` is left out |
 | `query_database` | `databaseAccess` for reads; `+ writeFiles` for anything that writes, which is **risky** | Rows, capped |
+| `list_tables` | `databaseAccess`, as a read | Tables and views (collections, for MongoDB) with their schema. Not for Redis |
+| `describe_table` | `databaseAccess`, as a read | Columns with type, nullability, default, primary key and foreign-key targets, and an estimated row count. MongoDB's fields come from a sample of 100 documents |
+| `browse_table` | `databaseAccess`, as a read | A page of rows (at most 200) with filters, a text search and a sort, the statement that ran, and where the next page starts; optionally a count of every match. PMF Ops writes the statement and binds every value as a parameter, so it can only read |
 | `add_database` | `manageServers`, resolved on the **workspace**, **never cached**; capped at ask when the SSH server it rides on is Protected | The name it was saved under. A password or connection string goes to the vault when it is open, otherwise the keychain; a connection string is never written to the record or the audit log. **No VPN can be chosen**. The name is checked again when it is written |
 | `update_database` | `manageServers`, **risky**; a session grant covers only further changes to that one database | Which fields changed. The stored credential is kept unless a new one is sent |
 | `remove_database` | `manageServers`, **risky**, **never cached** | That the connection and its stored credential are gone |
@@ -199,6 +202,12 @@ unrecognised verb counts as a write: there are too many dialects to enumerate an
 "harmless" is the expensive direction to be wrong in. Mongo shell syntax is classified separately,
 since `db.users.find({})` leads with the collection rather than the verb.
 
+`list_tables`, `describe_table` and `browse_table` are the Data view's reads. There is no statement
+of the agent's to classify: PMF Ops builds it, quotes the names and binds the filter values as
+parameters, so they are gated as reads (`databaseAccess` alone, which a session grant may cover) and
+can never become a write. Like `test_database` they are annotated `openWorldHint: true`: what they
+return is the contents of a database PMF Ops does not model.
+
 `set_tunnel` starts and stops tunnels; `create_tunnel` and `delete_tunnel` define and remove them.
 Starting binds a listening port on the user's own machine, so it asks even at ALLOW while the
 group's Confirm risky actions switch is on (`evaluateTunnelOpen`). Stopping does not, being the
@@ -267,8 +276,8 @@ are written by the renderer, like the folder tools.
 ### CI/CD
 
 Eight tools reach Jenkins, GitLab and GitHub Actions. They are the only tools on this bridge
-annotated `openWorldHint: true` besides `execute_command`, `query_database`, `test_connection` and
-`test_database`, and the reason is
+annotated `openWorldHint: true` besides `execute_command`, `query_database`, `list_tables`,
+`describe_table`, `browse_table`, `test_connection` and `test_database`, and the reason is
 narrower than "they use the network": every other tool acts on something PMF Ops holds a record
 for, while these act on a third party the user does not administer, running a pipeline definition
 PMF Ops has never read.

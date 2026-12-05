@@ -8,7 +8,30 @@ PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse, reached directly o
 
 
 
-PMF Ops speaks **PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse**. Add a connection with discrete fields or a full connection string, browse tables and collections in the sidebar, and open each database in its own tab.
+PMF Ops speaks **PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse**. Add a connection with discrete fields or a full connection string, and open each database in its own tab. A tab has four views: **Data** (look at and change rows without SQL), **Query** (the SQL editor), **Shell** and **Operations**.
+
+## The Data view
+
+Click a table, view or collection in the left column and its rows open in **Data**, a hundred at a time. It is the first view for every engine except Redis, and needs no SQL:
+
+- **Sort** by clicking a column header: ascending, descending, then back to the table's own order. Sorting is done by the server, so it covers every row, not just the page on screen.
+- **Filter** with *Filter*: pick a column, a condition (*is*, *is not*, *contains*, *starts with*, *is greater than*, *is empty*…) and a value, and press Enter. Filters add up; every row shown matches all of them. Text conditions ignore upper and lower case, and `%` and `_` in a value are plain characters, not wildcards. *is not* keeps rows where the column is empty, because those are not that value either.
+- **Find** text anywhere in a row with the search box.
+- **Page** with the arrows at the bottom and choose 50 to 500 rows a page. *Count rows* counts everything that matches the filters; before that, the footer shows the server's own estimate.
+- **Follow a foreign key**: a value that points into another table has an arrow beside it, which opens that table filtered to the row it points at. The *Structure* tab lists the columns, their types, defaults, the primary key and where each foreign key leads.
+- **Open a row** by clicking its number: every field on its own line, long text and JSON written out in full.
+- **See the query**: *Show query* gives the statement that ran, to copy or to open in the Query view and carry on from.
+- **Export** the page, or every matching row up to 10,000, as CSV or JSON.
+
+**Changing rows.** In PostgreSQL, MySQL and SQL Server tables, double-click a cell to change it (*Set to NULL* is beside the input), use *Add row*, or open a row and *Delete row*. Nothing is written straight away: changed cells are marked, and a bar says how many changes are waiting. *Review and save* shows the exact statements first, and they run in one transaction: if one fails, or does not find exactly one row, none of them are saved. Paging, sorting and filtering wait until you have saved or discarded.
+
+A row is found by its primary key, so a table without one, a view, a ClickHouse table and a MongoDB collection are read-only here, and say so. Change those with the Query view.
+
+Values in a filter or an edit are always sent to the server as parameters, separately from the statement, so a quote or a semicolon in a value is just text.
+
+Clicking a table also puts a `SELECT` for it in the Query view, with the name quoted for the engine; the editor icon beside a table goes straight there. Query results use the same grid: every row the query returned, sortable by a header click, with export.
+
+## Shells
 
 Every engine gets an **interactive shell** alongside the query editor:
 

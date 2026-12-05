@@ -1774,6 +1774,19 @@ export function classifyStatement(sql: string): StatementKind {
   return worst
 }
 
+/**
+ * A read PMF Ops composes itself: the Data view's listing, column description
+ * and page of rows, which agents reach through list_tables, describe_table and
+ * browse_table. Exactly the read half of evaluateDatabaseStatement, with no
+ * statement to classify because there is none the caller wrote.
+ */
+export function evaluateDatabaseRead(group: AccessGroup | null): Decision {
+  if (!group) return { decision: 'deny', reason: 'No AI access is assigned to this workspace.' }
+  const access = evaluateCapability(group, 'databaseAccess')
+  if (access.decision === 'deny') return { decision: 'deny', reason: 'Database access is denied for this access group.' }
+  return access
+}
+
 export function evaluateDatabaseStatement(group: AccessGroup | null, sql: string): Decision {
   if (!group) return { decision: 'deny', reason: 'No AI access is assigned to this workspace.' }
 

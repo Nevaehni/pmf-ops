@@ -81,6 +81,11 @@ const ALLOWED_TOOLS = [
   'get_host_facts',
   'list_databases',
   'query_database',
+  // The Data view's reads: PMF Ops composes the statement and binds every
+  // value, so they read one database and reach nothing on this machine.
+  'list_tables',
+  'describe_table',
+  'browse_table',
   // The database half of add/update/remove/test_connection. They edit
   // PMF Ops's own connection list, as the server tools do, and reach nothing
   // on this machine; test_database connects and hangs up. None can pick a VPN.

@@ -104,6 +104,11 @@ const ALLOWED_TOOLS = [
   'get_host_facts',
   'list_databases',
   'query_database',
+  // The Data view's reads: PMF Ops composes the statement and binds every
+  // value, so they read one database and reach nothing on this machine.
+  'list_tables',
+  'describe_table',
+  'browse_table',
   // Saved database connections, edited like saved servers. PMF Ops records
   // only: none of them starts, schedules or queues anything.
   'add_database',

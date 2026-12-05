@@ -76,7 +76,23 @@ function stubMongo(): { info: ReturnType<typeof vi.fn> } {
     db: {
       test: async () => ({ ok: true, version: 'MongoDB 8.0.4' }),
       info,
-      query: async () => ({ ok: true, kind: 'json', json: {} })
+      query: async () => ({ ok: true, kind: 'json', json: {} }),
+      describe: async (cfg: DbConnectConfig, ref: { name: string }) => ({
+        ok: true,
+        table: ref,
+        kind: 'table',
+        columns: [
+          { name: '_id', type: 'objectId', nullable: false, pk: true },
+          { name: 'type', type: 'string', nullable: true, pk: false }
+        ]
+      }),
+      browse: async (cfg: DbConnectConfig) => ({
+        ok: true,
+        columns: ['_id', 'type'],
+        rows: [[`id-in-${cfg.database}`, 'click']],
+        hasMore: false,
+        sql: 'db.events.find({}).limit(101)'
+      })
     },
     secrets: { delete: async () => undefined }
   })
@@ -133,10 +149,14 @@ describe('the schema column', () => {
     render(<DatabaseView db={DB} visible />)
     await userEvent.click(await screen.findByTitle('analytics'))
     await userEvent.click(await screen.findByTitle('events'))
-    const editor = screen.getByPlaceholderText(/MongoDB command as JSON/i) as HTMLTextAreaElement
-    expect(editor.value).toContain('"find": "events"')
+    // The collection opens in the Data view, read from analytics and not shop.
+    expect(await screen.findByText('id-in-analytics')).toBeTruthy()
     // And the database picker followed, so the query does not run against shop.
     await waitFor(() => expect((screen.getByTitle('Database (type or pick)') as HTMLInputElement).value).toBe('analytics'))
+    // The query editor was given the same collection, for whoever wants it.
+    await userEvent.click(screen.getByRole('button', { name: /^Query$/ }))
+    const editor = screen.getByPlaceholderText(/MongoDB command as JSON/i) as HTMLTextAreaElement
+    expect(editor.value).toContain('"find": "events"')
   })
 })
 
@@ -149,6 +169,7 @@ describe('the query pane', () => {
     stubMongo()
     const { container } = render(<DatabaseView db={DB} visible />)
     await screen.findByTitle('shop')
+    await userEvent.click(screen.getByRole('button', { name: /^Query$/ }))
     const editor = container.querySelector('.db-editor') as HTMLElement
     const results = container.querySelector('.db-results') as HTMLElement
     // `grow` is flex:1 and no inline height; `idle` takes the results out of
@@ -165,6 +186,7 @@ describe('the query pane', () => {
     stubMongo()
     const { container } = render(<DatabaseView db={DB} visible />)
     await screen.findByTitle('shop')
+    await userEvent.click(screen.getByRole('button', { name: /^Query$/ }))
     await userEvent.click(screen.getByRole('button', { name: /Run/ }))
     await waitFor(() => expect(container.querySelector('.db-editor.grow')).toBeNull())
     const editor = container.querySelector('.db-editor') as HTMLElement
