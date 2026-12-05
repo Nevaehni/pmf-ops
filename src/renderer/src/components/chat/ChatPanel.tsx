@@ -10,6 +10,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  Copy,
   Download,
   FileText,
   ImageIcon,
@@ -23,6 +24,7 @@ import {
   ShieldCheck,
   Square,
   SquarePen,
+  SquareTerminal,
   Trash2,
   TriangleAlert,
   PictureInPicture2,
@@ -30,11 +32,13 @@ import {
   Columns2
 } from 'lucide-react'
 import { CHAT_SESSION_MODES, type ChatSessionMode, type ChatThread } from '../../../../shared/codexChat'
-import { useT } from '../../lib/i18n'
+import { t, useT } from '../../lib/i18n'
 import { Trans } from '../../lib/Trans'
 import { clsx } from '../../lib/format'
 import { useApp } from '../../store/app'
 import { toast } from '../../store/toast'
+import { copyText } from '../../lib/clipboard'
+import { queueTerminalInput } from '../../lib/terminalInput'
 import { CHAT_WIDTHS, useCodexChat, type ChatWidth } from '../../store/codexChat'
 import { activeTurn, isBusy, threadTitle, visibleTurns } from '../../lib/codexChatState'
 import type { MessageKey } from '../../../../shared/i18n'
@@ -52,6 +56,27 @@ import { useChatPopout } from '../../store/chatPopout'
 
 /** How Codex is installed; the same on every platform. */
 const INSTALL_COMMAND = 'npm install -g @openai/codex'
+
+/**
+ * Install Codex from the "not installed" screen: a terminal on this computer
+ * opens with the command already typed and run, so the user sees npm's own
+ * output and any question it asks. Without a local shell to open, the command
+ * is copied instead and the user is told so.
+ */
+function installCodexInTerminal(): void {
+  const st = useApp.getState()
+  const shell = st.localShells.find((sh) => sh.isDefault) ?? st.localShells[0]
+  if (!shell || st.settings.localTerminalEnabled === false) {
+    copyText(INSTALL_COMMAND, { notify: t('chat.installNoTerminal') })
+    return
+  }
+  st.openLocal(shell)
+  const after = useApp.getState()
+  const pane = after.activeTabId ? after.panes[after.activeTabId]?.panes[0] : undefined
+  if (pane) queueTerminalInput(pane.id, INSTALL_COMMAND + '\r')
+  after.setActivity('connections')
+  toast(t('chat.installStarted'), 'ok')
+}
 
 const MODE_LABEL: Record<ChatSessionMode, MessageKey> = {
   readOnly: 'shared.mcp.mode.readOnly.label',
@@ -712,10 +737,27 @@ function useGate(): React.JSX.Element | null {
         </div>
         <h3>{t('chat.missingTitle')}</h3>
         <p>{t('chat.missingBody')}</p>
-        <code className="chat-inline-code">{INSTALL_COMMAND}</code>
-        <button type="button" className="btn" onClick={() => void restart()}>
-          <RefreshCw size={14} /> {t('common.retry')}
-        </button>
+        <div className="chat-install-cmd">
+          <code>{INSTALL_COMMAND}</code>
+          <button
+            type="button"
+            className="btn ghost sm"
+            title={t('chat.installCopy')}
+            aria-label={t('chat.installCopy')}
+            onClick={() => copyText(INSTALL_COMMAND, { notify: t('chat.installCopied') })}
+          >
+            <Copy size={14} />
+          </button>
+        </div>
+        <div className="row" style={{ gap: 'var(--sp-2)', justifyContent: 'center' }}>
+          <button type="button" className="btn primary" onClick={installCodexInTerminal}>
+            <SquareTerminal size={14} /> {t('chat.installRun')}
+          </button>
+          <button type="button" className="btn" onClick={() => void restart()}>
+            <RefreshCw size={14} /> {t('chat.installCheck')}
+          </button>
+        </div>
+        <p className="chat-install-note">{t('chat.installNote')}</p>
       </div>
     )
   }

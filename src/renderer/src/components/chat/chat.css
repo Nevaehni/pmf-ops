@@ -1145,3 +1145,25 @@ body.popout-chat #pmf-popout-chat {
   font-style: italic;
   white-space: pre-wrap;
 }
+
+/* The install command on the "Codex is not installed" screen: selectable, with
+   a copy button beside it, since the body is user-select:none app-wide. */
+.chat-install-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-input);
+}
+.chat-install-cmd code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  user-select: all;
+  cursor: text;
+}
+.chat-install-note {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}

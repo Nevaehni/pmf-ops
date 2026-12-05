@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
+import { takeTerminalInput } from '../src/renderer/src/lib/terminalInput'
 import { ChatPanel } from '../src/renderer/src/components/chat/ChatPanel'
 import { useCodexChat } from '../src/renderer/src/store/codexChat'
 import { emptyConversation } from '../src/renderer/src/lib/codexChatState'
@@ -89,6 +90,20 @@ describe('ChatPanel', () => {
     render(<ChatPanel />)
     expect(await screen.findByText('Codex is not installed')).toBeTruthy()
     expect(screen.getByText('npm install -g @openai/codex')).toBeTruthy()
+  })
+
+  // Reported: the command was shown with no way to copy it or run it.
+  it('installs Codex in a terminal on this computer, or copies the command', async () => {
+    bridge({ status: { state: 'missing' } })
+    useApp.setState({ localShells: [{ id: 'sh-1', label: 'PowerShell', isDefault: true } as never], tabs: [] })
+    render(<ChatPanel />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Install in a terminal' }))
+    const st = useApp.getState()
+    expect(st.tabs.at(-1)).toMatchObject({ kind: 'local', shellId: 'sh-1' })
+    expect(st.activity).toBe('connections')
+    const pane = st.panes[st.activeTabId!].panes[0]
+    expect(takeTerminalInput(pane.id)).toBe('npm install -g @openai/codex\r')
+    expect(screen.getByRole('button', { name: 'Copy the command' })).toBeTruthy()
   })
 
   it('offers sign-in when Codex has no account', async () => {
