@@ -141,7 +141,7 @@ export function VpnManager(): React.JSX.Element {
       {/* The kind comes from the banner: it knows what it found, and the
           dialog shows one kind at a time, so opening the OpenVPN one for a
           WireGuard find showed an empty list. */}
-      <FoundProfilesBanner onReview={(kind) => importProfile(kind)} />
+      <FoundProfilesBanner onReview={(kind) => importProfile(kind)} onAddTailscale={addTailscale} />
 
       {profiles.length === 0 ? (
         <EmptyState

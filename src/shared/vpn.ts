@@ -764,6 +764,17 @@ export interface VpnImportResult {
 
 // Main-process only. The split exists so the compiler stops `secrets` from
 // being returned over IPC by accident.
+/**
+ * A file a VPN profile was imported from, remembered so the profile can be
+ * found again after it is deleted, wherever the file is: discovery only walks
+ * the usual folders, and a profile dropped in from the Desktop is in none of
+ * them.
+ */
+export interface VpnSourceHint {
+  path: string
+  kind: DiscoveredVpnProfile['kind']
+}
+
 export interface DiscoveredVpnProfile {
   /** The two kinds whose installers leave profiles in a known place. frp and
    *  Tailscale have no such directory, so there is nothing to scan for. */
@@ -870,6 +881,9 @@ export interface ImportedSecrets {
 export interface HostVpnClients {
   /** OpenVPN Connect is installed, so a profile can be handed to it. */
   openVpnConnect: boolean
+  /** The Tailscale app is installed on this computer, so the VPN page offers
+   *  to add a Tailscale profile. Absent from an older main. */
+  tailscale?: boolean
   /** winget is here, so "Install OpenVPN" can install rather than link. */
   winget: boolean
 }

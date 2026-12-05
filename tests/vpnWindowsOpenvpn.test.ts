@@ -392,6 +392,22 @@ describe('finding profiles that are already on the machine', () => {
     expect(found.map((p) => p.sourcePath)).toEqual([ok])
   })
 
+  // A profile imported from the Desktop and then deleted: the Desktop is not
+  // one of the usual folders, so only the remembered source brings it back.
+  it('reads a remembered source file wherever it is, and leaves it out while it is imported', async () => {
+    const { home } = setUpWindowsProfiles()
+    const file = putProfile(join(home, 'Desktop'), 'from-desktop.ovpn')
+    const hint = [{ path: file, kind: 'openvpn' as const }]
+
+    expect(await discoverVpnProfiles()).toEqual([])
+    expect((await discoverVpnProfiles({ extraPaths: hint })).map((p) => p.sourcePath)).toEqual([file])
+    expect(await discoverVpnProfiles({ extraPaths: hint, knownSourcePaths: [file] })).toEqual([])
+    // Another kind's scan, a relative path and a file that is gone say nothing.
+    expect(await discoverVpnProfiles({ kinds: ['wireguard'], extraPaths: hint })).toEqual([])
+    expect(await discoverVpnProfiles({ extraPaths: [{ path: 'from-desktop.ovpn', kind: 'openvpn' }] })).toEqual([])
+    expect(await discoverVpnProfiles({ extraPaths: [{ path: join(home, 'gone.ovpn'), kind: 'openvpn' }] })).toEqual([])
+  })
+
   it('returns nothing, rather than throwing, on a machine with no OpenVPN', async () => {
     setUpWindowsProfiles()
     await expect(discoverVpnProfiles()).resolves.toEqual([])

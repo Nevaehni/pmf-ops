@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { stubBridge } from './setup/renderer'
 import { FoundProfilesBanner } from '../src/renderer/src/components/vpn/FoundProfilesBanner'
@@ -89,8 +89,39 @@ describe('the found-profiles offer', () => {
     // off, so asking for OpenVPN alone would leave it unreachable.
     expect(discoverProfiles).toHaveBeenCalledWith(
       ['/Users/x/OpenVPN/config/work.ovpn'],
-      ['openvpn', 'wireguard']
+      ['openvpn', 'wireguard'],
+      []
     )
+  })
+
+  // Reported: import a profile, delete it, and the offer never came back
+  // without leaving the page. And one imported from the Desktop was never
+  // offered again at all, since the Desktop is not one of the usual folders.
+  it('scans again when a profile is deleted, and reads remembered source files too', async () => {
+    const path = '/Users/x/Desktop/office.ovpn'
+    useApp.setState((st) => ({
+      vpns: [{ id: 'p1', workspaceId: 'w', name: 'office', autoStart: false, spec: { kind: 'openvpn', sourcePath: path } }],
+      settings: { ...st.settings, vpnImportSources: [{ path, kind: 'openvpn' }] }
+    }) as never)
+    render(<FoundProfilesBanner onReview={() => {}} />)
+    await waitFor(() => expect(discoverProfiles).toHaveBeenCalledTimes(1))
+    expect(discoverProfiles.mock.calls[0]).toEqual([[path], ['openvpn', 'wireguard'], [{ path, kind: 'openvpn' }]])
+
+    discoverProfiles.mockResolvedValue([found({ sourcePath: path, name: 'office' })])
+    act(() => useApp.setState({ vpns: [] }))
+    await waitFor(() => expect(discoverProfiles).toHaveBeenCalledTimes(2))
+    expect(discoverProfiles.mock.calls[1][0]).toEqual([])
+    expect(await screen.findByText(/One OpenVPN profile is already on this machine/)).toBeTruthy()
+  })
+
+  it('offers Tailscale when the app is installed here and the workspace has none', async () => {
+    const hostClients = vi.fn(async () => ({ openVpnConnect: false, winget: false, tailscale: true }))
+    stubBridge({ vpn: { discoverProfiles, commitImportFile, hostClients } })
+    const add = vi.fn()
+    render(<FoundProfilesBanner onReview={() => {}} onAddTailscale={add} />)
+    expect(await screen.findByText('Tailscale is installed on this computer')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Add Tailscale' }))
+    expect(add).toHaveBeenCalled()
   })
 
   it('does not offer a profile that cannot be imported', async () => {

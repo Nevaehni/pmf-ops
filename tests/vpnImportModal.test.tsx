@@ -105,6 +105,36 @@ describe('the folder a dropped profile came from', () => {
   })
 })
 
+describe('profiles found on this machine, again', () => {
+  // Reported: after importing a profile and deleting it, the dialog showed
+  // nothing but the file picker. The file is remembered and read again, and
+  // when nothing is found the dialog says where it looked.
+  it('remembers the file a dropped profile came from, on the profile and for the next scan', async () => {
+    render(<VpnImportModal kind="openvpn" onClose={() => {}} />)
+    const zone = screen.getByPlaceholderText(/Paste an .ovpn profile/).parentElement as Element
+    await drop(zone, file('work.ovpn', 'client\n'))
+    await waitFor(() => expect(vpnImport).toHaveBeenCalled())
+    await userEvent.click(await screen.findByText('Import profile'))
+    await waitFor(() => expect(useApp.getState().vpns).toHaveLength(1))
+    expect((useApp.getState().vpns[0].spec as { sourcePath?: string }).sourcePath).toBe('/Users/x/Downloads/work.ovpn')
+    expect(useApp.getState().settings.vpnImportSources?.[0]).toEqual({ path: '/Users/x/Downloads/work.ovpn', kind: 'openvpn' })
+  })
+
+  it('says where it looked when it found nothing, and looks again on request', async () => {
+    const discoveryPlaces = vi.fn(async () => ['/Users/x/.config/openvpn', '/etc/openvpn'])
+    stubBridge({ vpn: { import: vpnImport, commitImport, commitImportFile, discoverProfiles, discoveryPlaces }, sftp: { pathFor } })
+    render(<VpnImportModal kind="openvpn" onClose={() => {}} />)
+    expect(await screen.findByText('No profiles found in the usual places on this computer')).toBeTruthy()
+    expect(await screen.findByText('Looked in 2 folders')).toBeTruthy()
+    expect(screen.getByText('/etc/openvpn')).toBeTruthy()
+
+    discoverProfiles.mockResolvedValue([found()])
+    await userEvent.click(screen.getByRole('button', { name: /Look again/ }))
+    expect(await screen.findByText('work')).toBeTruthy()
+    expect(discoverProfiles).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('a profile found on this machine', () => {
   it('is not stored by pressing the button next to it', async () => {
     discoverProfiles.mockResolvedValue([found()])

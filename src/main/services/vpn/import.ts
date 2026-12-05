@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import type { Dirent } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
-import { basename, dirname, join, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, sep } from 'node:path'
 import type {
   FrpSpec,
   OpenVpnSpec,
@@ -10,7 +10,8 @@ import type {
   VpnSecretRef,
   VpnSpec,
   WireGuardSpec,
-  DiscoveredVpnProfile
+  DiscoveredVpnProfile,
+  VpnSourceHint
 } from '../../../shared/vpn'
 import { isVaultLockedError } from '../credentialResolver'
 import { openVpnRegistryPaths, winProgramRoots } from './binaries'
@@ -346,6 +347,21 @@ export interface DiscoverVpnOptions {
   kinds?: DiscoveredVpnProfile['kind'][]
   /** Overridable so the budget is testable without a slow filesystem. */
   budgetMs?: number
+  /**
+   * Files profiles were imported from before, read again wherever they are:
+   * a profile imported from the Desktop and then deleted is in none of the
+   * usual folders, and would otherwise only come back through the file picker.
+   */
+  extraPaths?: VpnSourceHint[]
+}
+
+/** The most remembered files read per scan. */
+const MAX_EXTRA_PATHS = 50
+
+/** The folders a scan looks in for these kinds, for the import dialog to show
+ *  when it found nothing there. */
+export async function discoveryPlaces(kinds: DiscoveredVpnProfile['kind'][]): Promise<string[]> {
+  return (await profileDirs(kinds)).map((d) => d.dir)
 }
 
 /**
@@ -372,7 +388,20 @@ export async function discoverVpnProfiles(
   if (scan.complete) scanCache.set(key, { at: Date.now(), scan })
 
   const known = new Set((opts.knownSourcePaths ?? []).map((p) => p.toLowerCase()))
-  return scan.profiles.filter((p) => !known.has(p.sourcePath.toLowerCase()))
+  const out = scan.profiles.filter((p) => !known.has(p.sourcePath.toLowerCase()))
+  const listed = new Set(scan.profiles.map((p) => p.sourcePath.toLowerCase()))
+  for (const hint of (opts.extraPaths ?? []).slice(0, MAX_EXTRA_PATHS)) {
+    if (!kinds.includes(hint.kind) || !isAbsolute(hint.path)) continue
+    const key = hint.path.toLowerCase()
+    if (known.has(key) || listed.has(key)) continue
+    listed.add(key)
+    // Gone, moved or no longer a file: nothing to offer, and nothing to say.
+    const st = await stat(hint.path).catch(() => null)
+    if (!st?.isFile() || st.size > MAX_PROFILE_BYTES) continue
+    const entry = await readProfile(hint.path, hint.kind).catch(() => null)
+    if (entry) out.push(entry)
+  }
+  return out
 }
 
 async function runScan(

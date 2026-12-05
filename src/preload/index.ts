@@ -248,7 +248,8 @@ import type {
   VpnDiagnoseRefusal,
   VpnDiagnoseResult,
   VpnDiagnoseTarget,
-  DiscoveredVpnProfile
+  DiscoveredVpnProfile,
+  VpnSourceHint
 } from '../shared/vpn'
 import type { VaultIndexResult } from '../shared/vaultIndex'
 import type { FillSource } from '../shared/passwordPrompt'
@@ -2246,9 +2247,15 @@ const api = {
       knownSourcePaths?: string[],
       /** Which engines to scan for. Omitted means OpenVPN only, which is what
        *  the import dialog wants; the VPN screen asks for both. */
-      kinds?: DiscoveredVpnProfile['kind'][]
+      kinds?: DiscoveredVpnProfile['kind'][],
+      /** Files profiles were imported from before, read again wherever they
+       *  are, so a deleted profile can be found and imported again. */
+      extraPaths?: VpnSourceHint[]
     ): Promise<DiscoveredVpnProfile[]> =>
-      ipcRenderer.invoke('vpn:discoverProfiles', knownSourcePaths, kinds),
+      ipcRenderer.invoke('vpn:discoverProfiles', knownSourcePaths, kinds, extraPaths),
+    /** The folders that scan looks in. */
+    discoveryPlaces: (kinds?: DiscoveredVpnProfile['kind'][]): Promise<string[]> =>
+      ipcRenderer.invoke('vpn:discoveryPlaces', kinds),
     /**
      * Import one of those by path, rather than by text.
      *

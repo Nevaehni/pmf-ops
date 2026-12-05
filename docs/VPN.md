@@ -431,6 +431,20 @@ new ones** to leave them alone. Deleting the profile clears the default.
   and down arrow keys.
 - **Cancel**, while a profile is connecting, stops the attempt at once rather
   than waiting for it to time out.
+- **Profiles already on this computer.** The VPN tab, and the import dialog
+  for WireGuard and OpenVPN, look in the folders those clients keep profiles
+  in and offer what they find. PMF Ops also remembers the file each profile was
+  imported from, wherever it was, so a profile you delete is offered again
+  without going back to the file. When the dialog finds nothing it lists the
+  folders it looked in, and **Look again** scans once more. When the Tailscale
+  app is installed and the workspace has no Tailscale profile, the VPN tab
+  offers to add one; PMF Ops runs its own Tailscale node with its own sign-in
+  and does not touch the app.
+- **The status bar** always shows the VPN spot while the workspace has a VPN:
+  "VPN off", or the name of the connected VPN with a green shield, amber when
+  a VPN is up but not passing traffic. Clicking it lists the workspace's VPNs
+  with **Connect** and **Disconnect**. Disconnecting a VPN that open sessions
+  use asks first, as it does on the VPN tab.
 - Notices about other VPN software on the machine, such as OpenVPN Connect,
   are shown inside a profile's details rather than under every row, and each
   can be closed for good.

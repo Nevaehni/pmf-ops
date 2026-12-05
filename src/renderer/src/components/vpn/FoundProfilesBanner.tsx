@@ -6,6 +6,7 @@ import { withVaultUnlock } from '../../lib/withVaultUnlock'
 import { toast } from '../../store/toast'
 import type { DiscoveredVpnProfile } from '../../../../shared/vpn'
 import { t as tr, useT } from '../../lib/i18n'
+import { importedVpnSources, rememberVpnSource, vpnSourceHints } from '../../lib/vpnSources'
 
 /**
  * OpenVPN profiles this machine already has, offered on the VPN screen.
@@ -44,6 +45,8 @@ import { t as tr, useT } from '../../lib/i18n'
  * brings the offer back on its own.
  */
 const DISMISSED_KEY = 'pmf-ops.vpn.foundProfiles.dismissed'
+/** "Not now" on the Tailscale offer. */
+const TAILSCALE_DISMISSED_KEY = 'pmf-ops.vpn.tailscaleOffer.dismissed'
 
 function dismissedPaths(): Set<string> {
   try {
@@ -78,8 +81,12 @@ function summary(found: DiscoveredVpnProfile[]): string {
 }
 
 export function FoundProfilesBanner({
-  onReview
+  onReview,
+  onAddTailscale
 }: {
+  /** Adds a Tailscale profile, offered when the Tailscale app is installed
+   *  here and the workspace has none. */
+  onAddTailscale?: () => void
   /** Opens the import dialog FOR A KIND. It shows one kind at a time, so a
    *  review that always opened the OpenVPN one could not show a WireGuard
    *  find at all. */
@@ -87,12 +94,35 @@ export function FoundProfilesBanner({
 }): React.JSX.Element | null {
   const t = useT()
   const workspaceId = useApp((s) => s.activeId())
-  const profiles = useApp((s) => s.vpns)
   const upsertVpnProfile = useApp((s) => s.upsertVpnProfile)
+  // The files every profile was imported from. When one goes, its profile was
+  // deleted, and the file it came from is worth offering again.
+  const importedKey = useApp((s) =>
+    s.vpns
+      .map((p) => (p.spec as { sourcePath?: string } | undefined)?.sourcePath ?? '')
+      .filter(Boolean)
+      .sort()
+      .join('\n')
+  )
+  const hasTailscale = useApp((s) => s.vpns.some((p) => p.workspaceId === s.activeId() && p.spec.kind === 'tailscale'))
+  const [tailscaleHere, setTailscaleHere] = useState(false)
+  const [tailscaleDeclined, setTailscaleDeclined] = useState(() => localStorage.getItem(TAILSCALE_DISMISSED_KEY) === '1')
 
   const [found, setFound] = useState<DiscoveredVpnProfile[]>([])
   const [declined, setDeclined] = useState(dismissedPaths)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!onAddTailscale || !bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'hostClients')) return
+    let live = true
+    void window.pmfOps.vpn
+      .hostClients()
+      .then((h) => live && setTailscaleHere(h?.tailscale === true))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [onAddTailscale])
 
   useEffect(() => {
     // Older preload, newer renderer: degrade to showing nothing rather than
@@ -100,15 +130,16 @@ export function FoundProfilesBanner({
     if (!bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'discoverProfiles')) {
       return
     }
+    // Not while "Import all" runs: it takes its own finds off the list, and a
+    // new scan would pull the list out from under it.
+    if (busy) return
     let live = true
-    const already = profiles
-      .map((p) => (p.spec as { sourcePath?: string } | undefined)?.sourcePath)
-      .filter((path): path is string => !!path)
+    const already = importedVpnSources()
     void window.pmfOps.vpn
       // BOTH KINDS. WireGuard discovery exists in main — /etc/wireguard,
       // ~/.config/wireguard, the official Windows client's tunnel store — and
       // defaults off, so asking for OpenVPN alone left all of it unreachable.
-      .discoverProfiles(already, ['openvpn', 'wireguard'])
+      .discoverProfiles(already, ['openvpn', 'wireguard'], vpnSourceHints())
       // A machine that has never had OpenVPN on it is the ordinary case, and
       // it has nothing to say about it.
       .then((list) => live && setFound(list.filter((p) => p.report.ok)))
@@ -116,15 +147,34 @@ export function FoundProfilesBanner({
     return () => {
       live = false
     }
-    // Once per mount. `profiles` changes as these are imported, and re-running
-    // would pull the list out from under the button being pressed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    // Again whenever the imported files change: a deleted profile's file is
+    // offered again at once, instead of only the next time this page opens.
+  }, [importedKey, busy])
 
   // The scan still runs after a decline: it is what tells us whether anything
   // NEW has turned up since.
   const offer = found.filter((p) => !declined.has(p.sourcePath))
-  if (offer.length === 0) return null
+  const tailscaleOffer = !!onAddTailscale && tailscaleHere && !hasTailscale && !tailscaleDeclined
+  const declineTailscale = (): void => {
+    localStorage.setItem(TAILSCALE_DISMISSED_KEY, '1')
+    setTailscaleDeclined(true)
+  }
+  const tailscaleBanner = tailscaleOffer ? (
+    <div className="vpn-found-offer">
+      <Globe size={18} style={{ color: 'var(--accent-ink)', flexShrink: 0 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="s-title">{t('vpn.found.tailscaleTitle')}</div>
+        <div className="s-desc">{t('vpn.found.tailscaleDesc')}</div>
+      </div>
+      <button className="btn primary size-28" onClick={onAddTailscale}>
+        {t('vpn.manager.addTailscale')}
+      </button>
+      <button className="btn ghost size-28" onClick={declineTailscale} title={t('vpn.found.notNow')}>
+        <X size={14} />
+      </button>
+    </div>
+  ) : null
+  if (offer.length === 0) return tailscaleBanner
 
   const decline = (): void => {
     const next = new Set([...declined, ...offer.map((p) => p.sourcePath)])
@@ -161,6 +211,7 @@ export function FoundProfilesBanner({
           )
         )
         if (res.ok && res.spec) {
+          rememberVpnSource(profile.sourcePath, profile.kind)
           // A COMMIT RESULT IS NOT A PROFILE.
           //
           // This used to hand the store `res` — `{ ok, spec, vaultEntryId }` —
@@ -211,6 +262,8 @@ export function FoundProfilesBanner({
   }
 
   return (
+    <>
+    {tailscaleBanner}
     <div className="vpn-found-offer">
       <Globe size={18} style={{ color: 'var(--accent-ink)', flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -242,5 +295,6 @@ export function FoundProfilesBanner({
         <X size={14} />
       </button>
     </div>
+    </>
   )
 }

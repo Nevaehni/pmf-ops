@@ -294,6 +294,7 @@ import {
 } from './services/vpn/manager'
 import {
   discoverVpnProfiles,
+  discoveryPlaces,
   vpnCommitImport,
   vpnCommitImportFile,
   vpnDeleteSecrets,
@@ -425,7 +426,8 @@ import type {
   VpnProfile,
   VpnPublicKeyResult,
   VpnSpec,
-  DiscoveredVpnProfile
+  DiscoveredVpnProfile,
+  VpnSourceHint
 } from '../shared/vpn'
 import { readVpnStartOptions } from '../shared/vpn'
 import { externalEditOpen, externalEditStop, externalEditDisposeAll } from './services/extedit'
@@ -6575,10 +6577,35 @@ ipcMain.handle(
 // `knownSourcePaths` is what the renderer has already imported, so a second
 // scan offers only what is new -- the file stays on disk and is re-found every
 // time, so identity is the path rather than a hash of the contents.
+/** Remembered import sources from the renderer: absolute paths and a kind
+ *  each, at most fifty. Anything else is dropped rather than read. */
+function sourceHints(v: unknown): VpnSourceHint[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .filter(
+      (h): h is VpnSourceHint =>
+        !!h &&
+        typeof h === 'object' &&
+        typeof (h as VpnSourceHint).path === 'string' &&
+        (h as VpnSourceHint).path.length < 4096 &&
+        ((h as VpnSourceHint).kind === 'openvpn' || (h as VpnSourceHint).kind === 'wireguard')
+    )
+    .slice(0, 50)
+    .map((h) => ({ path: h.path, kind: h.kind }))
+}
 ipcMain.handle(
   'vpn:discoverProfiles',
-  (_e, knownSourcePaths?: string[], kinds?: DiscoveredVpnProfile['kind'][]) =>
-    discoverVpnProfiles({ knownSourcePaths, kinds })
+  (_e, knownSourcePaths?: string[], kinds?: DiscoveredVpnProfile['kind'][], extraPaths?: unknown) =>
+    discoverVpnProfiles({ knownSourcePaths, kinds, extraPaths: sourceHints(extraPaths) })
+)
+// The folders that scan looks in, named in the import dialog when it found
+// nothing, so "nothing found" says where it looked.
+ipcMain.handle('vpn:discoveryPlaces', (_e, kinds?: unknown) =>
+  discoveryPlaces(
+    Array.isArray(kinds)
+      ? kinds.filter((k): k is DiscoveredVpnProfile['kind'] => k === 'openvpn' || k === 'wireguard')
+      : ['openvpn', 'wireguard']
+  )
 )
 // The file is read IN MAIN. The renderer never sees the text, which for an
 // .ovpn with an inline `<key>` block is the private key itself -- and reading

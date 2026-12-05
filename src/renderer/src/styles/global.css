@@ -9000,3 +9000,18 @@ body.popout-window {
   align-self: flex-start;
   border-top: 1px solid var(--border-subtle);
 }
+
+/* The import dialog's list of folders the scan looked in (vpn/VpnImportModal.tsx). */
+.vpn-import-places {
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+.vpn-import-places summary {
+  cursor: pointer;
+}
+.vpn-import-places ul {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}

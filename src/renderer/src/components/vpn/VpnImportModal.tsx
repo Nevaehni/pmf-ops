@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, FileUp, ShieldAlert, Upload } from 'lucide-react'
+import { AlertTriangle, FileUp, RefreshCw, ShieldAlert, Upload } from 'lucide-react'
 import { Field, Modal } from '../common/Modal'
 import { VpnProfileForm } from './VpnProfileForm'
 import { useApp } from '../../store/app'
@@ -14,6 +14,7 @@ import { bridgeHas } from '../../lib/bridge'
 import type { DiscoveredVpnProfile } from '../../../../shared/vpn'
 import { isVaultLocked, withVaultUnlock } from '../../lib/withVaultUnlock'
 import { useT } from '../../lib/i18n'
+import { importedVpnSources, rememberVpnSource, vpnSourceHints } from '../../lib/vpnSources'
 import type { MessageKey } from '../../../../shared/i18n'
 
 const ACCEPT: Record<ImportableVpnKind, string> = {
@@ -71,6 +72,9 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
    * gets none — that case is told what is missing instead.
    */
   const [baseDir, setBaseDir] = useState<string | undefined>(undefined)
+  /** The file itself, remembered with the profile so the scan finds it again
+   *  after the profile is deleted (lib/vpnSources.ts). */
+  const [filePath, setFilePath] = useState<string | undefined>(undefined)
   /**
    * A discovered profile the user has picked, waiting on its report.
    *
@@ -136,6 +140,7 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
     const sftp = window.pmfOps?.sftp as { pathFor?: (f: File) => string } | undefined
     const path = sftp?.pathFor?.(file)
     setBaseDir(path ? path.replace(/[\\/][^\\/]*$/, '') || undefined : undefined)
+    setFilePath(path || undefined)
     setPending(null)
     setText(body)
     setNameTouched(true)
@@ -222,6 +227,14 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
     // profile not set my DNS" is answerable from the profile itself rather than
     // from a modal the user closed at import time.
     if (!spec.strippedDirectives && stripped.length > 0) spec.strippedDirectives = stripped
+    // Where it came from, on the profile and remembered: the next scan leaves
+    // it out while the profile exists, and offers it again once it is deleted,
+    // wherever the file is.
+    const source = pending?.sourcePath ?? filePath
+    if (source && (spec.kind === 'openvpn' || spec.kind === 'wireguard')) {
+      if (!spec.sourcePath) spec.sourcePath = source
+      rememberVpnSource(source, spec.kind)
+    }
     const profile: VpnProfile = {
       id: `vpn-${crypto.randomUUID()}`,
       workspaceId,
@@ -279,16 +292,16 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
   const discoverable = kind === 'openvpn' || kind === 'wireguard'
   const [found, setFound] = useState<DiscoveredVpnProfile[]>([])
   const [scanning, setScanning] = useState(discoverable)
-  const known = useApp((s) => s.vpns)
+  // Bumped by "Look again".
+  const [scanTick, setScanTick] = useState(0)
+  const [places, setPlaces] = useState<string[]>([])
 
   useEffect(() => {
     if (!discoverable) return
     let live = true
-    const already = known
-      .map((profile) => (profile.spec as { sourcePath?: string } | undefined)?.sourcePath)
-      .filter((path): path is string => !!path)
+    setScanning(true)
     void window.pmfOps.vpn
-      .discoverProfiles(already, [kind as DiscoveredVpnProfile['kind']])
+      .discoverProfiles(importedVpnSources(), [kind as DiscoveredVpnProfile['kind']], vpnSourceHints())
       .then((list) => {
         if (live) setFound(list)
       })
@@ -302,10 +315,24 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
     return () => {
       live = false
     }
-    // `known` deliberately absent: importing one of these changes it, and
-    // re-scanning mid-modal would pull the list out from under the user.
+    // Not on every import: re-scanning mid-modal would pull the list out from
+    // under the user. Only when they ask, with "Look again".
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind])
+  }, [kind, scanTick])
+
+  // Where the scan looks, said when it found nothing there, so "nothing found"
+  // is something the user can check rather than take on trust.
+  useEffect(() => {
+    if (!discoverable || !bridgeHas(window.pmfOps?.vpn as Record<string, unknown> | undefined, 'discoveryPlaces')) return
+    let live = true
+    void window.pmfOps.vpn
+      .discoveryPlaces([kind as DiscoveredVpnProfile['kind']])
+      .then((list) => live && Array.isArray(list) && setPlaces(list))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [kind, discoverable])
 
   /**
    * Put a discovered profile into the review above, rather than importing it.
@@ -324,6 +351,7 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
     setPending(profile)
     setText('')
     setBaseDir(undefined)
+    setFilePath(undefined)
     setReport(profile.report)
     setReadWarnings(false)
     setCommitError(null)
@@ -351,7 +379,7 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
             is installed, these are almost certainly what the user came here to
             import, and asking them to find the same file by hand is the
             complaint that produced this. */}
-        {discoverable && (scanning || found.length > 0) && (
+        {discoverable && (
           <div
             className="col"
             style={{
@@ -364,9 +392,32 @@ export function VpnImportModal({ kind, onClose }: VpnImportModalProps): React.JS
             <div className="row" style={{ gap: 8 }}>
               <FileUp size={14} className="faint" />
               <span className="ui-note">
-                {scanning ? t('vpn.import.scanning') : t('vpn.import.found')}
+                {scanning
+                  ? t('vpn.import.scanning')
+                  : found.length > 0
+                    ? t('vpn.import.found')
+                    : t('vpn.import.foundNone')}
               </span>
+              <span className="grow" />
+              <button
+                type="button"
+                className="btn ghost size-28"
+                disabled={scanning}
+                onClick={() => setScanTick((n) => n + 1)}
+              >
+                <RefreshCw size={13} /> {t('vpn.import.lookAgain')}
+              </button>
             </div>
+            {!scanning && found.length === 0 && places.length > 0 && (
+              <details className="vpn-import-places">
+                <summary>{t('vpn.import.placesSummary', { count: places.length })}</summary>
+                <ul>
+                  {places.map((place) => (
+                    <li key={place}>{place}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {found.map((profile) => {
               // A file that will not import is listed with its reason rather
               // than hidden: a profile the user can see in Explorer and cannot

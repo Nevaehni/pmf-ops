@@ -38,6 +38,7 @@ import type {
   DatabaseConn
 } from '../types'
 import type { LocalShell } from '../../../shared/local'
+import type { VpnSourceHint } from '../../../shared/vpn'
 import type { HttpCheck } from '../../../shared/httpMonitor'
 import type { CicdConnection } from '../../../shared/cicd'
 import type { TerminalScheme } from '../../../shared/terminalTheme'
@@ -146,6 +147,11 @@ export interface AppSettings {
    * Missing means shown.
    */
   backupDirtyChip?: boolean
+  /**
+   * Files VPN profiles were imported from (lib/vpnSources.ts), so one that is
+   * deleted is found again by the scan wherever the file is. Paths only.
+   */
+  vpnImportSources?: VpnSourceHint[]
   lastBackupAt: string | null
   /**
    * Where the last backup went, when it went somewhere with a name.

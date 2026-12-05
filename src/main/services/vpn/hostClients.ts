@@ -80,9 +80,27 @@ export async function openVpnConnectExe(): Promise<string | undefined> {
   return undefined
 }
 
+/**
+ * Whether the Tailscale app is installed here, by where its installers put it.
+ * Only a hint for the VPN page, which then offers to add a Tailscale profile:
+ * PMF Ops runs its own Tailscale node, so nothing of the app's is read or used.
+ */
+export async function tailscaleInstalled(): Promise<boolean> {
+  const places =
+    process.platform === 'darwin'
+      ? ['/Applications/Tailscale.app']
+      : process.platform === 'win32'
+        ? winProgramRoots().map((root) => join(root, 'Tailscale'))
+        : ['/usr/bin/tailscale', '/usr/sbin/tailscaled', '/usr/local/bin/tailscale', '/snap/bin/tailscale']
+  for (const path of places) {
+    if (await stat(path).then(() => true, () => false)) return true
+  }
+  return false
+}
+
 export async function hostVpnClients(): Promise<HostVpnClients> {
-  const [others, winget] = await Promise.all([otherVpnClients(), hasWinget()])
-  return { openVpnConnect: others.includes('OpenVPN Connect'), winget }
+  const [others, winget, tailscale] = await Promise.all([otherVpnClients(), hasWinget(), tailscaleInstalled()])
+  return { openVpnConnect: others.includes('OpenVPN Connect'), winget, tailscale }
 }
 
 /** winget's "already installed, nothing newer" answer, which is a success for
