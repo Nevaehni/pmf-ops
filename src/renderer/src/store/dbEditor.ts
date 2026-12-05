@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useApp } from './app'
-import type { DatabaseConn } from '../types'
+import { MAX_SAVED_QUERIES, type DatabaseConn, type SavedQuery } from '../types'
 
 // Which database connection the add/edit dialog is working on.
 //
@@ -43,6 +43,17 @@ export function openDatabaseEditor(id: string): void {
  *  `dbClose` on top is not what makes it correct -- the new revision already
  *  makes the cache miss -- it is what frees the old client now instead of
  *  leaving it open against a database the user just repointed. */
+/**
+ * A connection's saved queries. Not an edit of the connection: it is not
+ * closed and its revision is not bumped, so an open tab keeps its session.
+ */
+export function setSavedQueries(id: string, saved: SavedQuery[]): void {
+  const state = useApp.getState()
+  state.replaceAll({
+    databases: state.databases.map((d) => (d.id === id ? { ...d, savedQueries: saved.slice(0, MAX_SAVED_QUERIES) } : d))
+  })
+}
+
 export function saveDatabaseEdit(id: string, patch: Partial<DatabaseConn>): void {
   const state = useApp.getState()
   if (typeof window !== 'undefined') void window.pmfOps?.db?.close?.(id)

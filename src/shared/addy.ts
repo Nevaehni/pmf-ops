@@ -201,6 +201,8 @@ export const NOT_SYNCED: Readonly<Record<string, string>> = {
     'a one-time pre-upgrade copy kept for local recovery; syncing it would resurrect v1 data on upgraded devices',
   httpHistory: 'device-local request history; sealed with this machine\'s keyring and never backed up',
   commandHistory: 'device-local terminal command history; sealed with this machine\'s keyring and never backed up',
+  queryHistory:
+    'device-local database query history with what each query returned; sealed with this machine\'s keyring and never backed up',
   apiLocal:
     'device-local HTTP state: the upgrade report until its banner is dismissed, and which collections\' certificate settings this device has not reviewed',
   chat:

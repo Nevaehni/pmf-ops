@@ -25,6 +25,7 @@ import {
 import { removeHistoryFiles } from './history'
 import { clearHistory as clearHttpHistory } from './httpHistory'
 import { clearCommandHistory } from './commandHistory'
+import { clearQueryHistory } from './queryHistory'
 import { CRED_PROXY_AUDIT_FILE } from './credProxy'
 import { RULES_FILE } from '../../shared/rules'
 import { openTarget, sha256, type BackupTarget, type TargetDeps } from './backupTargets'
@@ -538,6 +539,9 @@ export const ALL_DATA_FILES = [
   // Terminal command history (services/commandHistory.ts): sealed, redacted,
   // device-local, and a record of what this person typed.
   'pmf-ops-command-history.jsonl',
+  // Database query history (services/queryHistory.ts): sealed, redacted
+  // query text and what each query returned.
+  'pmf-ops-query-history.jsonl',
   // FOUND BY DERIVING THE LIST RATHER THAN READING IT. Both of these were
   // written to userData and in neither list, so "delete everything" left them
   // on disk — the same failure the eleven named below were found in, and found
@@ -739,6 +743,7 @@ export function deleteAllData(closeHistory?: () => void): BackupResult {
   // after one that failed). This empties both, and every file beside it.
   step('the HTTP request history', () => clearHttpHistory())
   step('the terminal command history', () => clearCommandHistory())
+  step('the database query history', () => clearQueryHistory())
 
   if (failed.length > 0) {
     return { ok: false, error: mt('main.backup.deletePartial', { detail: failed.join('; ') }) }

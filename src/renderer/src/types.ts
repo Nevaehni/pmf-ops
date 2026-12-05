@@ -306,7 +306,21 @@ export interface DatabaseConn {
   /** The vault entry holding this database's password, or its connection
    *  string when `uri` is true. Same contract as `Server.vaultEntryId`. */
   vaultEntryId?: string
+  /** Queries kept on purpose from the Query view, newest first. They travel
+   *  with the connection, like its name and host. At most MAX_SAVED_QUERIES. */
+  savedQueries?: SavedQuery[]
 }
+
+export interface SavedQuery {
+  id: string
+  name: string
+  text: string
+  /** Epoch ms. */
+  savedAt: number
+}
+
+export const MAX_SAVED_QUERIES = 200
+export const MAX_SAVED_QUERY_TEXT = 64 * 1024
 
 /**
  * The views an SSH tab can show. Deliberately NOT the union of every tab's

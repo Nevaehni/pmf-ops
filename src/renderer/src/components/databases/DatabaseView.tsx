@@ -24,7 +24,9 @@ import {
   Copy,
   X,
   ArrowLeftToLine,
-  ArrowRightToLine
+  ArrowRightToLine,
+  History,
+  Star
 } from 'lucide-react'
 import { useApp, useWorkspaceServers } from '../../store/app'
 import { TabStrip } from '../panel/TabStrip'
@@ -69,6 +71,11 @@ import { MenuButton } from '../common/MenuButton'
 import { deleteDatabasesConfirmed } from '../../lib/databaseActions'
 import { ContextMenu, type MenuEntry } from '../connections/ContextMenu'
 import { copyText } from '../../lib/clipboard'
+import { confirmAction } from '../../store/confirm'
+import { QueryLibrary, queryRecorded } from './QueryLibrary'
+import { storeResult, type QueryEntry, type StoredResult } from '../../../../shared/queryHistory'
+import { setSavedQueries } from '../../store/dbEditor'
+import { MAX_SAVED_QUERY_TEXT, type SavedQuery } from '../../types'
 
 /** SQL engines where one connection works in one database, which can be changed. */
 const SWITCHABLE: ReadonlySet<DbKind> = new Set(['mysql', 'postgres', 'mssql', 'clickhouse'])
@@ -205,6 +212,11 @@ export function DatabaseView({
   const [query, setQuery] = useState(DEFAULT_QUERY[db.kind])
   const [result, setResult] = useState<DbQueryResult | null>(null)
   const [running, setRunning] = useState(false)
+  /** Set while the grid shows a result from History rather than a fresh run. */
+  const [resultFrom, setResultFrom] = useState<{ at: number; truncated: boolean } | null>(null)
+  const [library, setLibrary] = useState<'history' | 'saved' | null>(null)
+  /** The save or rename dialog: a new query from the editor, or a saved one by id. */
+  const [naming, setNaming] = useState<{ id: string | null; name: string } | null>(null)
   // `message` is the sentence a person reads; `detail` is the driver's own text,
   // kept beside it so nothing is lost when the sentence is the short version.
   const [conn, setConn] = useState<{
@@ -458,16 +470,50 @@ export function DatabaseView({
   const execute = useCallback(async () => {
     if (!query.trim()) return
     setRunning(true)
+    setResultFrom(null)
     let r: DbQueryResult | undefined
+    const at = Date.now()
     try {
       r = await unlocked(async () => window.pmfOps?.db.query(cfgWith(dbName), query))
     } catch (err) {
       r = { ok: false, error: errorText(err) }
     }
-    setResult(r ?? { ok: false, error: t('databases.view.noAnswer') })
+    const shown = r ?? { ok: false, error: t('databases.view.noAnswer') }
+    setResult(shown)
     if (r?.ok && conn.phase !== 'ok') setConn({ phase: 'ok' })
     setRunning(false)
-  }, [query, conn.phase, cfgWith, dbName, unlocked, t])
+    recordQuery(db.id, dbName, query, shown, at)
+  }, [query, conn.phase, cfgWith, dbName, unlocked, t, db.id])
+
+  const savedQueries = db.savedQueries ?? []
+  const saveQuery = (name: string): void => {
+    const text = query.slice(0, MAX_SAVED_QUERY_TEXT)
+    const entry: SavedQuery = { id: crypto.randomUUID(), name, text, savedAt: Date.now() }
+    setSavedQueries(db.id, [entry, ...savedQueries])
+    setLibrary('saved')
+    toast(t('databases.library.savedToast', { name }), 'ok')
+  }
+  const renameSaved = (id: string, name: string): void =>
+    setSavedQueries(
+      db.id,
+      savedQueries.map((q) => (q.id === id ? { ...q, name } : q))
+    )
+  const deleteSaved = async (id: string): Promise<void> => {
+    const q = savedQueries.find((x) => x.id === id)
+    if (!q) return
+    const ok = await confirmAction({
+      title: t('common.confirmDelete.title', { name: q.name }),
+      message: t('databases.library.deleteSavedConfirm'),
+      confirmLabel: t('common.delete')
+    })
+    if (ok) setSavedQueries(db.id, savedQueries.filter((x) => x.id !== id))
+  }
+  const showStored = (e: QueryEntry): void => {
+    if (!e.result) return
+    setQuery(e.text)
+    setResult(fromStored(e.result, e))
+    setResultFrom({ at: e.at, truncated: e.result.truncated === true })
+  }
 
   /**
    * What the editor is waiting to be told before it runs.
@@ -501,6 +547,10 @@ export function DatabaseView({
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault()
       run()
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      if (query.trim()) setNaming({ id: null, name: firstLineName(query) })
     }
   }
 
@@ -903,7 +953,8 @@ export function DatabaseView({
               onSchemaChanged={() => void loadInfo(dbName)}
             />
           ) : (
-            <>
+            <div className="db-query-layout">
+            <div className="db-query-main">
           <div
             className={clsx('db-editor', !resultsOpen && 'grow')}
             style={resultsOpen ? { height: editor.size } : undefined}
@@ -931,8 +982,42 @@ export function DatabaseView({
                   Ctrl ⏎
                 </span>
               </button>
+              <button
+                className={clsx('btn sm', library === 'history' && 'active')}
+                aria-pressed={library === 'history'}
+                onClick={() => setLibrary((l) => (l === 'history' ? null : 'history'))}
+                title={t('databases.library.historyTitle')}
+              >
+                <History size={13} /> {t('databases.library.history')}
+              </button>
+              <button
+                className={clsx('btn sm', library === 'saved' && 'active')}
+                aria-pressed={library === 'saved'}
+                onClick={() => setLibrary((l) => (l === 'saved' ? null : 'saved'))}
+                title={t('databases.library.savedTitle')}
+              >
+                <Star size={13} /> {t('databases.library.saved')}
+              </button>
+              <button
+                className="btn sm"
+                disabled={!query.trim()}
+                onClick={() => setNaming({ id: null, name: firstLineName(query) })}
+                title={t('databases.library.saveTitle')}
+              >
+                {t('databases.library.save')}
+                <span className="kbd" style={{ marginLeft: 6 }}>
+                  Ctrl S
+                </span>
+              </button>
               <span className="spacer" />
-              {result?.elapsedMs != null && (
+              {resultFrom && (
+                <span className="chip" title={new Date(resultFrom.at).toLocaleString()}>
+                  {resultFrom.truncated
+                    ? t('databases.library.fromHistoryCut', { when: new Date(resultFrom.at).toLocaleString() })
+                    : t('databases.library.fromHistory', { when: new Date(resultFrom.at).toLocaleString() })}
+                </span>
+              )}
+              {!resultFrom && result?.elapsedMs != null && (
                 <span className="faint" style={{ fontSize: 11 }}>
                   {/* A grid says how many rows it has; this says it only when nothing else does. */}
                   {result.rowCount != null && result.kind !== 'rows'
@@ -962,10 +1047,61 @@ export function DatabaseView({
           <div className={clsx('db-results', !resultsOpen && 'idle')}>
             <Results result={result} phase={conn.phase} where={formatDbAddress(db.host, db.port)} />
           </div>
-            </>
+            </div>
+            {library && (
+              <QueryLibrary
+                dbId={db.id}
+                saved={savedQueries}
+                tab={library}
+                onTab={setLibrary}
+                onPick={(text) => {
+                  setQuery(text)
+                  setResultFrom(null)
+                }}
+                onShowResult={showStored}
+                onRename={(id) => {
+                  const q = savedQueries.find((x) => x.id === id)
+                  if (q) setNaming({ id, name: q.name })
+                }}
+                onDeleteSaved={(id) => void deleteSaved(id)}
+                onClose={() => setLibrary(null)}
+              />
+            )}
+            </div>
           )}
         </div>
       </div>
+
+      {naming && (
+        <Modal
+          title={naming.id ? t('databases.library.renameTitle') : t('databases.library.saveTitle')}
+          subtitle={naming.id ? undefined : t('databases.library.saveNote')}
+          onClose={() => setNaming(null)}
+          confirm={{
+            label: naming.id ? t('databases.library.rename') : t('databases.library.save'),
+            disabled: !naming.name.trim(),
+            onClick: () => {
+              const name = naming.name.trim().slice(0, 120)
+              if (naming.id) renameSaved(naming.id, name)
+              else saveQuery(name)
+              setNaming(null)
+            }
+          }}
+        >
+          <div className="field">
+            <label className="field-label" htmlFor="db-saved-name">
+              {t('databases.library.name')}
+            </label>
+            <input
+              id="db-saved-name"
+              className="input"
+              autoFocus
+              value={naming.name}
+              onChange={(e) => setNaming({ ...naming, name: e.target.value })}
+            />
+          </div>
+        </Modal>
+      )}
 
       {pendingRun && (
         <Modal
@@ -1349,4 +1485,52 @@ export function DatabaseWorkspace(): React.JSX.Element {
       ))}
     </div>
   )
+}
+
+/** A name to start the save dialog with: the query's first line, shortened. */
+function firstLineName(text: string): string {
+  const line = text.trim().split('\n')[0].replace(/\s+/g, ' ')
+  return line.length > 60 ? `${line.slice(0, 57)}…` : line
+}
+
+/**
+ * Hand a run to main's query history, unless the user turned it off. Results
+ * are cut here before they cross to main, and again in main.
+ */
+function recordQuery(dbId: string, database: string, text: string, r: DbQueryResult, at: number): void {
+  const settings = useApp.getState().settings
+  if (settings.queryHistory === false || !text.trim()) return
+  const result = settings.queryHistoryResults !== false ? storeResult(r) : undefined
+  const entry: QueryEntry = {
+    id: crypto.randomUUID(),
+    at,
+    dbId,
+    text,
+    ok: r.ok,
+    ...(database ? { database } : {}),
+    ...(r.error ? { error: r.error } : {}),
+    ...(r.elapsedMs != null ? { elapsedMs: r.elapsedMs } : {}),
+    ...(r.rowCount != null ? { rowCount: r.rowCount } : r.kind === 'rows' && r.rows ? { rowCount: r.rows.length } : {}),
+    ...(result ? { result } : {})
+  }
+  void window.pmfOps?.queryHistory
+    ?.add(entry)
+    .then((kept) => {
+      if (kept) queryRecorded(dbId)
+    })
+    .catch(() => {})
+}
+
+/** A stored result, in the shape the results grid takes. */
+function fromStored(r: StoredResult, e: QueryEntry): DbQueryResult {
+  const base = { ok: true, elapsedMs: e.elapsedMs, rowCount: e.rowCount }
+  if (r.kind === 'rows') return { ...base, kind: 'rows', columns: r.columns ?? [], rows: r.rows ?? [] }
+  if (r.kind === 'message') return { ...base, kind: 'message', message: r.text ?? '' }
+  let json: unknown = r.text ?? ''
+  try {
+    json = JSON.parse(r.text ?? '')
+  } catch {
+    /* kept as text: it was cut, or was never JSON */
+  }
+  return { ...base, kind: r.kind, json }
 }

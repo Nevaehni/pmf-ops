@@ -176,6 +176,10 @@ export interface AppSettings {
    * (shared/historyLimit.ts). Main is told by store/persist.ts.
    */
   historyLimit?: number
+  /** Record queries run in a database's Query view. On unless false. */
+  queryHistory?: boolean
+  /** Keep what each recorded query returned (first 100 rows). On unless false. */
+  queryHistoryResults?: boolean
   /** Monitor sections folded on this device, by id. */
   monitorCollapsed?: string[]
   /** Keep each recorded command's output with it. On unless false. */

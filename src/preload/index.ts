@@ -22,6 +22,7 @@ import type { PostmanAnswer, PostmanOp } from '../shared/postmanApi'
 import type { HoppscotchAnswer, HoppscotchOp } from '../shared/hoppscotchApi'
 import type { HistoryEntry } from '../shared/httpHistory'
 import type { CommandEntry } from '../shared/commandHistory'
+import type { QueryEntry } from '../shared/queryHistory'
 import { socketBridge, type SocketIpc } from '../shared/httpSocket'
 import type { CheckResult, HttpCheck } from '../shared/httpMonitor'
 import type {
@@ -1102,6 +1103,13 @@ const api = {
     clear: (target?: string): Promise<void> => ipcRenderer.invoke('commandHistory:clear', target),
     setOutput: (id: string, output: string): Promise<boolean> => ipcRenderer.invoke('commandHistory:setOutput', id, output),
     sealed: (): Promise<boolean> => ipcRenderer.invoke('commandHistory:sealed')
+  },
+  queryHistory: {
+    add: (entry: QueryEntry): Promise<QueryEntry | null> => ipcRenderer.invoke('queryHistory:add', entry),
+    list: (opts: { dbId: string; query?: string; limit?: number }): Promise<QueryEntry[]> =>
+      ipcRenderer.invoke('queryHistory:list', opts),
+    clear: (dbId?: string): Promise<void> => ipcRenderer.invoke('queryHistory:clear', dbId),
+    sealed: (): Promise<boolean> => ipcRenderer.invoke('queryHistory:sealed')
   },
   /** Settings → Terminal → Entries to keep, pushed the way ssh.setPoolIdle is. */
   history: {

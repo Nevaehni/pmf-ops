@@ -8530,3 +8530,102 @@ body.popout-window {
 .ops-why > div {
   margin-top: var(--sp-1);
 }
+
+/* The Query view with its History / Saved panel beside it. */
+.db-query-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.db-query-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.db-library {
+  flex: 0 0 300px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-sidebar);
+}
+.db-library-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+}
+.db-library-search {
+  position: relative;
+  padding: 0 var(--sp-2) var(--sp-2);
+}
+.db-library-search > svg {
+  position: absolute;
+  left: calc(var(--sp-2) + 9px);
+  top: 9px;
+  color: var(--text-faint);
+}
+.db-library-search > .input {
+  width: 100%;
+  padding-left: 28px;
+}
+.db-library-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.db-library-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.db-library-row:hover {
+  background: var(--bg-hover);
+}
+.db-library-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.db-library-text {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-library-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-library-meta {
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.db-library-error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-library-row.failed .db-library-text {
+  color: var(--text-muted);
+}

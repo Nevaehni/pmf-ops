@@ -364,6 +364,14 @@ import {
   setCommandHistoryLimit,
   setCommandOutput
 } from './services/commandHistory'
+import {
+  appendQuery,
+  clearQueryHistory,
+  listQueries,
+  pruneQueryHistory,
+  queryHistorySealed,
+  setQueryHistoryLimit
+} from './services/queryHistory'
 import { draftBugReport, explainFailure, installedEngines, listModels, suggestCommand } from './services/aiCommand'
 import { redactOutput } from './services/secretRedaction'
 import { setTerminalBridgeSender, windowAnswered } from './services/terminalBridge'
@@ -1723,7 +1731,15 @@ ipcMain.handle('commandHistory:list', (_e, opts: unknown) => listCommands(opts))
 ipcMain.handle('commandHistory:setOutput', (_e, id: unknown, output: unknown) => setCommandOutput(id, output))
 ipcMain.handle('commandHistory:clear', (_e, target: unknown) => clearCommandHistory(target))
 ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
-ipcMain.handle('history:setLimit', (_e, limit: unknown) => setCommandHistoryLimit(limit))
+ipcMain.handle('history:setLimit', (_e, limit: unknown) => {
+  const ok = setCommandHistoryLimit(limit)
+  setQueryHistoryLimit(limit)
+  return ok
+})
+ipcMain.handle('queryHistory:add', (_e, entry: unknown) => appendQuery(entry))
+ipcMain.handle('queryHistory:list', (_e, opts: unknown) => listQueries(opts))
+ipcMain.handle('queryHistory:clear', (_e, dbId: unknown) => clearQueryHistory(dbId))
+ipcMain.handle('queryHistory:sealed', () => queryHistorySealed())
 
 // The terminal's AI command helper: the user's own Claude Code or Codex, run
 // tool-less in an empty folder; see services/aiCommand.ts.
@@ -2419,6 +2435,11 @@ function startHistory(): void {
         pruneCommandHistory()
       } catch (err) {
         console.error('[commandHistory] retention pass failed:', err)
+      }
+      try {
+        pruneQueryHistory()
+      } catch (err) {
+        console.error('[queryHistory] retention pass failed:', err)
       }
     }
     pass()

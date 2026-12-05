@@ -31,6 +31,8 @@ A row is found by its primary key, so a table without one, a view, a ClickHouse 
 
 Values in a filter or an edit are always sent to the server as parameters, separately from the statement, so a quote or a semicolon in a value is just text.
 
+**History and saved queries.** *History* beside the Run button lists every query run on this connection, newest first and grouped by day, with when it ran, how long it took and how many rows it returned, or the error. Click one to put it back in the editor; the table icon shows what it returned at the time (up to its first 100 rows) without running it again. Passwords written into a query (`PASSWORD '…'`, `IDENTIFIED BY '…'`, Redis `AUTH`) are removed before it is kept. The history stays on this computer, sealed with its keyring, and keeps as many queries per connection as **Entries to keep** in Settings → Terminal (200 unless you change it); turn it, or just the results, off in the same place. *Save* (Ctrl+S) keeps the query in the editor under a name, in the *Saved* list; saved queries are stored with the connection and sync with it. Right-click one to rename or delete it.
+
 Clicking a table also puts a `SELECT` for it in the Query view, with the name quoted for the engine; the editor icon beside a table goes straight there. Query results use the same grid: every row the query returned, sortable by a header click, with export.
 
 ## Shells

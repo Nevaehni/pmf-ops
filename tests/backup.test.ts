@@ -58,6 +58,7 @@ const WRITES_TO_USERDATA = [
   'pmf-ops-credproxy-audit.jsonl',
   'pmf-ops-credproxy.json',
   'pmf-ops-data.json',
+  'pmf-ops-query-history.jsonl',
   'pmf-ops-debug.jsonl',
   'pmf-ops-folder-shares.json',
   // Built as `${FILE}.bak` in store.ts, so the derived grep below cannot see

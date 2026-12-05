@@ -293,6 +293,8 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyOutput.title', descKey: 'settingsPage.terminal.historyOutput.desc', aliases: 'command output history record' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyLimit.title', descKey: 'settingsPage.terminal.historyLimit.desc', aliases: 'history limit entries keep maximum clipboard query oldest size' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.queryHistory.title', descKey: 'settingsPage.terminal.queryHistory.desc', aliases: 'database sql query history record run' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.queryHistoryResults.title', descKey: 'settingsPage.terminal.queryHistoryResults.desc', aliases: 'database query results rows keep history' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyClear.title', descKey: 'settingsPage.terminal.historyClear.desc', aliases: 'delete commands history forget' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontFamily.title', descKey: 'settingsPage.terminal.fontFamily.desc', aliases: 'typeface monospace' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontSize.title', descKey: 'settingsPage.index.fontSize.desc', aliases: 'zoom bigger smaller text size' },
@@ -1269,6 +1271,20 @@ export function Settings(): React.JSX.Element {
                   onCommit={(n) => setSettings({ historyLimit: n })}
                 />
               </div>
+              <SettingSwitch
+                label={t('settingsPage.terminal.queryHistory.title')}
+                desc={t('settingsPage.terminal.queryHistory.desc')}
+                checked={settings.queryHistory !== false}
+                onChange={(v) => setSettings({ queryHistory: v })}
+              />
+              {settings.queryHistory !== false && (
+                <SettingSwitch
+                  label={t('settingsPage.terminal.queryHistoryResults.title')}
+                  desc={t('settingsPage.terminal.queryHistoryResults.desc')}
+                  checked={settings.queryHistoryResults !== false}
+                  onChange={(v) => setSettings({ queryHistoryResults: v })}
+                />
+              )}
               <div className="setting-row">
                 <div className="s-info">
                   <div className="s-title">{t('settingsPage.terminal.historyClear.title')}</div>
