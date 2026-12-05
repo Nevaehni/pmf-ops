@@ -3,7 +3,7 @@ import { useApp, vpnVaultEntryIds } from './app'
 import { bridgeOn } from '../lib/bridge'
 import { toast } from './toast'
 import { t } from '../lib/i18n'
-import type { VaultEntry, VaultField, VaultKind, VaultPinStatus, VaultStage, VaultStatus } from '../../../shared/vault'
+import { refileDatabaseEntries, type VaultEntry, type VaultField, type VaultKind, type VaultPinStatus, type VaultStage, type VaultStatus } from '../../../shared/vault'
 
 let seq = 0
 const uid = (p: string): string => `${p}-${Date.now().toString(36)}-${seq++}`
@@ -218,6 +218,12 @@ export const useVault = create<VaultState>((set, get) => ({
       if (r?.ok && r.entries) {
         set({ entries: r.entries })
         renameStaleVpnEntries(r.entries)
+        const st = useApp.getState()
+        const refiled = refileDatabaseEntries(r.entries, st.databases, st.servers)
+        if (refiled) {
+          set({ entries: refiled })
+          await persist(refiled, set)
+        }
       }
     } else {
       set({ entries: [], selectedId: null })

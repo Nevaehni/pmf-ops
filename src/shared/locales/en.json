@@ -10030,6 +10030,7 @@
   "vault.kindText.ovpnConfig": "OpenVPN configuration",
   "vault.kindText.wgPrivateKey": "WireGuard private key",
   "vault.kindText.vpnKey": "Key material",
+  "vault.kindText.connectionString": "Connection string",
   "vault.vpn.kindFixed": "This entry holds a VPN profile's credentials, so it stays a VPN profile.",
   "vault.vpn.note": "These are a VPN profile's credentials. Its servers and configuration are edited with the profile.",
   "vault.vpn.open": "Open in Tunnels",

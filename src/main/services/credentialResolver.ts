@@ -405,8 +405,9 @@ export function resolveDbSecrets<T extends { id: string; password?: string; uri?
          * authenticating with a stale copy of a credential the user has since
          * changed in the vault is worse than a clear failure.
          *
-         * `login` entries are what these reference — url, username, password is
-         * already exactly a database credential's shape, so no new vault kind.
+         * `database` entries are what these reference (an older `login` works
+         * the same): url, username and password are a database credential's
+         * shape, and the kind files it under the vault's Databases.
          */
         if (b.vaultEntryId) {
           const entry = vaultEntry(b.vaultEntryId)
@@ -421,10 +422,10 @@ export function resolveDbSecrets<T extends { id: string; password?: string; uri?
          * blob has always said which by which field is present. A second id
          * keeps that, and leaves every blob written before this untouched.
          *
-         * `key` is the kind these reference, not `login`. A connection string
-         * is one opaque secret with a label — `{ url, secret }` — which is
-         * exactly what the API-key kind is, and unlike `login` it has no
-         * username slot to sit empty and invite someone to fill it in.
+         * A `database` entry tagged `connection-string` is what these
+         * reference now, so a connection string is filed with the database's
+         * other credentials; entries made before that are `key` entries and
+         * work the same. Only `entry.password` is read, whatever the kind.
          *
          * This was the last credential class the vault could not hold: a URI
          * carries its own password inside it, so a connection kept this way was

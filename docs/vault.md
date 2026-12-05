@@ -32,9 +32,14 @@ rotates, and carried inside an encrypted backup to another machine.
 | Server password | Can be saved to the vault or your operating system’s secure storage |
 | **SSH private key** | The **key itself**, not a path to it — so it travels with a backup, which a filename never could. Pick a key and Add Server offers to store it |
 | Server key passphrase | Held on the same `sshkey` entry as the key |
-| Database password | Can be saved to the vault or your operating system’s secure storage |
-| **Database connection string** | The whole URI, which carries its own password inside it |
+| Database password | Can be saved to the vault or your operating system’s secure storage. Saved as a **Database** entry, with the database's host |
+| **Database connection string** | The whole URI, which carries its own password inside it. Shown as one secret, with no Host or Username beside it |
 | CI/CD API token, VPN and tunnel secrets, S3 backup keys, the scheduled-backup passphrase | Vault-only; these were never anywhere else |
+
+Database passwords and connection strings are listed under **Databases** in the vault, not
+among logins and API keys. Entries saved by earlier versions are moved there the next time
+the vault opens, when the app made them for a database (they carry the `database` tag) and
+no server uses the same entry. An entry you made yourself keeps the kind you gave it.
 
 Any entry with a password can also answer a password prompt in a terminal (sudo, `su`,
 `mysql -p`, a key's passphrase): the terminal offers it when a prompt appears, and types it

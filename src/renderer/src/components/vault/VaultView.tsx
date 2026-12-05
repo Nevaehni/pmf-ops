@@ -34,9 +34,10 @@ import {
   VAULT_MIN_PASSWORD,
   vaultPinValid,
   VAULT_KIND_LABEL,
-  VAULT_KIND_FIELDS,
   VAULT_SECRET_LABEL,
   hiddenFieldsFor,
+  vaultFieldsFor,
+  isConnectionStringEntry,
   VAULT_CATEGORIES,
   VAULT_CREATABLE_KINDS,
   vpnEngineOf,
@@ -78,7 +79,9 @@ function fieldText(t: Translate, e: VaultEntry): {
   }
   switch (e.kind) {
     case 'database':
-      return { ...base, url: t('vault.kindText.host'), urlPlaceholder: 'db.example.com:5432' }
+      return isConnectionStringEntry(e)
+        ? { ...base, secret: t('vault.kindText.connectionString') }
+        : { ...base, url: t('vault.kindText.host'), urlPlaceholder: 'db.example.com:5432' }
     case 'certificate':
       return {
         ...base,
@@ -835,7 +838,7 @@ function EntryEditor({ entry: saved, isNew }: { entry: VaultEntry; isNew: boolea
     set({ fields: entry.fields.map((f) => (f.id === id ? { ...f, ...patch } : f)) })
 
   const workspaces = useApp((s) => s.workspaces)
-  const shown = VAULT_KIND_FIELDS[entry.kind] ?? VAULT_KIND_FIELDS.login
+  const shown = vaultFieldsFor(entry)
   const text = fieldText(t, entry)
   const isVpn = entry.kind === 'vpn'
   const engine = vpnEngineOf(entry)

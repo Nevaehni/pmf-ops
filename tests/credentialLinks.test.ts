@@ -172,17 +172,21 @@ describe('moving keychain-only credentials into the vault', () => {
     writeFileSync(keyFile, '-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n')
     saveData({
       servers: [server(), server({ id: 's2', name: 'Bastion' }), server({ id: 's3', name: 'Agent box' })],
-      databases: [{ id: 'd1', name: 'payroll', username: 'app', uri: true, workspaceId: 'w1' }]
+      databases: [
+        { id: 'd1', name: 'payroll', username: 'app', uri: true, workspaceId: 'w1' },
+        { id: 'd2', name: 'orders', host: 'db.internal', port: 5432, username: 'app' }
+      ]
     })
     secrets.set('s1', JSON.stringify({ password: 'hunter2', kbAnswer: '1' }))
     secrets.set('s2', JSON.stringify({ keyPath: keyFile, passphrase: 'pp', certificatePath: '/c-cert.pub' }))
     secrets.set('s3', JSON.stringify({ agentSocket: '/tmp/agent.sock' }))
     secrets.set('d1', JSON.stringify({ uri: 'postgres://x' }))
-    expect(keychainOnly(['s1', 's2', 's3', 'd1', 'nope']).sort()).toEqual(['d1', 's1', 's2'])
+    secrets.set('d2', JSON.stringify({ password: 'pg-pw' }))
+    expect(keychainOnly(['s1', 's2', 's3', 'd1', 'd2', 'nope']).sort()).toEqual(['d1', 'd2', 's1', 's2'])
 
-    const r = moveCredentialsToVault(['s1', 's2', 's3', 'd1'])
+    const r = moveCredentialsToVault(['s1', 's2', 's3', 'd1', 'd2'])
     expect(r.ok).toBe(true)
-    expect(r.moved.map((m) => m.id).sort()).toEqual(['d1', 's1', 's2'])
+    expect(r.moved.map((m) => m.id).sort()).toEqual(['d1', 'd2', 's1', 's2'])
     expect(r.skipped.map((s) => s.id)).toEqual(['s3'])
     expect(vaultSave).toHaveBeenCalledTimes(1)
 
@@ -191,13 +195,16 @@ describe('moving keychain-only credentials into the vault', () => {
     expect(made('s1')).toMatchObject({ kind: 'login', password: 'hunter2', username: 'root', workspaceId: 'w1' })
     expect(made('s2')).toMatchObject({ kind: 'sshkey', password: 'pp' })
     expect(made('s2').privateKey).toContain('PRIVATE KEY')
-    // A `key` entry: the kind the connection-string picker lists.
-    expect(made('d1')).toMatchObject({ kind: 'key', password: 'postgres://x' })
+    // Both database shapes are filed under the vault's Databases: the string
+    // tagged as one, which is what the connection-string picker lists.
+    expect(made('d1')).toMatchObject({ kind: 'database', password: 'postgres://x', username: '' })
+    expect(made('d1').tags).toEqual(['database', 'connection-string'])
+    expect(made('d2')).toMatchObject({ kind: 'database', password: 'pg-pw', url: 'db.internal:5432', username: 'app' })
     // The values are gone from the keychain; what is not the credential stays.
     expect(JSON.parse(secrets.get('s1')!)).toEqual({ kbAnswer: '1', vaultEntryId: id('s1') })
     expect(JSON.parse(secrets.get('s2')!)).toEqual({ certificatePath: '/c-cert.pub', vaultEntryId: id('s2') })
     expect(JSON.parse(secrets.get('d1')!)).toEqual({ vaultUriEntryId: id('d1') })
-    expect(keychainOnly(['s1', 's2', 'd1'])).toEqual([])
+    expect(keychainOnly(['s1', 's2', 'd1', 'd2'])).toEqual([])
   })
 
   it('does nothing while the vault is not open', () => {

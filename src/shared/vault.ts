@@ -218,6 +218,47 @@ export function vaultCategoryOf(kind: VaultKind): VaultCategory {
  * entry is written by importing the profile (Tunnels › VPN), which is what
  * links the two; one made by hand would be credentials no profile uses.
  */
+/** The tag on a `database` entry that holds a whole connection string. */
+export const CONNECTION_STRING_TAG = 'connection-string'
+
+/** Does this entry hold a database connection string rather than a password? */
+export function isConnectionStringEntry(e: { kind: string; tags?: string[] }): boolean {
+  return (e.kind === 'database' && (e.tags ?? []).includes(CONNECTION_STRING_TAG)) || e.kind === 'key'
+}
+
+/**
+ * Database credentials the app itself filed under the wrong category, moved
+ * to *Databases*.
+ *
+ * Before, an import and the vault's "keep these in the vault" offer made a
+ * database password a `login` and a connection string a `key`, so they were
+ * listed under Logins and Keys. Only entries the app made for a database are
+ * moved: tagged `database`, used by a database connection, and used by no
+ * server. One a person made, or one shared with a server, is left alone.
+ * Idempotent: a second pass finds nothing. Returns null when nothing changes.
+ */
+export function refileDatabaseEntries(
+  entries: readonly VaultEntry[],
+  databases: readonly { vaultEntryId?: string; uri?: boolean }[],
+  servers: readonly { vaultEntryId?: string }[]
+): VaultEntry[] | null {
+  const byServers = new Set(servers.map((s) => s.vaultEntryId).filter(Boolean))
+  const uses = new Map<string, 'password' | 'uri'>()
+  for (const d of databases) if (d.vaultEntryId) uses.set(d.vaultEntryId, d.uri ? 'uri' : 'password')
+  let changed = false
+  const out = entries.map((e) => {
+    const use = uses.get(e.id)
+    if (!use || byServers.has(e.id) || e.kind === 'database') return e
+    if (!(e.tags ?? []).includes('database')) return e
+    if (use === 'password' && e.kind !== 'login') return e
+    if (use === 'uri' && e.kind !== 'key') return e
+    changed = true
+    const tags = use === 'uri' && !e.tags.includes(CONNECTION_STRING_TAG) ? [...e.tags, CONNECTION_STRING_TAG] : e.tags
+    return { ...e, kind: 'database' as const, tags }
+  })
+  return changed ? out : null
+}
+
 export const VAULT_CREATABLE_KINDS: VaultKind[] = ['login', 'url', 'sshkey', 'key', 'certificate', 'database', 'note']
 
 /**
@@ -318,10 +359,20 @@ export const VAULT_SECRET_LABEL: Record<VaultSecretSlot, string> = {
   passphrase: 'Passphrase'
 }
 
+/**
+ * The fields an entry shows. A database connection string is one secret with
+ * its host and user already inside it, so it shows no Host or Username to sit
+ * empty beside it.
+ */
+export function vaultFieldsFor(e: { kind: VaultKind; tags?: string[] }): (typeof VAULT_KIND_FIELDS)[VaultKind] {
+  const shown = VAULT_KIND_FIELDS[e.kind] ?? VAULT_KIND_FIELDS.login
+  return e.kind === 'database' && isConnectionStringEntry(e) ? { ...shown, url: false, username: false } : shown
+}
+
 // Values an entry is holding that its current kind does not display. Stored and
 // searchable, but invisible — which is its own trap, so the UI says so.
 export function hiddenFieldsFor(e: VaultEntry): string[] {
-  const shown = VAULT_KIND_FIELDS[e.kind] ?? VAULT_KIND_FIELDS.login
+  const shown = vaultFieldsFor(e)
   return [
     !shown.url && e.url ? 'URL' : null,
     !shown.username && e.username ? 'username' : null,

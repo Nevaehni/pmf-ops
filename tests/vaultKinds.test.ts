@@ -4,6 +4,10 @@ import {
   VAULT_KIND_FIELDS as KIND_FIELDS,
   hiddenFieldsFor,
   vaultMatches,
+  vaultFieldsFor,
+  isConnectionStringEntry,
+  refileDatabaseEntries,
+  CONNECTION_STRING_TAG,
   type VaultEntry
 } from '../src/shared/vault'
 
@@ -145,5 +149,42 @@ describe('a VPN profile in the vault', () => {
     // which is what makes an entry with six preshared keys navigable.
     expect(vaultMatches(e, 'presharedKey:PUBKEY')).toBe(true)
     expect(vaultMatches(e, 'Office WireGuard')).toBe(true)
+  })
+})
+
+describe('database credentials in the vault', () => {
+  const db = (patch: Partial<VaultEntry>): VaultEntry => entry({ id: 'd', tags: ['database'], ...patch })
+
+  it('files a database password and connection string the app made under Databases', () => {
+    const entries = [db({ id: 'p', kind: 'login' }), db({ id: 'u', kind: 'key', username: '' })]
+    const out = refileDatabaseEntries(entries, [{ vaultEntryId: 'p' }, { vaultEntryId: 'u', uri: true }], [])!
+    expect(out.find((e) => e.id === 'p')).toMatchObject({ kind: 'database', tags: ['database'] })
+    expect(out.find((e) => e.id === 'u')).toMatchObject({ kind: 'database', tags: ['database', CONNECTION_STRING_TAG] })
+    // Once filed, there is nothing left to do.
+    expect(refileDatabaseEntries(out, [{ vaultEntryId: 'p' }, { vaultEntryId: 'u', uri: true }], [])).toBeNull()
+  })
+
+  it('leaves alone an entry a server also uses, one the user made, and one no database uses', () => {
+    const shared = db({ id: 'shared', kind: 'login' })
+    const mine = entry({ id: 'mine', kind: 'login', tags: [] })
+    const loose = db({ id: 'loose', kind: 'login' })
+    const dbs = [{ vaultEntryId: 'shared' }, { vaultEntryId: 'mine' }]
+    expect(refileDatabaseEntries([shared, mine, loose], dbs, [{ vaultEntryId: 'shared' }])).toBeNull()
+  })
+
+  it('does not turn a password into a connection string, or the other way round', () => {
+    const wrong = [db({ id: 'a', kind: 'key' }), db({ id: 'b', kind: 'login' })]
+    expect(refileDatabaseEntries(wrong, [{ vaultEntryId: 'a' }, { vaultEntryId: 'b', uri: true }], [])).toBeNull()
+  })
+
+  it('shows a connection string as one secret, with no host or user beside it', () => {
+    const uri = db({ kind: 'database', tags: ['database', CONNECTION_STRING_TAG], url: '', username: '' })
+    expect(vaultFieldsFor(uri)).toMatchObject({ url: false, username: false, secret: 'password' })
+    expect(vaultFieldsFor(db({ kind: 'database' }))).toMatchObject({ url: true, username: true })
+    expect(isConnectionStringEntry(uri)).toBe(true)
+    // An older connection string stored as an API key is still offered.
+    expect(isConnectionStringEntry(entry({ kind: 'key' }))).toBe(true)
+    expect(isConnectionStringEntry(db({ kind: 'database' }))).toBe(false)
+    expect(hiddenFieldsFor({ ...uri, username: 'leftover' })).toContain('username')
   })
 })

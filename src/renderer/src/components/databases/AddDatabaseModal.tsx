@@ -4,6 +4,7 @@ import { Field, Modal } from '../common/Modal'
 import { useApp, useWorkspaceServers } from '../../store/app'
 import { toast } from '../../store/toast'
 import { useVault } from '../../store/vault'
+import { CONNECTION_STRING_TAG, isConnectionStringEntry } from '../../../../shared/vault'
 import type { VaultEntryDescriptor, VaultIndexResult } from '../../../../shared/vaultIndex'
 import { useVaultPrompt } from '../../store/vaultPrompt'
 import { clsx } from '../../lib/format'
@@ -88,7 +89,10 @@ export function AddDatabaseModal(): React.JSX.Element {
    * excluded because a private key cannot authenticate a database.
    */
   // Not a VPN profile's: its password belongs to the profile, not to a database.
-  const usableEntries = vaultEntries.filter((e) => !!e.password && !e.privateKey && e.kind !== 'vpn')
+  // Nor a connection string: a whole URI is not a password.
+  const usableEntries = vaultEntries.filter(
+    (e) => !!e.password && !e.privateKey && e.kind !== 'vpn' && !(e.kind === 'database' && isConnectionStringEntry(e))
+  )
   /**
    * The same list as NAMES, for when the vault is secured.
    *
@@ -122,13 +126,16 @@ export function AddDatabaseModal(): React.JSX.Element {
         .filter((d) => d.has.password && !d.has.privateKey)
         .map((d) => ({ id: d.id, name: d.name, sub: '' }))
 
-  // Connection strings live in `key` entries, so they are a different list from
-  // the passwords above — offering a database password where a whole URI is
-  // wanted would produce a connection that fails for a reason nothing explains.
+  // Connection strings live in `database` entries tagged as one (and, from
+  // before, in `key` entries), so they are a different list from the passwords
+  // above: offering a database password where a whole URI is wanted would make
+  // a connection that fails for a reason nothing explains. A descriptor has no
+  // tags, so while the vault is secured a `database` entry without a username
+  // stands in for "a connection string".
   const uriOptions: { id: string; name: string }[] = vaultUnlocked
-    ? vaultEntries.filter((e) => e.kind === 'key' && !!e.password).map((e) => ({ id: e.id, name: e.name }))
+    ? vaultEntries.filter((e) => isConnectionStringEntry(e) && !!e.password).map((e) => ({ id: e.id, name: e.name }))
     : (descriptors ?? [])
-        .filter((d) => d.kind === 'key' && d.has.password)
+        .filter((d) => (d.kind === 'key' || (d.kind === 'database' && !d.has.username)) && d.has.password)
         .map((d) => ({ id: d.id, name: d.name }))
 
   // '' means "type a new one"; anything else is a vault entry id.
@@ -365,13 +372,12 @@ export function AddDatabaseModal(): React.JSX.Element {
       }
       const label = `${fields.name}${!useUri && username.trim() ? ` (${username.trim()})` : ''}`
       const entryId = useUri
-        ? await useVault.getState().createEntry('key', {
-            // `key`, not `login`: one opaque secret with a label, which is what
-            // a connection string is. `login` would leave a username slot empty
-            // beside a string that already contains one.
+        ? await useVault.getState().createEntry('database', {
+            // Filed under Databases with the passwords, and told apart from
+            // them by its tag (shared/vault.ts, isConnectionStringEntry).
             name: label,
             password: uri.trim(),
-            tags: ['database', 'connection-string']
+            tags: ['database', CONNECTION_STRING_TAG]
           })
         : await useVault.getState().createEntry('database', {
             name: label,

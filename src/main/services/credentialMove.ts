@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { getSecret, setSecret } from './secrets'
 import { loadData } from './store'
 import { vaultEntriesForResolve, vaultSave, vaultStatus } from './vault'
-import { VAULT_LOCKED, type VaultEntry, type VaultKind } from '../../shared/vault'
+import { CONNECTION_STRING_TAG, VAULT_LOCKED, type VaultEntry, type VaultKind } from '../../shared/vault'
 import type { CredentialMoveResult as MoveResult } from '../../shared/credentialShape'
 
 /**
@@ -119,12 +119,24 @@ export function moveCredentialsToVault(ids: string[]): MoveResult {
       // On an `sshkey` entry the secret slot is the key's passphrase.
       secret.password = blob.passphrase ?? ''
     } else if (kind === 'database' && blob.uri) {
-      // A `key` entry: what the connection-string picker lists, and what the
-      // resolver reads a `vaultUriEntryId` from.
-      entryKind = 'key'
+      // A `database` entry tagged as a connection string: listed under the
+      // vault's Databases, offered by the connection-string picker, and read
+      // by the resolver through `vaultUriEntryId` like any other.
+      entryKind = 'database'
       secret.password = blob.uri
+      secret.tags = ['database', CONNECTION_STRING_TAG]
+      // The user is inside the string; a Username beside it would be hidden.
+      secret.username = ''
       slot = 'vaultUriEntryId'
     } else if (blob.password) {
+      // A database's password is a `database` entry, filed under Databases;
+      // a server's is a `login`.
+      if (kind === 'database') {
+        entryKind = 'database'
+        const host = str(rec.host)
+        const port = typeof rec.port === 'number' ? rec.port : null
+        if (host && !rec.uri) secret.url = port ? `${host}:${port}` : host
+      }
       secret.password = blob.password
     } else {
       skipped.push({ id, reason: 'it has no password or key stored, only an agent or a certificate' })
