@@ -40,7 +40,6 @@ export function Sidebar(): React.JSX.Element | null {
   const setWidth = useApp((s) => s.setSidebarWidth)
   const setModal = useApp((s) => s.setModal)
   const addFolder = useApp((s) => s.addFolder)
-  const addMonitorGroup = useApp((s) => s.addMonitorGroup)
   const vaultUnlocked = useVault((s) => s.unlocked)
   const addVaultEntry = useVault((s) => s.addEntry)
   const dragging = useRef(false)
@@ -127,19 +126,9 @@ export function Sidebar(): React.JSX.Element | null {
               each tab has its own add in its header, and one icon here could
               only ever add one kind: it opened the SSH tunnel form, and took
               someone on the VPN tab off it to get there. */}
-          {/* Monitoring only. A monitor group is a Monitoring layout, and the
-              two rails share one ActivityView — so gating on `activity` alone
-              put "New monitor group" in the header of the Operations pane,
-              where it makes nothing a person on that rail could want. */}
-          {activity === 'monitor' && fleetRail === 'monitor' && (
-            <button
-              className="icon-btn"
-              title={t('layout.sidebar.newMonitorGroup')}
-              onClick={() => addMonitorGroup(t('layout.sidebar.newMonitorGroupName'))}
-            >
-              <FolderPlus size={15} />
-            </button>
-          )}
+          {/* No "New monitor group" here any more: the Monitoring sidebar
+              has a Groups section that says what a group is for, with the
+              button beside the explanation. */}
           {activity === 'vault' && vaultUnlocked && (
             <button className="icon-btn" title={t('layout.sidebar.newEntry')} onClick={() => void addVaultEntry()}>
               <Plus size={16} />

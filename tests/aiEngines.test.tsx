@@ -70,7 +70,7 @@ describe('the AI command bar', () => {
         suggest
       }
     })
-    render(<AiCommandBar tab={tab} server={undefined} />)
+    render(<AiCommandBar tab={tab} />)
     expect(document.activeElement).toBe(screen.getByPlaceholderText(/Describe the command/))
     const engine = (await screen.findByRole('combobox', { name: /Which of your own AI tools/ })) as HTMLSelectElement
     await waitFor(() => expect(engine.value).toBe('codex'))
@@ -87,7 +87,7 @@ describe('the AI command bar', () => {
   it('says so when neither CLI is installed, instead of failing on the question', async () => {
     const suggest = vi.fn()
     stubBridge({ aiCommand: { engines: vi.fn().mockResolvedValue({ claude: false, codex: false }), models: vi.fn().mockResolvedValue({ ok: true, models: [] }), suggest } })
-    render(<AiCommandBar tab={tab} server={undefined} />)
+    render(<AiCommandBar tab={tab} />)
     await screen.findByText(/Neither Claude Code nor Codex was found/)
     await userEvent.type(screen.getByPlaceholderText(/Describe the command/), 'list files{Enter}')
     expect(suggest).not.toHaveBeenCalled()

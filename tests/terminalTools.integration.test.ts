@@ -47,7 +47,23 @@ beforeAll(async () => {
       request.kind === 'list'
         ? [
             { terminal: 'pane-web', tab: 'Web01', serverId: 's1', live: true, active: true, busy: false },
-            { terminal: 'pane-secret', tab: 'Secret01', serverId: 's2', live: true, active: false, busy: false }
+            { terminal: 'pane-secret', tab: 'Secret01', serverId: 's2', live: true, active: false, busy: false },
+            // A pane on Web01 dropped into the tab opened on Secret01, to its right.
+            {
+              terminal: 'pane-web-2',
+              tab: 'Secret01',
+              tabId: 'tab-secret',
+              serverId: 's1',
+              live: true,
+              active: false,
+              focused: true,
+              tabShown: false,
+              pane: 2,
+              panes: 2,
+              arrangement: 'v',
+              position: 'right',
+              busy: false
+            }
           ]
         : request.kind === 'run'
           ? { ok: true, output: 'hello', finished: true }
@@ -98,6 +114,13 @@ describe('the MCP terminal tools', () => {
     expect(out).not.toContain('pane-secret')
     expect(out).not.toContain('Secret01')
     expect(out).not.toContain('10.9.0.1')
+  })
+
+  it('say where a terminal sits in a split tab, without naming a tab after a server the session cannot see', async () => {
+    const c = await clientFor('grp-full')
+    const out = await call(c, 'list_terminals', {})
+    expect(out).toMatch(/Tab 2 \(2 panes, side by side\):\n {2}- pane-web-2: Web01, right pane \(connected, focused in its tab\)/)
+    expect(out).not.toContain('Secret01')
   })
 
   it('treat a terminal outside the session as not there, and never type into it', async () => {

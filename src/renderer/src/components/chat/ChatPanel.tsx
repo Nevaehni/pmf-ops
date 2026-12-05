@@ -20,6 +20,7 @@ import {
   SquarePen,
   Trash2,
   TriangleAlert,
+  PictureInPicture2,
   X
 } from 'lucide-react'
 import { CHAT_SESSION_MODES, type ChatSessionMode, type ChatThread } from '../../../../shared/codexChat'
@@ -36,6 +37,7 @@ import { ChatPmfApprovals } from './ChatPmfApprovals'
 import { readDroppedFiles, type PendingFile } from './chatFiles'
 import { useCommandMenu } from './CommandMenu'
 import './chat.css'
+import { useChatPopout } from '../../store/chatPopout'
 
 // The Chat tab: a conversation with the user's own Codex, with PMF Ops
 // attached. The list of earlier conversations on the left (hidden with the
@@ -78,11 +80,13 @@ function usePopover(): { open: boolean; setOpen: (o: boolean) => void; ref: Reac
     const key = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') setOpen(false)
     }
-    document.addEventListener('mousedown', down)
-    document.addEventListener('keydown', key)
+    // The document the menu is in: the Chat can be in a window of its own.
+    const doc = ref.current?.ownerDocument ?? document
+    doc.addEventListener('mousedown', down)
+    doc.addEventListener('keydown', key)
     return () => {
-      document.removeEventListener('mousedown', down)
-      document.removeEventListener('keydown', key)
+      doc.removeEventListener('mousedown', down)
+      doc.removeEventListener('keydown', key)
     }
   }, [open])
   return { open, setOpen, ref }
@@ -373,8 +377,8 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
   useEffect(() => {
     const el = ref.current
     if (!el || dialogHoldsFocus()) return
-    const at = document.activeElement
-    if (at && at !== document.body && at !== el && at.matches('input, textarea, select, [contenteditable="true"]')) return
+    const at = el.ownerDocument.activeElement
+    if (at && at !== el.ownerDocument.body && at !== el && at.matches('input, textarea, select, [contenteditable="true"]')) return
     el.focus()
   }, [threadId])
 
@@ -511,8 +515,9 @@ function WidthPicker(): React.JSX.Element {
   )
 }
 
-function Header(): React.JSX.Element {
+function Header({ inWindow }: { inWindow: boolean }): React.JSX.Element {
   const t = useT()
+  const popOut = useChatPopout((s) => s.popOut)
   const account = useCodexChat((s) => s.account)
   const threads = useCodexChat((s) => s.threads)
   const conversation = useCodexChat((s) => s.conversation)
@@ -558,6 +563,12 @@ function Header(): React.JSX.Element {
       >
         <Download size={15} />
       </button>
+      {/* In the main window only: the popped-out one has Put back in its bar. */}
+      {!inWindow && (
+        <button type="button" className="chat-icon-btn" title={t('chat.popout.popOutTitle')} aria-label={t('chat.popout.popOutTitle')} onClick={popOut}>
+          <PictureInPicture2 size={15} />
+        </button>
+      )}
     </div>
   )
 }
@@ -689,14 +700,20 @@ function useGate(): React.JSX.Element | null {
   return null
 }
 
-export function ChatPanel(): React.JSX.Element {
+/**
+ * `inWindow` when it is rendered into the popped-out Chat window (ChatWindow).
+ * There the thread list follows that window's width rather than the main
+ * window's sidebar, and the header has no Pop out.
+ */
+export function ChatPanel({ inWindow = false }: { inWindow?: boolean } = {}): React.JSX.Element {
   const t = useT()
   const init = useCodexChat((s) => s.init)
   const status = useCodexChat((s) => s.status)
   const error = useCodexChat((s) => s.error)
   const clearError = useCodexChat((s) => s.clearError)
   const width = useCodexChat((s) => s.width)
-  const collapsed = useApp((s) => s.sidebarCollapsed)
+  const sidebarCollapsed = useApp((s) => s.sidebarCollapsed)
+  const collapsed = !inWindow && sidebarCollapsed
   const gate = useGate()
   const [files, setFiles] = useState<PendingFile[]>([])
   const [dragging, setDragging] = useState(false)
@@ -744,7 +761,7 @@ export function ChatPanel(): React.JSX.Element {
       >
         {gate ?? (
           <>
-            <Header />
+            <Header inWindow={inWindow} />
             {pmfOpsError && (
               <div className="chat-banner">
                 <TriangleAlert size={14} /> {t('chat.noPmfOps', { error: pmfOpsError })}

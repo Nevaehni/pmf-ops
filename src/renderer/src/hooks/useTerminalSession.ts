@@ -20,6 +20,9 @@ import { registerTerminal, rowsText } from '../lib/terminalRegistry'
 import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
+import { recordClip } from '../lib/clipboard'
+import { clipOrigin } from '../lib/clipOrigin'
+import { openSettings } from '../store/nav'
 import { t } from '../lib/i18n'
 import { takeTerminalInput } from '../lib/terminalInput'
 // `dead` is read by classifyConnectionError, which matches English, and sits beside main's
@@ -259,11 +262,30 @@ export function setupTerminalUX(
    * none. Only passed where an image can be delivered (see
    * TerminalTransport.pasteImage); without it nothing below changes.
    */
-  onImage?: () => Promise<boolean>
+  onImage?: () => Promise<boolean>,
+  /** The pane this terminal belongs to, so a copy can say where it came from. */
+  paneId?: string
 ): () => void {
   const copySel = (): void => {
     const sel = term.getSelection()
-    if (sel) window.pmfOps?.clipboard.write(sel)
+    if (!sel) return
+    window.pmfOps?.clipboard.write(sel)
+    recordClip(sel, { ...clipOrigin(paneId), paneId })
+  }
+  // Copy-on-select: the same copy, unless Settings switched it off. The first
+  // one ever says so once, because text vanishing into the clipboard without a
+  // word is a surprise to anyone who has not used PuTTY.
+  const copyOnSelect = (): void => {
+    const settings = useApp.getState().settings
+    if (settings.terminalCopyOnSelect === false || !term.getSelection()) return
+    copySel()
+    if (settings.copyOnSelectHintSeen !== true) {
+      useApp.getState().setSettings({ copyOnSelectHintSeen: true })
+      toast(t('terminal.copyOnSelect.hint'), 'info', {
+        label: t('terminal.copyOnSelect.settings'),
+        run: () => openSettings('terminal', 'settingsPage.terminal.copyOnSelect.title')
+      })
+    }
   }
   // Every paste goes through here, whatever started it: the shortcut and
   // right-click read the clipboard themselves, and a DOM paste event (the
@@ -322,7 +344,7 @@ export function setupTerminalUX(
   let selTimer: ReturnType<typeof setTimeout> | null = null
   const selDisp = term.onSelectionChange(() => {
     if (selTimer) clearTimeout(selTimer)
-    selTimer = setTimeout(copySel, 120)
+    selTimer = setTimeout(copyOnSelect, 120)
   })
 
   term.attachCustomKeyEventHandler((e) => {
@@ -499,7 +521,8 @@ export function useTerminalSession(
             onConfirmImage(image)
             return true
           }
-        : undefined
+        : undefined,
+      tabId
     )
 
     // Report cwd changes to the store (for SFTP follow) if the shell emits

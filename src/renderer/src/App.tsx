@@ -41,6 +41,8 @@ import { VpnPromptModal } from './components/vpn/VpnPromptModal'
 import { WorkspaceManager } from './components/workspace/WorkspaceManager'
 import { WorkspaceUnlock } from './components/workspace/WorkspaceUnlock'
 import { Toasts } from './components/common/Toasts'
+import { ChatPoppedOut, ChatWindow } from './components/chat/ChatWindow'
+import { useChatPopout } from './store/chatPopout'
 
 const monitorView = deferredView(() =>
   import('./components/monitor/FleetMonitor').then((m) => m.FleetMonitor)
@@ -57,7 +59,7 @@ const httpView = deferredView(() =>
 const vaultView = deferredView(() =>
   import('./components/vault/VaultView').then((m) => m.VaultView)
 )
-const chatView = deferredView(() => import('./components/chat/ChatPanel').then((m) => m.ChatPanel))
+const chatView = deferredView<{ inWindow?: boolean }>(() => import('./components/chat/ChatPanel').then((m) => m.ChatPanel))
 const aiView = deferredView(() => import('./components/ai/AiPanel').then((m) => m.AiPanel))
 const settingsView = deferredView(() =>
   import('./components/settings/Settings').then((m) => m.Settings)
@@ -83,6 +85,7 @@ const DEFERRED_VIEWS = [monitorView, databasesView, tunnelsView, httpView, vault
 // Terminals and back would throw them away.
 function MainArea(): React.JSX.Element {
   const activity = useApp((s) => s.activity)
+  const chatWin = useChatPopout((s) => s.win)
   const onConnections = activity === 'connections'
   const onHttp = activity === 'http'
   // Not mounted until first visited: the HTTP client is one of the largest
@@ -132,7 +135,14 @@ function MainArea(): React.JSX.Element {
         </div>
       )}
       {activity === 'vault' && <VaultView />}
-      {activity === 'chat' && <ChatPanel />}
+      {/* While the Chat is in its own window the page says so, and the same
+          ChatPanel is rendered into that window instead (ChatWindow). */}
+      {activity === 'chat' && (chatWin ? <ChatPoppedOut /> : <ChatPanel />)}
+      {chatWin && (
+        <ChatWindow win={chatWin}>
+          <ChatPanel inWindow />
+        </ChatWindow>
+      )}
       {activity === 'ai' && <AiPanel />}
       {activity === 'settings' && <Settings />}
     </>

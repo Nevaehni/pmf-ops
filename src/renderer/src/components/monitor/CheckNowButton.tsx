@@ -184,7 +184,7 @@ export function CheckNowButton({
       {/**
        * The switch the sentence above names.
        *
-       * Background checking ships OFF, so "Fleet sampling is switched off" is
+       * Background checking ships OFF, so "Background checks are switched off" is
        * the answer most people get the first time they press Check now — on
        * Inventory, Access and Posture alike. Naming the page and not opening
        * it leaves them to find Settings, then find Monitoring inside it, then

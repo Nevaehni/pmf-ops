@@ -51,6 +51,9 @@ import type { SupervisedSpec } from '../supervisor'
 // password prompt. This is the deadline for the *first* connection only.
 const CONNECT_TIMEOUT_MS = 60_000
 const GRACEFUL_TIMEOUT_MS = 5_000
+// Long enough for openvpn to put routes, DNS and the adapter back; short
+// enough that a wedged engine does not keep a Start waiting with no end.
+const EXIT_WAIT_MS = 15_000
 const BACKOFF = { baseMs: 1_000, maxMs: 60_000, jitter: 0.3 }
 const CRASH_LOOP = { windowMs: 120_000, maxRestarts: 5 }
 const LOG_RING = { maxLines: 2_000, maxBytes: 1024 * 1024 }
@@ -71,6 +74,17 @@ export interface OpenVpnProcess {
    *  framework and the Windows Interactive Service both start it elsewhere. */
   readonly pid: number
   stop(force?: boolean): Promise<void>
+  /**
+   * Resolves once the engine process has really gone, whatever `stop()`
+   * reported. Absent where `stop()` already waits for that (the supervisor).
+   *
+   * An elevated openvpn is not ours to kill: on Windows the Interactive
+   * Service runs it as SYSTEM, and an unelevated taskkill is refused. It exits
+   * on its own once asked, after putting routes, DNS and the adapter back, and
+   * that takes seconds. A start in those seconds raced the old engine's
+   * teardown and could sit silent until the connect deadline.
+   */
+  exited?(): Promise<void>
 }
 
 export interface OpenVpnGone {
@@ -91,6 +105,9 @@ export interface OpenVpnLaunchOptions {
   /** Whether the management channel has already been accepted. Once it has,
    *  the listener is closed and a supervisor restart can only fail. */
   isConnected(): boolean
+  /** Ask openvpn to exit over its management channel. A launcher whose stop
+   *  cannot reach the engine calls this first. */
+  askToExit(): void
 }
 
 /**
@@ -200,9 +217,43 @@ export function elevatedLauncher(elevator: Elevator = elevatorForPlatform()): Op
         }
       )
 
-      return { pid: proc.pid ?? 0, stop: (force?: boolean) => proc.kill(force) }
+      const pid = proc.pid ?? 0
+      return {
+        pid,
+        stop: async (force?: boolean) => {
+          // openvpn's own SIGTERM first: the kill below is best-effort, and on
+          // Windows it cannot touch a SYSTEM process at all. Closing the
+          // channel afterwards would also make it exit, but without saying why.
+          o.askToExit()
+          await proc.kill(force)
+        },
+        exited: () => untilPidGone(pid)
+      }
     }
   }
+}
+
+const PID_POLL_MS = 250
+
+/** Resolves when `pid` no longer exists. EPERM means it does, and is only not
+ *  ours to signal: the normal answer for a process running as SYSTEM or root. */
+export function untilPidGone(pid: number, pollMs = PID_POLL_MS): Promise<void> {
+  const alive = (): boolean => {
+    if (pid <= 0) return false
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === 'EPERM'
+    }
+  }
+  return new Promise((resolve) => {
+    const tick = (): void => {
+      if (!alive()) return resolve()
+      setTimeout(tick, pollMs).unref?.()
+    }
+    tick()
+  })
 }
 
 // ------------------------------------------------------------------- session
@@ -238,6 +289,8 @@ export interface OpenVpnDriverOptions {
   platform?: NodeJS.Platform
   connectTimeoutMs?: number
   gracefulTimeoutMs?: number
+  /** How long a start waits for the previous run of the profile to exit. */
+  exitWaitMs?: number
   backoff?: { baseMs: number; maxMs: number; jitter: number }
   crashLoop?: { windowMs: number; maxRestarts: number }
 }
@@ -258,6 +311,7 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
   const platform = opts.platform ?? process.platform
   const connectTimeoutMs = opts.connectTimeoutMs ?? CONNECT_TIMEOUT_MS
   const gracefulTimeoutMs = opts.gracefulTimeoutMs ?? GRACEFUL_TIMEOUT_MS
+  const exitWaitMs = opts.exitWaitMs ?? EXIT_WAIT_MS
   const backoff = opts.backoff ?? BACKOFF
   const crashLoop = opts.crashLoop ?? CRASH_LOOP
   const resolveEngine =
@@ -329,6 +383,13 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
     }
   }
 
+  /**
+   * The previous run of a profile that is still exiting, by profile id. A
+   * start waits for it (bounded), so a Stop and a quick Start never have two
+   * openvpn processes for one profile fighting over its routes, DNS and adapter.
+   */
+  const closing = new Map<string, Promise<void>>()
+
   async function shutdown(s: Session, force?: boolean): Promise<void> {
     s.stopping = true
     clearConnectTimer(s)
@@ -337,6 +398,18 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
       await s.proc?.stop(force)
     } finally {
       s.management.close()
+      const exited = s.proc?.exited?.()
+      if (exited) {
+        const pid = s.proc?.pid
+        const gone: Promise<void> = Promise.race([
+          exited.then(() => true),
+          new Promise<boolean>((r) => setTimeout(() => r(false), exitWaitMs).unref?.())
+        ]).then((done) => {
+          if (!done) s.ctx.log(`openvpn${pid ? ` (pid ${pid})` : ''} was still running ${Math.round(exitWaitMs / 1000)}s after it was asked to stop`, 'app')
+          if (closing.get(s.id) === gone) closing.delete(s.id)
+        })
+        closing.set(s.id, gone)
+      }
     }
   }
 
@@ -422,6 +495,13 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
     ): Promise<VpnStartResult> {
       const spec = profile.spec
       if (sessions.has(profile.id)) throw new VpnError('already-running')
+
+      const previous = closing.get(profile.id)
+      if (previous) {
+        ctx.log('waiting for the previous openvpn to finish closing', 'app')
+        await previous
+        if (sessions.has(profile.id)) throw new VpnError('already-running')
+      }
 
       const body = ctx.secrets.configBody
       if (!body) throw new VpnError('config-invalid', 'This profile has no stored configuration body.')
@@ -554,12 +634,19 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
         }
 
         session.connectTimer = setTimeout(() => {
+          const secs = Math.round(connectTimeoutMs / 1000)
+          // Two different failures used to read the same. openvpn that tried
+          // and heard nothing back is the server or the path to it; openvpn
+          // that never reported a single step after being released never
+          // tried, and sending someone to check the endpoint is wrong.
           fail(
             session,
-            new VpnError(
-              'handshake-timeout',
-              `openvpn did not connect within ${Math.round(connectTimeoutMs / 1000)}s.`
-            ),
+            management.reportedProgress()
+              ? new VpnError('handshake-timeout', `openvpn did not connect within ${secs}s.`)
+              : new VpnError(
+                  'engine-failed',
+                  `openvpn started but never began connecting: in ${secs}s it reported no step at all, not even looking up the server. Try again; if it keeps happening, the log shows how far it got.`
+                ),
             ''
           )
         }, connectTimeoutMs)
@@ -570,6 +657,7 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
           reason: `PMF Ops needs administrator rights to bring up the “${profile.name}” VPN tunnel.`,
           onLine: (line) => ctx.log(line.text, line.stream),
           isConnected: () => session.connected,
+          askToExit: () => management.sigterm(),
           onGone: (exit) => {
             if (session.stopping) return
             const code =

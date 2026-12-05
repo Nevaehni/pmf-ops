@@ -110,6 +110,21 @@ describe('the fork release workflow', () => {
     for (const name of ['build', 'release']) expect(wf.jobs[name].needs).not.toContain('test')
   })
 
+  it('publishes to the repository builds update from, not the one it runs in', () => {
+    const raw = load(readFileSync('.github/workflows/fork-release.yml', 'utf8')) as { env?: Record<string, string> }
+    expect(raw.env?.RELEASE_REPO).toBe(SLUG)
+    const check = steps('plan').find((s) => /--check-publish/.test(s.run ?? ''))
+    expect(check?.run).toMatch(/--check-publish "\$RELEASE_REPO"/)
+    const upload = steps('release').find((s) => (s.uses ?? '').includes('action-gh-release'))
+    expect(upload?.with?.repository).toBe('${{ env.RELEASE_REPO }}')
+    expect(upload?.with?.token).toBe('${{ secrets.RELEASES_TOKEN }}')
+  })
+
+  it('keeps the code repository out of the releases, so it can be private', () => {
+    // The updater reads releases anonymously: SLUG is not the code repository.
+    expect(SLUG).not.toBe('Nevaehni/pmf-ops')
+  })
+
   it('checks where builds will update from before deciding anything', () => {
     expect(steps('plan').findIndex((s) => /--check-publish/.test(s.run ?? ''))).toBeLessThan(
       steps('plan').findIndex((s) => /--released/.test(s.run ?? ''))

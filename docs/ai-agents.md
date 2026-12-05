@@ -104,7 +104,8 @@ the key, unless you chose **Always allow** for that key, host and server. The ag
 the key itself.
 
 **Working in your terminal.** When you are stuck, an agent can work in your own terminal with
-you: it lists the terminals you have open on servers, reads the screen and that server's command
+you: it lists the terminals you have open on servers, including where each sits in a split tab (so
+"the one on the right" means something to it), reads the screen and that server's command
 history, and types commands that you see typed and run. Those commands follow the same rules and
 approvals as any other command it runs. A tab with an agent in it shows a pulsing agent icon;
 hover it for who. Your local shells are never offered to an agent.
@@ -300,6 +301,12 @@ chat's width and exports it as Markdown, and conversations can be renamed, archi
 by one or all at once. The list of chats is the page's sidebar: the sidebar button in the title
 bar, or Ctrl+B, hides and shows it.
 
+**In its own window.** The pop-out button in the chat's header moves the Chat into a window of
+its own, so it stays open while the main window shows a terminal or anything else. The pin in
+that window's bar keeps it above other windows. The conversation carries on as it was, nothing
+is reloaded, and **Put back** (in that window, or on the Chat page) or closing the window brings
+it back to the Chat tab. In a narrow window the list of chats is hidden.
+
 **The `/` menu.** Typing `/` at the start of a message opens a menu with two groups. Type to
 filter, use the arrow keys and Enter (or click) to choose, and Escape to close it.
 
@@ -335,7 +342,7 @@ Conversations are Codex's own, so they also appear in `codex resume` when run fr
 
 ## Handing an alert to an agent
 
-**Ask AI**, on a failed unit or full disk in Fleet health and on an alert card in the Alerts
+**Ask AI**, on a failed unit or full disk in Server health and on an alert card in the Alerts
 inbox, starts Claude Code or Codex in a new local terminal to diagnose the problem and propose
 a fix. You pick the agent and one of two profiles:
 

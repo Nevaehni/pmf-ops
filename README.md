@@ -4,7 +4,7 @@ PM Factory's desktop app for working on servers: SSH, file transfer, tunnels,
 databases, monitoring and a secrets vault in one window, with safe access for AI
 agents.
 
-**[Download for Windows](https://github.com/Nevaehni/pmf-ops/releases/latest)**
+**[Download for Windows](https://github.com/Nevaehni/pmf-ops-releases/releases/latest)**
 
 ![PMF Ops main window](docs/images/main-window.png)
 
@@ -25,7 +25,7 @@ More in [Features](docs/features.md).
 
 ## Getting started
 
-1. Install it from the [latest release](https://github.com/Nevaehni/pmf-ops/releases/latest).
+1. Install it from the [latest release](https://github.com/Nevaehni/pmf-ops-releases/releases/latest).
    Windows warns on first run because the app is not code-signed; see
    [why, and how to continue](docs/install.md#first-run-why-windows-shows-a-warning).
 2. Add a server with **+** in the Connections sidebar, or <kbd>Ctrl</kbd>+<kbd>N</kbd>.

@@ -1,4 +1,5 @@
 import { LiveIntervalPicker } from '../common/LiveIntervalPicker'
+import { useClipHistory } from '../../store/clipboardHistory'
 import { RAIL_ITEMS, hiddenRailItems, railShown } from '../../lib/rail'
 import { useCallback, useEffect, useState } from 'react'
 import { ENGINES, ENGINE_LABEL, useAiEngines, useEngine } from '../../store/aiEngines'
@@ -292,6 +293,18 @@ const SETTING_INDEX: SettingEntry[] = [
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyClear.title', descKey: 'settingsPage.terminal.historyClear.desc', aliases: 'delete commands history forget' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontFamily.title', descKey: 'settingsPage.terminal.fontFamily.desc', aliases: 'typeface monospace' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.fontSize.title', descKey: 'settingsPage.index.fontSize.desc', aliases: 'zoom bigger smaller text size' },
+  {
+    section: 'terminal',
+    titleKey: 'settingsPage.terminal.copyOnSelect.title',
+    descKey: 'settingsPage.terminal.copyOnSelect.desc',
+    aliases: 'copy on select selection clipboard putty automatic'
+  },
+  {
+    section: 'terminal',
+    titleKey: 'settingsPage.terminal.clipboardHistory.title',
+    descKey: 'settingsPage.terminal.clipboardHistory.desc',
+    aliases: 'clipboard history copied clips paste earlier'
+  },
   { section: 'terminal', titleKey: 'settingsPage.terminal.cursorBlink.title', descKey: 'settingsPage.terminal.cursorBlink.desc', aliases: 'caret' },
   {
     section: 'terminal',
@@ -1354,6 +1367,22 @@ export function Settings(): React.JSX.Element {
                 onChange={(v) => setSettings({ terminalOsc52: v })}
               />
               <SettingSwitch
+                label={t('settingsPage.terminal.copyOnSelect.title')}
+                desc={t('settingsPage.terminal.copyOnSelect.desc')}
+                checked={settings.terminalCopyOnSelect !== false}
+                onChange={(v) => setSettings({ terminalCopyOnSelect: v })}
+              />
+              <SettingSwitch
+                label={t('settingsPage.terminal.clipboardHistory.title')}
+                desc={t('settingsPage.terminal.clipboardHistory.desc')}
+                checked={settings.clipboardHistory !== false}
+                onChange={(v) => {
+                  setSettings({ clipboardHistory: v })
+                  // Off means forgotten, not hidden.
+                  if (!v) useClipHistory.getState().clear()
+                }}
+              />
+              <SettingSwitch
                 label={t('settingsPage.terminal.shellIntegration.title')}
                 desc={t('settingsPage.terminal.shellIntegration.desc')}
                 checked={settings.shellIntegration === true}
@@ -1532,6 +1561,25 @@ export function Settings(): React.JSX.Element {
                       onClick={() => setSettings({ resourceAlertThreshold: pct })}
                     >
                       {pct}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {/* Which failed services alert. Watched only by default: a new
+                  server must not arrive alerting about services nobody chose. */}
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.monitoring.units.title')}</div>
+                  <div className="s-desc">{t('settingsPage.monitoring.units.desc', { count: (settings.watchedUnits ?? []).length })}</div>
+                </div>
+                <div className="segment">
+                  {(['watched', 'all'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      className={clsx('seg-btn', (settings.unitAlertMode ?? 'watched') === mode && 'active')}
+                      onClick={() => setSettings({ unitAlertMode: mode })}
+                    >
+                      {t(mode === 'watched' ? 'settingsPage.monitoring.units.watched' : 'settingsPage.monitoring.units.all')}
                     </button>
                   ))}
                 </div>

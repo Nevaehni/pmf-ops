@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { SquareTerminal, Wifi, WifiOff, Inbox, AlertTriangle, ShieldAlert, Bug, Loader2 } from 'lucide-react'
+import { SquareTerminal, Wifi, WifiOff, Inbox, AlertTriangle, ShieldAlert, Bug, Loader2, ArrowLeftRight, Shield } from 'lucide-react'
+import type { TunnelStatus } from '../../../../shared/tunnel'
+import type { VpnStatus } from '../../../../shared/vpn'
+import { bridgeHas } from '../../lib/bridge'
 import { useBugReport } from '../../store/bugReport'
 import { reportBug } from '../../lib/reportBug'
 import { useApp } from '../../store/app'
@@ -7,11 +10,12 @@ import { offerUnlockForBackups, useBackupRuns } from '../../store/backupRuns'
 import { LABEL, chipValue, useAlerts } from '../../store/alerts'
 import { useFleetStatus, samplerWarning } from '../../store/fleetStatus'
 import { useVaultPrompt } from '../../store/vaultPrompt'
-import { openMonitor, openSettings } from '../../store/nav'
+import { openMonitor, openSettings, openTunnels } from '../../store/nav'
 import { resumeApprovals, startApprovalQueue, useApprovalFuse, useApprovalQueue } from '../../store/approvalQueue'
 import { colorVar } from './WorkspaceSwitcher'
 import { UpdateIndicator } from './UpdateIndicator'
 import { useT } from '../../lib/i18n'
+import type { MessageKey } from '../../../../shared/i18n'
 
 /**
  * "1 AI action waiting · 1:43", and the way back to a dialog that was put away.
@@ -95,6 +99,106 @@ function NetworkChip(): React.JSX.Element {
       {online ? <Wifi size={12} /> : <WifiOff size={12} />}
       <span>{t(online ? 'layout.status.online' : 'layout.status.offline')}</span>
     </div>
+  )
+}
+
+/** A VPN that is up, or trying to be: worth a chip. Stopped and error are not "on". */
+const VPN_ON = {
+  connected: 'layout.status.vpnState.connected',
+  degraded: 'layout.status.vpnState.degraded',
+  reconnecting: 'layout.status.vpnState.reconnecting',
+  starting: 'layout.status.vpnState.starting',
+  authenticating: 'layout.status.vpnState.authenticating'
+} as const satisfies Partial<Record<VpnStatus['state'], MessageKey>>
+type VpnOn = keyof typeof VPN_ON
+const vpnOn = (v: VpnStatus): v is VpnStatus & { state: VpnOn } => v.state in VPN_ON
+
+/**
+ * The tunnels and VPNs that are running, beside "Online".
+ *
+ * A port forward or a VPN changes where this machine's traffic goes, and
+ * nothing else on screen says one is up once you have left the Tunnels page.
+ * Read by polling the same two lists FleetWatcher reads, every five seconds:
+ * the status subscriptions are per id, and a list read is one IPC round trip
+ * with nothing on the network behind it. Nothing shows while nothing runs.
+ *
+ * Amber when a running VPN is not passing traffic (degraded, reconnecting):
+ * the chip that says "you are on the VPN" must not stay calm while you are not.
+ */
+export function ConnectivityChips(): React.JSX.Element | null {
+  const t = useT()
+  const [tunnels, setTunnels] = useState<TunnelStatus[]>([])
+  const [vpns, setVpns] = useState<Array<VpnStatus & { state: VpnOn }>>([])
+  useEffect(() => {
+    const api = window.pmfOps
+    const hasTunnels = bridgeHas(api?.tunnel as Record<string, unknown> | undefined, 'list')
+    const hasVpns = bridgeHas(api?.vpn as Record<string, unknown> | undefined, 'list')
+    if (!hasTunnels && !hasVpns) return
+    let live = true
+    const read = (): void => {
+      if (hasTunnels) {
+        void api.tunnel
+          .list()
+          .then((l) => live && Array.isArray(l) && setTunnels(l.filter((x) => x.state === 'active' || x.state === 'starting')))
+          .catch(() => undefined)
+      }
+      if (hasVpns) {
+        void api.vpn
+          .list()
+          .then((l) => live && Array.isArray(l) && setVpns(l.filter(vpnOn)))
+          .catch(() => undefined)
+      }
+    }
+    read()
+    const timer = setInterval(read, 5_000)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [])
+  const savedTunnels = useApp((s) => s.tunnels)
+  const savedVpns = useApp((s) => s.vpns)
+  if (tunnels.length === 0 && vpns.length === 0) return null
+
+  const tunnelName = (st: TunnelStatus): string => {
+    const saved = savedTunnels.find((x) => x.id === st.id)
+    const name = saved?.name ?? st.id
+    return st.listenPort ? `${name} (:${st.listenPort})` : name
+  }
+  const vpnName = (st: VpnStatus): string => savedVpns.find((x) => x.id === st.id)?.name ?? st.id
+  const vpnTrouble = vpns.some((v) => v.state !== 'connected')
+
+  return (
+    <>
+      {tunnels.length > 0 && (
+        <button
+          type="button"
+          className="item"
+          title={t('layout.status.tunnelsTitle', { list: tunnels.map(tunnelName).join('\n') })}
+          onClick={() => openTunnels()}
+        >
+          <ArrowLeftRight size={12} aria-hidden />
+          <span>{t('layout.status.tunnels', { count: tunnels.length })}</span>
+        </button>
+      )}
+      {vpns.length > 0 && (
+        <button
+          type="button"
+          className={vpnTrouble ? 'item backup-warn' : 'item'}
+          title={t('layout.status.vpnsTitle', {
+            list: vpns.map((v) => `${vpnName(v)}: ${t(VPN_ON[v.state])}`).join('\n')
+          })}
+          onClick={() => {
+            const app = useApp.getState()
+            app.setTunnelsTab('vpn')
+            app.setActivity('tunnels')
+          }}
+        >
+          <Shield size={12} aria-hidden />
+          <span>{vpns.length === 1 ? t('layout.status.vpnOne', { name: vpnName(vpns[0]) }) : t('layout.status.vpns', { count: vpns.length })}</span>
+        </button>
+      )}
+    </>
   )
 }
 
@@ -252,6 +356,7 @@ export function StatusBar(): React.JSX.Element {
       )
       )}
       <UpdateIndicator />
+      <ConnectivityChips />
       <NetworkChip />
       {/* The way into the alert inbox while nothing is alerting. The alert chip
           above is the way in while something is, so the two never show at

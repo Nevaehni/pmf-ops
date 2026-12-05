@@ -1,35 +1,6 @@
 import { readTargets } from './backup'
 import { listConnections } from './cicd/wiring'
-import { vpnProfiles } from './vpn/manager'
-
-/**
- * How deep to look for a vault reference inside a VPN spec.
- *
- * The deepest one today is an frp plugin password —
- * `spec.proxies[i].plugin.passwordRef.vaultEntryId`, four objects down from the
- * spec — so six leaves room for a kind that nests one further without being an
- * unbounded walk over a structure that arrives from a file on disk.
- */
-const MAX_SPEC_DEPTH = 6
-
-/**
- * Does this VPN profile need the vault to start?
- *
- * Asked as "is there a `vaultEntryId` anywhere in the spec" rather than as a
- * per-kind list of ref slots. `VpnSecretRef` is the only thing on a profile
- * that carries one — shared/vpn.ts:30 says a literal secret must never appear
- * on a profile, because profiles are persisted into plain JSON — so the scan
- * is exact today and stays exact when a spec kind is added. An enumeration of
- * slots would not: it would quietly answer "no" for the new kind, and a count
- * that silently undercounts is worse here than no count at all.
- */
-function referencesVault(v: unknown, depth = 0): boolean {
-  if (v === null || typeof v !== 'object' || depth > MAX_SPEC_DEPTH) return false
-  if (Array.isArray(v)) return v.some((x) => referencesVault(x, depth + 1))
-  const o = v as Record<string, unknown>
-  if (typeof o.vaultEntryId === 'string' && o.vaultEntryId !== '') return true
-  return Object.values(o).some((x) => referencesVault(x, depth + 1))
-}
+import { vpnProfileNeedsVault as referencesVault, vpnProfiles } from './vpn/manager'
 
 /**
  * What is configured on this machine that cannot run while the vault is shut.

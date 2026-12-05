@@ -36,6 +36,7 @@ import {
 } from './hostHealth'
 import type { Server } from '../../types'
 import { useT } from '../../lib/i18n'
+import { useUnitPolicy, watchUnit, unwatchUnit } from '../../lib/unitPolicy'
 import type { Translate } from '../../../../shared/i18n'
 
 // Fleet health.
@@ -142,6 +143,8 @@ function HostRowView({
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState<AgentBrief | null>(null)
   const [ignoreMenu, setIgnoreMenu] = useState<{ x: number; y: number; unit: string } | null>(null)
+  const [watchMenu, setWatchMenu] = useState<{ x: number; y: number; unit: string } | null>(null)
+  const watchingOnly = useUnitPolicy().mode === 'watched'
   const setSettings = useApp((s) => s.setSettings)
   const failed = row.failed ?? []
   const ignore = (key: string): void => {
@@ -266,6 +269,29 @@ function HostRowView({
         </ul>
       )}
 
+      {/* Failed, and nobody has said they care. Listed so nothing is hidden,
+          in the muted voice of a fact rather than the red of a problem: on a
+          server just added this is a stale logrotate run or an apache2 nobody
+          uses, and it neither counts nor alerts until it is watched. */}
+      {row.unwatched.length > 0 && (
+        <div className="fh-unwatched">
+          <span className="fh-meta">{t('monitor.fleetHealth.unwatched', { count: row.unwatched.length })}</span>
+          {row.unwatched.map((u) => (
+            <button
+              key={u.name}
+              className="btn ghost sm"
+              title={t('monitor.fleetHealth.watchTitle', { unit: u.name })}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setWatchMenu({ x: r.left, y: r.bottom + 2, unit: u.name })
+              }}
+            >
+              <Eye size={11} /> {u.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       {attention && row.diskCritical && (
         // The chip on the line above already carries the percentage; repeating
         // it here would spend a line saying nothing new.
@@ -312,9 +338,39 @@ function HostRowView({
             {
               label: t('monitor.fleetHealth.ignoreEverywhere'),
               onClick: () => ignore(ignoreKey(IGNORE_EVERYWHERE, ignoreMenu.unit))
-            }
+            },
+            // Only while watching is what makes a service count: in "every
+            // failed service" mode there is nothing to stop watching.
+            ...(watchingOnly
+              ? [
+                  {
+                    label: t('monitor.fleetHealth.unwatch'),
+                    onClick: () => {
+                      unwatchUnit(ignoreKey(row.id, ignoreMenu.unit))
+                      unwatchUnit(ignoreKey(IGNORE_EVERYWHERE, ignoreMenu.unit))
+                    }
+                  }
+                ]
+              : [])
           ]}
           onClose={() => setIgnoreMenu(null)}
+        />
+      )}
+      {watchMenu && (
+        <ContextMenu
+          x={watchMenu.x}
+          y={watchMenu.y}
+          entries={[
+            {
+              label: t('monitor.fleetHealth.watchHere', { server: row.name }),
+              onClick: () => watchUnit(ignoreKey(row.id, watchMenu.unit))
+            },
+            {
+              label: t('monitor.fleetHealth.watchEverywhere'),
+              onClick: () => watchUnit(ignoreKey(IGNORE_EVERYWHERE, watchMenu.unit))
+            }
+          ]}
+          onClose={() => setWatchMenu(null)}
         />
       )}
     </div>
@@ -452,12 +508,12 @@ export function FleetHealth({ servers }: { servers: Server[] }): React.JSX.Eleme
   const hosts = useFleet((s) => s.hosts)
   const errors = useFleet((s) => s.errors)
   const sampling = useApp((s) => s.settings.fleetSamplingEnabled)
-  const ignoredUnits = useApp((s) => s.settings.ignoredUnits)
+  const unitPolicy = useUnitPolicy()
   const [showRest, setShowRest] = useState(false)
 
   const health = useMemo(
-    () => summariseFleetHealth(servers, hosts, errors, ignoredUnits),
-    [servers, hosts, errors, ignoredUnits]
+    () => summariseFleetHealth(servers, hosts, errors, unitPolicy),
+    [servers, hosts, errors, unitPolicy]
   )
 
   // No servers at all: the monitor already says so in its own empty state, and

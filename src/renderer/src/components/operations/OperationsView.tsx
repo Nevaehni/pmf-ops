@@ -10,6 +10,7 @@ import { openMonitor, useNav } from '../../store/nav'
 import type { JobComposerJump } from '../../store/nav'
 import {
   moduleForOperationsTab,
+  OPERATIONS_TAB_LABEL,
   operationsTabsShown,
   resolveOperationsTab,
   type OperationsTab,
@@ -50,15 +51,6 @@ const TAB_TIP: Record<OperationsTaskTab, MessageKey> = {
   keyRevoke: 'operations.consequence.keyRevoke'
 }
 
-const TAB_LABEL: Record<OperationsTab, MessageKey> = {
-  overview: 'operations.tab.overview',
-  broadcast: 'operations.tab.broadcast',
-  patch: 'operations.tab.patch',
-  jobs: 'operations.tab.jobs',
-  schedule: 'operations.tab.schedule',
-  install: 'operations.tab.install',
-  keyRevoke: 'operations.tab.keyRevoke'
-}
 
 /** One card per operate module, in the order a person reaches for them. */
 interface OpCard {
@@ -148,6 +140,8 @@ export function OperationsView({
   const t = useT()
   const requested = useNav((s) => s.operationsTab)
   const setTab = useNav((s) => s.setOperationsTab)
+  // The sidebar lists these tabs while it is showing; see monitorNavInSidebar.
+  const navInSidebar = useNav((s) => s.monitorNavInSidebar)
 
   const tabs = useMemo(() => operationsTabsShown(modules), [modules])
   const activeTab = resolveOperationsTab(requested, modules)
@@ -178,6 +172,7 @@ export function OperationsView({
           </div>
         </div>
 
+        {!navInSidebar && (
         <div className="segment monitor-tabs monitor-strip" role="tablist" aria-label={t('layout.activity.operations')}>
           {tabs.map((id) => (
             <button
@@ -189,10 +184,11 @@ export function OperationsView({
               title={id === 'overview' ? undefined : t(TAB_TIP[id])}
               onClick={() => setTab(id)}
             >
-              {t(TAB_LABEL[id])}
+              {t(OPERATIONS_TAB_LABEL[id])}
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {activeTab === 'overview' && (

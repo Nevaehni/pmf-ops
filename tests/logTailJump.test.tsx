@@ -6,6 +6,7 @@ import { stubBridge } from './setup/renderer'
 import { FleetHealth } from '../src/renderer/src/components/monitor/FleetHealth'
 import { useNav } from '../src/renderer/src/store/nav'
 import { useFleet } from '../src/renderer/src/store/fleet'
+import { useApp } from '../src/renderer/src/store/app'
 import type { Server } from '../src/renderer/src/types'
 
 // Item 43's deep link. LogTailPanel has taken a `jump` prop since it shipped,
@@ -35,6 +36,9 @@ const SERVER: Server = {
 beforeEach(() => {
   stubBridge({})
   useNav.setState({ logTailJump: null, monitorTab: 'overview' })
+  // Failed services count only once watched (the default since alerts stopped
+  // shouting about every unit on a new server), so this one is watched.
+  useApp.getState().setSettings({ watchedUnits: ['*|nginx.service'] })
   useFleet.setState({
     hosts: {
       'srv-1': {

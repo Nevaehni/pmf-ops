@@ -26,6 +26,7 @@
 //   --fail otp                      the Auth prompt carries SC:1,<challenge>
 //   --fail keypass                  ask for the private key passphrase first
 //   --fail fatal-dns                >FATAL:Cannot resolve host address: ...
+//   --fail silent                   released, then reports no step at all
 //   --fail drop-after <n>           RECONNECTING after n >BYTECOUNT: ticks
 //   --fail crash                    exit 1 immediately, before connecting
 //   --fail wedge                    stop at CONNECTING and never become ready
@@ -335,6 +336,9 @@ function onPassword(realm, value) {
 // ------------------------------------------------------------------ ladder
 
 async function run() {
+  // Released, and then not one step: the shape of the Windows report where a
+  // Start right after a Stop sat silent until the connect deadline.
+  if (opt.fail === 'silent') return
   await sleep(opt.stepMs)
   state('CONNECTING')
 

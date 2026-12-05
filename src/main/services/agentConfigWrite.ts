@@ -176,6 +176,21 @@ export type AgentConfigRequest =
   /** Move a server into a monitoring group in its own workspace. `groupId` null
    *  is Ungrouped; `newGroupName` creates the group first (groupId ignored). */
   | { kind: 'monitorGroup.assign'; serverId: string; groupId: string | null; newGroupName?: string }
+  /** Monitoring settings, app-wide. Main has validated every value. Watch
+   *  and unwatch keys are `serverId|unit` or `*|unit`, for servers the session
+   *  may manage. */
+  | {
+      kind: 'monitoring.settings'
+      patch: {
+        resourceAlertsEnabled?: boolean
+        resourceAlertThreshold?: number
+        unitAlertMode?: 'watched' | 'all'
+        fleetSamplingEnabled?: boolean
+        fleetSamplingIntervalMs?: number
+      }
+      watch: string[]
+      unwatch: string[]
+    }
 
 export interface AgentConfigResult {
   ok: boolean
