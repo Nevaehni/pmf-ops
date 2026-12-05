@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ChatCommandsSnapshot } from '../shared/chatCommands'
-import type { HelperCommandRequest, HelperCommandResult, HelperContext, ImproveOutcome, TurnOutcome } from '../shared/codexHelper'
+import type { HelperCommandRequest, HelperCommandResult, HelperContext, HelperStream, ImproveOutcome, TurnOutcome } from '../shared/codexHelper'
 import type { ChatApprovalDecision, ChatElicitationAnswer, ChatUserInputAnswer, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus, ChatUsage } from '../shared/codexChat'
 import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
@@ -1112,7 +1112,7 @@ const api = {
     attach: (mime: string, bytes: ArrayBuffer): Promise<{ ok: true; id: string } | { ok: false; error: string }> =>
       ipcRenderer.invoke('codexHelper:attach', mime, bytes),
     command: (req: HelperCommandRequest): Promise<HelperCommandResult> => ipcRenderer.invoke('codexHelper:command', req),
-    improve: (req: { prompt: string; context: HelperContext; model?: string }): Promise<ImproveOutcome> =>
+    improve: (req: { prompt: string; context: HelperContext; model?: string; streamId?: string }): Promise<ImproveOutcome> =>
       ipcRenderer.invoke('codexHelper:improve', req),
     compareRun: (req: {
       threadId: string | null
@@ -1120,7 +1120,18 @@ const api = {
       model?: string
       effort?: string
       attachments?: string[]
+      streamId?: string
     }): Promise<TurnOutcome> => ipcRenderer.invoke('codexHelper:compareRun', req),
+    deleteThread: (threadId: string): Promise<ChatCallResult> => ipcRenderer.invoke('codexHelper:deleteThread', threadId),
+    /** Hands a compare copy over to the Chat; `force` restarts the read-only Codex to do it. */
+    release: (threadId: string, force?: boolean): Promise<ChatCallResult> =>
+      ipcRenderer.invoke('codexHelper:release', threadId, force === true),
+    /** Text as Codex writes it, for requests that passed a streamId. */
+    onStream: (fn: (s: HelperStream) => void): (() => void) => {
+      const h = (_e: IpcRendererEvent, s: HelperStream): void => fn(s)
+      ipcRenderer.on('codexHelper:stream', h)
+      return () => ipcRenderer.removeListener('codexHelper:stream', h)
+    },
     onStatus: (fn: (s: ChatStatus) => void): (() => void) => {
       const h = (_e: IpcRendererEvent, s: ChatStatus): void => fn(s)
       ipcRenderer.on('codexHelper:status', h)

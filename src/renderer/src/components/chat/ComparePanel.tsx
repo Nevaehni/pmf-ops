@@ -49,17 +49,19 @@ function Side({ side, onKeep }: { side: CompareSide; onKeep: () => void }): Reac
           <Check size={12} /> {t('chat.compare.keep')}
         </button>
       </div>
-      {side.id === 'improved' && <ImprovedPrompt text={side.prompt} note={note} />}
+      {side.id === 'improved' && side.state !== 'improving' && <ImprovedPrompt text={side.prompt} note={note} />}
       <div className="chat-compare-body">
-        {side.state === 'improving' || side.state === 'running' ? (
+        {side.state === 'improving' && side.prompt && <div className="improve-live">{side.prompt}</div>}
+        {side.state === 'failed' ? (
+          <div className="chat-compare-error">{side.error}</div>
+        ) : (
+          side.text && <ChatMarkdown text={side.text} />
+        )}
+        {(side.state === 'improving' || side.state === 'running') && (
           <div className="chat-working">
             <Loader2 size={13} className="spin" />{' '}
             {side.state === 'improving' ? t('chat.improve.improving') : t('chat.compare.answering')}
           </div>
-        ) : side.state === 'failed' ? (
-          <div className="chat-compare-error">{side.error}</div>
-        ) : (
-          <ChatMarkdown text={side.text ?? ''} />
         )}
       </div>
     </div>

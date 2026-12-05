@@ -28,6 +28,8 @@ export interface CompareSide {
   prompt?: string
   /** B was sent as written: improving took too long or failed. */
   note?: 'timeout' | 'failed'
+  /** Names this side's run in the stream events. */
+  streamId?: string
 }
 
 interface CompareState {
@@ -44,9 +46,12 @@ interface CompareState {
 
 const empty = { message: null, original: null, sides: [], error: null }
 
+/** A copy not kept: deleted by the read-only Codex, which holds it. */
 async function deleteThread(id: string | undefined): Promise<void> {
-  if (id) await window.pmfOps?.codexChat?.call({ method: 'thread/delete', params: { threadId: id } })
+  if (id) await window.pmfOps?.codexHelper?.deleteThread(id)
 }
+
+let streamSeq = 0
 
 export const useChatCompare = create<CompareState>((set, get) => {
   const patch = (id: CompareSideId, p: Partial<CompareSide>): void =>
@@ -67,12 +72,20 @@ export const useChatCompare = create<CompareState>((set, get) => {
         original,
         error: null,
         sides: [
-          { id: 'plain', state: 'running' },
-          { id: 'improved', state: 'improving' }
+          { id: 'plain', state: 'running', streamId: `cmp-${++streamSeq}` },
+          { id: 'improved', state: 'improving', streamId: `cmp-${++streamSeq}` }
         ]
       })
+      // The text of each side as Codex writes it, so an answer grows in place
+      // instead of arriving all at once.
+      const stop = helper.onStream?.((e) => {
+        const side = get().sides.find((x) => x.streamId === e.streamId)
+        if (!side || side.state === 'done' || side.state === 'failed') return
+        patch(side.id, e.phase === 'improve' ? { prompt: e.text } : { text: e.text })
+      })
+      const streamOf = (id: CompareSideId): string | undefined => get().sides.find((x) => x.id === id)?.streamId
       const run = async (id: CompareSideId, text: string): Promise<void> => {
-        const r = await helper.compareRun({ threadId: original, text, model, effort })
+        const r = await helper.compareRun({ threadId: original, text, model, effort, streamId: streamOf(id) })
         // Closed meanwhile: what it made is not wanted.
         if (get().message !== message) {
           if (r.threadId) void deleteThread(r.threadId)
@@ -83,22 +96,28 @@ export const useChatCompare = create<CompareState>((set, get) => {
       }
       const improved = async (): Promise<void> => {
         const model = improveModelOf(useApp.getState().settings.aiImproveModel, useCodexChat.getState().models)
-        const r = await helper.improve({ prompt: message, context: {}, model })
+        const r = await helper.improve({ prompt: message, context: {}, model, streamId: streamOf('improved') })
         if (get().message !== message) return
         const note = r.note === 'timeout' || r.note === 'failed' ? r.note : undefined
-        patch('improved', { state: 'running', ...(r.improved ? { prompt: r.prompt } : {}), ...(note ? { note } : {}) })
+        patch('improved', { state: 'running', prompt: r.improved ? r.prompt : undefined, ...(note ? { note } : {}) })
         await run('improved', r.prompt)
       }
-      await Promise.all([run('plain', message), improved()])
+      try {
+        await Promise.all([run('plain', message), improved()])
+      } finally {
+        stop?.()
+      }
     },
 
     keep: async (id) => {
       const { sides, original } = get()
       const kept = sides.find((s) => s.id === id)
       if (!kept?.threadId || kept.state !== 'done') return
-      const chat = useCodexChat.getState()
-      await chat.openThread(kept.threadId)
       for (const s of sides) if (s.id !== id) await deleteThread(s.threadId)
+      // The copy was written by the read-only Codex; it lets go before the
+      // Chat opens it (a conversation has one writer at a time).
+      await window.pmfOps?.codexHelper?.release(kept.threadId)
+      await useCodexChat.getState().openThread(kept.threadId)
       // Everything up to the comparison is in the kept copy; the original stays
       // in the Chat's archive rather than being deleted.
       if (original) await window.pmfOps?.codexChat?.call({ method: 'thread/archive', params: { threadId: original } })

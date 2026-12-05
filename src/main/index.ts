@@ -620,10 +620,12 @@ import {
   DEFAULT_CHAT_SESSION_MODE,
   type ChatEvent,
   type ChatSessionMode,
+  type ChatCallResult,
   type ChatStatus,
   type ChatUsage
 } from '../shared/codexChat'
 import { CodexHelper, TurnWaiter, sanitizeContext } from './services/codexHelper'
+import type { HelperStream, StreamPhase } from '../shared/codexHelper'
 import { MCP_SERVER_KEY, LEGACY_MCP_SERVER_KEYS } from '../shared/mcpClientKeys'
 import {
   setAgentServerCreator,
@@ -1959,11 +1961,37 @@ const helperEffort = (v: unknown): string | undefined =>
 const helperText = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.slice(0, max) : null)
 const helperAttachments = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 10) : [])
 
+const helperStreamId = (v: unknown): string | null => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null)
+/**
+ * Sends what Codex has written so far to the window that asked, at most every
+ * 60 ms: deltas arrive a few characters at a time, and every one of them over
+ * IPC would be a lot of messages for no visible difference.
+ */
+function helperStreamer(sender: Electron.WebContents, id: string | null): ((phase: StreamPhase, text: string) => void) | undefined {
+  if (!id) return undefined
+  let last = 0
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let pending: HelperStream | null = null
+  const flush = (): void => {
+    timer = null
+    if (!pending || sender.isDestroyed()) return
+    sender.send('codexHelper:stream', pending)
+    pending = null
+    last = Date.now()
+  }
+  return (phase, text) => {
+    pending = { streamId: id, phase, text }
+    if (timer) return
+    const wait = Math.max(0, 60 - (Date.now() - last))
+    timer = setTimeout(flush, wait)
+  }
+}
+
 ipcMain.handle('codexHelper:status', () => codexRead.getStatus())
 ipcMain.handle('codexHelper:start', () => codexRead.start())
 ipcMain.handle('codexHelper:attach', (_e, mime: unknown, bytes: unknown) => codexRead.attach(mime, bytes))
 // One command for a request, from the read-only Codex.
-ipcMain.handle('codexHelper:command', async (_e, raw: unknown) => {
+ipcMain.handle('codexHelper:command', async (e, raw: unknown) => {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const request = helperText(r.request, 4000)
   if (!request) return { ok: false, error: 'Describe the command first.' }
@@ -1973,20 +2001,22 @@ ipcMain.handle('codexHelper:command', async (_e, raw: unknown) => {
     model: helperModel(r.model),
     effort: helperEffort(r.effort),
     attachments: helperAttachments(r.attachments),
+    onText: helperStreamer(e.sender, helperStreamId(r.streamId)),
     ...(r.improve === true ? { improve: { model: helperModel(r.improveModel) } } : {})
   })
 })
 // A prompt rewritten with what a read-only look at the server found. Used by
 // the helper's Chat mode and the Chat tab before they send.
-ipcMain.handle('codexHelper:improve', async (_e, raw: unknown) => {
+ipcMain.handle('codexHelper:improve', async (e, raw: unknown) => {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const prompt = helperText(r.prompt, 20_000)
   if (!prompt) return { prompt: '', improved: false }
-  return codexHelper.improve(prompt, sanitizeContext(r.context), helperModel(r.model))
+  const stream = helperStreamer(e.sender, helperStreamId(r.streamId))
+  return codexHelper.improve(prompt, sanitizeContext(r.context), helperModel(r.model), stream && ((t) => stream('improve', t)))
 })
 // One side of a comparison in the Chat tab: a read-only copy of the
 // conversation (or a new one) answering the message.
-ipcMain.handle('codexHelper:compareRun', async (_e, raw: unknown) => {
+ipcMain.handle('codexHelper:compareRun', async (e, raw: unknown) => {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const text = helperText(r.text, 100_000)
   if (!text) return { ok: false, error: 'Write a message first.' }
@@ -1995,8 +2025,25 @@ ipcMain.handle('codexHelper:compareRun', async (_e, raw: unknown) => {
     text,
     model: helperModel(r.model),
     effort: helperEffort(r.effort),
-    attachments: helperAttachments(r.attachments)
+    attachments: helperAttachments(r.attachments),
+    onText: ((stream) => stream && ((t: string) => stream('answer', t)))(helperStreamer(e.sender, helperStreamId(r.streamId)))
   })
+})
+// A compare copy the user did not keep: deleted by the process that holds it.
+ipcMain.handle('codexHelper:deleteThread', (_e, threadId: unknown) =>
+  codexRead.call({ method: 'thread/delete', params: { threadId } })
+)
+// The compare copy the user kept, handed over to the Chat. A conversation has
+// one writer at a time, and until now it was the read-only process: the Chat
+// could not open it ("already has an active writer"). Asked to let go first;
+// when that is not enough, `force` stops the read-only process, which starts
+// again on its next use.
+ipcMain.handle('codexHelper:release', async (_e, threadId: unknown, force: unknown) => {
+  if (force === true) {
+    codexRead.stop()
+    return { ok: true }
+  }
+  return codexRead.releaseThread(threadId)
 })
 
 ipcMain.handle('codexChat:canWarmUp', async () => {
@@ -2049,12 +2096,32 @@ ipcMain.handle('codexChat:export', async (e, name: unknown, markdown: unknown) =
   }
 })
 ipcMain.handle('codexChat:start', () => codexChat.start())
+/**
+ * A Chat request on a conversation the read-only Codex still holds: a Compare
+ * copy, or one it answered in. A conversation has one writer at a time, so the
+ * Chat could neither open nor delete it ("already has an active writer"). The
+ * read-only process is asked to let go and the request is tried again; when
+ * that is not enough, that process is stopped (it starts again on its next
+ * use) and the request tried once more.
+ */
+async function callHandingOver(call: unknown): Promise<ChatCallResult> {
+  const first = await codexChat.call(call)
+  const heldElsewhere = (r: ChatCallResult): boolean => !r.ok && /active writer/i.test(r.error)
+  if (!heldElsewhere(first)) return first
+  const threadId = (call as { params?: { threadId?: unknown } } | null)?.params?.threadId
+  if (typeof threadId !== 'string') return first
+  await codexRead.releaseThread(threadId)
+  const second = await codexChat.call(call)
+  if (!heldElsewhere(second)) return second
+  codexRead.stop()
+  return codexChat.call(call)
+}
 ipcMain.handle('codexChat:restart', () => {
   codexChat.stop()
   return codexChat.start()
 })
 ipcMain.handle('codexChat:call', async (_e, call: unknown) => {
-  const r = await codexChat.call(call)
+  const r = await callHandingOver(call)
   // A built-in of the "/" menu that this Codex does not know is not offered again.
   const called = (call as { method?: unknown } | null)?.method
   if (isMethodNotFound(r) && isBuiltinMethod(called)) chatCommands.markUnsupported(called as string)

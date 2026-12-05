@@ -8059,6 +8059,12 @@ body.popout-window {
   color: var(--text-muted);
   font-size: var(--fs-sm);
 }
+/* The answer as Codex writes it, before it is read as a command. */
+.ai-command-live {
+  max-height: 30vh;
+  overflow-y: auto;
+  font-size: var(--fs-sm);
+}
 /* Chat mode: the conversation, compact, above the box. */
 .ai-command-chat {
   flex: 1 1 auto;
@@ -8073,7 +8079,6 @@ body.popout-window {
 
 /* Improve prompt (chat/ImproveToggle.tsx), in the helper and the Chat. */
 .improve-toggle {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -8112,22 +8117,21 @@ body.popout-window {
   color: var(--text);
 }
 .improve-explain {
-  position: absolute;
-  top: calc(100% + var(--sp-1));
-  left: 0;
-  z-index: var(--z-popover);
-  width: min(360px, 80vw);
+  width: min(340px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-lg);
+  padding: var(--sp-1);
   color: var(--text);
   font-size: var(--fs-sm);
-  line-height: 1.45;
+  line-height: 1.5;
+}
+.improve-explain-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 600;
+  color: var(--accent-ink);
 }
 .improve-explain-note {
   color: var(--warn);

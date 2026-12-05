@@ -574,6 +574,21 @@ export class CodexChat {
     return this.send('thread/fork', { threadId: from, excludeTurns: true, ...params })
   }
 
+  /**
+   * Main only: stop holding a conversation, so another Codex process can open
+   * it. A conversation has one writer at a time.
+   */
+  async releaseThread(id: unknown): Promise<ChatCallResult> {
+    if (!this.child || this.status.state !== 'ready') return { ok: true, result: null }
+    let tid: string
+    try {
+      tid = threadId(id)
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+    return this.send('thread/unsubscribe', { threadId: tid })
+  }
+
   /** The running Codex's version, when it said. */
   providerVersion(): string | null {
     return this.version

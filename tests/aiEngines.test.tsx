@@ -117,7 +117,8 @@ describe('the AI command bar', () => {
       return true
     })
     const newChat = vi.fn()
-    useCodexChat.setState({ status: { state: 'ready', sessionId: 's' }, send, newChat, init: vi.fn(async () => {}) } as never)
+    const rename = vi.fn(async () => {})
+    useCodexChat.setState({ status: { state: 'ready', sessionId: 's' }, send, newChat, rename, init: vi.fn(async () => {}) } as never)
     stubBridge({
       aiCommand: { engines: vi.fn().mockResolvedValue({ claude: false, codex: true }), models: vi.fn().mockResolvedValue({ ok: true, models: [] }), suggest: vi.fn() },
       codexHelper: { start: vi.fn().mockResolvedValue({ state: 'ready' }), command: vi.fn() }
@@ -131,8 +132,9 @@ describe('the AI command bar', () => {
     await waitFor(() => expect(send).toHaveBeenCalled())
     expect(newChat).toHaveBeenCalled()
     const [body] = send.mock.calls[0] as unknown as [string]
-    expect(body).toMatch(/^\(Asked from a terminal on the user's own computer/)
-    expect(body).toMatch(/why is the disk full$/)
+    // The question first, so the Chat's list shows it; where it came from after.
+    expect(body).toMatch(/^why is the disk full\n\n\(Asked from a terminal on the user's own computer/)
+    await waitFor(() => expect(rename).toHaveBeenCalledWith('th-9', 'why is the disk full'))
     await userEvent.click(await screen.findByRole('button', { name: /Open in Chat/ }))
     expect(useApp.getState().activity).toBe('chat')
     expect(useAiCommand.getState().open).toBe(false)

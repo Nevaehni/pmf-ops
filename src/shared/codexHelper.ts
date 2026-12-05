@@ -27,7 +27,19 @@ export type TurnOutcome =
   | { ok: true; text: string; threadId: string; turnId: string | null }
   | { ok: false; error: string; timedOut?: true; threadId?: string }
 
+/** Which step a streamed text belongs to: improving the prompt, or the answer. */
+export type StreamPhase = 'improve' | 'answer'
+
+/** Text as Codex writes it, for the request that named `streamId`. */
+export interface HelperStream {
+  streamId: string
+  phase: StreamPhase
+  text: string
+}
+
 export interface HelperCommandRequest {
+  /** Names this request in the stream events it gets. */
+  streamId?: string
   request: string
   context: HelperContext
   model?: string

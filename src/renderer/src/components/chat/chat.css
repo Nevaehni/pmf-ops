@@ -1137,3 +1137,11 @@ body.popout-chat #pmf-popout-chat {
 .chat-compare-error {
   color: var(--danger);
 }
+
+/* Improve prompt's rewrite as it is written, before the answer starts. */
+.improve-live {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-style: italic;
+  white-space: pre-wrap;
+}

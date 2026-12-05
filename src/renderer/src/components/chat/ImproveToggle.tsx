@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Popover } from '../common/Popover'
 import { Info, Wand2 } from 'lucide-react'
 import { clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
@@ -26,7 +27,7 @@ export function ImproveToggle({
 }): React.JSX.Element {
   const t = useT()
   const on = useImproveOn(surface)
-  const [explain, setExplain] = useState(false)
+  const [explain, setExplain] = useState<DOMRect | null>(null)
   const disabled = Boolean(disabledReason)
   const flip = (): void => {
     const cur = useApp.getState().settings.aiImprovePrompt ?? {}
@@ -47,19 +48,26 @@ export function ImproveToggle({
       <button
         type="button"
         className="improve-toggle-info"
-        aria-expanded={explain}
+        aria-expanded={explain !== null}
         aria-label={t('chat.improve.info')}
         title={t('chat.improve.info')}
-        onClick={() => setExplain((v) => !v)}
+        // Not a press outside the open explanation: this button toggles it.
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => setExplain(explain ? null : e.currentTarget.getBoundingClientRect())}
       >
         <Info size={13} aria-hidden />
       </button>
-      {explain && (
-        <span className="improve-explain" role="note">
+      {/* A popover of its own, above whatever it opened from, so a panel
+          that clips its content (the helper, the composer) cannot cut it. */}
+      <Popover anchor={explain} open={explain !== null} onClose={() => setExplain(null)} ariaLabel={t('chat.improve.info')}>
+        <div className="improve-explain" role="note">
+          <div className="improve-explain-title">
+            <Wand2 size={13} aria-hidden /> {t('chat.improve.label')}
+          </div>
           {t('chat.improve.explain')}
           {disabledReason && <span className="improve-explain-note">{disabledReason}</span>}
-        </span>
-      )}
+        </div>
+      </Popover>
     </span>
   )
 }

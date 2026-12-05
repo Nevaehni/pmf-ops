@@ -1,7 +1,7 @@
 import { CHAT_MCP_SERVER_KEY, readItem, readThread, readTurn, type ChatCallResult, type ChatEvent } from '../../shared/codexChat'
 import { cleanReply } from './aiCommand'
 import { CHAT_INSTRUCTIONS, type CodexChat } from './codexChat'
-import type { HelperCommandResult, HelperContext, ImproveOutcome, TurnOutcome } from '../../shared/codexHelper'
+import type { HelperCommandResult, HelperContext, ImproveOutcome, StreamPhase, TurnOutcome } from '../../shared/codexHelper'
 
 /**
  * The read-only Codex: a second `codex app-server` beside the Chat's, behind
@@ -96,18 +96,33 @@ export function parseCommandReply(reply: string): { command: string; explanation
  * message Codex wrote in the turn is its answer.
  */
 export class TurnWaiter {
-  private waiting = new Map<string, { messages: Map<string, string>; done: (o: TurnOutcome) => void }>()
+  private waiting = new Map<
+    string,
+    { messages: Map<string, string>; done: (o: TurnOutcome) => void; onText?: (text: string) => void }
+  >()
 
   onEvent(e: ChatEvent): void {
     if (e.kind !== 'notification') return
     const p = (typeof e.params === 'object' && e.params !== null ? e.params : {}) as Record<string, unknown>
     const w = typeof p.threadId === 'string' ? this.waiting.get(p.threadId) : undefined
     if (!w) return
+    // As Codex writes: the message so far, so the window can show it growing.
+    if (e.method === 'item/agentMessage/delta') {
+      const itemId = typeof p.itemId === 'string' ? p.itemId : null
+      const delta = typeof p.delta === 'string' ? p.delta : ''
+      if (!itemId || !delta) return
+      const text = (w.messages.get(itemId) ?? '') + delta
+      w.messages.delete(itemId)
+      w.messages.set(itemId, text)
+      w.onText?.(text)
+      return
+    }
     if (e.method === 'item/completed') {
       const item = readItem(p.item)
       if (item?.type === 'agentMessage') {
         w.messages.delete(item.id)
         w.messages.set(item.id, item.text)
+        w.onText?.(item.text)
       }
       return
     }
@@ -124,7 +139,7 @@ export class TurnWaiter {
   }
 
   /** Resolves when the thread's turn completes, or with `timedOut` after `ms`. */
-  wait(threadId: string, ms: number): { promise: Promise<TurnOutcome>; cancel: () => void } {
+  wait(threadId: string, ms: number, onText?: (text: string) => void): { promise: Promise<TurnOutcome>; cancel: () => void } {
     let finish: (o: TurnOutcome) => void = () => {}
     const promise = new Promise<TurnOutcome>((resolve) => {
       const timer = setTimeout(() => finish({ ok: false, error: 'Codex took too long.', timedOut: true, threadId }), ms)
@@ -133,7 +148,7 @@ export class TurnWaiter {
         this.waiting.delete(threadId)
         resolve(o)
       }
-      this.waiting.set(threadId, { messages: new Map(), done: finish })
+      this.waiting.set(threadId, { messages: new Map(), done: finish, ...(onText ? { onText } : {}) })
     })
     return { promise, cancel: () => finish({ ok: false, error: 'Cancelled.', threadId }) }
   }
@@ -160,13 +175,15 @@ export class CodexHelper {
     timeoutMs: number
     cwd?: string
     forkOf?: string
+    /** The answer so far, as Codex writes it. */
+    onText?: (text: string) => void
   }): Promise<TurnOutcome> {
     const started = await this.codex.startOwnThread({ instructions: o.instructions, model: o.model, cwd: o.cwd, forkOf: o.forkOf })
     if (!started.ok) return { ok: false, error: started.error }
     const threadId = threadOf(started)
     if (!threadId) return { ok: false, error: 'Codex did not start a conversation.' }
     // Before the turn starts: its first notifications can come before the answer.
-    const w = this.waiter.wait(threadId, o.timeoutMs)
+    const w = this.waiter.wait(threadId, o.timeoutMs, o.onText)
     const turn = await this.codex.call({
       method: 'turn/start',
       params: { threadId, text: o.text, model: o.model, effort: o.effort, attachments: o.attachments ?? [] }
@@ -188,7 +205,7 @@ export class CodexHelper {
    * found. Never fails: when it cannot, it gives back the request as written
    * and says why.
    */
-  async improve(prompt: string, ctx: HelperContext, model?: string): Promise<ImproveOutcome> {
+  async improve(prompt: string, ctx: HelperContext, model?: string, onText?: (text: string) => void): Promise<ImproveOutcome> {
     if (ctx.local) return { prompt, improved: false, note: 'local' }
     const context = contextLines(ctx)
     const out = await this.runTurn({
@@ -196,7 +213,8 @@ export class CodexHelper {
       text: `Request: ${prompt}${context ? `\n${context}` : ''}`,
       model,
       effort: 'low',
-      timeoutMs: IMPROVE_TIMEOUT_MS
+      timeoutMs: IMPROVE_TIMEOUT_MS,
+      onText
     })
     if (out.threadId) void this.codex.call({ method: 'thread/delete', params: { threadId: out.threadId } })
     if (!out.ok) return { prompt, improved: false, note: out.timedOut ? 'timeout' : 'failed' }
@@ -213,8 +231,11 @@ export class CodexHelper {
     effort?: string
     attachments?: string[]
     improve?: { model?: string }
+    onText?: (phase: StreamPhase, text: string) => void
   }): Promise<HelperCommandResult> {
-    const improved = o.improve ? await this.improve(o.request, o.ctx, o.improve.model) : undefined
+    const improved = o.improve
+      ? await this.improve(o.request, o.ctx, o.improve.model, o.onText && ((t) => o.onText!('improve', t)))
+      : undefined
     const request = improved?.prompt ?? o.request
     const context = contextLines(o.ctx)
     const out = await this.runTurn({
@@ -223,7 +244,8 @@ export class CodexHelper {
       model: o.model,
       effort: o.effort,
       attachments: o.attachments,
-      timeoutMs: COMMAND_TIMEOUT_MS
+      timeoutMs: COMMAND_TIMEOUT_MS,
+      onText: o.onText && ((t) => o.onText!('answer', t))
     })
     if (!out.ok) return { ok: false, error: out.timedOut ? 'Codex took too long to answer.' : out.error, improved }
     const { command, explanation } = parseCommandReply(out.text)
@@ -242,6 +264,7 @@ export class CodexHelper {
     model?: string
     effort?: string
     attachments?: string[]
+    onText?: (text: string) => void
   }): Promise<TurnOutcome> {
     return this.runTurn({
       instructions: COMPARE_INSTRUCTIONS,
@@ -251,6 +274,7 @@ export class CodexHelper {
       attachments: o.attachments,
       timeoutMs: COMPARE_TIMEOUT_MS,
       cwd: this.chatCwd,
+      onText: o.onText,
       ...(o.threadId ? { forkOf: o.threadId } : {})
     })
   }

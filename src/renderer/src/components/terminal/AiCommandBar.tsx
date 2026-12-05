@@ -30,7 +30,10 @@ import { ChatTurnView } from '../chat/ChatItems'
 import { ImprovedPrompt, ImproveToggle, useImproveOn } from '../chat/ImproveToggle'
 import { UsageRing } from '../chat/UsageRing'
 import '../chat/chat.css'
-import { improveModelOf, type HelperContext, type ImproveOutcome } from '../../../../shared/codexHelper'
+import { improveModelOf, type HelperContext, type ImproveOutcome, type StreamPhase } from '../../../../shared/codexHelper'
+import { ChatMarkdown } from '../chat/ChatMarkdown'
+
+let streamSeq = 0
 
 interface CommandAnswer {
   command: string
@@ -78,6 +81,8 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
   const [chatThread, setChatThread] = useState<string | null>(null)
   const [chatStarted, setChatStarted] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [live, setLive] = useState<{ phase: StreamPhase; text: string } | null>(null)
+  const streamId = useRef<string | undefined>(undefined)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -151,6 +156,24 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
   const improveModel = (): string | undefined =>
     improveModelOf(useApp.getState().settings.aiImproveModel, useCodexChat.getState().models)
 
+  /**
+   * Follows what Codex writes for this request, so the answer grows on screen
+   * instead of arriving all at once. Returns its own stop.
+   */
+  const follow = (): (() => void) => {
+    streamId.current = `hlp-${++streamSeq}`
+    setLive(null)
+    const off = window.pmfOps?.codexHelper?.onStream?.((e) => {
+      if (e.streamId !== streamId.current) return
+      setLive({ phase: e.phase, text: e.text })
+      setBusy(e.phase === 'improve' ? 'improving' : 'asking')
+    })
+    return () => {
+      off?.()
+      setLive(null)
+    }
+  }
+
   const askCommand = async (): Promise<void> => {
     const asked = request.trim()
     if (!asked || busy || none) return
@@ -174,10 +197,10 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
       else setError(r.error)
       return
     }
-    // Improve-prompt is the slower step; say which one is running.
-    const stepTimer = improve ? setTimeout(() => setBusy('asking'), 20_000) : null
     const chat = useCodexChat.getState()
+    const stop = follow()
     const r = await window.pmfOps?.codexHelper?.command({
+      streamId: streamId.current,
       request: bodyWithFiles(asked),
       context: context(),
       model: useApp.getState().settings.aiHelperModel ?? chat.model ?? undefined,
@@ -186,7 +209,7 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
       improve,
       improveModel: improveModel()
     })
-    if (stepTimer) clearTimeout(stepTimer)
+    stop()
     setBusy(false)
     if (!r) return
     setImproved(r.improved ?? null)
@@ -206,7 +229,14 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
     setImproved(null)
     if (improve) {
       setBusy('improving')
-      const r = await window.pmfOps?.codexHelper?.improve({ prompt: body, context: context(), model: improveModel() })
+      const stop = follow()
+      const r = await window.pmfOps?.codexHelper?.improve({
+        prompt: body,
+        context: context(),
+        model: improveModel(),
+        streamId: streamId.current
+      })
+      stop()
       if (r) {
         setImproved(r)
         if (r.improved) body = r.prompt
@@ -219,7 +249,8 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
     const fresh = !chatStarted || chatThread === null || useCodexChat.getState().conversation.threadId !== chatThread
     if (fresh) {
       useCodexChat.getState().newChat()
-      body = `${chatPreamble(context())}\n\n${body}`
+      // After the question, so the Chat's list shows the question, not where it came from.
+      body = `${body}\n\n${chatPreamble(context())}`
       setChatThread(null)
     }
     setChatStarted(true)
@@ -230,7 +261,10 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
       setFiles(sent)
       return
     }
-    setChatThread(useCodexChat.getState().conversation.threadId)
+    const started = useCodexChat.getState().conversation.threadId
+    setChatThread(started)
+    // Named after the question, as the Chat names one started there.
+    if (fresh && started) void useCodexChat.getState().rename(started, text.split('\n')[0].slice(0, 80))
   }
 
   const submit = (): void => void (effectiveMode === 'chat' ? sendChat() : askCommand())
@@ -460,6 +494,11 @@ export function AiCommandBar({ tab }: { tab: Tab }): React.JSX.Element | null {
           <div className="ai-command-note">
             <Loader2 size={12} className="spin" />{' '}
             {busy === 'improving' ? t('chat.improve.improving') : t('terminal.aiCommand.asking', { engine: engineName })}
+          </div>
+        )}
+        {busy && live && (
+          <div className={clsx('ai-command-live', live.phase === 'improve' && 'improve-live')}>
+            {live.phase === 'improve' ? live.text : <ChatMarkdown text={live.text} />}
           </div>
         )}
         <ImprovedPrompt text={improved?.improved ? improved.prompt : null} note={improveNote} />

@@ -186,3 +186,21 @@ describe('tidying the helper folder', () => {
     expect(calls.filter((c) => c.method === 'thread/delete').map((c) => c.params.threadId)).toEqual(['old'])
   })
 })
+
+describe('the answer as it is written', () => {
+  it('passes on the message so far with each delta, then finishes with the whole of it', async () => {
+    const waiter = new TurnWaiter()
+    const seen: string[] = []
+    const w = waiter.wait('th-1', 5000, (t) => seen.push(t))
+    const delta = (d: string): void =>
+      waiter.onEvent({ kind: 'notification', method: 'item/agentMessage/delta', params: { threadId: 'th-1', turnId: 'tu', itemId: 'm1', delta: d } })
+    delta('Disk ')
+    delta('is ')
+    delta('81% full.')
+    // Another conversation's text is not this one's.
+    waiter.onEvent({ kind: 'notification', method: 'item/agentMessage/delta', params: { threadId: 'th-2', itemId: 'x', delta: 'no' } })
+    waiter.onEvent({ kind: 'notification', method: 'turn/completed', params: { threadId: 'th-1', turn: { id: 'tu', status: 'completed', items: [] } } })
+    expect(seen).toEqual(['Disk ', 'Disk is ', 'Disk is 81% full.'])
+    expect(await w.promise).toMatchObject({ ok: true, text: 'Disk is 81% full.' })
+  })
+})

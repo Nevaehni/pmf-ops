@@ -10,6 +10,7 @@ import type { ChatCall } from '../src/shared/codexChat'
 // improve-prompt, both on the read-only Codex, and the user keeps one.
 
 const chatCalls: ChatCall[] = []
+const helperCalls: { method: string; threadId: string }[] = []
 const compareRun = vi.fn()
 const improve = vi.fn()
 const openThread = vi.fn(async () => {})
@@ -17,6 +18,7 @@ const refreshThreads = vi.fn(async () => {})
 
 beforeEach(() => {
   chatCalls.length = 0
+  helperCalls.length = 0
   compareRun.mockReset()
   improve.mockReset()
   openThread.mockClear()
@@ -30,7 +32,18 @@ beforeEach(() => {
   }))
   improve.mockResolvedValue({ prompt: 'why is nginx 1.24 slow', improved: true })
   stubBridge({
-    codexHelper: { compareRun, improve },
+    codexHelper: {
+      compareRun,
+      improve,
+      deleteThread: async (threadId: string) => {
+        helperCalls.push({ method: 'thread/delete', threadId })
+        return { ok: true, result: null }
+      },
+      release: async (threadId: string) => {
+        helperCalls.push({ method: 'release', threadId })
+        return { ok: true, result: null }
+      }
+    },
     codexChat: {
       call: async (c: ChatCall) => {
         chatCalls.push(c)
@@ -54,22 +67,25 @@ describe('comparing two answers', () => {
     expect(sides.find((s) => s.id === 'improved')).toMatchObject({ state: 'done', threadId: 'fork-b', prompt: 'why is nginx 1.24 slow' })
   })
 
-  it('keeping one opens it, deletes the other copy and archives the original', async () => {
+  it('keeping one hands it to the Chat and opens it, deletes the other copy and archives the original', async () => {
     await useChatCompare.getState().start('why is it slow')
     await useChatCompare.getState().keep('improved')
     expect(openThread).toHaveBeenCalledWith('fork-b')
-    expect(chatCalls).toEqual([
-      { method: 'thread/delete', params: { threadId: 'fork-a' } },
-      { method: 'thread/archive', params: { threadId: 'orig-1' } }
+    // The read-only Codex holds both copies: it deletes the one not kept, and
+    // lets go of the kept one before the Chat opens it.
+    expect(helperCalls).toEqual([
+      { method: 'thread/delete', threadId: 'fork-a' },
+      { method: 'release', threadId: 'fork-b' }
     ])
+    expect(chatCalls).toEqual([{ method: 'thread/archive', params: { threadId: 'orig-1' } }])
     expect(useChatCompare.getState().message).toBeNull()
   })
 
   it('keeping neither deletes both copies and leaves the original alone', async () => {
     await useChatCompare.getState().start('why is it slow')
     await useChatCompare.getState().keepNeither()
-    expect(chatCalls.map((c) => c.method)).toEqual(['thread/delete', 'thread/delete'])
-    expect(chatCalls.some((c) => c.method === 'thread/archive')).toBe(false)
+    expect(helperCalls.map((c) => c.threadId).sort()).toEqual(['fork-a', 'fork-b'])
+    expect(chatCalls).toEqual([])
     expect(openThread).not.toHaveBeenCalled()
   })
 
