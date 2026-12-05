@@ -92,7 +92,7 @@ be pasted, dropped on it or added with the paperclip, with the Chat's limits.
   terminal on this computer it is off, since there is no server to look at. In Read only,
   shell commands are refused, so it uses PMF Ops's own read tools (metrics, host facts, files,
   services, cron, containers, logs).
-- Codex's usage ring is in the header.
+- Codex's usage bars are in the header.
 
 Without Codex, the helper works as it did: Command mode only, running your own Claude Code
 one-shot on this computer, with no tools, no MCP servers and an empty folder. **Model and

@@ -208,7 +208,9 @@ export function StatusBar(): React.JSX.Element {
   const ws = useApp((s) => s.activeWorkspace())
   const tabs = useApp((s) => s.tabs)
   const wsTabs = tabs.filter((tab) => tab.workspaceId === ws.id)
-  const backupDirty = useApp((s) => s.settings.backupDirty)
+  // Hidden from Settings, Backup by a user who knows and does not want the
+  // reminder; the backup page still says it.
+  const backupDirty = useApp((s) => s.settings.backupDirty && s.settings.backupDirtyChip !== false)
   const paused = useBackupRuns((s) => s.paused)
   /**
    * The only pause with a remedy this chip can perform.

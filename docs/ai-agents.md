@@ -299,14 +299,15 @@ when Codex is installed and the MCP server is already on: starting in the backgr
 turns the MCP server on. Turn it off under **Settings → Terminal → Start Codex in the
 background**.
 
-**Usage at a glance.** While Codex runs, a small ring in the status bar (left of the version),
-beside the model picker in the Chat and in the command helper shows how much of your Codex
-plan is used: the outer arc is the 5-hour window, the inner arc the weekly one. It is drawn in
-Codex's colour, turns amber from 70% and red from 90%. Hovering shows each window's percentage
-and when it resets, plus your plan and credits; clicking opens the full `/usage` card in the
-Chat. The numbers are only what Codex reports (`account/rateLimits/read`, read when Codex
-starts, after each answer, and every five minutes while PMF Ops has focus): the ring is grey
-while the first reading is on its way, and absent when Codex is not running.
+**Usage at a glance.** While Codex runs, short bars in the status bar (left of the version),
+beside the model picker in the Chat and in the command helper show how much of your Codex
+plan is used: one bar per usage window, the 5-hour window above the weekly one. A plan with
+a weekly limit only has one bar. Next to them is the highest percentage. The bars are drawn
+in Codex's colour and turn amber from 70% and red from 90%. Hovering opens a card with each
+window's percentage and when it resets, plus your plan and credits; clicking opens the full
+`/usage` card in the Chat. The numbers are only what Codex reports (`account/rateLimits/read`,
+read when Codex starts, after each answer, and every five minutes while PMF Ops has focus):
+the bars are grey while the first reading is on its way, and absent when Codex is not running.
 
 The model and reasoning effort are chosen next to the message box. Images can be attached with
 the paperclip, by drag and drop or by pasting; text files are added to the message as text.

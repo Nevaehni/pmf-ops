@@ -114,7 +114,7 @@ The page opens on your backup status with two buttons: **Back up now** (choose a
 
 Credentials on disk are sealed with your OS keychain, which is tied to that machine and user, so a copied config folder is useless elsewhere. The backup unseals them and re-encrypts everything under your passphrase, which makes it **portable to any machine**.
 
-A red **Backup out of date** indicator appears in the status bar, and as an entry under the bell at the top right, whenever your connections change, so you know when the last export no longer reflects reality.
+A red **Backup out of date** indicator appears in the status bar, and as an entry under the bell at the top right, whenever your connections change, so you know when the last export no longer reflects reality. If you would rather not see it in the status bar, open **Settings, Backup** and choose **Hide the reminder in the status bar**; the backup page still shows the state, and the same place turns the reminder back on.
 
 ## Settings
 

@@ -196,6 +196,17 @@ export function BackupPanel(): React.JSX.Element {
                 : t('settings.backupPanel.status.upToDate')}
           </div>
           <div className="s-desc">{statusDesc}</div>
+          {settings.backupDirty && (
+            <button
+              type="button"
+              className="btn sm ghost bk-chip-toggle"
+              onClick={() => setSettings({ backupDirtyChip: settings.backupDirtyChip === false })}
+            >
+              {settings.backupDirtyChip === false
+                ? t('settings.backupPanel.status.showChip')
+                : t('settings.backupPanel.status.hideChip')}
+            </button>
+          )}
         </div>
         <button className={clsx('btn', mode === 'backup' ? 'active' : 'primary')} onClick={() => setMode(mode === 'backup' ? null : 'backup')}>
           <Download size={14} /> {t('settings.backupPanel.backUpNow')}

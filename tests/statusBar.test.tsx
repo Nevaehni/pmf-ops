@@ -132,6 +132,15 @@ describe('StatusBar', () => {
     expect(useNav.getState().settingsSection).toBe('backup')
   })
 
+  // The user knows, and hid the reminder from Settings, Backup: the chip goes,
+  // the backup page still says it.
+  it('leaves the chip out once the user has hidden it', () => {
+    stubBridge({})
+    useApp.getState().setSettings({ backupDirty: true, backupDirtyChip: false })
+    render(<StatusBar />)
+    expect(screen.queryByRole('button', { name: /Backup out of date/ })).toBeNull()
+  })
+
   // These three used to be static: "local ok", "Online" and a Bell, drawn with
   // no data behind them and no handler. A chip that always says "ok" cannot
   // tell you anything by saying it.

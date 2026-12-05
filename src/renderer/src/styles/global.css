@@ -8784,9 +8784,9 @@ body.popout-window {
   color: var(--text-muted);
 }
 
-/* Codex usage ring (chat/UsageRing.tsx): outer arc the 5-hour window, inner
-   arc the weekly one. */
-.usage-ring {
+/* Codex usage (chat/UsageRing.tsx): one short bar per window, the 5-hour one
+   above the weekly one, and a card on hover. */
+.usage-meter {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
@@ -8795,37 +8795,120 @@ body.popout-window {
   color: var(--text-muted);
   cursor: pointer;
 }
-.usage-ring:hover {
+.usage-meter:hover,
+.usage-meter:focus-visible {
   color: var(--text);
   background: var(--bg-hover);
 }
-.usage-ring svg {
+.usage-meter-bars {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 32px;
+}
+.usage-meter-md .usage-meter-bars {
+  width: 44px;
+  gap: 3px;
+}
+.usage-meter-bar,
+.usage-card-bar {
   display: block;
-  flex: none;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--border-strong);
+  overflow: hidden;
 }
-.usage-ring-track {
-  fill: none;
-  stroke: var(--border-strong);
+.usage-meter-md .usage-meter-bar {
+  height: 5px;
 }
-.usage-ring-fill {
-  fill: none;
-  stroke: var(--codex-ink);
-  stroke-linecap: round;
-  transition: stroke-dasharray 0.4s ease;
+.usage-meter-bar > span,
+.usage-card-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--codex-ink);
+  transition: width 0.4s ease;
 }
-.usage-ring-arc.lvl-warn .usage-ring-fill {
-  stroke: var(--warn);
+.usage-meter-bar.lvl-warn > span,
+.usage-card-bar.lvl-warn > span {
+  background: var(--warn);
 }
-.usage-ring-arc.lvl-danger .usage-ring-fill {
-  stroke: var(--danger);
+.usage-meter-bar.lvl-danger > span,
+.usage-card-bar.lvl-danger > span {
+  background: var(--danger);
 }
-.usage-ring.unread .usage-ring-track {
-  stroke: var(--border);
+.usage-meter.unread .usage-meter-bar {
+  background: var(--border);
 }
-.usage-ring-num {
-  font-size: var(--fs-sm);
+.usage-meter-num {
   font-variant-numeric: tabular-nums;
 }
-.usage-ring-md {
+.usage-meter-md .usage-meter-num {
+  font-size: var(--fs-sm);
+}
+.usage-meter-md {
   height: 28px;
+}
+.usage-card {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.usage-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  font-weight: 600;
+}
+.usage-card-plan {
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.usage-card-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.usage-card-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.usage-card-bar {
+  height: 6px;
+}
+.usage-card-pct {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.usage-card-pct.lvl-warn {
+  color: var(--warn);
+}
+.usage-card-pct.lvl-danger {
+  color: var(--danger);
+}
+.usage-card-reset,
+.usage-card-note {
+  color: var(--text-muted);
+}
+.usage-card-note.danger {
+  color: var(--danger);
+}
+.usage-card-foot {
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-faint);
+}
+.bk-chip-toggle {
+  margin-top: var(--sp-1);
+  padding-left: 0;
 }

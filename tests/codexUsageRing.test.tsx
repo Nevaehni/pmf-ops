@@ -62,28 +62,48 @@ describe('which limit the ring shows, and in what colour', () => {
   })
 })
 
-describe('the usage ring', () => {
+describe('the usage bars', () => {
   it('shows nothing while Codex is not running and has never reported', async () => {
     bridge({ state: 'stopped' }, null)
     const { container } = render(<UsageRing />)
     await act(async () => {})
-    expect(container.querySelector('.usage-ring')).toBeNull()
+    expect(container.querySelector('.usage-meter')).toBeNull()
   })
 
-  it('shows both windows, says what they mean on hover, and follows a new reading', async () => {
+  it('shows the 5-hour bar above the weekly one, a card on hover, and follows a new reading', async () => {
     bridge({ state: 'ready', sessionId: 's' }, reading(42, 18))
     render(<UsageRing />)
-    const ring = await screen.findByRole('button', { name: /Codex usage/ })
-    expect(ring.title).toMatch(/5-hour window: 42% used, resets/)
-    expect(ring.title).toMatch(/Weekly window: 18% used, resets/)
-    expect(ring.title).toMatch(/plus plan/)
-    expect(ring.querySelectorAll('.usage-ring-fill')).toHaveLength(2)
-    expect(ring.querySelector('.lvl-warn, .lvl-danger')).toBeNull()
+    const meter = await screen.findByRole('button', { name: /Codex usage/ })
+    expect(meter.getAttribute('aria-label')).toMatch(/5-hour: 42% used, resets .*Weekly: 18% used, resets/)
+    const bars = meter.querySelectorAll<HTMLElement>('.usage-meter-bar > span')
+    expect([...bars].map((b) => b.style.width)).toEqual(['42%', '18%'])
+    expect(meter.textContent).toBe('42%')
+    expect(meter.querySelector('.lvl-warn, .lvl-danger')).toBeNull()
+
+    act(() => meter.focus())
+    const card = await screen.findByRole('dialog', { name: 'Codex usage' })
+    expect(card.textContent).toMatch(/plus plan/)
+    expect(card.textContent).toMatch(/5-hour42% used/)
+    expect(card.textContent).toMatch(/Weekly18% used/)
+    act(() => meter.blur())
+    expect(screen.queryByRole('dialog', { name: 'Codex usage' })).toBeNull()
 
     act(() => emit({ kind: 'usage', usage: reading(93, 71) }))
-    expect(ring.title).toMatch(/5-hour window: 93% used/)
-    expect(ring.querySelector('.lvl-danger')).not.toBeNull()
-    expect(ring.querySelector('.lvl-warn')).not.toBeNull()
+    expect(meter.textContent).toBe('93%')
+    expect(meter.querySelector('.lvl-danger')).not.toBeNull()
+    expect(meter.querySelector('.lvl-warn')).not.toBeNull()
+  })
+
+  it('has one bar for a plan with a weekly limit only', async () => {
+    const weekly = readUsage({
+      rateLimits: { limitId: 'codex', primary: { usedPercent: 30, windowDurationMins: 10080, resetsAt: 1_900_000_000 }, secondary: null }
+    })
+    bridge({ state: 'ready', sessionId: 's' }, weekly)
+    render(<UsageRing />)
+    const meter = await screen.findByRole('button', { name: /Codex usage/ })
+    expect(meter.querySelectorAll('.usage-meter-bar')).toHaveLength(1)
+    expect(meter.getAttribute('aria-label')).toMatch(/Weekly: 30% used/)
+    expect(meter.getAttribute('aria-label')).not.toMatch(/5-hour/)
   })
 
   it('is grey while the first reading is on its way, and gone if none comes', async () => {
@@ -93,10 +113,10 @@ describe('the usage ring', () => {
     })
     const { container } = render(<UsageRing />)
     await act(async () => {})
-    expect(container.querySelector('.usage-ring.unread')).not.toBeNull()
-    expect(container.querySelector('.usage-ring-fill')).toBeNull()
+    expect(container.querySelector('.usage-meter.unread')).not.toBeNull()
+    expect(container.querySelector('.usage-meter-num')).toBeNull()
     await act(async () => answer(null))
-    expect(container.querySelector('.usage-ring')).toBeNull()
+    expect(container.querySelector('.usage-meter')).toBeNull()
   })
 })
 

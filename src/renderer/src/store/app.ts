@@ -140,6 +140,12 @@ export interface AppSettings {
   // Set whenever stored data changes and cleared on a successful export, so
   // the UI can warn that the last backup no longer reflects reality.
   backupDirty: boolean
+  /**
+   * The status bar's "Backup out of date" chip, which the user can hide from
+   * Settings, Backup. The backup page still says so; only the chip goes.
+   * Missing means shown.
+   */
+  backupDirtyChip?: boolean
   lastBackupAt: string | null
   /**
    * Where the last backup went, when it went somewhere with a name.
