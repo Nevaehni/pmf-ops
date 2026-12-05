@@ -39,9 +39,11 @@ export async function readDroppedFiles(
   current: () => PendingFile[],
   update: (change: (current: PendingFile[]) => PendingFile[]) => void,
   fail: (message: string) => void,
-  t: Translate
+  t: Translate,
+  /** Where images are kept: the Chat's folder unless a caller has its own (the command helper). */
+  attach?: (mime: string, bytes: ArrayBuffer) => Promise<{ ok: true; id: string } | { ok: false; error: string }>
 ): Promise<void> {
-  const api = window.pmfOps?.codexChat
+  const api = attach ? { attach } : window.pmfOps?.codexChat
   const room = MAX_FILES - current().length
   if (files.length > room) fail(t('chat.files.tooMany', { max: MAX_FILES }))
   for (const file of files.slice(0, Math.max(0, room))) {

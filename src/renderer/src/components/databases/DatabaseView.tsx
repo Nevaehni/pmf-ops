@@ -1006,7 +1006,7 @@ export function DatabaseView({
               >
                 {t('databases.library.save')}
                 <span className="kbd" style={{ marginLeft: 6 }}>
-                  Ctrl S
+                  {t('databases.library.saveKey')}
                 </span>
               </button>
               <span className="spacer" />

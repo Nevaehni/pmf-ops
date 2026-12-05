@@ -1863,8 +1863,10 @@ function setCodexUsage(u: ChatUsage): void {
   sendChatEvent({ kind: 'usage', usage: u })
 }
 function refreshCodexUsage(): Promise<void> {
-  if (codexChat.getStatus().state !== 'ready') return Promise.resolve()
-  usageReading ??= codexChat
+  // Either Codex can say: they share the account. The Chat's first.
+  const from = codexChat.getStatus().state === 'ready' ? codexChat : codexRead.getStatus().state === 'ready' ? codexRead : null
+  if (!from) return Promise.resolve()
+  usageReading ??= from
     .call({ method: 'account/rateLimits/read' })
     .then((r) => {
       if (r.ok) setCodexUsage(readUsage(r.result))
@@ -1937,6 +1939,9 @@ const codexRead: CodexChat = new CodexChat({
     // threads never ask (approvals off), so this is only a backstop.
     if (e.kind === 'request') codexRead.respond(e.id, 'decline')
     if (e.kind === 'status') sendHelperStatus(e.status)
+    if (e.kind === 'status' && e.status.state === 'ready') void refreshCodexUsage()
+    if (e.kind === 'notification' && e.method === 'turn/completed') void refreshCodexUsage()
+    if (e.kind === 'notification' && e.method === 'account/rateLimits/updated') setCodexUsage(readUsage(e.params))
     if (e.kind === 'status' && e.status.state === 'ready' && !helperPruned) {
       helperPruned = true
       void codexHelper.prune().catch((err: unknown) => console.warn('[codex helper] prune failed:', err))

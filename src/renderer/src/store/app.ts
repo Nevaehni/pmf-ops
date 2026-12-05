@@ -168,6 +168,12 @@ export interface AppSettings {
   aiCommandEngine?: 'claude' | 'codex'
   /** The model and reasoning effort asked of each CLI; absent means its default. */
   aiCommandChoice?: { claude?: { model?: string; effort?: string }; codex?: { model?: string; effort?: string } }
+  /** Improve prompt, remembered for each place it is offered. Off unless true. */
+  aiImprovePrompt?: { helper?: boolean; chat?: boolean }
+  /** The model the command helper asks; absent means the Chat's model. */
+  aiHelperModel?: string
+  /** The model improve-prompt asks; absent means Luna when Codex offers it, else Codex's default. */
+  aiImproveModel?: string
   /** Start Codex a few seconds after launch, so Chat and the helper answer at once. On unless false. */
   codexWarmup?: boolean
   /** Record commands typed at a terminal prompt for the History view. On unless false. */

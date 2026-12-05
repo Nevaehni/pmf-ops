@@ -7935,41 +7935,75 @@ body.popout-window {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-/* The AI command helper, over the bottom of the terminal. */
-.ai-command {
+/* The AI command helper, centred over the terminal it was opened on, over a
+   light scrim on that pane only (terminal/AiCommandBar.tsx). */
+.ai-command-scrim {
   position: absolute;
-  left: 50%;
-  bottom: var(--sp-4);
-  transform: translateX(-50%);
-  width: min(720px, calc(100% - 32px));
+  inset: 0;
   z-index: var(--z-pane-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+  background: color-mix(in srgb, var(--bg-app) 35%, transparent);
+}
+.ai-command {
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.ai-command.dragging {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lg), 0 0 0 2px var(--accent-soft);
+}
+.ai-command-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.ai-command-head .spacer {
+  flex: 1;
+}
+.ai-command-mark {
+  color: var(--accent-ink);
 }
 .ai-command-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--sp-2);
-  color: var(--accent-ink);
+  padding: var(--sp-2);
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+}
+.ai-command-row:focus-within {
+  border-color: var(--accent);
 }
 .ai-command-input {
   flex: 1;
   min-width: 0;
+  max-height: calc(6 * 1.5em);
+  resize: none;
+  overflow-y: auto;
   background: transparent;
   border: none;
   outline: none;
   color: var(--text);
   font: inherit;
-  padding: var(--sp-1) 0;
+  line-height: 1.5;
+  padding: 0;
 }
-/* Engine, model and effort, under the question: chosen here, not only in
-   Settings, and kept for next time. */
+/* Engine, model and effort, when the helper runs Claude Code: chosen here,
+   not only in Settings, and kept for next time. */
 .ai-command-controls {
   display: flex;
   align-items: center;
@@ -7983,25 +8017,141 @@ body.popout-window {
   min-width: 0;
 }
 .ai-command-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
   color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+.ai-command-note.faint {
+  color: var(--text-faint);
 }
 .ai-command-note.danger {
   color: var(--danger);
 }
+.ai-command-note.warn {
+  color: var(--warn);
+}
+.ai-command-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
 .ai-command-result {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--sp-2);
 }
 .ai-command-cmd {
-  flex: 1;
+  flex: 1 1 260px;
   min-width: 0;
   font-family: var(--font-mono);
-  padding: var(--sp-1) var(--sp-2);
+  padding: var(--sp-2);
   background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--r-sm);
   white-space: pre-wrap;
   word-break: break-all;
+}
+.ai-command-explain {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+/* Chat mode: the conversation, compact, above the box. */
+.ai-command-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding-right: var(--sp-1);
+}
+
+/* Improve prompt (chat/ImproveToggle.tsx), in the helper and the Chat. */
+.improve-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.improve-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 26px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+.improve-toggle-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.improve-toggle-btn.on {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.improve-toggle-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.improve-toggle-info {
+  display: inline-flex;
+  padding: var(--sp-1);
+  border-radius: var(--r-sm);
+  color: var(--text-faint);
+}
+.improve-toggle-info:hover {
+  color: var(--text);
+}
+.improve-explain {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  left: 0;
+  z-index: var(--z-popover);
+  width: min(360px, 80vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.improve-explain-note {
+  color: var(--warn);
+}
+.improve-note {
+  color: var(--warn);
+  font-size: var(--fs-sm);
+}
+.improved-prompt {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.improved-prompt summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  cursor: pointer;
+}
+.improved-prompt-text {
+  margin-top: var(--sp-1);
+  padding: var(--sp-2);
+  background: var(--bg-app);
+  border-radius: var(--r-sm);
+  white-space: pre-wrap;
 }
 
 /* An agent at work in a tab (MCP terminal tools). */
