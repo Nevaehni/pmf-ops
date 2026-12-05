@@ -390,7 +390,11 @@ async function doStart(profile: VpnProfile): Promise<VpnStartResult> {
     restarts: 0,
     error: undefined,
     errorCode: undefined,
-    fullTunnelIgnored: undefined
+    fullTunnelIgnored: undefined,
+    // And the last run's counters and addresses: carried forward, a failed
+    // retry showed the data, assigned IP and server of the run before it, as
+    // if this one had got that far.
+    stats: undefined
   })
 
   const ctx: VpnDriverContext = {

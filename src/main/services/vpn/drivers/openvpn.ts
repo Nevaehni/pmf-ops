@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type {
   OpenVpnSpec,
   VpnEngineInfo,
@@ -21,11 +22,13 @@ import { reachRemote } from '../openvpnReach'
 import type { VpnDriver, VpnDriverContext } from '../driver'
 import type { ElevationProbe, Elevator } from '../elevation'
 import { elevationErrorCode, elevatorForPlatform } from '../elevation'
+import { untilReleased } from '../elevation/win32'
 import { VpnError } from '../errors'
 import { OpenVpnManagement } from '../openvpnManagement'
 import type { OpenVpnManagementEndpoint } from '../openvpnManagement'
 import { emitOvpnConfig, ovpnArgs } from '../parsers'
 import { writeSecretFile } from '../runDir'
+import { tailLog, type LogTail } from '../logTail'
 import type { SupervisedSpec } from '../supervisor'
 
 // The OpenVPN driver.
@@ -83,6 +86,12 @@ export interface OpenVpnProcess {
    * on its own once asked, after putting routes, DNS and the adapter back, and
    * that takes seconds. A start in those seconds raced the old engine's
    * teardown and could sit silent until the connect deadline.
+   *
+   * Through the Interactive Service it also covers the service's own cleanup.
+   * The service starts openvpn with the user's token, so its pid is gone the
+   * moment it exits, and only then does the service remove the routes, DNS
+   * servers and filters it set up. Waiting on the pid alone let the next run
+   * start on the adapter while that was still happening.
    */
   exited?(): Promise<void>
 }
@@ -192,7 +201,8 @@ export function elevatedLauncher(elevator: Elevator = elevatorForPlatform()): Op
         command: o.spec.command,
         args: o.spec.args,
         cwd: o.spec.cwd,
-        stdin: o.spec.stdinPayload
+        stdin: o.spec.stdinPayload,
+        onNotice: (text) => o.ctx.log(text, 'app')
       })
 
       // No restart, ever. Every attempt is another password prompt, and a
@@ -227,13 +237,29 @@ export function elevatedLauncher(elevator: Elevator = elevatorForPlatform()): Op
           o.askToExit()
           await proc.kill(force)
         },
-        exited: () => untilPidGone(pid)
+        exited: async () => {
+          await untilPidGone(pid)
+          if (proc.released) await untilReleased(proc.released())
+        }
       }
     }
   }
 }
 
 const PID_POLL_MS = 250
+
+/**
+ * A start that never got past openvpn's own set-up. Its management channel
+ * says nothing until openvpn reaches its main loop, so the last line of its
+ * log is the only account of where it stopped, and it is quoted.
+ */
+export function stalledMessage(secs: number, lastLine: string | null): string {
+  const base = `openvpn started but never began connecting: in ${secs}s it reported no step at all, not even looking up the server.`
+  if (!lastLine) return `${base} Try again; if it keeps happening, the log shows how far it got.`
+  // openvpn starts each line with a date and time; the words are what matter.
+  const words = lastLine.replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\s+/, '').trim()
+  return `${base} The last thing it wrote was "${words}". Try again; if it keeps happening, the log has the rest.`
+}
 
 /** Resolves when `pid` no longer exists. EPERM means it does, and is only not
  *  ours to signal: the normal answer for a process running as SYSTEM or root. */
@@ -276,6 +302,8 @@ interface Session {
   failure: VpnError | null
   failureMessage: string
   connectTimer: ReturnType<typeof setTimeout> | null
+  /** openvpn's own log file, read as it is written (Windows). */
+  tail: LogTail | null
 }
 
 export interface OpenVpnDriverOptions {
@@ -398,6 +426,7 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
       await s.proc?.stop(force)
     } finally {
       s.management.close()
+      void s.tail?.stop()
       const exited = s.proc?.exited?.()
       if (exited) {
         const pid = s.proc?.pid
@@ -541,7 +570,9 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
             if (!session.stopping) ctx.log('the management channel closed', 'app')
           }
         },
-        { platform }
+        // Windows reads openvpn's own log from its file (below), so the same
+        // lines arriving over the channel are parsed but not logged twice.
+        { platform, echoLogLines: platform !== 'win32' }
       )
 
       session = {
@@ -556,7 +587,8 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
         settle: null,
         failure: null,
         failureMessage: '',
-        connectTimer: null
+        connectTimer: null,
+        tail: null
       }
       session.outcome = new Promise<void>((resolve, reject) => {
         session.settle = { resolve, reject }
@@ -585,7 +617,12 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
         // false — `--route-nopull` plus the `redirect-gateway` pull-filter. A
         // clean local config is only half the job; the other half is refusing
         // the same directives when a hostile *server* pushes them (E38).
-        const args = ovpnArgs(spec, { configPath, management: managementArg(endpoint), verb: 3 })
+        // On Windows openvpn's console goes nowhere (the Interactive Service
+        // sends it to NUL), so it writes its log to a file in the run
+        // directory and that is followed instead.
+        const logFile = platform === 'win32' ? join(ctx.runDir, 'openvpn.log') : undefined
+        const args = ovpnArgs(spec, { configPath, management: managementArg(endpoint), verb: 3, logFile })
+        if (logFile) session.tail = tailLog(logFile, (line) => ctx.log(line, 'stdout'))
 
         const supervised: SupervisedSpec = {
           id: profile.id,
@@ -643,10 +680,7 @@ export function createOpenVpnDriver(opts: OpenVpnDriverOptions = {}): OpenVpnDri
             session,
             management.reportedProgress()
               ? new VpnError('handshake-timeout', `openvpn did not connect within ${secs}s.`)
-              : new VpnError(
-                  'engine-failed',
-                  `openvpn started but never began connecting: in ${secs}s it reported no step at all, not even looking up the server. Try again; if it keeps happening, the log shows how far it got.`
-                ),
+              : new VpnError('engine-failed', stalledMessage(secs, session.tail?.lastLine() ?? null)),
             ''
           )
         }, connectTimeoutMs)

@@ -107,6 +107,28 @@ export async function hostVpnClients(): Promise<HostVpnClients> {
  *  someone who only wants OpenVPN to be there. */
 const WINGET_NOTHING_TO_DO = new Set([0x8a15002b, -1978335189])
 
+/** winget's answer to an argument it does not know: an old winget without
+ *  `--custom`. The install is retried as the full package. */
+const WINGET_BAD_ARGUMENTS = new Set([0x8a150002, -1978335230])
+
+/**
+ * The parts of the OpenVPN installer PMF Ops uses, as the installer's MSI
+ * names its features (openvpn-build, windows-msi/msi.wxs):
+ *
+ *  - `OpenVPN`: openvpn.exe, its libraries, and the OpenVPN Interactive
+ *    Service (openvpnserv.exe), which starts openvpn without a permission
+ *    prompt on every connect.
+ *  - `Drivers`, `Drivers.OvpnDco`, `Drivers.TAPWindows6`: the network adapter
+ *    drivers. The DCO one installs only on Windows 10 2004 and later; the MSI
+ *    leaves it out by itself elsewhere.
+ *
+ * Left out: the OpenVPN GUI and its start at log-on, `OpenVPN.Service` (a
+ * service that starts configurations by itself, unrelated to the Interactive
+ * Service), documentation, sample configurations and the OpenSSL tools.
+ * Listing features in ADDLOCAL installs those and nothing else.
+ */
+export const OPENVPN_MSI_FEATURES = ['OpenVPN', 'Drivers', 'Drivers.OvpnDco', 'Drivers.TAPWindows6']
+
 /**
  * Install the community OpenVPN with winget. Windows asks for administrator
  * approval itself; nothing here elevates. On success the engine search is
@@ -114,19 +136,23 @@ const WINGET_NOTHING_TO_DO = new Set([0x8a15002b, -1978335189])
  */
 export async function installOpenVpn(): Promise<HostActionResult> {
   if (!(await hasWinget())) return { ok: false, fallback: 'download' }
-  const { code, out } = await run(
+  const base = [
+    'install',
+    '--exact',
+    '--id',
+    OPENVPN_WINGET_ID,
+    '--accept-package-agreements',
+    '--accept-source-agreements',
+    '--disable-interactivity'
+  ]
+  // `--custom` adds to the installer's own arguments rather than replacing
+  // them, so winget keeps its silent-install switches and its elevation.
+  let { code, out } = await run(
     'winget',
-    [
-      'install',
-      '--exact',
-      '--id',
-      OPENVPN_WINGET_ID,
-      '--accept-package-agreements',
-      '--accept-source-agreements',
-      '--disable-interactivity'
-    ],
+    [...base, '--custom', `ADDLOCAL=${OPENVPN_MSI_FEATURES.join(',')}`],
     INSTALL_TIMEOUT_MS
   )
+  if (code !== null && WINGET_BAD_ARGUMENTS.has(code)) ({ code, out } = await run('winget', base, INSTALL_TIMEOUT_MS))
   forgetEngineSearch()
   if (code === 0 || (code !== null && WINGET_NOTHING_TO_DO.has(code))) return { ok: true }
   const last = out

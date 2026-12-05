@@ -6586,7 +6586,7 @@
   "vpn.profiles.bundledMissing": "{{label}} ships inside PMF Ops, and this copy of it is missing or damaged. Antivirus software sometimes quarantines bundled programs. Reinstalling PMF Ops puts it back.",
   "vpn.profiles.installOpenvpn": "Install OpenVPN",
   "vpn.profiles.installingOpenvpn": "Installing…",
-  "vpn.profiles.installOpenvpnHint": "Installs the community OpenVPN with winget. Windows asks for permission first.",
+  "vpn.profiles.installOpenvpnHint": "Installs the community OpenVPN engine and its drivers with winget, without the OpenVPN app. Windows asks for permission first.",
   "vpn.profiles.openvpnInstalled": "OpenVPN is installed. Your profiles can start now.",
   "vpn.profiles.openvpnInstallFailed": "OpenVPN could not be installed with winget.",
   "vpn.profiles.openvpnInstallFailedWhy": "OpenVPN could not be installed with winget: {{error}}",

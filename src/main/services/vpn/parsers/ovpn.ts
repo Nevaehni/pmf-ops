@@ -1251,6 +1251,13 @@ export interface OvpnArgOptions {
   management: { kind: 'unix'; path: string } | { kind: 'tcp'; host: string; port: number }
   /** Clamped to 1..4, for the same reason the parser clamps `verb` (E59). */
   verb?: number
+  /**
+   * Where openvpn writes its own log, on Windows. Started by the Interactive
+   * Service, openvpn's console output goes to NUL, and its management channel
+   * sends nothing until openvpn reaches its main loop. A start that stalls
+   * before that left no trace at all; this file is read as it is written.
+   */
+  logFile?: string
 }
 
 export function ovpnArgs(spec: OpenVpnSpec, opts: OvpnArgOptions): string[] {
@@ -1307,5 +1314,6 @@ export function ovpnArgs(spec: OpenVpnSpec, opts: OvpnArgOptions): string[] {
   // instead of sitting in the process for the life of the tunnel.
   args.push('--auth-nocache')
   args.push('--verb', String(Math.min(4, Math.max(1, Math.trunc(opts.verb ?? 3)))))
+  if (opts.logFile) args.push('--log', opts.logFile)
   return args
 }

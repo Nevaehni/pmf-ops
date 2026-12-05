@@ -184,6 +184,15 @@ for the engine again as soon as the installer finishes. The winget package
 comes from Microsoft's community repository, not from openvpn.net directly.
 Without winget the button opens the download page, as before.
 
+It installs only what PMF Ops uses: winget passes the installer
+`ADDLOCAL=OpenVPN,Drivers,Drivers.OvpnDco,Drivers.TAPWindows6`, which is
+`openvpn.exe` with the Interactive Service, and the network drivers. The
+OpenVPN GUI, its start at log-on, the separate auto-start service, the sample
+configurations and the OpenSSL tools are left out. A winget too old to pass
+installer arguments installs the whole package instead. An OpenVPN installed
+before this, GUI included, can be trimmed in Windows Settings, Apps, OpenVPN,
+Modify: untick the GUI and keep the rest.
+
 **OpenVPN Connect is not used as an engine.** It runs OpenVPN with an engine
 of its own and a different command line, so PMF Ops cannot drive it. When it
 is installed, an OpenVPN profile whose engine is missing offers **Open in
@@ -217,6 +226,16 @@ connect, exactly as before, and never stores the answer.
 - **Windows**: if the OpenVPN Interactive Service is present (it comes with the
   official MSI) PMF Ops uses it and there is no UAC prompt. Otherwise you get
   one UAC prompt per connect.
+
+  The service starts openvpn and, once openvpn has exited, undoes what that run
+  set up (routes, DNS, the firewall filter) before it lets go of PMF Ops's
+  request. A reconnect waits for that, up to 20 seconds, so the new run does not
+  start on an adapter the old one is still being taken off. The service sends
+  openvpn's console output nowhere, so on Windows openvpn writes its log to
+  `openvpn.log` in the profile's run directory and PMF Ops shows it in the
+  profile's log as it is written; a start that stalls quotes the last line in
+  its error. What the service reports after the start, such as openvpn's exit
+  code, is logged too.
 - **macOS**: the standard macOS administrator dialog. PMF Ops never sees,
   stores or transmits your password — macOS collects it.
 - **Linux**: `pkexec`, falling back to `sudo`. PMF Ops does not install a

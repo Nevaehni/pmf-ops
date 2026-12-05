@@ -286,38 +286,99 @@ async function tryInteractiveService(req: ElevationRequest): Promise<ElevatedPro
     req.args.map(quoteWindowsArg).join(' '),
     ''
   )
-  const reply = await exchange(message)
-  if (!reply) return null
-  const parsed = parseInteractiveServiceReply(reply)
-  if (!parsed || parsed.error !== 0 || parsed.pid === null) return null
-  return adoptForeignPid(parsed.pid)
+  const session = await openServiceSession(message, req.onNotice)
+  if (!session) return null
+  const parsed = parseInteractiveServiceReply(session.reply)
+  if (!parsed || parsed.error !== 0 || parsed.pid === null) {
+    session.close()
+    if (parsed && parsed.error !== 0) req.onNotice?.(serviceNotice(parsed))
+    return null
+  }
+  return { ...adoptForeignPid(parsed.pid), released: () => session.released }
 }
 
-function exchange(message: Buffer): Promise<Buffer | null> {
+/** One of the service's messages as a log line. */
+export function serviceNotice(r: InteractiveServiceReply): string {
+  const what = [r.label, r.message].filter(Boolean).join(': ')
+  return `OpenVPN service: ${what || 'no detail'} (0x${r.error.toString(16).padStart(8, '0')})`
+}
+
+/** How long a start waits on the service's cleanup of the run before it, at
+ *  most. It is normally a second or two of netsh. */
+const RELEASE_WAIT_MS = 20_000
+
+interface ServiceSession {
+  /** The service's first message: the new pid, or why it could not start. */
+  reply: Buffer
+  /** Resolves when the service hangs up, which it does only after openvpn has
+   *  exited and everything set up for it has been undone. */
+  released: Promise<void>
+  close(): void
+}
+
+/**
+ * Talk to the service the way OpenVPN GUI does: send the request, read the
+ * reply, and stay connected.
+ *
+ * The connection used to be dropped the moment the pid arrived. The service
+ * does not mind, but two things were lost with it. It writes openvpn's exit
+ * code, and any failure of its own, to this connection, so a failed run said
+ * nothing about why. And it hangs up only after its cleanup, so this is the
+ * one signal that the routes, DNS servers and firewall filters of the last run
+ * are gone, which a quick Stop and Connect has to wait for.
+ */
+function openServiceSession(message: Buffer, onNotice?: (text: string) => void): Promise<ServiceSession | null> {
   return new Promise((resolve) => {
     const socket = net.createConnection({ path: INTERACTIVE_SERVICE_PIPE })
-    const chunks: Buffer[] = []
+    let pending: Buffer[] = []
     let size = 0
-    let done = false
-    const finish = (value: Buffer | null): void => {
-      if (done) return
-      done = true
+    let answered = false
+    let releasedResolve: () => void = () => {}
+    const released = new Promise<void>((r) => (releasedResolve = r))
+    const hangUp = (): void => {
       clearTimeout(timer)
-      socket.destroy()
-      resolve(value)
+      if (!answered) {
+        answered = true
+        resolve(pending.length > 0 ? session(Buffer.concat(pending)) : null)
+      }
+      releasedResolve()
     }
-    const timer = setTimeout(() => finish(null), PIPE_TIMEOUT_MS)
-    socket.on('error', () => finish(null))
+    const session = (reply: Buffer): ServiceSession => ({
+      reply,
+      released,
+      close: () => socket.destroy()
+    })
+    const timer = setTimeout(() => {
+      if (answered) return
+      answered = true
+      socket.destroy()
+      resolve(null)
+    }, PIPE_TIMEOUT_MS)
+    socket.on('error', () => hangUp())
+    socket.on('close', () => hangUp())
     socket.on('connect', () => socket.write(message))
     socket.on('data', (chunk: Buffer) => {
-      chunks.push(chunk)
-      size += chunk.length
-      // One write from the service is one message; anything past the cap is
-      // not a reply we know how to read.
-      finish(Buffer.concat(chunks, Math.min(size, REPLY_CAP)))
+      if (!answered) {
+        pending.push(chunk)
+        size += chunk.length
+        // One write from the service is one message; anything past the cap is
+        // not a reply we know how to read.
+        answered = true
+        clearTimeout(timer)
+        resolve(session(Buffer.concat(pending, Math.min(size, REPLY_CAP))))
+        pending = []
+        return
+      }
+      // Later messages: openvpn's exit code, or a failure of the service's own.
+      const later = parseInteractiveServiceReply(chunk.subarray(0, REPLY_CAP))
+      if (later) onNotice?.(serviceNotice(later))
     })
-    socket.on('close', () => finish(chunks.length > 0 ? Buffer.concat(chunks) : null))
   })
+}
+
+/** The service's cleanup of a finished run, waited on for at most `ms`. */
+export function untilReleased(released: Promise<void>, ms = RELEASE_WAIT_MS): Promise<void> {
+  return Promise.race([released, new Promise<void>((r) => setTimeout(r, ms).unref?.())])
 }
 
 // A process the service started for us. It is not our child and it runs as

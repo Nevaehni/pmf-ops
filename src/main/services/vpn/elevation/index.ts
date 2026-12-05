@@ -42,6 +42,10 @@ export interface ElevationRequest {
   // elevation cannot pass an environment to the elevated child, and dropping
   // it silently would be worse than saying so.
   env?: Record<string, string>
+  // What the route that started the process has to say about it afterwards,
+  // for the log: the OpenVPN Interactive Service reports openvpn's exit code
+  // and its own failures this way, and nothing else would show them.
+  onNotice?: (text: string) => void
   // Written to the elevated command's stdin, which is then closed.
   //
   // This is the one channel here that can carry something sensitive, and only
@@ -118,6 +122,15 @@ export interface ElevatedProcess {
   // a normal outcome, surfaced as elevation-declined.
   wait(): Promise<ElevationExit>
   kill(force?: boolean): Promise<void>
+  /**
+   * Resolves once whatever started the process has finished with it, which can
+   * be after the process itself is gone. The OpenVPN Interactive Service
+   * removes the routes, DNS servers and firewall filters it set up for openvpn
+   * only once openvpn has exited, and a new run started before that shares the
+   * adapter with the cleanup of the last one. Absent where nothing outlives
+   * the process.
+   */
+  released?(): Promise<void>
 }
 
 export interface ElevationProbe {

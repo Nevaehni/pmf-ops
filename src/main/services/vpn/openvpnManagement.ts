@@ -299,6 +299,13 @@ export interface OpenVpnManagementOptions {
    *  reachable from a test on any host. */
   platform?: NodeJS.Platform
   maxLineBytes?: number
+  /**
+   * Write `>LOG:` lines to the profile log. False where openvpn's own log is
+   * already being read from its file (Windows), so each line is not there
+   * twice. They are parsed either way: error codes and pushed routes come from
+   * them.
+   */
+  echoLogLines?: boolean
 }
 
 export interface OpenVpnManagementEndpoint {
@@ -315,6 +322,7 @@ export class OpenVpnManagement {
   private readonly hooks: OpenVpnManagementHooks
   private readonly platform: NodeJS.Platform
   private readonly maxLineBytes: number
+  private readonly echoLogLines: boolean
 
   private server: net.Server | null = null
   private socket: net.Socket | null = null
@@ -360,6 +368,7 @@ export class OpenVpnManagement {
     this.hooks = hooks
     this.platform = options.platform ?? process.platform
     this.maxLineBytes = options.maxLineBytes ?? MANAGEMENT_MAX_LINE_BYTES
+    this.echoLogLines = options.echoLogLines ?? true
     this.ready = new Promise<void>((resolve, reject) => {
       this.readyResolve = resolve
       this.readyReject = reject
@@ -585,7 +594,7 @@ export class OpenVpnManagement {
     }
 
     const event = parseManagementLine(line)
-    this.hooks.log(line, 'ctl')
+    if (event.type !== 'log' || this.echoLogLines) this.hooks.log(line, 'ctl')
     this.hooks.onEvent?.(event)
 
     switch (event.type) {
