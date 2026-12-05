@@ -13,6 +13,9 @@
 //   Maintenance    docs, test, ci, build, chore, deps: folded, since none of
 //                  them changes what a user sees
 //
+// A beta (a version ending in -beta.N, built from dev) says so at the top, and
+// who is offered it.
+//
 // A `!` after the type, or a `BREAKING CHANGE:` footer, also lists the commit
 // under "Breaking changes" at the top. Merge commits are left out (each commit
 // a merge brings in is listed on its own), and so are commits whose subject
@@ -224,7 +227,16 @@ export function releaseNotes({ version, previous, sha, repo, commits, files, pla
   const counts = SECTIONS.map((s) => [s, by(s.key).length]).filter(([s, n]) => n > 0 && s.key !== 'chore')
   const out = []
 
-  out.push(`PMF Ops ${version} for ${platforms}, built from \`${sha.slice(0, 12)}\` on this fork's \`main\`.`)
+  const beta = /-beta\.\d+$/.test(version)
+  out.push(
+    `PMF Ops ${version} for ${platforms}, built from \`${sha.slice(0, 12)}\` on this fork's \`${beta ? 'dev' : 'main'}\`.`
+  )
+  if (beta) {
+    out.push(
+      '',
+      'A beta: only installs on the beta update channel are offered it (Settings → General → Update channel).'
+    )
+  }
   out.push('')
   if (!previous) {
     out.push('The first release from this fork.')

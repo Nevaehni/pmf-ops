@@ -79,6 +79,10 @@ function applyPrefs(autoUpdater: AppUpdater, prefs: UpdatePrefs): void {
   // ERR_UPDATER_INVALID_CHANNEL, so the stable channel is expressed by leaving
   // the setter alone entirely and letting /releases/latest do the work.
   if (cfg.channel !== null) autoUpdater.channel = cfg.channel
+  // Back on stable after beta, without a restart: the setter refuses null, and
+  // a channel left at 'beta' has the stable check ask the latest release for
+  // beta.yml, which only betas have, and fail. latest.yml is in every release.
+  else if (autoUpdater.channel) autoUpdater.channel = 'latest'
   // Last, and explicitly, because the `channel` setter above force-sets
   // allowDowngrade = true as a side effect (AppUpdater.js:44). Assigning it
   // before the channel — or not at all — leaves a stable-channel user

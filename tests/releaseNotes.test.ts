@@ -25,6 +25,23 @@ const notes = (commits: ReturnType<typeof c>[], previous: string | null = 'v1.0.
   })
 
 describe('release notes', () => {
+  it('says a beta is one, built from dev, and who is offered it', () => {
+    const beta = releaseNotes({
+      version: '1.0.1-beta.2',
+      previous: 'v1.0.1-beta.1',
+      sha: 'b'.repeat(40),
+      commits: [c('feat: try this')],
+      files: []
+    })
+    expect(beta).toMatch(/^PMF Ops 1\.0\.1-beta\.2 for Windows, built from `b{12}` on this fork's `dev`\./)
+    expect(beta).toMatch(/only installs on the beta update channel are offered it/)
+    expect(beta).toMatch(/Since v1\.0\.1-beta\.1: 1 new feature\./)
+
+    const release = notes([c('feat: try this')])
+    expect(release).toMatch(/on this fork's `main`\./)
+    expect(release).not.toMatch(/beta/)
+  })
+
   it('groups conventional commits into features, fixes, improvements and the rest', () => {
     const md = notes([
       c('feat(ai): choose the model', 'Lists the models the CLI offers.\n\nCo-Authored-By: X <x@y>'),

@@ -5,10 +5,20 @@ name: Fork release
 # src/shared/releaseSource.ts). The code lives here; the releases live there,
 # so this repository can be private.
 #
-# WHEN: on every push to main. It builds and releases only: the typecheck,
-# lint and test suite are run locally before merging, not here. A failing
-# build publishes nothing. Or by hand, from the Actions tab, which releases the
-# current main even if nothing the app is built from has changed.
+# WHEN: on every push to main, a release; on every push to dev, a beta. It
+# builds and releases only: the typecheck, lint and test suite are run locally
+# before pushing, not here. A failing build publishes nothing. Or by hand, from
+# the Actions tab, which releases the current main (or betas the current dev)
+# even if nothing the app is built from has changed. Any other branch is
+# refused.
+#
+# BETA: a push to dev publishes a prerelease, 0.1.6-beta.1 and so on (see
+# VERSION), never marked latest. Installs on the stable channel ask GitHub for
+# the latest release, which is never a prerelease, so they do not see it.
+# Installs on the beta channel (Settings > General > Update channel) read the
+# release feed and take the newest release or beta in it. Betas are not
+# mirrored here: builds from before the move only need the release that moves
+# them over.
 #
 # WHERE: every release goes to RELEASE_REPO below, with the RELEASES_TOKEN
 # secret (a fine-grained token with Contents: read and write on that one
@@ -27,13 +37,14 @@ name: Fork release
 # macOS build could be downloaded but never updated.
 #
 # VERSION: scripts/fork-version.mjs numbers releases from 0.1.0, each one patch
-# above the previous one, counting releases in both repositories. package.json's
-# version is not used for releases. Every release is also tagged here, so the
-# "has anything changed" check and the release notes can diff against it.
+# above the previous one, counting releases in both repositories. A beta is the
+# next release's number with -beta.N after it. package.json's version is not
+# used for releases. Every release and beta is also tagged here, so the "has
+# anything changed" check and the release notes can diff against it.
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -47,10 +58,13 @@ env:
   # Mirror into this repository while it is public; see WHERE above.
   MIRROR_HERE: ${{ github.event.repository.private == false }}
 
-# One release at a time. A second push waits here, and GitHub keeps only
-# the newest waiting run, so a burst of pushes ends in one release of the last.
+# One release at a time per branch. A second push waits here, and GitHub keeps
+# only the newest waiting run, so a burst of pushes ends in one release of the
+# last. Per branch, so a push to dev never takes the place of a release still
+# waiting to run for main; a beta that a release overtakes while it is built is
+# stopped before it is published instead (see the release job).
 concurrency:
-  group: fork-release
+  group: fork-release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -59,6 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       release: ${{ steps.decide.outputs.release }}
+      channel: ${{ steps.channel.outputs.channel }}
       version: ${{ steps.decide.outputs.version }}
       previous: ${{ steps.decide.outputs.previous }}
       sha: ${{ steps.decide.outputs.sha }}
@@ -69,6 +84,19 @@ jobs:
           # "has anything changed" diffs against the previous release's tag.
           fetch-depth: 0
           ref: ${{ github.sha }}
+
+      # main releases, dev betas, and nothing else publishes anything: a run
+      # started by hand on any other branch would otherwise release it.
+      - name: Choose the channel from the branch
+        id: channel
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          case "$BRANCH" in
+            main) echo "channel=stable" >> "$GITHUB_OUTPUT" ;;
+            dev) echo "channel=beta" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Only main (releases) and dev (betas) are released from, not $BRANCH."; exit 1 ;;
+          esac
 
       # Node is on the runner already, and nothing here installs packages.
       - name: Check that builds released from here update from the releases repository
@@ -97,15 +125,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          CHANNEL: ${{ steps.channel.outputs.channel }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          # A newer commit is already on main, and its own CI run will release
-          # it. Releasing this one afterwards would publish an older build under
-          # a newer version number.
-          if [ "$MANUAL" != "true" ] && [ "$(git rev-parse origin/main)" != "$SHA" ]; then
-            echo "main has moved past $SHA; its newest commit is released instead."
+          # A newer commit is already on the branch, and its own CI run will
+          # release it. Releasing this one afterwards would publish an older
+          # build under a newer version number.
+          if [ "$MANUAL" != "true" ] && [ "$(git rev-parse "origin/$BRANCH")" != "$SHA" ]; then
+            echo "$BRANCH has moved past $SHA; its newest commit is released instead."
             echo "release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -119,7 +149,10 @@ jobs:
             git tag --list 'v*'
             GH_TOKEN="$RELEASES_TOKEN" gh api "repos/$RELEASE_REPO/tags?per_page=100" --jq '.[].name' || true
           } | sort -u > tags.txt
-          plan=$(node scripts/fork-version.mjs --released released.txt --tags tags.txt)
+          # A beta follows the newest release or beta, and a release the newest
+          # release: its notes cover every beta since.
+          if [ "$CHANNEL" = beta ]; then beta=--beta; else beta=; fi
+          plan=$(node scripts/fork-version.mjs $beta --released released.txt --tags tags.txt)
           version=$(node -p 'JSON.parse(process.argv[1]).version' "$plan")
           previous=$(node -p 'JSON.parse(process.argv[1]).previous ?? ""' "$plan")
           # Only documentation and tests changed since the previous release, so
@@ -132,7 +165,7 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "Releasing v$version from $SHA (previous release: ${previous:-none})"
+          echo "Releasing v$version ($CHANNEL) from $SHA (previous: ${previous:-none})"
           {
             echo "release=true"
             echo "version=$version"
@@ -254,6 +287,16 @@ jobs:
           npm run build
           npx electron-builder ${{ matrix.targets }} --publish never
 
+      # electron-builder writes latest.yml for a GitHub release whatever the
+      # version says. An install on the beta channel asks a beta for beta.yml
+      # first, and finds the same manifest under that name.
+      - name: Name the update manifest for the beta channel
+        if: needs.plan.outputs.channel == 'beta'
+        shell: bash
+        run: |
+          for f in release/latest*.yml; do cp "$f" "release/beta${f#release/latest}"; done
+          ls release/*.yml
+
       - name: Verify the packed node-pty layout
         shell: bash
         run: node scripts/verify-local-pty-pack.mjs release
@@ -269,6 +312,7 @@ jobs:
             release/*.deb
             release/*.blockmap
             release/latest*.yml
+            release/beta*.yml
           if-no-files-found: error
           # Installers are compressed already; zipping them again only costs time.
           compression-level: 0
@@ -281,6 +325,7 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       PREVIOUS: ${{ needs.plan.outputs.previous }}
       SHA: ${{ needs.plan.outputs.sha }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
     steps:
       # The notes read the log, and the tag is pushed from here.
       - uses: actions/checkout@v6
@@ -339,6 +384,24 @@ jobs:
             --sha "$SHA" ${LINK_REPO:+--repo "$LINK_REPO"} --artifacts artifacts > notes.md
           cat notes.md
 
+      # Installs on the beta channel take the newest release or beta in the
+      # feed, older or not: that is how they come back down to a release. So a
+      # beta must never be published after the release it leads to, which a
+      # push to main can do while this beta is being built.
+      - name: Check that no release overtook this beta
+        if: env.CHANNEL == 'beta'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          base="${VERSION%%-*}"
+          latest=$(gh release list --repo "$RELEASE_REPO" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          latest="${latest#v}"
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$base" "$latest" | sort -V | tail -n1)" = "$latest" ]; then
+            echo "::error::$latest was released while v$VERSION was built, and the beta would take beta installs back below it. Push to dev again for a beta after it."
+            exit 1
+          fi
+
       # Here, so the next release can tell what changed since this one. It is
       # also the tag the mirrored release below is attached to.
       - name: Tag the release in this repository
@@ -377,10 +440,12 @@ jobs:
           body_path: notes.md
           files: artifacts/**
           draft: true
-          prerelease: false
+          # A prerelease is never /releases/latest, which is all the stable
+          # channel reads.
+          prerelease: ${{ env.CHANNEL == 'beta' }}
 
       - name: Upload the mirror here, for builds from before the move
-        if: env.MIRROR_HERE == 'true'
+        if: env.MIRROR_HERE == 'true' && env.CHANNEL == 'stable'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ needs.plan.outputs.version }}
@@ -397,6 +462,10 @@ jobs:
           RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$CHANNEL" = beta ]; then
+            GH_TOKEN="$RELEASES_TOKEN" gh release edit "v$VERSION" --repo "$RELEASE_REPO" --draft=false --prerelease --latest=false
+            exit 0
+          fi
           GH_TOKEN="$RELEASES_TOKEN" gh release edit "v$VERSION" --repo "$RELEASE_REPO" --draft=false --latest
           if [ "$MIRROR_HERE" = "true" ]; then
             gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest

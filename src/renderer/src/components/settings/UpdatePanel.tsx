@@ -122,9 +122,10 @@ export function UpdatePanel(): React.JSX.Element {
 
   const selectChannel = (channel: UpdateChannel): void => {
     if (channel === prefs.channel) return
-    // Leaving beta while actually running a beta build means the next update is
-    // very likely to be an older version than the one on screen. Nobody expects
-    // an update to go backwards, so it gets said out loud first.
+    // Leaving beta while actually running a beta build means no update at all
+    // until the next release: stable never moves down, and every beta is newer
+    // than the release before it. Updates that stop without a word look broken,
+    // so it gets said out loud first.
     if (channel === 'stable' && caps?.runningChannel === 'beta') {
       setConfirmDowngrade(true)
       return

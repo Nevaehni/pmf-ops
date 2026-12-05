@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { channelConfig } from '../src/main/services/updaterChannel'
 import { channelOfVersion, isUpdatePending } from '../src/shared/updater'
 import type { UpdaterStatus } from '../src/shared/updater'
@@ -40,6 +41,21 @@ describe('what each release channel asks electron-updater for', () => {
     // 'beta' is one of the built-in identifiers that cascades, which is what
     // makes a beta user eligible for betas and stables both.
     expect(cfg.channel).toBe('beta')
+  })
+
+  it('puts a user who leaves beta back on latest.yml without a restart', () => {
+    // updater.ts cannot be imported here (it builds the real autoUpdater), so
+    // its source is read. The channel setter refuses null, so stable cannot
+    // clear a channel beta set; left at 'beta', the stable check asks the
+    // latest release for beta.yml, which only betas carry, and fails.
+    const src = readFileSync('src/main/services/updater.ts', 'utf8')
+    const set = src.indexOf('if (cfg.channel !== null) autoUpdater.channel = cfg.channel')
+    const reset = src.indexOf("else if (autoUpdater.channel) autoUpdater.channel = 'latest'")
+    const downgrade = src.indexOf('autoUpdater.allowDowngrade = cfg.allowDowngrade')
+    expect(set).toBeGreaterThan(-1)
+    expect(reset).toBeGreaterThan(set)
+    // Still before allowDowngrade, which the setter turns on as a side effect.
+    expect(downgrade).toBeGreaterThan(reset)
   })
 
   it('allows the downgrade that coming off beta actually looks like', () => {

@@ -27,7 +27,8 @@ export const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
 /**
  * Compares two versions: negative when a is older, positive when newer, 0
  * when equal or when either is not a version. A prerelease sorts before its
- * release, as semver has it.
+ * release, and prereleases part by part, numbers as numbers, as semver has it:
+ * beta.9 before beta.10.
  */
 export function compareVersions(a: string, b: string): number {
   const x = VERSION_RE.exec(a.trim())
@@ -40,7 +41,18 @@ export function compareVersions(a: string, b: string): number {
   if (x[4] === y[4]) return 0
   if (!x[4]) return 1
   if (!y[4]) return -1
-  return x[4] < y[4] ? -1 : 1
+  const p = x[4].split('.')
+  const q = y[4].split('.')
+  for (let i = 0; i < Math.min(p.length, q.length); i++) {
+    if (p[i] === q[i]) continue
+    const pn = /^\d+$/.test(p[i])
+    const qn = /^\d+$/.test(q[i])
+    if (pn && qn) return Number(p[i]) - Number(q[i])
+    // A number sorts before a word.
+    if (pn !== qn) return pn ? -1 : 1
+    return p[i] < q[i] ? -1 : 1
+  }
+  return p.length - q.length
 }
 
 /**
@@ -63,7 +75,7 @@ export function cleanReleaseNotes(body: string): string {
   return body
     .replace(/<details>[\s\S]*?<\/details>/gi, '')
     .split('\n')
-    .filter((line) => !/^PMF Ops \S+ for .+, built from /.test(line))
+    .filter((line) => !/^PMF Ops \S+ for .+, built from /.test(line) && !/^A beta: only installs on the beta update channel/.test(line))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()

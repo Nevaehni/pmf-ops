@@ -22,8 +22,16 @@ On Windows, `PMF-Ops-x.y.z-setup.exe` unless you specifically want the
 portable single-file build. On macOS, `-arm64.dmg` for an M1 or later and
 `-x64.dmg` for an Intel Mac. On Linux, the `.AppImage` works on any
 distribution, and the `.deb` is there if you would rather install through
-`apt` on Debian or Ubuntu. The `.blockmap` and `latest*.yml` files on the
-release page are build metadata — you never need to download them.
+`apt` on Debian or Ubuntu. The `.blockmap`, `latest*.yml` and `beta*.yml` files
+on the release page are build metadata — you never need to download them.
+
+### How do I try a beta?
+
+Under **Settings → General → Update channel**, choose **Beta**. The app then
+also takes betas, versions like `0.1.6-beta.2` marked *Pre-release* on the
+releases page, which carry new features before a release does, and their bugs.
+Choose **Stable** to go back: the next release takes you off the betas. On
+Stable you are never offered a beta.
 
 ### Is PMF Ops really free?
 

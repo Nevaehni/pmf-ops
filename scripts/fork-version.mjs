@@ -3,8 +3,8 @@
 // look for its updates in the repository it is being published to.
 //
 // Used by .github/workflows/fork-release.yml, which publishes a release for
-// every push to main. package.json's version is not used for releases; the
-// version is chosen here instead:
+// every push to main and a beta for every push to dev. package.json's version
+// is not used for releases; the version is chosen here instead:
 //
 //   - 0.1.0 for the first release;
 //   - after that, one patch above the newest release, so every release is
@@ -12,12 +12,22 @@
 //   - skipping any version whose tag already exists, so a release is never
 //     attached to a commit a tag already names.
 //
-// Plain x.y.z only. A prerelease suffix would put the build on electron-
-// updater's beta channel and mark it as a beta in the status bar.
+// Releases are plain x.y.z, and only plain x.y.z counts towards them: a beta
+// never moves the next release's number.
+//
+// A beta is the next release's number with -beta.N after it: 0.1.6-beta.1,
+// then 0.1.6-beta.2, and once 0.1.6 is released, 0.1.7-beta.1. The suffix is
+// what puts it on electron-updater's beta channel, and what marks it as a beta
+// in the status bar. Every beta is newer than the release before it and older
+// than the release it leads to, so a beta user is offered that release too.
 //
 //   node scripts/fork-version.mjs --released released.txt --tags tags.txt
 //     prints {"version":"0.1.1","previous":"v0.1.0"}; `previous` is the tag
 //     of the newest release, or null before the first one.
+//
+//   node scripts/fork-version.mjs --beta --released released.txt --tags tags.txt
+//     prints {"version":"0.1.1-beta.1","previous":"v0.1.0"}; `previous` is the
+//     tag of the newest release or beta, whichever is newer.
 //
 //   node scripts/fork-version.mjs --check-publish OWNER/REPO
 //     exits 1 unless electron-builder.yml publishes to OWNER/REPO.
@@ -26,6 +36,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const PLAIN = /^v?(\d+)\.(\d+)\.(\d+)$/
+const BETA = /^v?(\d+)\.(\d+)\.(\d+)-beta\.(\d+)$/
 
 /** [major, minor, patch], or null for anything that is not plain x.y.z. */
 export function parse(v) {
@@ -58,6 +69,46 @@ export function nextForkVersion({ released, tags }) {
   const taken = new Set(tags.map(parse).filter(Boolean).map(fmt))
   while (taken.has(fmt(next))) next = bump(next)
   return { version: fmt(next), previous: newest ? newest.tag : null }
+}
+
+/**
+ * [major, minor, patch, beta], with beta Infinity for a release, or null for
+ * anything that is neither x.y.z nor x.y.z-beta.N. Ordered so that
+ * 0.1.5 < 0.1.6-beta.1 < 0.1.6-beta.2 < 0.1.6, as semver orders them.
+ */
+function parseAny(v) {
+  const s = String(v ?? '').trim()
+  const plain = parse(s)
+  if (plain) return [...plain, Infinity]
+  const m = BETA.exec(s)
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])] : null
+}
+
+/**
+ * The next beta: the number the next release will have, with -beta.N after
+ * it, N one past the highest beta of that number released or tagged.
+ *
+ * @param {{ released: string[], tags: string[] }} input  as nextForkVersion
+ * @returns {{ version: string, previous: string | null }}
+ *   previous: the newest release or beta, which is what this one follows.
+ */
+export function nextBetaVersion({ released, tags }) {
+  const base = nextForkVersion({ released, tags }).version
+  let n = 0
+  for (const tag of [...released, ...tags]) {
+    const m = BETA.exec(String(tag).trim())
+    if (m && `${m[1]}.${m[2]}.${m[3]}` === base) n = Math.max(n, Number(m[4]))
+  }
+  const newest =
+    released
+      .map((tag) => ({ tag: String(tag).trim(), v: parseAny(tag) }))
+      .filter((r) => r.v)
+      .sort((x, y) => {
+        for (let i = 0; i < 4; i++) if (x.v[i] !== y.v[i]) return x.v[i] < y.v[i] ? -1 : 1
+        return 0
+      })
+      .at(-1) ?? null
+  return { version: `${base}-beta.${n + 1}`, previous: newest ? newest.tag : null }
 }
 
 /**
@@ -102,7 +153,8 @@ function main() {
   }
   const released = arg('--released') ? lines(arg('--released')) : []
   const tags = arg('--tags') ? lines(arg('--tags')) : []
-  console.log(JSON.stringify(nextForkVersion({ released, tags })))
+  const next = process.argv.includes('--beta') ? nextBetaVersion : nextForkVersion
+  console.log(JSON.stringify(next({ released, tags })))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()

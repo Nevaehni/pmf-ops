@@ -44,13 +44,23 @@ They are migrated, not abandoned, and `tests/productIdentity.test.ts` covers it:
 
 ## Releases
 
-A release is **a push to `main`, and nothing else**.
-`.github/workflows/fork-release.yml` runs on the push, builds Windows only (the
-installer and the portable `.exe`, plus `latest.yml` for the updater), scans every
-artifact with ClamAV, writes the notes and publishes `v<version>`. It builds and
-releases only: there is no test job, so the typecheck, lint, build and the whole
-suite are run locally before merging, and nothing else stops a broken main from
-being released.
+A release is **a push to `main`**, and a beta is **a push to `dev`**; nothing
+else publishes anything. `.github/workflows/fork-release.yml` runs on the push,
+builds Windows only (the installer and the portable `.exe`, plus `latest.yml` for
+the updater, and for a beta the same manifest as `beta.yml`), scans every artifact
+with ClamAV, writes the notes and publishes `v<version>`. It builds and releases
+only: there is no test job, so the typecheck, lint, build and the whole suite are
+run locally before pushing to either branch, and nothing else stops a broken
+build from being released.
+
+A beta is published as a prerelease and never marked latest, so installs on the
+stable update channel, which ask GitHub for the latest release, never see it.
+Installs on the beta channel (Settings, General, Update channel) take the newest
+release or beta in the release feed, and may move down to do it: that is how a
+beta user comes back to a release. So a release that is published while a beta
+is being built stops that beta before it is tagged. Betas are not mirrored here.
+Keep `dev` up to date with `main`: a beta built from a `dev` that is missing
+something `main` has takes it away from beta users.
 
 **Releases are published to `Nevaehni/pmf-ops-releases`, not to this repository.**
 The code stays here, so this repository can be private. The workflow writes there
@@ -64,6 +74,9 @@ is mirrored here too; that stops by itself once it is private.
 
 `scripts/fork-version.mjs` chooses the version: 0.1.0 first, then one patch past
 the newest release in either repository, skipping any tag that already exists.
+A beta is the next release's number with `-beta.N` after it (`0.1.6-beta.1`,
+`0.1.6-beta.2`, then `0.1.7-beta.1` once 0.1.6 is out); betas never move a
+release's number.
 `package.json`'s version is not used for releases; do not bump it, and do not push
 tags: the workflow tags each release here itself.
 

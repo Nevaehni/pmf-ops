@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { load } from 'js-yaml'
-import { nextForkVersion, publishTarget } from '../scripts/fork-version.mjs'
+import { nextBetaVersion, nextForkVersion, publishTarget } from '../scripts/fork-version.mjs'
 import { RELEASES_PAGE, RELEASE_OWNER, RELEASE_REPO } from '../src/shared/releaseSource'
 
 /**
@@ -33,6 +35,56 @@ describe('the version a fork release ships as', () => {
 
   it('ignores prerelease tags, which are not on the channel these builds use', () => {
     expect(nextForkVersion({ released: ['v0.7.0-beta.1'], tags: [] }).version).toBe('0.1.0')
+  })
+
+  it('follows the newest release, not a beta after it', () => {
+    const released = ['v0.1.5', 'v0.1.6-beta.1', 'v0.1.6-beta.2']
+    expect(nextForkVersion({ released, tags: released })).toEqual({ version: '0.1.6', previous: 'v0.1.5' })
+  })
+})
+
+describe('the version a beta from dev ships as', () => {
+  it('is the next release with -beta.1 after it', () => {
+    expect(nextBetaVersion({ released: [], tags: [] })).toEqual({ version: '0.1.0-beta.1', previous: null })
+    const released = ['v0.1.4', 'v0.1.5']
+    expect(nextBetaVersion({ released, tags: released })).toEqual({ version: '0.1.6-beta.1', previous: 'v0.1.5' })
+  })
+
+  it('counts up past every beta of that release, released or only tagged, and follows the newest', () => {
+    const released = ['v0.1.5', 'v0.1.6-beta.2', 'v0.1.6-beta.10', 'v0.1.6-beta.9']
+    expect(nextBetaVersion({ released, tags: [...released, 'v0.1.6-beta.11'] })).toEqual({
+      version: '0.1.6-beta.12',
+      previous: 'v0.1.6-beta.10'
+    })
+  })
+
+  it('moves on to the release after once its release is out', () => {
+    const released = ['v0.1.5', 'v0.1.6-beta.3', 'v0.1.6']
+    expect(nextBetaVersion({ released, tags: released })).toEqual({ version: '0.1.7-beta.1', previous: 'v0.1.6' })
+  })
+
+  it('skips a release number whose tag exists, as a release would', () => {
+    expect(nextBetaVersion({ released: ['v0.1.5'], tags: ['v0.1.5', 'v0.1.6'] }).version).toBe('0.1.7-beta.1')
+  })
+
+  it('is chosen by the command the workflow runs with --beta', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fork-version-'))
+    try {
+      writeFileSync(join(dir, 'released.txt'), 'v0.1.5\nv0.1.6-beta.1\n')
+      writeFileSync(join(dir, 'tags.txt'), 'v0.1.5\nv0.1.6-beta.1\n')
+      const run = (...extra: string[]): unknown =>
+        JSON.parse(
+          execFileSync(
+            process.execPath,
+            ['scripts/fork-version.mjs', ...extra, '--released', join(dir, 'released.txt'), '--tags', join(dir, 'tags.txt')],
+            { encoding: 'utf8' }
+          )
+        )
+      expect(run('--beta')).toEqual({ version: '0.1.6-beta.2', previous: 'v0.1.6-beta.1' })
+      expect(run()).toEqual({ version: '0.1.6', previous: 'v0.1.5' })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -97,10 +149,56 @@ describe('the fork release workflow', () => {
     for (const name of ['build', 'release']) expect(wf.jobs[name].needs).toContain('plan')
   })
 
-  it('releases from a push to main, within this one workflow', () => {
+  it('releases from a push to main and betas from a push to dev, within this one workflow', () => {
     // Not a separate workflow it waits on.
-    expect(wf.on.push?.branches).toEqual(['main'])
+    expect(wf.on.push?.branches).toEqual(['main', 'dev'])
     expect(wf.on.workflow_run).toBeUndefined()
+  })
+
+  it('takes the channel from the branch, and refuses any other branch', () => {
+    const choose = steps('plan').find((s) => s.name === 'Choose the channel from the branch')
+    expect(choose?.run).toMatch(/main\) echo "channel=stable"/)
+    expect(choose?.run).toMatch(/dev\) echo "channel=beta"/)
+    expect(choose?.run).toMatch(/\*\) echo "::error::[^\n]*"; exit 1/)
+    // Before anything is decided.
+    expect(steps('plan').indexOf(choose!)).toBe(1)
+    const decide = steps('plan').find((s) => /--released/.test(s.run ?? ''))
+    expect(decide?.run).toMatch(/beta=--beta/)
+    expect(decide?.run).toMatch(/origin\/\$BRANCH/)
+  })
+
+  it('runs main and dev side by side, so a beta never takes the place of a waiting release', () => {
+    const raw = load(readFileSync('.github/workflows/fork-release.yml', 'utf8')) as { concurrency: { group: string } }
+    expect(raw.concurrency.group).toContain('${{ github.ref_name }}')
+  })
+
+  it('publishes a beta as a prerelease, never latest, and does not mirror it', () => {
+    const release = steps('release')
+    const upload = release.find((s) => (s.uses ?? '').includes('action-gh-release') && s.with?.repository)
+    expect(upload?.with?.prerelease).toBe("${{ env.CHANNEL == 'beta' }}")
+    const mirror = release.find((s) => (s.uses ?? '').includes('action-gh-release') && !s.with?.repository)
+    expect(mirror?.if).toContain("env.CHANNEL == 'stable'")
+    const publish = release.find((s) => /--draft=false/.test(s.run ?? ''))
+    expect(publish?.run).toMatch(/if \[ "\$CHANNEL" = beta \]; then\n\s+[^\n]*--prerelease --latest=false\n\s+exit 0/)
+  })
+
+  it('stops a beta that a release overtook while it was built, before tagging or uploading it', () => {
+    const release = steps('release')
+    const check = release.findIndex((s) => s.name === 'Check that no release overtook this beta')
+    expect(release[check].if).toBe("env.CHANNEL == 'beta'")
+    expect(release[check].run).toMatch(/--exclude-pre-releases/)
+    expect(check).toBeLessThan(release.findIndex((s) => /git tag/.test(s.run ?? '')))
+    expect(check).toBeLessThan(release.findIndex((s) => (s.uses ?? '').includes('action-gh-release')))
+  })
+
+  it('gives a beta the manifest the beta channel asks for', () => {
+    const name = steps('build').find((s) => s.name === 'Name the update manifest for the beta channel')
+    expect(name?.if).toBe("needs.plan.outputs.channel == 'beta'")
+    expect(name?.run).toMatch(/cp "\$f" "release\/beta/)
+    const paths = steps('build')
+      .map((s) => String(s.with?.path ?? ''))
+      .join('\n')
+    expect(paths).toMatch(/release\/beta\*\.yml/)
   })
 
   it('builds and releases only, with no test job in the way', () => {

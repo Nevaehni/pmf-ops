@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cleanReleaseNotes, compareVersions, releasesBetween } from '../src/shared/whatsNew'
 import { parseReleases } from '../src/main/services/releaseNotes'
+import { releaseNotes as releaseNotesFor } from '../scripts/release-notes.mjs'
 import { releasePage } from '../src/shared/releaseSource'
 
 describe('comparing versions', () => {
@@ -8,6 +9,10 @@ describe('comparing versions', () => {
     expect(compareVersions('0.1.10', '0.1.9')).toBeGreaterThan(0)
     expect(compareVersions('v1.0.0', '1.0.0')).toBe(0)
     expect(compareVersions('1.0.0-beta.1', '1.0.0')).toBeLessThan(0)
+    expect(compareVersions('1.0.0-beta.10', '1.0.0-beta.9')).toBeGreaterThan(0)
+    expect(compareVersions('1.0.0-beta.2', '1.0.0-beta.2')).toBe(0)
+    expect(compareVersions('1.0.0-beta', '1.0.0-beta.1')).toBeLessThan(0)
+    expect(compareVersions('1.0.0-alpha.3', '1.0.0-beta.1')).toBeLessThan(0)
     expect(compareVersions('nonsense', '1.0.0')).toBe(0)
   })
 })
@@ -46,6 +51,19 @@ describe('release notes as the app shows them', () => {
     expect(shown).not.toMatch(/built from|SHA-256|<details>/)
     expect(shown).toContain('## New features')
     expect(shown.startsWith('Since 0.1.3')).toBe(true)
+  })
+
+  it("leave out the line a beta's notes start with, which is for people downloading it by hand", () => {
+    const notes = releaseNotesFor({
+      version: '0.1.4-beta.2',
+      previous: 'v0.1.4-beta.1',
+      sha: 'b'.repeat(40),
+      commits: [{ sha: 'a'.repeat(40), subject: 'feat: try this', body: '' }],
+      files: [{ name: 'App-setup.exe', sha256: 'c'.repeat(64) }]
+    })
+    const shown = cleanReleaseNotes(notes)
+    expect(shown).not.toMatch(/built from|beta update channel|SHA-256/)
+    expect(shown.startsWith('Since v0.1.4-beta.1: 1 new feature.')).toBe(true)
   })
 
   it('are read from published, versioned releases only, and link to github.com only', () => {
