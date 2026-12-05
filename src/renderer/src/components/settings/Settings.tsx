@@ -30,6 +30,7 @@ import { ShortcutManager } from './ShortcutManager'
 import { BackupPanel, DeleteAllData } from './BackupPanel'
 import { BackupCard } from './BackupCard'
 import { AiModelPicker } from './AiModelPicker'
+import { CodexModelSetting } from './CodexModelSetting'
 import { HistoryLimitInput } from './HistoryLimitInput'
 import { historyLimitSetting } from '../../lib/historyLimit'
 import { ConnectionTransfer } from './ConnectionTransfer'
@@ -290,6 +291,8 @@ const SETTING_INDEX: SettingEntry[] = [
   },
   { section: 'terminal', titleKey: 'settingsPage.terminal.aiModel.title', descKey: 'settingsPage.terminal.aiModel.desc', aliases: 'model reasoning effort thinking claude codex' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.aiEngine.title', descKey: 'settingsPage.terminal.aiEngine.desc', aliases: 'ai command helper claude code codex suggest' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.helperModel.title', descKey: 'settingsPage.terminal.helperModel.desc', aliases: 'codex model command helper ai' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.improveModel.title', descKey: 'settingsPage.terminal.improveModel.desc', aliases: 'codex model improve prompt luna cheap fast' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.codexWarmup.title', descKey: 'settingsPage.terminal.codexWarmup.desc', aliases: 'codex chat background start preload fast instant warm' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyOutput.title', descKey: 'settingsPage.terminal.historyOutput.desc', aliases: 'command output history record' },
@@ -1252,6 +1255,20 @@ export function Settings(): React.JSX.Element {
                 checked={settings.codexWarmup !== false}
                 onChange={(v) => setSettings({ codexWarmup: v })}
               />
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.terminal.helperModel.title')}</div>
+                  <div className="s-desc">{t('settingsPage.terminal.helperModel.desc')}</div>
+                </div>
+                <CodexModelSetting field="aiHelperModel" />
+              </div>
+              <div className="setting-row">
+                <div className="s-info">
+                  <div className="s-title">{t('settingsPage.terminal.improveModel.title')}</div>
+                  <div className="s-desc">{t('settingsPage.terminal.improveModel.desc')}</div>
+                </div>
+                <CodexModelSetting field="aiImproveModel" />
+              </div>
               <SettingSwitch
                 label={t('settingsPage.terminal.history.title')}
                 desc={t('settingsPage.terminal.history.desc')}

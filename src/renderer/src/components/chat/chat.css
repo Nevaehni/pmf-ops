@@ -1064,3 +1064,76 @@ body.popout-chat #pmf-popout-chat {
     display: none;
   }
 }
+
+/* Improve prompt, while it looks (ChatPanel's composer). */
+.chat-improving {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* Compare: two read-only answers side by side (ComparePanel.tsx). */
+.chat-compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  padding: var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+}
+.chat-compare-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--fs-sm);
+}
+.chat-compare-banner .spacer,
+.chat-compare-head .spacer {
+  flex: 1;
+}
+.chat-compare-message {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  max-height: 4.5em;
+  overflow: hidden;
+}
+.chat-compare-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--sp-2);
+}
+.chat-compare-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-app);
+}
+.chat-compare-side.failed {
+  border-color: var(--danger);
+}
+.chat-compare-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 600;
+}
+.chat-compare-body {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.chat-compare-error {
+  color: var(--danger);
+}

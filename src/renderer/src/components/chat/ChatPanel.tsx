@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { UsageRing } from './UsageRing'
+import { ImproveToggle, useImproveOn } from './ImproveToggle'
+import { ComparePanel } from './ComparePanel'
+import { useChatCompare } from '../../store/chatCompare'
+import { improveModelOf } from '../../../../shared/codexHelper'
 import { dialogHoldsFocus } from '../../lib/dialogFocus'
 import {
   Archive,
@@ -22,7 +26,8 @@ import {
   Trash2,
   TriangleAlert,
   PictureInPicture2,
-  X
+  X,
+  Columns2
 } from 'lucide-react'
 import { CHAT_SESSION_MODES, type ChatSessionMode, type ChatThread } from '../../../../shared/codexChat'
 import { useT } from '../../lib/i18n'
@@ -398,8 +403,23 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
 
   const commands = useCommandMenu(text, setText, ref)
 
+  const improveOn = useImproveOn('chat')
+  const [improving, setImproving] = useState(false)
+  const comparing = useChatCompare((s) => s.message !== null)
+  const startCompare = useChatCompare((s) => s.start)
   const ready = files.every((f) => f.state === 'ready')
-  const canSend = (text.trim() || files.length > 0) && ready && !busy && !editing
+  const canSend = (text.trim() || files.length > 0) && ready && !busy && !editing && !improving && !comparing
+  // Compare runs on the read-only Codex, which cannot read images kept for the
+  // Chat; text files go in the message and are fine.
+  const hasImages = files.some((f) => f.kind === 'image')
+  const canCompare = text.trim().length > 0 && ready && !busy && !editing && !improving && !comparing && !hasImages
+  const compare = (): void => {
+    if (!canCompare) return
+    const body = `${text}${files.filter((f) => f.kind === 'text').map((f) => `\n\n<file name="${f.name}">\n${f.text ?? ''}\n</file>`).join('')}`
+    setText('')
+    setFiles([])
+    void startCompare(body)
+  }
 
   const submit = async (): Promise<void> => {
     if (!canSend) return
@@ -411,7 +431,21 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
     // back to the box only if sending fails.
     setText('')
     setFiles([])
-    const ok = await send(`${sentText}${textParts.join('')}`, ids)
+    let body = `${sentText}${textParts.join('')}`
+    if (improveOn && sentText.trim()) {
+      // A quick read-only look first; the message is sent as written when it
+      // cannot (main/services/codexHelper.ts).
+      setImproving(true)
+      const r = await window.pmfOps?.codexHelper?.improve({
+        prompt: body,
+        context: {},
+        model: improveModelOf(useApp.getState().settings.aiImproveModel, useCodexChat.getState().models)
+      })
+      setImproving(false)
+      if (r?.improved) body = r.prompt
+      else if (r?.note === 'timeout' || r?.note === 'failed') toast(t(r.note === 'timeout' ? 'chat.improve.timeout' : 'chat.improve.failed'), 'info')
+    }
+    const ok = await send(body, ids)
     if (!ok) {
       setText((now) => (now ? now : sentText))
       setFiles(sentFiles)
@@ -466,8 +500,25 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
         </button>
         <AccessPicker />
         <ModelPicker />
+        <ImproveToggle surface="chat" />
         <UsageRing size="md" className="chat-usage-ring" />
         <span className="chat-header-spacer" />
+        {improving && (
+          <span className="chat-improving">
+            <Loader2 size={12} className="spin" /> {t('chat.improve.improving')}
+          </span>
+        )}
+        {!running && (
+          <button
+            type="button"
+            className="btn sm chat-compare-btn"
+            disabled={!canCompare}
+            onClick={compare}
+            title={hasImages ? t('chat.compare.noImages') : t('chat.compare.title')}
+          >
+            <Columns2 size={13} /> {t('chat.compare.button')}
+          </button>
+        )}
         {running ? (
           <button type="button" className="chat-send stop" onClick={() => void interrupt()} title={t('chat.stop')} aria-label={t('chat.stop')}>
             <Square size={12} />
@@ -772,6 +823,7 @@ export function ChatPanel({ inWindow = false }: { inWindow?: boolean } = {}): Re
             <Conversation />
             <div className={clsx('chat-bottom', `w-${width}`)}>
               <Questions />
+              <ComparePanel />
               {error && (
                 <div className="chat-banner error" role="alert">
                   <TriangleAlert size={14} /> {error}
