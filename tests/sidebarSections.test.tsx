@@ -79,14 +79,14 @@ describe('folding', () => {
     expect(useApp.getState().settings.collapsedFolders).toEqual(['f-prod'])
   })
 
-  it('folds Favorites and Connections from their headers', async () => {
+  it('folds Favorites and Servers from their headers', async () => {
     const u = userEvent.setup()
     render(<ConnectionTree />)
     await u.click(screen.getByRole('button', { name: /favorites/i }))
     expect(useApp.getState().settings.favoritesCollapsed).toBe(true)
     expect(screen.queryAllByRole('treeitem').some((r) => r.dataset.key === 'fav:srv-a')).toBe(false)
 
-    await u.click(screen.getByRole('button', { name: /^connections$/i }))
+    await u.click(screen.getByRole('button', { name: /^servers$/i }))
     expect(useApp.getState().settings.connectionsCollapsed).toBe(true)
     expect(folderRow()).toBeUndefined()
   })
@@ -154,7 +154,7 @@ describe('switching sections off', () => {
     const u = userEvent.setup()
     useApp.setState((s) => ({ settings: { ...s.settings, hiddenSidebarSections: ['favorites'] } }))
     render(<ConnectionTree />)
-    await u.pointer({ keys: '[MouseRight]', target: screen.getByRole('button', { name: /^connections$/i }) })
+    await u.pointer({ keys: '[MouseRight]', target: screen.getByRole('button', { name: /^servers$/i }) })
     await u.click(screen.getByText('Show Favorites'))
     expect(useApp.getState().settings.hiddenSidebarSections).toEqual([])
   })

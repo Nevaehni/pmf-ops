@@ -66,6 +66,17 @@ export function sanitizeCommandEntry(raw: unknown): CommandEntry | null {
 }
 
 /**
+ * Commands that only tidy or leave the terminal, typed bare. Kept, they filled
+ * the history with lines nobody runs again and pushed real ones off the screen.
+ */
+const TRIVIAL = new Set(['clear', 'cls', 'reset', 'exit', 'logout'])
+
+/** Whether a command is not worth keeping in the history. */
+export function isTrivialCommand(command: string): boolean {
+  return TRIVIAL.has(command.trim())
+}
+
+/**
  * Credentials typed on a command line, on top of the patterns every log gets.
  * Shaped for flags, which the output rules do not look for.
  */

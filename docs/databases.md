@@ -12,9 +12,11 @@ PMF Ops speaks **PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse**.
 
 ## The Data view
 
-Click a table, view or collection in the left column and its rows open in **Data**, a hundred at a time. It is the first view for every engine except Redis, and needs no SQL:
+Click a table, view or collection in the left column and its rows open in **Data**, a hundred at a time, on its **Rows** tab. It is the first view for every engine except Redis, and needs no SQL:
 
-- **Sort** by clicking a column header: ascending, descending, then back to the table's own order. Sorting is done by the server, so it covers every row, not just the page on screen.
+- **Sort** by clicking anywhere on a column header: ascending, descending, then back to the table's own order. Sorting is done by the server, so it covers every row, not just the page on screen. Headers show the column name; hover one for its type.
+- **Column widths** fit the values on the page when it opens, up to a limit so one long value does not take the screen. Drag a header's right edge to make a column wider or narrower, or double-click it to fit everything in it; the width you set is kept while the app is open. Right-click a header to sort, filter on that column, fit one or all columns, or copy its name. The grid fills the width of the window and grows with it.
+- **Move around** with the arrow keys, Tab, Page Up and Page Down, and Home and End once a cell is selected.
 - **Filter** with *Filter*: pick a column, a condition (*is*, *is not*, *contains*, *starts with*, *is greater than*, *is empty*…) and a value, and press Enter. Filters add up; every row shown matches all of them. Text conditions ignore upper and lower case, and `%` and `_` in a value are plain characters, not wildcards. *is not* keeps rows where the column is empty, because those are not that value either.
 - **Find** text anywhere in a row with the search box.
 - **Page** with the arrows at the bottom and choose 50 to 500 rows a page. *Count rows* counts everything that matches the filters; before that, the footer shows the server's own estimate.
@@ -47,6 +49,12 @@ Every engine gets an **interactive shell** alongside the query editor:
 ## Many connections at once
 
 In the sidebar, **Ctrl+click** (Cmd+click on macOS) adds or removes one connection from a selection and **Shift+click** selects every connection between the last one clicked and this one; **Ctrl+A** selects them all and **Esc** lets go. Right-click the selection for what applies to all of it: open them, close the open ones, move them to a folder, or delete them. Drag a selection onto a folder, or onto the header for the top level, to move it all. Deleting a connection, one or many, asks first; it forgets the connection and its stored password, and leaves the database itself alone.
+
+**Tabs.** Right-click a database tab to close it, the others, the ones to its left or right, or all of them, or to copy its address. In the tab, click the address beside the name to copy it; **⋯** has *Edit connection*, *Copy address* and *Delete*.
+
+**Switching database.** On a PostgreSQL, MySQL, SQL Server or ClickHouse server with more than one database, the picker in the tab's header switches the tab to another one: MySQL moves the open connection with `USE`, the others open a new connection to that database. A connection saved without a database lists the server's databases where the tables would be, to pick one.
+
+**A dropped connection.** When the server closes an idle connection, the next read opens a new one instead of failing. If a read fails anyway, the tab says what happened with a **Reconnect** button rather than leaving the server's error in place of the rows.
 
 **Databases over a VPN:** pick a WireGuard or OpenVPN profile in the *Network* field and the tunnel is brought up before the connection is attempted. A bastion and a VPN can both be set — the VPN is the outer transport, and the bastion is reached through it.
 

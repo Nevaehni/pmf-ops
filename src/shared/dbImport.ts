@@ -706,6 +706,17 @@ const HEIDI_DELIM = '<|||>'
  * placeholders, which matter here only for a session's comment, which is not
  * read.
  */
+/**
+ * A session's name, unless it is the one HeidiSQL gives every new session
+ * ("Unnamed", "Unnamed-1"): that says nothing about which server it is, and a
+ * list of them is a list of the same word. The address says what it is.
+ */
+export function heidiName(name: string, host: string, database: string): string {
+  if (name && !/^unnamed(-\d+)?$/i.test(name)) return name
+  if (!host) return name
+  return database ? `${host}/${database}` : host
+}
+
 export function parseHeidiSettingsFile(textBody: string): HeidiKey[] {
   const byPath = new Map<string, HeidiKey>()
   for (const raw of textBody.replace(/^\uFEFF/, '').split(/\r?\n/)) {
@@ -933,7 +944,7 @@ export function heidiSessionsToConnections(keys: HeidiKey[], origin: string): Pa
       found: {
         source: 'heidisql',
         origin,
-        name: text(name) || host,
+        name: heidiName(text(name), host, databases[0] ?? ''),
         folder: k.path.slice(0, -1).map(text),
         kind,
         engine: net.engine,

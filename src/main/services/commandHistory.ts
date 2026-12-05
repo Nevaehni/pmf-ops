@@ -12,6 +12,7 @@ import {
   isCommandTarget,
   redactCommandLine,
   sanitizeCommandEntry,
+  isTrivialCommand,
   type CommandEntry
 } from '../../shared/commandHistory'
 
@@ -118,7 +119,7 @@ export function pruneCommandHistory(now = Date.now()): void {
 /** Store one command. Resolves to the entry as kept (redacted), or null. */
 export function appendCommand(raw: unknown): CommandEntry | null {
   const clean = sanitizeCommandEntry(raw)
-  if (!clean) return null
+  if (!clean || isTrivialCommand(clean.command)) return null
   const { output: _ignored, ...rest } = clean
   const entry: CommandEntry = { ...rest, command: redactPatterns(redactCommandLine(clean.command)) }
   const list = load()

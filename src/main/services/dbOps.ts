@@ -1119,16 +1119,23 @@ async function answer<T>(
     const failure = classify(err)
     // A denied answer keeps the label AND the engine's own words, so the
     // operator knows which grant to ask for.
-    return unanswered<T>(id, failure, deniedHeadline(id, failure))
+    // Which engine asked, from which classifier it uses: the grant to ask for
+    // is that engine's, and naming both engines' grants on one server read as
+    // if the app did not know which server it was talking to.
+    const engine = classify === mysqlFailure ? 'mysql' : classify === pgFailure ? 'postgres' : null
+    return unanswered<T>(id, failure, deniedHeadline(id, failure, engine))
   }
 }
 
-function deniedHeadline(id: DbQuestionId, failure: DbFailure): string | undefined {
+function deniedHeadline(id: DbQuestionId, failure: DbFailure, engine: 'mysql' | 'postgres' | null): string | undefined {
   if (failure.status !== 'denied') return undefined
   const label = DB_QUESTION_LABEL[id]
   switch (id) {
-    case 'replication':
-      return `${label}: not permitted. Reading it needs pg_monitor on PostgreSQL, or REPLICATION CLIENT on MySQL. This is NOT "replication is fine".`
+    case 'replication': {
+      const grant =
+        engine === 'mysql' ? 'REPLICATION CLIENT' : engine === 'postgres' ? 'pg_monitor' : 'pg_monitor on PostgreSQL, or REPLICATION CLIENT on MySQL'
+      return `${label}: not permitted. Reading it needs ${grant}. That does not mean replication is fine.`
+    }
     case 'binlogs':
       return `${label}: not permitted. Listing binary logs needs REPLICATION CLIENT.`
     case 'statements':

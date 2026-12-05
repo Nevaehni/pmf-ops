@@ -19,7 +19,12 @@ import {
   Trash2,
   Rows3,
   Eye,
-  Download
+  Download,
+  MoreHorizontal,
+  Copy,
+  X,
+  ArrowLeftToLine,
+  ArrowRightToLine
 } from 'lucide-react'
 import { useApp, useWorkspaceServers } from '../../store/app'
 import { TabStrip } from '../panel/TabStrip'
@@ -62,6 +67,11 @@ import { TableBrowser } from './TableBrowser'
 import { DataGrid } from './DataGrid'
 import { MenuButton } from '../common/MenuButton'
 import { deleteDatabasesConfirmed } from '../../lib/databaseActions'
+import { ContextMenu, type MenuEntry } from '../connections/ContextMenu'
+import { copyText } from '../../lib/clipboard'
+
+/** SQL engines where one connection works in one database, which can be changed. */
+const SWITCHABLE: ReadonlySet<DbKind> = new Set(['mysql', 'postgres', 'mssql', 'clickhouse'])
 
 /** Where the connection has got to. Named because Results reads it too. */
 type ConnPhase = 'idle' | 'connecting' | 'ok' | 'error'
@@ -212,6 +222,7 @@ export function DatabaseView({
   // Data first wherever a table can be opened: most people come here to look
   // at rows, and the ones who came to write SQL are one click from the editor.
   const browsable = canBrowse(db.kind)
+  const [moreMenu, setMoreMenu] = useState<DOMRect | null>(null)
   const [mode, setMode] = useState<'data' | 'query' | 'shell' | 'ops' | 'monitor'>(browsable ? 'data' : 'query')
   /**
    * The table open in the Data view. `n` remounts the browser when the same
@@ -519,20 +530,30 @@ export function DatabaseView({
 
   return (
     <div className="main">
-      <div className="viewbar">
+      <div className="viewbar db-viewbar">
         <span className="mono" style={{ fontWeight: 700, color: KIND_COLOR[db.kind] }}>
           {KIND_LABEL[db.kind]}
         </span>
-        <b>{db.name}</b>
+        <b className="db-ident-name" title={db.name}>
+          {db.name}
+        </b>
         {/* Never `{db.host}` directly. A record saved by a build before the
             connection-string parser was fixed carries the entire string —
             password included — in `host`, and this line is the chrome that
             printed it permanently. formatDbAddress re-parses on read, so such
             a record heals the first time it is shown. */}
-        <span className="server-meta mono" title={formatDbAddress(db.host, db.port)}>
+        {/* One line, however long the host: an RDS name broke the header over
+            three. The whole address is in the tooltip, and a click copies it. */}
+        <button
+          className="server-meta mono db-ident-addr"
+          title={t('databases.view.copyAddress', { address: formatDbAddress(db.host, db.port) })}
+          onClick={() => copyText(formatDbAddress(db.host, db.port), { origin: db.name })}
+        >
           {formatDbAddress(db.host, db.port)}
-        </span>
-        {db.kind === 'mongodb' ? (
+        </button>
+        {/* A database to work in: MongoDB always offers the list, the SQL
+            engines once the server has said which databases there are. */}
+        {db.kind === 'mongodb' || (SWITCHABLE.has(db.kind) && allDbs.length > 1) ? (
           <div ref={pickerRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               className="input"
@@ -654,14 +675,40 @@ export function DatabaseView({
         <button className="btn sm" onClick={test}>
           <Plug size={13} /> {t('common.test')}
         </button>
+        {/* Delete sat as a red button beside Test, one slip from it. */}
         <button
-          className="btn sm danger"
-          title={t('common.delete')}
-          aria-label={t('common.delete')}
-          onClick={() => void deleteDatabasesConfirmed([{ id: db.id, name: db.name }])}
+          className="icon-btn sm"
+          title={t('databases.view.more')}
+          aria-label={t('databases.view.more')}
+          aria-haspopup="menu"
+          onClick={(e) => setMoreMenu(e.currentTarget.getBoundingClientRect())}
         >
-          <Trash2 size={13} />
+          <MoreHorizontal size={15} />
         </button>
+        {moreMenu && (
+          <ContextMenu
+            x={moreMenu.left}
+            y={moreMenu.bottom}
+            anchor={moreMenu}
+            ariaLabel={t('databases.view.more')}
+            onClose={() => setMoreMenu(null)}
+            entries={[
+              { label: t('databases.editConnection'), icon: <Pencil size={14} />, onClick: () => openDatabaseEditor(db.id) },
+              {
+                label: t('databases.view.copyAddressShort'),
+                icon: <Copy size={14} />,
+                onClick: () => copyText(formatDbAddress(db.host, db.port), { origin: db.name })
+              },
+              { separator: true, label: '' },
+              {
+                label: t('common.delete'),
+                icon: <Trash2 size={14} />,
+                danger: true,
+                onClick: () => void deleteDatabasesConfirmed([{ id: db.id, name: db.name }])
+              }
+            ]}
+          />
+        )}
       </div>
 
       {conn.phase === 'error' && (
@@ -721,15 +768,26 @@ export function DatabaseView({
                 for thirty seconds, and the only thing on screen saying
                 otherwise was a 14px spinner in the toolbar. */}
             {conn.phase === 'error' ? (
-              <EmptyState
-                compact
-                title={t('databases.view.notConnected')}
-                message={t('databases.view.notConnectedSchema')}
-              />
+              // The banner above says what is wrong and offers the fix; this
+              // column only has to not look like an empty database.
+              <div className="faint db-schema-note">{t('databases.view.notConnected')}</div>
             ) : conn.phase === 'connecting' || (!info && !objects.length) ? (
               <div className="row faint" style={{ gap: 8, padding: 12 }}>
                 <Loader2 size={13} className="spin" />
                 <span>{t('common.loading')}</span>
+              </div>
+            ) : objects.length === 0 && SWITCHABLE.has(db.kind) && !dbName && allDbs.length > 0 ? (
+              // A connection saved without a database is in none, and "no
+              // tables yet" was the wrong answer to that: it has every table,
+              // in whichever database is chosen.
+              <div className="db-pick-database">
+                <EmptyState compact title={t('databases.view.noDatabaseTitle')} message={t('databases.view.noDatabaseBody')} />
+                {allDbs.map((d) => (
+                  <div key={d} className="tree-row" role="button" tabIndex={0} onClick={() => selectDb(d)} onKeyDown={(e) => e.key === 'Enter' && selectDb(d)}>
+                    <Database size={13} className="faint" />
+                    <span className="label">{d}</span>
+                  </div>
+                ))}
               </div>
             ) : objects.length === 0 ? (
               <EmptyState compact title={t(objectCopy.noneKey)} message={emptyHint} />
@@ -807,7 +865,7 @@ export function DatabaseView({
           aria-label={t('databases.view.resizeSchema')}
         />
 
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+        <div className="db-main-pane">
           {mode === 'data' && browsable ? (
             openTable && conn.phase === 'ok' ? (
               <TableBrowser
@@ -876,7 +934,8 @@ export function DatabaseView({
               <span className="spacer" />
               {result?.elapsedMs != null && (
                 <span className="faint" style={{ fontSize: 11 }}>
-                  {result.rowCount != null
+                  {/* A grid says how many rows it has; this says it only when nothing else does. */}
+                  {result.rowCount != null && result.kind !== 'rows'
                     ? t('databases.view.rowsAndTime', { count: result.rowCount, ms: result.elapsedMs })
                     : t('databases.view.elapsed', { ms: result.elapsedMs })}
                 </span>
@@ -1183,6 +1242,38 @@ export function DatabaseWorkspace(): React.JSX.Element {
 
   const open = openIds.map((id) => databases.find((d) => d.id === id)).filter((d): d is DatabaseConn => !!d)
   const active = open.find((d) => d.id === activeId) ?? open[0]
+  const [tabMenu, setTabMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+
+  // The same menu the session tabs have: close this one, the others, those
+  // to one side, or all of them.
+  const tabMenuEntries = (id: string): MenuEntry[] => {
+    const ids = open.map((d) => d.id)
+    const idx = ids.indexOf(id)
+    const closeAll = (list: string[]): void => list.forEach((x) => closeDatabase(x))
+    return [
+      { label: t('common.close'), icon: <X size={14} />, onClick: () => closeDatabase(id) },
+      {
+        label: t('panel.tabMenu.closeOthers'),
+        icon: <X size={14} />,
+        disabled: ids.length < 2,
+        onClick: () => closeAll(ids.filter((x) => x !== id))
+      },
+      {
+        label: t('panel.tabMenu.closeLeft'),
+        icon: <ArrowLeftToLine size={14} />,
+        disabled: idx <= 0,
+        onClick: () => closeAll(ids.slice(0, idx))
+      },
+      {
+        label: t('panel.tabMenu.closeRight'),
+        icon: <ArrowRightToLine size={14} />,
+        disabled: idx === ids.length - 1,
+        onClick: () => closeAll(ids.slice(idx + 1))
+      },
+      { separator: true, label: '' },
+      { label: t('panel.tabMenu.closeAll'), icon: <X size={14} />, danger: true, onClick: () => closeAll(ids) }
+    ]
+  }
 
   if (!active) {
     return (
@@ -1237,12 +1328,22 @@ export function DatabaseWorkspace(): React.JSX.Element {
         onSelect={setActive}
         onClose={closeDatabase}
         onReorder={moveOpenDatabase}
+        onContextMenu={(id, x, y) => setTabMenu({ id, x, y })}
       />
+      {tabMenu && (
+        <ContextMenu
+          x={tabMenu.x}
+          y={tabMenu.y}
+          entries={tabMenuEntries(tabMenu.id)}
+          ariaLabel={t('databases.workspace.tabs')}
+          onClose={() => setTabMenu(null)}
+        />
+      )}
       {open.map((d) => (
-        <div
-          key={d.id}
-          style={{ display: d.id === active.id ? 'flex' : 'none', flex: 1, minHeight: 0 }}
-        >
+        // `db-tabpanel` makes the view inside take the whole width. Without it
+        // the view was a flex item sized to its content: as wide as its widest
+        // line, never wider when the window grew.
+        <div key={d.id} className="db-tabpanel" style={{ display: d.id === active.id ? 'flex' : 'none' }}>
           <DatabaseView db={d} visible={d.id === active.id} />
         </div>
       ))}

@@ -6,9 +6,47 @@ export interface Conn {
   close: () => Promise<void>
   /** The record revision this client was built from. See DatabaseConn.rev. */
   rev?: number
+  /** The database it is in, for an engine whose connection is in one. */
+  database?: string
 }
 
 const conns = new Map<string, Conn>()
+
+/**
+ * Clients their server has hung up on.
+ *
+ * A server closes an idle connection by itself (MySQL after `wait_timeout`, a
+ * load balancer or NAT after its own idle limit), and the cached client stayed
+ * in the cache dead: every query after that answered "Can't add new command
+ * when connection is in closed state" while the window still said connected,
+ * until the tab was closed. The drivers say when it happens; this remembers it,
+ * so the next ensure() builds a new client instead of handing out the dead one.
+ */
+const hungUp = new WeakSet<object>()
+
+function watchHangUp(emitter: any, client: any = emitter): void {
+  const mark = (): void => void hungUp.add(client)
+  // An 'error' event with no listener is thrown, so listening is also what
+  // keeps a dropped connection from reaching the uncaught-exception net.
+  emitter.on?.('error', mark)
+  emitter.on?.('end', mark)
+}
+
+function isHungUp(c: Conn): boolean {
+  if (hungUp.has(c.client)) return true
+  // mysql2's promise wrapper keeps the real connection on `.connection`, and
+  // marks it closing or fatally failed before any event reaches us.
+  const core = c.client?.connection ?? c.client
+  return Boolean(core?._closing || core?._fatalError)
+}
+
+/** Engines whose connection is in one database, and how to move it to another. */
+const SWITCHES_DATABASE: Partial<Record<DbKind, 'use' | 'rebuild'>> = {
+  mysql: 'use',
+  postgres: 'rebuild',
+  mssql: 'rebuild',
+  clickhouse: 'rebuild'
+}
 
 // Replace the host:port in a connection string, preserving credentials and
 // everything after the authority.
@@ -302,14 +340,16 @@ async function buildDriver(cfg: DbConnectConfig): Promise<Conn> {
         ? new Client({ connectionString: uri, ssl: ssl ? { rejectUnauthorized: false } : undefined })
         : new Client({ host, port, user: username, password, database: database || undefined, ssl: ssl ? { rejectUnauthorized: false } : undefined })
       await c.connect()
-      return { kind, client: c, close: () => c.end() }
+      watchHangUp(c)
+      return { kind, client: c, close: () => c.end(), database: database || '' }
     }
     case 'mysql': {
       const mysql = await import('mysql2/promise')
       const c = uri
         ? await mysql.createConnection(uri)
         : await mysql.createConnection({ host, port, user: username, password, database: database || undefined, ssl: ssl ? {} : undefined })
-      return { kind, client: c, close: async () => void c.end() }
+      watchHangUp((c as any).connection ?? c, c)
+      return { kind, client: c, close: async () => void c.end(), database: database || '' }
     }
     case 'mssql': {
       // mssql is CJS with no detectable named exports, so under ESM its API
@@ -327,7 +367,7 @@ async function buildDriver(cfg: DbConnectConfig): Promise<Conn> {
             database: database || undefined,
             options: { encrypt: ssl ?? true, trustServerCertificate: true }
           }).connect()
-      return { kind, client: pool, close: () => pool.close() }
+      return { kind, client: pool, close: () => pool.close(), database: database || '' }
     }
     case 'mongodb': {
       const { MongoClient } = await import('mongodb')
@@ -411,7 +451,7 @@ async function buildDriver(cfg: DbConnectConfig): Promise<Conn> {
         await c.close()
         throw ping.error
       }
-      return { kind, client: c, close: () => c.close() }
+      return { kind, client: c, close: () => c.close(), database: database || '' }
     }
   }
 }
@@ -448,11 +488,29 @@ export async function ensure(cfg: DbConnectConfig, allowPrompt = false): Promise
   // what tells the two apart: without it, correcting a host, port, username or
   // password and re-running the query went on answering from the connection
   // to the database the record used to name.
-  if (existing && existing.rev === cfg.rev) return existing
+  if (existing && existing.rev === cfg.rev && !isHungUp(existing)) {
+    const want = cfg.database || ''
+    const how = SWITCHES_DATABASE[existing.kind]
+    if (!how || existing.database === undefined || existing.database === want) return existing
+    // The database picker, or a database the record never named (a server
+    // saved without one). The cached client was in another database, and the
+    // choice used to be ignored: the table list kept naming the first one's
+    // tables, or none at all.
+    if (how === 'use' && want) {
+      await existing.client.query(`USE ${quoteMysqlIdent(want)}`)
+      existing.database = want
+      return existing
+    }
+  }
   if (existing) await dbClose(cfg.id)
   const conn = await build(cfg, allowPrompt)
   conns.set(cfg.id, { ...conn, rev: cfg.rev })
-  return conn
+  return conns.get(cfg.id) as Conn
+}
+
+/** A MySQL identifier, quoted so any name is one name. */
+export function quoteMysqlIdent(name: string): string {
+  return '`' + name.replace(/`/g, '``') + '`'
 }
 
 function msg(err: unknown): string {
@@ -722,7 +780,11 @@ export async function dbInfo(cfg: DbConnectConfig): Promise<DbInfo> {
     }
     if (cfg.kind === 'mysql') {
       const [dbs] = await conn.client.query('SHOW DATABASES')
-      const [tables] = await conn.client.query('SHOW TABLES')
+      // A connection in no database (saved without one) is refused SHOW TABLES
+      // with "No database selected", which took the database list down with it.
+      // Asked rather than read from the record: a connection string can name one.
+      const [[current]] = (await conn.client.query('SELECT DATABASE() AS d')) as any
+      const [tables] = current?.d ? await conn.client.query('SHOW TABLES') : [[]]
       return { ok: true, databases: (dbs as any[]).map((r) => Object.values(r)[0] as string), tables: (tables as any[]).map((r) => Object.values(r)[0] as string) }
     }
     if (cfg.kind === 'mssql') {

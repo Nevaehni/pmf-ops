@@ -49,10 +49,10 @@ export const KIND_COLOR: Record<DbKind, string> = {
 }
 export const KIND_SHORT: Record<DbKind, string> = {
   postgres: 'PG',
-  mysql: 'SQL',
+  mysql: 'MY',
   mssql: 'MS',
   mongodb: 'MDB',
-  redis: 'RDS',
+  redis: 'RD',
   clickhouse: 'CH'
 }
 
@@ -320,9 +320,9 @@ export function DatabaseSidebar(): React.JSX.Element {
           }
         }}
         onDragLeave={() => setDropTarget(null)}
-        onDrop={() => drop(null, t('databases.sidebar.title'))}
+        onDrop={() => drop(null, t('databases.sidebar.root'))}
       >
-        <Database size={11} /> {t('databases.sidebar.title')} <span className="count">{databases.length}</span>
+        <Database size={11} /> {t('databases.sidebar.root')} <span className="count">{databases.length}</span>
         <button
           className="icon-btn xs"
           title={t('databases.sidebar.newFolder')}
@@ -361,7 +361,7 @@ export function DatabaseSidebar(): React.JSX.Element {
             moveTo(
               movePicker.map((d) => d.id),
               f?.id ?? null,
-              f?.name ?? t('databases.sidebar.title')
+              f?.name ?? t('databases.sidebar.root')
             )
             setMovePicker(null)
             sel.clear()

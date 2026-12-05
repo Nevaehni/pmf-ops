@@ -1111,6 +1111,19 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--r-md);
 }
+/* Two or three options side by side, one chosen: Rows | Structure. The class
+   was used with no rule behind it, so its buttons (blocks) sat one above the
+   other. */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-card);
+  flex: none;
+}
 .seg-btn {
   display: flex;
   align-items: center;
@@ -1181,6 +1194,60 @@ button {
   flex-direction: column;
   border-right: 1px solid var(--border-subtle);
   background: var(--bg-sidebar);
+}
+/* One open database: it takes the whole pane, not the width of its widest
+   line, and follows the window as it is resized. */
+.db-tabpanel {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.db-tabpanel > .main {
+  flex: 1;
+  min-width: 0;
+}
+.db-main-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.db-main-pane > .empty.compact,
+.db-schema .empty.compact {
+  padding-inline: var(--sp-3);
+}
+.db-schema-note {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+}
+/* The header's identity: name and address on one line however long they are. */
+.db-ident-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+  flex: 0 1 auto;
+  min-width: 40px;
+}
+.db-ident-addr {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 60px;
+  max-width: 340px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: copy;
+}
+.db-ident-addr:hover {
+  color: var(--text);
+}
+.db-viewbar > .row {
+  flex: none;
 }
 .db-schema-head {
   display: flex;
@@ -1344,16 +1411,12 @@ button {
   text-align: left;
   cursor: pointer;
 }
-.dg-head:hover .dg-head-name {
+.dg-head:hover .dg-ellipsis,
+.dg-sorted {
   color: var(--accent-ink);
 }
-.dg-head-name {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.dg-sorted {
+  flex: none;
 }
 .dg-key {
   color: var(--warn);
@@ -1367,29 +1430,44 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dg-type {
-  color: var(--text-faint);
-  font-weight: 400;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  margin-left: auto;
-  padding-left: var(--sp-2);
-  flex: none;
+/* The whole header cell is the sort button, edge to edge; only the grip at
+   its right edge is not. */
+.dg thead th:not(.dg-num) {
+  padding: 0;
 }
-.dg thead th {
-  overflow: visible;
+.dg thead th:not(.dg-num) .dg-head {
+  padding: 0 calc(var(--sp-2) + 4px) 0 var(--sp-2);
 }
 .dg-resize {
   position: absolute;
   top: 0;
-  right: -3px;
-  width: 6px;
+  right: 0;
+  width: 8px;
   height: 100%;
   cursor: col-resize;
   z-index: var(--z-raised);
 }
-.dg-resize:hover {
+.dg-resize::after {
+  content: '';
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  right: 3px;
+  width: 2px;
+  border-radius: 1px;
+}
+.dg-resize:hover::after {
   background: var(--accent-border);
+}
+body.dg-resizing,
+body.dg-resizing * {
+  cursor: col-resize;
+  user-select: none;
+}
+/* What is left of the pane's width after the columns: no lines, no hover. */
+.dg .dg-fill {
+  border-right: 0;
+  padding: 0;
 }
 .dg-spacer td {
   padding: 0;
@@ -1508,11 +1586,36 @@ button {
   padding: var(--sp-4);
   white-space: pre-wrap;
 }
+/* A read that failed: what happened, the driver's own words, and a retry. */
+.tb-error-box {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+}
+.tb-error-icon {
+  color: var(--danger);
+  flex: none;
+  margin-top: 2px;
+}
+.tb-error-text {
+  flex: 1;
+  min-width: 0;
+}
+.tb-error-detail {
+  font-size: var(--fs-sm);
+  margin-top: 2px;
+  white-space: pre-wrap;
+}
 .tb-head {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--sp-2);
+  min-width: 0;
   padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -1531,10 +1634,19 @@ button {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
+  /* The search box gives way first, so the buttons stay on one line. */
+  flex: 0 1 220px;
+  min-width: 90px;
 }
 .tb-search .input {
   height: 26px;
-  width: 200px;
+  width: 100%;
+  min-width: 0;
+}
+.tb-head > .btn,
+.tb-head > .icon-btn,
+.tb-head > .seg {
+  flex: none;
 }
 .tb-filters {
   display: flex;
@@ -2667,6 +2779,25 @@ details[open] > .disclosure-head .chev {
   gap: var(--sp-3);
 }
 
+/* A host's four usage cards: one row of four, else two by two, else one
+   column. Never three and an orphan, which read as a missing fourth card. */
+.monitor-usage {
+  container-type: inline-size;
+}
+.monitor-usage > .monitor {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width: 820px) {
+  .monitor-usage > .monitor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 420px) {
+  .monitor-usage > .monitor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---- Fleet Monitor groups ---------------------------------------------- */
 .monitor-groups {
   display: flex;
@@ -2883,6 +3014,14 @@ details[open] > .disclosure-head .chev {
 }
 .table tr:hover td {
   background: var(--bg-hover);
+}
+/* A directory listing is scanned, not read: tighter rows fit twice as many
+   files on screen, and the size and date columns never wrap. */
+.files-table td {
+  padding-block: var(--sp-1);
+}
+.files-table td:not(:first-child) {
+  white-space: nowrap;
 }
 
 /* ============================= List rows (vpn / tunnel) ============================= */
@@ -7718,8 +7857,18 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.history-day {
-  opacity: 0.75;
+.history-day-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border-subtle);
 }
 .history-main {
   flex: 1;
@@ -7975,15 +8124,15 @@ body.popout-window {
   user-select: text;
 }
 .history-out.in-dialog {
-  max-height: 60vh;
+  max-height: 70vh;
   overflow: auto;
   border-left: none;
   background: var(--bg-app);
   border-radius: var(--r-md);
 }
-.history-out-editor {
-  max-height: 60vh;
-  overflow: auto;
+.history-out.in-dialog.nowrap {
+  white-space: pre;
+  word-break: normal;
 }
 .history-out-toggle {
   align-self: flex-start;
@@ -8359,5 +8508,22 @@ body.popout-window {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+
+/* Database Operations: why a question is asked, folded under each answer. */
+.ops-why {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.ops-why > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  width: max-content;
+}
+.ops-why > summary:hover {
+  color: var(--text);
+}
+.ops-why > div {
   margin-top: var(--sp-1);
 }

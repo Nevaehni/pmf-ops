@@ -14,7 +14,7 @@ import {
   Trash2,
   Link2,
   Loader2,
-  AlertTriangle, CornerLeftUp, SquareTerminal
+  AlertTriangle, CornerLeftUp, SquareTerminal, Eye, EyeOff
 } from 'lucide-react'
 import { ContextMenu, MenuEntry } from '../connections/ContextMenu'
 import { Modal } from '../common/Modal'
@@ -44,13 +44,23 @@ function baseName(p: string): string {
   return p.split(/[\\/]/).pop() ?? p
 }
 
-function mtimeLabel(ms: number): string {
+/**
+ * When a file was changed, as short as it can be without being ambiguous:
+ * the time for today, the day and time for this year, and the date with its
+ * year for anything older. It used to leave the year out altogether, so a
+ * file from three years ago read as last month. Laid out the computer's way
+ * (`lib/regionalFormat.ts`), like every other date in the app.
+ */
+export function mtimeLabel(ms: number, now: Date = new Date()): string {
   if (!ms) return '-'
   const d = new Date(ms)
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${String(d.getDate()).padStart(2, '0')} ${d
-    .toTimeString()
-    .slice(0, 5)}`
+  const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, time)
+  if (d.getFullYear() === now.getFullYear()) return d.toLocaleString(undefined, { day: 'numeric', month: 'short', ...time })
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+const HIDDEN_KEY = 'pmf-ops.files.showHidden'
 
 /** Something the user can click about a failure. */
 interface Fix {
@@ -171,6 +181,13 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<SftpFailure | null>(null)
   const [query, setQuery] = useState('')
+  // Dot files are listed unless the person hides them; the choice is kept.
+  const [showHidden, setShowHidden] = useState(() => localStorage.getItem(HIDDEN_KEY) !== '0')
+  const toggleHidden = (): void =>
+    setShowHidden((v) => {
+      localStorage.setItem(HIDDEN_KEY, v ? '0' : '1')
+      return !v
+    })
   const [ctx, setCtx] = useState<{ x: number; y: number; entry: SftpEntry } | null>(null)
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
@@ -908,7 +925,10 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       ? { name: '..', dir: true, link: false, size: 0, mtime: 0, perms: '' }
       : null
 
-  const visible = entries.filter((e) => e.name.toLowerCase().includes(query.toLowerCase()))
+  const visible = entries.filter(
+    (e) => (showHidden || !e.name.startsWith('.')) && e.name.toLowerCase().includes(query.toLowerCase())
+  )
+  const hiddenCount = showHidden ? 0 : entries.filter((e) => e.name.startsWith('.')).length
 
   return (
     <div
@@ -1046,6 +1066,14 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
         <button className="icon-btn" title={t('common.refresh')} onClick={() => void list(path)}>
           <RefreshCw size={14} />
         </button>
+        <button
+          className={clsx('icon-btn', showHidden && 'active')}
+          aria-pressed={showHidden}
+          title={showHidden ? t('panel.files.hideHidden') : t('panel.files.showHidden')}
+          onClick={toggleHidden}
+        >
+          {showHidden ? <Eye size={14} /> : <EyeOff size={14} />}
+        </button>
         <button className="btn sm" onClick={() => setCreating(true)}>
           <FolderPlus size={13} /> {t('panel.files.newFolder')}
         </button>
@@ -1137,7 +1165,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       )}
 
       {!loading && !error && (
-        <table className="table">
+        <table className="table files-table">
           <thead>
             <tr>
               <th style={{ width: '50%' }}>{t('panel.files.col.name')}</th>
@@ -1227,7 +1255,9 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
                   )}
                 </td>
                 <td className="faint">{e.dir ? '-' : bytes(e.size)}</td>
-                <td className="faint">{mtimeLabel(e.mtime)}</td>
+                <td className="faint" title={e.mtime ? new Date(e.mtime).toLocaleString() : undefined}>
+                  {mtimeLabel(e.mtime)}
+                </td>
                 <td className="mono faint">{e.perms}</td>
               </tr>
             ))}
@@ -1244,7 +1274,9 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
                     message={
                       query
                         ? t('panel.files.noMatchMessage', { query })
-                        : t('panel.files.emptyMessage')
+                        : hiddenCount > 0
+                          ? t('panel.files.onlyHidden', { count: hiddenCount })
+                          : t('panel.files.emptyMessage')
                     }
                   />
                 </td>

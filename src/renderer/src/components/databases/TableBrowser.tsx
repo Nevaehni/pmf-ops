@@ -17,7 +17,8 @@ import {
   Search,
   Trash2,
   Undo2,
-  X
+  X,
+  AlertTriangle
 } from 'lucide-react'
 import type { DbConnectConfig, DbKind } from '../../../../shared/db'
 import {
@@ -227,12 +228,17 @@ export function TableBrowser({
     setDrafts((d) => [...d, { key: nextKey.current++, column: col, op: 'contains', value: '' }])
   }
 
-  const sortBy = (column: string): void => {
+  const sortBy = (column: string, dir?: 'asc' | 'desc' | null): void => {
     const s = applied.sort
-    apply({
-      sort: s?.column !== column ? { column, dir: 'asc' } : s.dir === 'asc' ? { column, dir: 'desc' } : null,
-      offset: 0
-    })
+    const next: BrowseSort | null =
+      dir !== undefined
+        ? dir && { column, dir }
+        : s?.column !== column
+          ? { column, dir: 'asc' }
+          : s.dir === 'asc'
+            ? { column, dir: 'desc' }
+            : null
+    apply({ sort: next, offset: 0 })
   }
 
   const rows = result?.ok ? result.rows : []
@@ -385,12 +391,17 @@ export function TableBrowser({
     )
   }
   if (!info.ok) {
+    // The table's name and a way to try again stay on screen: the error used
+    // to replace all of it, with no button but closing the tab.
     return (
       <div className="tb">
-        <div className="log-line error tb-error">
-          <span className="lvl">{t('databases.view.errorLevel')}</span>
-          <span className="selectable">{info.error}</span>
+        <div className="tb-head">
+          <span className="tb-title">
+            <Rows3 size={14} className="faint" />
+            <b className="mono">{label}</b>
+          </span>
         </div>
+        <LoadError error={info.error} onRetry={() => void describe()} />
       </div>
     )
   }
@@ -554,10 +565,7 @@ export function TableBrowser({
           <div className="tb-body">
             <div className="tb-grid">
               {result && !result.ok ? (
-                <div className="log-line error tb-error">
-                  <span className="lvl">{t('databases.view.errorLevel')}</span>
-                  <span className="selectable">{result.error}</span>
-                </div>
+                <LoadError error={result.error} onRetry={() => void load()} />
               ) : !result ? (
                 <div className="row faint tb-loading">
                   <Loader2 size={14} className="spin" />
@@ -583,6 +591,8 @@ export function TableBrowser({
                   onOpenRow={setOpenRow}
                   selectedRow={openRow}
                   onFollow={follow}
+                  widthKey={`${cfg.id}|${cfg.database ?? ''}|${table.schema ?? ''}|${table.name}`}
+                  onFilterColumn={dirty ? undefined : (name) => addFilter(name)}
                 />
               )}
             </div>
@@ -934,6 +944,27 @@ function Structure({
           </tbody>
         </table>
       </div>
+    </div>
+  )
+}
+
+/** The server dropped the connection, as opposed to refusing the question. */
+const LOST = /closed state|connection lost|PROTOCOL_CONNECTION_LOST|ECONNRESET|Connection terminated|socket hang up|EPIPE/i
+
+/** A read that failed, said plainly where it can be, with the driver's words under it and a retry. */
+function LoadError({ error, onRetry }: { error?: string; onRetry: () => void }): React.JSX.Element {
+  const t = useT()
+  const lost = LOST.test(error ?? '')
+  return (
+    <div className="tb-error-box">
+      <AlertTriangle size={14} className="tb-error-icon" />
+      <div className="tb-error-text">
+        <div>{lost ? t('databases.data.connectionLost') : t('databases.data.loadFailed')}</div>
+        {error && <div className="mono faint selectable tb-error-detail">{error}</div>}
+      </div>
+      <button className="btn sm" onClick={onRetry}>
+        <RefreshCw size={13} /> {lost ? t('databases.data.reconnect') : t('common.retry')}
+      </button>
     </div>
   )
 }

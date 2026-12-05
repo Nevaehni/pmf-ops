@@ -128,6 +128,16 @@ describe('the stored history', () => {
     expect(listCommands({})).toHaveLength(1)
   })
 
+  it('does not keep commands that only tidy or leave the terminal', () => {
+    expect(add('clear')).toBeNull()
+    expect(add('  exit ')).toBeNull()
+    expect(add('logout')).toBeNull()
+    // With arguments it is a real command, and so is anything else.
+    expect(add('exit 1')).not.toBeNull()
+    expect(add('clearance-report')).not.toBeNull()
+    expect(listCommands({}).map((e) => e.command).sort()).toEqual(['clearance-report', 'exit 1'])
+  })
+
   it('ignores output for a command it never recorded', () => {
     expect(setCommandOutput('nope-not-an-id', 'x')).toBe(false)
   })

@@ -1,17 +1,11 @@
 import { LiveIntervalPicker } from '../common/LiveIntervalPicker'
 import { Activity, ChevronDown, ChevronUp, Cpu, HardDrive, MemoryStick, Wifi } from 'lucide-react'
 import { useApp } from '../../store/app'
-import { useServerMetrics } from '../../hooks/useServerMetrics'
+import { METRIC_SLOTS, useServerMetrics } from '../../hooks/useServerMetrics'
 import { Sparkline } from '../common/Sparkline'
-import { clsx } from '../../lib/format'
+import { clsx, rate } from '../../lib/format'
 import { useT } from '../../lib/i18n'
 import type { Server } from '../../types'
-
-function rate(bytesPerSec: number): string {
-  if (bytesPerSec >= 1048576) return `${(bytesPerSec / 1048576).toFixed(1)} MB/s`
-  if (bytesPerSec >= 1024) return `${(bytesPerSec / 1024).toFixed(1)} KB/s`
-  return `${Math.round(bytesPerSec)} B/s`
-}
 
 // Severity colouring so a struggling host is obvious without reading numbers.
 function tone(pct: number): string {
@@ -62,14 +56,15 @@ export function MonitorStrip({
       <div className="ms-head">
         {icon}
         <span className="ms-label">{label}</span>
-        <span className="ms-value" style={{ color: tone(pct) }}>
-          {pct.toFixed(0)}%
+        {/* Nothing measured yet is a dash, not a green 0%. */}
+        <span className="ms-value" style={m.loading ? undefined : { color: tone(pct) }}>
+          {m.loading ? '–' : `${pct.toFixed(0)}%`}
         </span>
       </div>
       <div className="ms-bar">
-        <span style={{ width: `${Math.min(100, pct)}%`, background: tone(pct) }} />
+        {!m.loading && <span style={{ width: `${Math.min(100, pct)}%`, background: tone(pct) }} />}
       </div>
-      <Sparkline data={history} color={tone(pct)} height={14} />
+      <Sparkline data={history} max={100} color={tone(pct)} height={14} slots={METRIC_SLOTS} />
     </div>
   )
 
@@ -107,10 +102,11 @@ export function MonitorStrip({
             <span className="ms-label">{t('panel.monitorStrip.network')}</span>
           </div>
           <div className={clsx('ms-net mono')}>
-            <span>↓ {rate(m.rx)}</span>
-            <span>↑ {rate(m.tx)}</span>
+            {/* A rate needs two readings; the first one alone is not "0 B/s". */}
+            <span>↓ {m.rateReady ? rate(m.rx) : '–'}</span>
+            <span>↑ {m.rateReady ? rate(m.tx) : '–'}</span>
           </div>
-          <Sparkline data={m.rxHistory} color="var(--accent)" height={14} />
+          <Sparkline data={m.rxHistory} color="var(--accent)" height={14} slots={METRIC_SLOTS} />
         </div>
       </div>
     </div>

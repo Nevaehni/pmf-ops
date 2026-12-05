@@ -22,10 +22,14 @@ export interface LiveMetrics {
   host: HostMetrics | null
   error: string | null
   loading: boolean
+  /** Two readings have been taken, so rx and tx are a rate and not a placeholder zero. */
+  rateReady: boolean
 }
 
-const LEN = 40
-const push = (arr: number[], v: number): number[] => [...arr.slice(1), v]
+/** How many readings a history keeps: a full sparkline. */
+export const METRIC_SLOTS = 40
+const LEN = METRIC_SLOTS
+const push = (arr: number[], v: number): number[] => [...arr, v].slice(-LEN)
 const asAuth = (a: string): SshAuth => (a === 'password' || a === 'agent' ? a : 'key')
 
 function seed(id: string): number {
@@ -46,14 +50,17 @@ function initial(server: Server): LiveMetrics {
     disk,
     rx: 0,
     tx: 0,
-    cpuHistory: Array(LEN).fill(cpu),
-    ramHistory: Array(LEN).fill(ram),
-    diskHistory: Array(LEN).fill(disk),
-    rxHistory: Array(LEN).fill(0),
-    txHistory: Array(LEN).fill(0),
+    // A real server starts with no history: a line of zeros before the first
+    // reading drew an idle machine that nobody had measured.
+    cpuHistory: real ? [] : Array(LEN).fill(cpu),
+    ramHistory: real ? [] : Array(LEN).fill(ram),
+    diskHistory: real ? [] : Array(LEN).fill(disk),
+    rxHistory: real ? [] : Array(LEN).fill(0),
+    txHistory: real ? [] : Array(LEN).fill(0),
     host: null,
     error: null,
-    loading: real
+    loading: real,
+    rateReady: !real
   }
 }
 
@@ -120,6 +127,7 @@ export function useServerMetrics(
           let rx = 0
           let tx = 0
           const now = Date.now()
+          const rateReady = net.current !== null
           if (net.current) {
             const dt = (now - net.current.t) / 1000
             if (dt > 0) {
@@ -150,11 +158,14 @@ export function useServerMetrics(
             cpuHistory: push(s.cpuHistory, cpu),
             ramHistory: push(s.ramHistory, ram),
             diskHistory: push(s.diskHistory, disk),
-            rxHistory: push(s.rxHistory, rx),
-            txHistory: push(s.txHistory, tx),
+            // The first reading has no rate yet (it needs two counters to
+            // subtract), so it is not drawn as a zero either.
+            rxHistory: rateReady ? push(s.rxHistory, rx) : s.rxHistory,
+            txHistory: rateReady ? push(s.txHistory, tx) : s.txHistory,
             host: d,
             error: null,
-            loading: false
+            loading: false,
+            rateReady
           }
           // Evaluated from samples that are already being collected, so
           // alerting never adds SSH load of its own.

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ChevronRight, ClipboardList, Copy, History, Play, Search, Trash2 } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
+import { ChevronRight, ClipboardList, Copy, History, Play, Search, Trash2, WrapText } from 'lucide-react'
 import { Modal } from '../common/Modal'
-import { CodeEditor } from '../common/CodeEditor'
-import { HighlightedOutput, outputLanguage } from '../../lib/outputHighlight'
+import { HighlightedOutput } from '../../lib/outputHighlight'
 import { clsx } from '../../lib/format'
+import { confirmAction } from '../../store/confirm'
 import { EmptyState } from '../common/EmptyState'
 import { useApp } from '../../store/app'
 import { toast } from '../../store/toast'
@@ -71,7 +71,12 @@ export function HistoryView({
   const copy = (e: CommandEntry): void => copyText(e.command)
 
   const clear = async (): Promise<void> => {
-    if (!window.confirm(t('panel.history.clearConfirm'))) return
+    const ok = await confirmAction({
+      title: t('panel.history.clearTitle'),
+      message: t('panel.history.clearConfirm'),
+      confirmLabel: t('panel.history.clear')
+    })
+    if (!ok) return
     await window.pmfOps?.commandHistory?.clear(target)
     void load()
   }
@@ -106,11 +111,17 @@ export function HistoryView({
         />
       ) : (
         <ul className="history-list">
-          {(entries ?? []).map((e) => (
-            <li key={e.id} className="history-row">
+          {(entries ?? []).map((e, i, all) => (
+            <Fragment key={e.id}>
+            {/* One heading per day, instead of the date repeated on every row. */}
+            {(i === 0 || dayKey(all[i - 1].at) !== dayKey(e.at)) && (
+              <li className="history-day-head" role="presentation">
+                {dayLabel(e.at)}
+              </li>
+            )}
+            <li className="history-row">
               <time className="history-when" dateTime={new Date(e.at).toISOString()} title={new Date(e.at).toLocaleString()}>
                 {new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                <span className="history-day">{new Date(e.at).toLocaleDateString()}</span>
               </time>
               <div className="history-main">
                 <code className="history-cmd" title={e.cwd ? t('panel.history.ranIn', { cwd: e.cwd }) : undefined}>
@@ -142,6 +153,7 @@ export function HistoryView({
                 </button>
               </span>
             </li>
+            </Fragment>
           ))}
         </ul>
       )}
@@ -155,14 +167,32 @@ function copyText(text: string): void {
   copyToClipboard(text, { notify: t('panel.history.copied'), origin: t('panel.view.history') })
 }
 
+const dayKey = (at: number): string => new Date(at).toDateString()
+
+/** "Today", "Yesterday", or the date, with its year only when it is not this one. */
+function dayLabel(at: number, now: Date = new Date()): string {
+  const d = new Date(at)
+  if (d.toDateString() === now.toDateString()) return t('panel.history.today')
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  if (d.toDateString() === yesterday.toDateString()) return t('panel.history.yesterday')
+  return d.toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' })
+  })
+}
+
 /** Up to this many lines opens in place; more opens in a dialog. */
 const INLINE_MAX = 25
 
 /**
  * A command's output: shown as is when it is one or two lines, folded behind
  * its line count otherwise. Opening it shows it in place up to 25 lines, and
- * in a dialog beyond that, where JSON, YAML and XML get the editor's own
- * highlighting.
+ * in a dialog beyond that. The dialog shows it as the terminal did: lines
+ * are not wrapped unless asked, so columns from `ps` or `df` stay columns,
+ * and nothing is coloured on a guess at its format.
  */
 function OutputBlock({ entry }: { entry: CommandEntry }): React.JSX.Element {
   const tr = useT()
@@ -170,8 +200,9 @@ function OutputBlock({ entry }: { entry: CommandEntry }): React.JSX.Element {
   const lines = text.split('\n').length
   const [open, setOpen] = useState(false)
   const [dialog, setDialog] = useState(false)
+  const [wrap, setWrap] = useState(false)
   if (lines <= 2) return <HighlightedOutput text={text} />
-  const language = dialog ? outputLanguage(text) : 'text'
+  const when = new Date(entry.at).toLocaleString()
   return (
     <>
       <button
@@ -186,18 +217,19 @@ function OutputBlock({ entry }: { entry: CommandEntry }): React.JSX.Element {
       {dialog && (
         <Modal
           title={entry.command}
+          subtitle={entry.cwd ? tr('panel.history.ranAtIn', { when, cwd: entry.cwd }) : when}
           size="lg"
           onClose={() => setDialog(false)}
           cancelLabel={tr('common.close')}
+          footerNote={tr('panel.history.outputLines', { count: lines })}
+          footer={
+            <button className={clsx('btn', wrap && 'active')} aria-pressed={wrap} onClick={() => setWrap((w) => !w)}>
+              <WrapText size={13} /> {tr('panel.history.wrap')}
+            </button>
+          }
           confirm={{ label: tr('panel.history.copyOutput'), onClick: () => copyText(text) }}
         >
-          {language === 'text' ? (
-            <HighlightedOutput text={text} className="history-out in-dialog" />
-          ) : (
-            <div className="history-out-editor">
-              <CodeEditor value={text} language={language} readOnly wrap ariaLabel={tr('panel.history.output')} />
-            </div>
-          )}
+          <HighlightedOutput text={text} className={clsx('history-out in-dialog', !wrap && 'nowrap')} />
         </Modal>
       )}
     </>

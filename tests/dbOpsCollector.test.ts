@@ -281,7 +281,10 @@ describe('MySQL and MariaDB', () => {
     const replication = byId(answers, 'replication')
     expect(replication.status).toBe('denied')
     expect(replication.detail).toMatch(/REPLICATION CLIENT/)
-    expect(replication.verdict.headline).toMatch(/NOT "replication is fine"/)
+    expect(replication.verdict.headline).toMatch(/does not mean replication is fine/)
+    // This server's grant only: a MySQL server is not told about pg_monitor.
+    expect(replication.verdict.headline).toMatch(/needs REPLICATION CLIENT\./)
+    expect(replication.verdict.headline).not.toMatch(/pg_monitor/)
   })
 
   it('an unprivileged processlist is partial, never a smaller truth', async () => {

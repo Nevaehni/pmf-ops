@@ -101,6 +101,7 @@ function StatusChip({ status }: { status: DbAnswerStatus }): React.JSX.Element |
 }
 
 function Card({ answer, children }: { answer: DbAnswer<unknown>; children?: React.ReactNode }): React.JSX.Element {
+  const t = useT()
   const Icon = LEVEL_ICON[answer.verdict.level]
   return (
     <section
@@ -125,14 +126,18 @@ function Card({ answer, children }: { answer: DbAnswer<unknown>; children?: Reac
               {answer.verdict.because}
             </div>
           )}
-          {answer.detail && (
+          {/* The server's own words, once: they were often the `because` too. */}
+          {answer.detail && !answer.verdict.because?.includes(answer.detail.trim()) && (
             <div className="mono faint" style={{ fontSize: 11, marginTop: 4, whiteSpace: 'pre-wrap' }}>
               {answer.detail}
             </div>
           )}
-          <div className="faint" style={{ fontSize: 'var(--fs-xs)', marginTop: 6 }}>
-            {DB_QUESTION_WHY[answer.id]}
-          </div>
+          {/* Why the question is asked at all: worth reading once, not on every
+              card every time, so it folds away. */}
+          <details className="ops-why">
+            <summary>{t('databases.ops.why')}</summary>
+            <div className="faint">{DB_QUESTION_WHY[answer.id]}</div>
+          </details>
           {children}
         </div>
       </div>
@@ -636,11 +641,6 @@ export function DbOpsPanel({ cfg, kind, onVerdict }: Props): React.JSX.Element {
           `bytesHeadline` leads with the RATE and adds the crossing only when
           there is a ceiling to cross, because a rate is true whether or not
           anybody set one. */}
-      {growth !== null && (
-        <div className="s-note" style={{ marginBottom: 10 }}>
-          {bytesHeadline(cfg.database?.trim() || cfg.name || 'This database', growth)}
-        </div>
-      )}
       <div className="row" style={{ marginBottom: 10 }}>
         <button className="btn primary sm" disabled={loading} onClick={() => void read()}>
           {loading ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}{' '}
@@ -657,6 +657,11 @@ export function DbOpsPanel({ cfg, kind, onVerdict }: Props): React.JSX.Element {
       <div className="faint" style={{ fontSize: 11, marginBottom: 10 }}>
         {t('databases.ops.readOnly')}
       </div>
+      {growth !== null && (
+        <div className="s-note" style={{ marginBottom: 10 }}>
+          {bytesHeadline(cfg.database?.trim() || cfg.name || 'This database', growth)}
+        </div>
+      )}
 
       {error && (
         <div className="chip danger" style={{ marginBottom: 10 }}>

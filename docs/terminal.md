@@ -25,14 +25,16 @@ Double-click the empty space after the last tab to open another terminal on that
 connection (this computer's default shell when no tab is open).
 
 **History.** The **History** tab, beside Terminal, Monitor and Files, lists the commands you
-ran on that connection, newest first, with when. Hover a row to copy it or run it again in the
-tab's terminal. A command with a redacted part is typed without Enter so you can fill it in.
+ran on that connection, newest first, under a heading for each day. Hover a row to copy it or
+run it again in the tab's terminal. A command with a redacted part is typed without Enter so you
+can fill it in. A bare `clear`, `cls`, `reset`, `exit` or `logout` is not kept.
 Each command keeps what it printed: one or two lines show under it, longer output folds
 behind its line count and opens in place up to 25 lines, or in a dialog beyond that, with a
-copy button. Output is highlighted (errors, warnings, paths, addresses, numbers), and JSON,
-YAML and XML open in the dialog with the editor's highlighting. Output from full-screen
-programs such as `vim` or `top` is not kept. Turn recording, or just the output, off, or
-clear it, in **Settings → Terminal**. What is and is not recorded is in
+copy button. Output is highlighted (errors, warnings, paths, addresses, numbers). The dialog
+says when and where the command ran and shows the output as the terminal did, with long lines
+running off to the side so columns stay columns; **Wrap lines** folds them. Output from
+full-screen programs such as `vim` or `top` is not kept. Turn recording, or just the output,
+off, or clear it, in **Settings → Terminal**; **Clear** on the tab asks first. What is and is not recorded is in
 [SECURITY.md](../SECURITY.md).
 
 **Split panes.** A tab can hold up to four terminals: **Layout** in the toolbar splits it
@@ -143,6 +145,11 @@ to the server and cannot be used to sign. Commands an AI agent runs on that serv
 forward the same keys, so `git push` over SSH works from an agent without a key on the
 server.
 
+**The Files view** lists a directory with sizes and when each file changed: the time for
+today, the day for this year, and the date with its year for anything older, laid out the way
+your computer lays out dates. Hover a date for the full time. The eye button hides or shows
+hidden files (names starting with a dot); the choice is kept.
+
 **Open files in your own editor.** In the Files view, right-click a remote file
 and choose **Open in code** to edit it in VS Code (or whatever you configure in
 Settings → Editor). Saving uploads it back to the server automatically — no
@@ -225,7 +232,10 @@ Control keys such as <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>A</kbd> 
 
 The **Monitor** view of a tab opens on the live status and the machine's system information.
 Below them, **Usage**, **Filesystems**, **Network** and **Listening ports** fold with a click
-on their title, and stay folded until you open them again.
+on their title, and stay folded until you open them again. Usage shows CPU, memory, disk and
+network side by side, or two by two in a narrow window. Its charts start empty and fill from
+the right as readings come in, and a value shows a dash until it has been measured: network
+speed needs two readings, so it takes one interval longer than the rest.
 
 **Monitoring** is docked under the terminal rather than hidden in a separate tab. Expand it for live CPU, memory, disk and network. The strip samples only the tab you are looking at, and shares that session's SSH connection. Watching the servers you are *not* looking at is a separate feature — see [Checking servers in the background](#checking-servers-in-the-background).
 

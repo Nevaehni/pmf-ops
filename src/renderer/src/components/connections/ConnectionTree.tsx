@@ -64,6 +64,14 @@ function StatusDot({ status }: { status: ServerStatus }): React.JSX.Element {
   return <span className={clsx('status-dot', status)} role="img" aria-label={label} title={label} />
 }
 
+/**
+ * The tag an import puts on every server it adds. It stays on the server, so
+ * a search for it still finds them, but it is not drawn on the row: after an
+ * import of forty hosts it was the same chip forty times, and it pushed the
+ * tags people chose themselves out of the room.
+ */
+const IMPORT_TAG = 'imported'
+
 /** How many tags a row shows before it says "+N". The row is 28px tall and
  *  the name is the thing being scanned for, so the chips stay a hint. */
 const ROW_TAGS = 2
@@ -1012,7 +1020,7 @@ export function ConnectionTree(): React.JSX.Element {
             </button>
           )
         })()}
-        <RowTags tags={s.tags} />
+        <RowTags tags={s.tags.filter((tag) => tag !== IMPORT_TAG)} />
         <span className="spacer" />
         {/* Always the same slot, star or not, so the tags before it line up
             down the list instead of stepping left on starred rows. */}
@@ -1254,7 +1262,8 @@ export function ConnectionTree(): React.JSX.Element {
               {...foldProps(!connectionsCollapsed, toggleConnections)}
             >
               <ChevronRight size={11} className={clsx('chev', !connectionsCollapsed && 'open')} />
-              <FolderTree size={11} /> {t('layout.activity.connections')}
+              {/* "Servers", not the panel's own title again right under it. */}
+              <FolderTree size={11} /> {t('connections.tree.serversSection')}
             </span>{' '}
             <span className="count">{servers.length}</span>
             <button

@@ -1,5 +1,5 @@
 import { Cpu, MemoryStick, HardDrive, ArrowDown, ArrowUp } from 'lucide-react'
-import { useServerMetrics } from '../../hooks/useServerMetrics'
+import { METRIC_SLOTS, useServerMetrics } from '../../hooks/useServerMetrics'
 import { Sparkline } from '../common/Sparkline'
 import { bytes, rate, clsx } from '../../lib/format'
 import { useT } from '../../lib/i18n'
@@ -48,7 +48,7 @@ export function ServerMonitorCard({
                   <Cpu size={11} /> CPU
                 </span>
                 <b style={{ color: 'var(--text)' }}>
-                  {m.cpu.toFixed(0)}%
+                  {m.loading ? '–' : `${m.cpu.toFixed(0)}%`}
                   {m.host ? <span className="faint"> · {m.host.cores} vCPU</span> : null}
                 </b>
               </div>
@@ -62,7 +62,7 @@ export function ServerMonitorCard({
                   <MemoryStick size={11} /> RAM
                 </span>
                 <b style={{ color: 'var(--text)' }}>
-                  {m.host ? `${bytes(m.host.memUsed)} / ${bytes(m.host.memTotal)}` : `${m.ram.toFixed(0)}%`}
+                  {m.host ? `${bytes(m.host.memUsed)} / ${bytes(m.host.memTotal)}` : m.loading ? '–' : `${m.ram.toFixed(0)}%`}
                 </b>
               </div>
               <div className={clsx('bar', level(m.ram))}>
@@ -71,7 +71,7 @@ export function ServerMonitorCard({
             </div>
           </div>
 
-          <Sparkline data={m.cpuHistory} max={100} height={36} />
+          <Sparkline data={m.cpuHistory} max={100} height={36} slots={METRIC_SLOTS} />
 
           {m.host && (
             <div className="row muted" style={{ justifyContent: 'space-between' }}>
@@ -87,10 +87,10 @@ export function ServerMonitorCard({
 
           <div className="row muted" style={{ justifyContent: 'space-between' }}>
             <span>
-              <ArrowDown size={11} /> {rate(m.rx)}
+              <ArrowDown size={11} /> {m.rateReady ? rate(m.rx) : '–'}
             </span>
             <span>
-              <ArrowUp size={11} /> {rate(m.tx)}
+              <ArrowUp size={11} /> {m.rateReady ? rate(m.tx) : '–'}
             </span>
           </div>
         </>

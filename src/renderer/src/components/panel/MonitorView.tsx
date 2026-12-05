@@ -1,6 +1,6 @@
 import { LiveIntervalPicker } from '../common/LiveIntervalPicker'
 import { Cpu, MemoryStick, HardDrive, ArrowDown, ArrowUp, Loader2, AlertTriangle } from 'lucide-react'
-import { useServerMetrics } from '../../hooks/useServerMetrics'
+import { METRIC_SLOTS, useServerMetrics } from '../../hooks/useServerMetrics'
 import { MonitorSection } from './MonitorSection'
 import { Sparkline } from '../common/Sparkline'
 import { rate, bytes, clsx } from '../../lib/format'
@@ -205,7 +205,7 @@ export function MonitorView({
       <div className={clsx('bar', level(value))}>
         <span style={{ width: `${value}%` }} />
       </div>
-      <Sparkline data={history} max={100} height={40} color={`var(--${level(value)})`} />
+      <Sparkline data={history} max={100} height={40} color={`var(--${level(value)})`} slots={METRIC_SLOTS} />
       {/* Per core, under the aggregate that names the card.
           One core pinned at 88% on an eight-core box is 11% of the machine.
           The headline says 11 and is right; without these ticks a person
@@ -435,6 +435,7 @@ export function MonitorView({
       </div>
 
       <MonitorSection id="usage" title={t('panel.monitor.usage')}>
+      <div className="monitor-usage">
       <div className="monitor">
         <Metric
             label={t('panel.monitorStrip.cpu')}
@@ -459,17 +460,18 @@ export function MonitorView({
               <span className="muted" style={{ fontSize: 11 }}>
                 <ArrowDown size={11} /> {t('panel.monitor.download')}
               </span>
-              <b className="mono">{rate(m.rx)}</b>
+              <b className="mono">{m.rateReady ? rate(m.rx) : '–'}</b>
             </div>
             <div className="col" style={{ gap: 2 }}>
               <span className="muted" style={{ fontSize: 11 }}>
                 <ArrowUp size={11} /> {t('panel.monitor.upload')}
               </span>
-              <b className="mono">{rate(m.tx)}</b>
+              <b className="mono">{m.rateReady ? rate(m.tx) : '–'}</b>
             </div>
           </div>
-          <Sparkline data={m.rxHistory} color="var(--info)" height={40} />
+          <Sparkline data={m.rxHistory} color="var(--info)" height={40} slots={METRIC_SLOTS} />
         </div>
+      </div>
       </div>
       </MonitorSection>
 
