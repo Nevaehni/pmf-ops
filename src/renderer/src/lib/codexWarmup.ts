@@ -22,7 +22,12 @@ export function scheduleCodexWarmup(delay = WARMUP_DELAY_MS): () => void {
     if (!a?.canWarmUp) return
     void a
       .canWarmUp()
-      .then((ok) => (ok ? useCodexChat.getState().init() : undefined))
+      .then(async (ok) => {
+        if (!ok) return
+        // The Chat's Codex, then the read-only one behind the command helper.
+        await useCodexChat.getState().init()
+        await window.pmfOps?.codexHelper?.start()
+      })
       .catch((err: unknown) => console.warn('[codex] background start failed:', err))
   }, delay)
   return () => clearTimeout(timer)

@@ -188,7 +188,8 @@ export function buildRequest(call: unknown, cwd: string): { method: string; para
         method: 'thread/fork',
         params: {
           threadId: threadId(p.threadId),
-          beforeTurnId: threadId(p.beforeTurnId),
+          // Without one, the whole conversation is carried over.
+          ...(p.beforeTurnId === undefined ? {} : { beforeTurnId: threadId(p.beforeTurnId) }),
           excludeTurns: true,
           ...thread,
           ...(model ? { model } : {})
@@ -543,6 +544,34 @@ export class CodexChat {
     const s = await this.start()
     if (s.state !== 'ready') return { ok: false, error: s.state === 'missing' ? 'Codex was not found.' : 'Codex is not running.' }
     return this.send(req.method, req.params)
+  }
+
+  /**
+   * Main only, never the window: a thread with instructions of main's own, for
+   * the command helper, improve-prompt and compare. Always in the read-only
+   * sandbox, and never asking: on a process nobody watches, a question would
+   * only wait. `forkOf` copies a conversation instead of starting an empty one;
+   * `cwd` files it where the Chat lists its own.
+   */
+  async startOwnThread(o: { instructions: string; model?: string; cwd?: string; forkOf?: string }): Promise<ChatCallResult> {
+    const s = await this.start()
+    if (s.state !== 'ready') return { ok: false, error: s.state === 'missing' ? 'Codex was not found.' : 'Codex is not running.' }
+    const model = optModel(o.model)
+    const params = {
+      cwd: o.cwd ?? this.deps.cwd,
+      sandbox: 'read-only',
+      approvalPolicy: 'never',
+      developerInstructions: o.instructions.slice(0, MAX_TEXT),
+      ...(model ? { model } : {})
+    }
+    if (o.forkOf === undefined) return this.send('thread/start', params)
+    let from: string
+    try {
+      from = threadId(o.forkOf)
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+    return this.send('thread/fork', { threadId: from, excludeTurns: true, ...params })
   }
 
   /** The running Codex's version, when it said. */

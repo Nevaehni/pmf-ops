@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ChatCommandsSnapshot } from '../shared/chatCommands'
+import type { HelperCommandRequest, HelperCommandResult, HelperContext, ImproveOutcome, TurnOutcome } from '../shared/codexHelper'
 import type { ChatApprovalDecision, ChatElicitationAnswer, ChatUserInputAnswer, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus, ChatUsage } from '../shared/codexChat'
 import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
@@ -1098,6 +1099,32 @@ const api = {
       const h = (_e: IpcRendererEvent, ev: ChatEvent): void => fn(ev)
       ipcRenderer.on('codexChat:event', h)
       return () => ipcRenderer.removeListener('codexChat:event', h)
+    }
+  },
+  /**
+   * The read-only Codex behind the terminal's command helper, improve-prompt
+   * and compare (main/services/codexHelper.ts). Nothing it runs can change a
+   * server: its PMF Ops session is always Read only.
+   */
+  codexHelper: {
+    status: (): Promise<ChatStatus> => ipcRenderer.invoke('codexHelper:status'),
+    start: (): Promise<ChatStatus> => ipcRenderer.invoke('codexHelper:start'),
+    attach: (mime: string, bytes: ArrayBuffer): Promise<{ ok: true; id: string } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('codexHelper:attach', mime, bytes),
+    command: (req: HelperCommandRequest): Promise<HelperCommandResult> => ipcRenderer.invoke('codexHelper:command', req),
+    improve: (req: { prompt: string; context: HelperContext; model?: string }): Promise<ImproveOutcome> =>
+      ipcRenderer.invoke('codexHelper:improve', req),
+    compareRun: (req: {
+      threadId: string | null
+      text: string
+      model?: string
+      effort?: string
+      attachments?: string[]
+    }): Promise<TurnOutcome> => ipcRenderer.invoke('codexHelper:compareRun', req),
+    onStatus: (fn: (s: ChatStatus) => void): (() => void) => {
+      const h = (_e: IpcRendererEvent, s: ChatStatus): void => fn(s)
+      ipcRenderer.on('codexHelper:status', h)
+      return () => ipcRenderer.removeListener('codexHelper:status', h)
     }
   },
   commandHistory: {

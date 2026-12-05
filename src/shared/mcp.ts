@@ -463,8 +463,11 @@ export interface McpAgentSession {
    *            when it stops; its bearer lives only in memory and in that
    *            Codex's environment. One left by a crash is deleted on the next
    *            start, which is what the kind is for.
+   * `helper` — the second, read-only Codex behind the command helper,
+   *            improve-prompt and compare. Always Read only: its profile cannot
+   *            be changed. Made and deleted like `chat`.
    */
-  kind?: 'oauth' | 'relay' | 'chat'
+  kind?: 'oauth' | 'relay' | 'chat' | 'helper'
   /** The session's profile (SessionMode). Absent reads as `custom` -- the
    *  access group alone -- which is how every session before profiles behaved.
    *  Set only by the human, over IPC. Read it with sessionModeOf(). */

@@ -620,8 +620,10 @@ import {
   DEFAULT_CHAT_SESSION_MODE,
   type ChatEvent,
   type ChatSessionMode,
+  type ChatStatus,
   type ChatUsage
 } from '../shared/codexChat'
+import { CodexHelper, TurnWaiter, sanitizeContext } from './services/codexHelper'
 import { MCP_SERVER_KEY, LEGACY_MCP_SERVER_KEYS } from '../shared/mcpClientKeys'
 import {
   setAgentServerCreator,
@@ -1887,6 +1889,111 @@ ipcMain.handle('codexChat:usage', async (_e, fresh: unknown) => {
 // Starting Codex before the Chat tab is opened, so it answers at once. Only
 // when it is installed and the MCP server is already on: warming up never
 // switches the MCP server on, which the first real use of Chat does.
+// The read-only Codex, behind the command helper, improve-prompt and compare;
+// see services/codexHelper.ts. A second `codex app-server`, in a folder of its
+// own so its threads never show in the Chat's list, with a PMF Ops session
+// that is always Read only. Started with the Chat's (warm-up included) or on
+// first use, and stopped with it.
+const HELPER_AGENT_NAME = 'Codex (PMF Ops read-only helper)'
+const helperWaiter = new TurnWaiter()
+let helperPruned = false
+const codexRead: CodexChat = new CodexChat({
+  cwd: join(app.getPath('userData'), 'chat-helper'),
+  resolvePath: resolveLoginPath,
+  readUserConfig: () => (existsSync(codexConfigPath()) ? readFileSync(codexConfigPath(), 'utf8') : ''),
+  pmfOpsKeys: [MCP_SERVER_KEY, ...LEGACY_MCP_SERVER_KEYS],
+  connectPmfOps: async () => {
+    for (const s of listSessions()) {
+      if (s.kind === 'helper') {
+        clearSessionElevations(s.id)
+        deleteSession(s.id)
+      }
+    }
+    if (!getMcpConfig().enabled) setMcpConfig({ enabled: true })
+    if (!mcpServerStatus().running) {
+      const started = await startMcpServer()
+      if (!started.ok) return { error: started.error ?? 'The MCP server did not start.' }
+    }
+    const port = mcpServerStatus().port
+    if (!port) return { error: 'The MCP server did not start.' }
+    const { session, token } = createSession({
+      agentName: HELPER_AGENT_NAME,
+      workspaces: chatWorkspaces(),
+      groupId: null,
+      groupName: sessionModeLabel('readOnly', undefined, englishT),
+      ttlMinutes: null,
+      kind: 'helper',
+      mode: 'readOnly'
+    })
+    return { port, token, sessionId: session.id }
+  },
+  releasePmfOps: (id) => {
+    clearSessionElevations(id)
+    deleteSession(id)
+  },
+  emit: (e) => {
+    helperWaiter.onEvent(e)
+    // Nobody watches this process: anything it asks is answered no. Its
+    // threads never ask (approvals off), so this is only a backstop.
+    if (e.kind === 'request') codexRead.respond(e.id, 'decline')
+    if (e.kind === 'status') sendHelperStatus(e.status)
+    if (e.kind === 'status' && e.status.state === 'ready' && !helperPruned) {
+      helperPruned = true
+      void codexHelper.prune().catch((err: unknown) => console.warn('[codex helper] prune failed:', err))
+    }
+  }
+})
+const codexHelper = new CodexHelper(codexRead, helperWaiter, join(app.getPath('userData'), 'chat'))
+function sendHelperStatus(status: ChatStatus): void {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexHelper:status', status)
+}
+const helperModel = (v: unknown): string | undefined =>
+  typeof v === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(v) ? v : undefined
+const helperEffort = (v: unknown): string | undefined =>
+  typeof v === 'string' && /^(?:minimal|none|low|medium|high|xhigh|max)$/.test(v) ? v : undefined
+const helperText = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.slice(0, max) : null)
+const helperAttachments = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 10) : [])
+
+ipcMain.handle('codexHelper:status', () => codexRead.getStatus())
+ipcMain.handle('codexHelper:start', () => codexRead.start())
+ipcMain.handle('codexHelper:attach', (_e, mime: unknown, bytes: unknown) => codexRead.attach(mime, bytes))
+// One command for a request, from the read-only Codex.
+ipcMain.handle('codexHelper:command', async (_e, raw: unknown) => {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const request = helperText(r.request, 4000)
+  if (!request) return { ok: false, error: 'Describe the command first.' }
+  return codexHelper.command({
+    request,
+    ctx: sanitizeContext(r.context),
+    model: helperModel(r.model),
+    effort: helperEffort(r.effort),
+    attachments: helperAttachments(r.attachments),
+    ...(r.improve === true ? { improve: { model: helperModel(r.improveModel) } } : {})
+  })
+})
+// A prompt rewritten with what a read-only look at the server found. Used by
+// the helper's Chat mode and the Chat tab before they send.
+ipcMain.handle('codexHelper:improve', async (_e, raw: unknown) => {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const prompt = helperText(r.prompt, 20_000)
+  if (!prompt) return { prompt: '', improved: false }
+  return codexHelper.improve(prompt, sanitizeContext(r.context), helperModel(r.model))
+})
+// One side of a comparison in the Chat tab: a read-only copy of the
+// conversation (or a new one) answering the message.
+ipcMain.handle('codexHelper:compareRun', async (_e, raw: unknown) => {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const text = helperText(r.text, 100_000)
+  if (!text) return { ok: false, error: 'Write a message first.' }
+  return codexHelper.compareRun({
+    threadId: typeof r.threadId === 'string' ? r.threadId : null,
+    text,
+    model: helperModel(r.model),
+    effort: helperEffort(r.effort),
+    attachments: helperAttachments(r.attachments)
+  })
+})
+
 ipcMain.handle('codexChat:canWarmUp', async () => {
   if (!getMcpConfig().enabled) return false
   const state = codexChat.getStatus().state
@@ -6812,10 +6919,11 @@ ipcMain.handle('wslock:verify', async (_e, id: string, password: string) => {
     wsUnlockedThisRun.add(id)
     // A chat started before the unlock reaches what it would have if it had
     // started after it: warming Codex up early changes nothing it can reach.
-    const chat = codexChat.sessionId()
-    const held = chat ? listSessions().find((x) => x.id === chat)?.workspaces : undefined
-    if (chat && held && !held.some((w) => w.id === id)) {
-      setSessionWorkspaces(chat, [...held.map((w) => w.id), id], listCachedWorkspaces(), [])
+    for (const sid of [codexChat.sessionId(), codexRead.sessionId()]) {
+      const held = sid ? listSessions().find((x) => x.id === sid)?.workspaces : undefined
+      if (sid && held && !held.some((w) => w.id === id)) {
+        setSessionWorkspaces(sid, [...held.map((w) => w.id), id], listCachedWorkspaces(), [])
+      }
     }
   }
   return ok
@@ -7121,6 +7229,8 @@ ipcMain.handle('aiMcp:setSessionGroup', (_e, id: string, groupId: string | null,
 // Read only takes effect on what is already queued too, not only on later
 // calls: every pending request is a change, and Read only refuses changes.
 ipcMain.handle('aiMcp:setSessionMode', (_e, id: string, mode: SessionMode) => {
+  // The read-only helper's session stays Read only: that is what it is for.
+  if (mode !== 'readOnly' && listSessions().find((x) => x.id === id)?.kind === 'helper') return null
   const session = setSessionMode(id, mode)
   if (session && mode === 'readOnly') denyPendingForSession(id)
   return session
@@ -7333,8 +7443,9 @@ app.on('before-quit', (e) => {
 })
 
 function quitTeardown(): void {
-  // Codex, and the PMF Ops session it was given.
+  // Codex, and the PMF Ops sessions they were given.
   codexChat.stop()
+  codexRead.stop()
   // Before sshDisposeAll, not after: both of these hold pooled connections and
   // should hand their references back while the pool is still there to take
   // them. The comments were also the wrong way round — each now sits above what
