@@ -80,7 +80,10 @@ the number of connections, and the 90-day age limit still applies.
 in the same write. Lowering the limit trims every store at once (main rewrites
 the file once). Raising it never brings anything back.
 
-**Existing history:** see §10, question 1 (open).
+**Existing history (the maintainer's call):** the first launch after the update
+cuts every connection's terminal history to its newest 200, the same as for a
+new install. The setting is where to raise it, and its hint says plainly that
+raising it keeps more from now on and does not bring back what was removed.
 
 **Plumbing:** main does not read renderer settings except through a push. Add
 `history.setLimit(n)` to preload and `ipcMain.handle('history:setLimit')`, sent
@@ -357,11 +360,7 @@ seconds longer. It can never change anything on the server."
   or `AI-MCP.md` (warm-up, ring, improve-prompt, compare), `SECURITY.md` (the new
   query-history file and the read-only process).
 
-## 10. Open questions for the maintainer
+## 10. Decided with the maintainer after review
 
-1. **Existing terminal history on the first launch after the update.** Today an
-   install can hold up to 5,000 commands. With a default of 200 per connection,
-   the first run would delete everything past 200 per connection, for good.
-   Either accept that, or carry the old size over for existing installs (their
-   limit starts at 5,000 and they lower it themselves), with 200 only for new
-   installs.
+1. Existing terminal history is cut to 200 per connection on the first launch
+   after the update; the user can raise the limit in Settings (§3).
