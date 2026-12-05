@@ -10,6 +10,7 @@ import type {
   TransferExportResult,
   TransferOpenResult
 } from '../shared/transfer'
+import type { DbImportCommitRequest, DbImportCommitResult, DbImportScanResult } from '../shared/dbImport'
 import type { IpcRendererEvent } from 'electron'
 import type { AutoStartSettings, AutoStartState } from '../shared/autostart'
 import type { UnitDraft, UserUnitsReading } from '../shared/userUnits'
@@ -1908,6 +1909,20 @@ const api = {
       ipcRenderer.invoke('transfer:commit', request),
     /** Drops an opened file's credentials from memory without storing them. */
     discard: (token: string): Promise<void> => ipcRenderer.invoke('transfer:discard', token)
+  },
+  // Database connections from DBeaver and HeidiSQL. What comes back carries no
+  // password: main keeps those until commit names the records they belong to.
+  dbImport: {
+    /** Look on this computer. With `pick`, read a file the user chooses instead, into the import `token` names. */
+    scan: (request: { pick?: boolean; token?: string } = {}): Promise<DbImportScanResult> =>
+      ipcRenderer.invoke('dbimport:scan', request),
+    /** Store the found passwords under the records the import made. Single use. */
+    commit: (request: DbImportCommitRequest): Promise<DbImportCommitResult> =>
+      ipcRenderer.invoke('dbimport:commit', request),
+    /** Drop the found passwords without storing any. */
+    discard: (token: string): Promise<void> => ipcRenderer.invoke('dbimport:discard', token),
+    /** Keeps the found passwords held while the dialog is open; false once they are gone. */
+    touch: (token: string): Promise<boolean> => ipcRenderer.invoke('dbimport:touch', token)
   },
   backup: {
     /** With a vault, `masterPassword` is required; see main. */

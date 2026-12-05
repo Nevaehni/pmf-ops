@@ -110,9 +110,18 @@ export function Sidebar(): React.JSX.Element | null {
             </>
           )}
           {activity === 'databases' && (
-            <button className="icon-btn" title={t('layout.sidebar.addDatabase')} onClick={() => setModal('add-database')}>
-              <Plus size={16} />
-            </button>
+            <>
+              <button
+                className="icon-btn"
+                title={t('layout.sidebar.importDatabases')}
+                onClick={() => setModal('import-db')}
+              >
+                <Download size={15} />
+              </button>
+              <button className="icon-btn" title={t('layout.sidebar.addDatabase')} onClick={() => setModal('add-database')}>
+                <Plus size={16} />
+              </button>
+            </>
           )}
           {/* No add button for Tunnels. The page holds four kinds of thing,
               each tab has its own add in its header, and one icon here could

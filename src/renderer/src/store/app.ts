@@ -543,6 +543,7 @@ export type ModalKind =
   | 'route-editor'
   | 'add-database'
   | 'import-ssh'
+  | 'import-db'
   | null
 
 /** Which of the three destinations the Tunnels & VPN view is showing. */
@@ -882,7 +883,9 @@ interface AppState {
   deleteServer: (id: string) => void
   // `workspaceId` is optional: the dialogs add to the workspace on screen, and
   // an agent adds to the one it named, which need not be the one on screen.
-  addDatabase: (input: Omit<DatabaseConn, 'id' | 'workspaceId'> & { workspaceId?: UUID }) => string
+  /** `open: false` adds the record without opening it in a tab: an import of
+   *  thirty connections should not open thirty tabs. */
+  addDatabase: (input: Omit<DatabaseConn, 'id' | 'workspaceId'> & { workspaceId?: UUID }, opts?: { open?: boolean }) => string
   deleteDatabase: (id: string) => void
   setActiveDatabase: (id: string | null) => void
   openDatabase: (id: string) => void
@@ -2666,8 +2669,9 @@ export const useApp = create<AppState>((set, get) => ({
       servers: s.servers.map((sv) => (sv.id === serverId ? { ...sv, status } : sv))
     })),
 
-  addDatabase: (input) => {
+  addDatabase: (input, opts) => {
     const id = uid('db')
+    const open = opts?.open !== false
     set((s) => ({
       databases: [
         ...s.databases,
@@ -2678,8 +2682,7 @@ export const useApp = create<AppState>((set, get) => ({
           workspaceId: input.workspaceId ?? s.activeWorkspaceId
         }
       ],
-      activeDatabaseId: id,
-      openDatabaseIds: [...s.openDatabaseIds, id]
+      ...(open ? { activeDatabaseId: id, openDatabaseIds: [...s.openDatabaseIds, id] } : {})
     }))
     return id
   },

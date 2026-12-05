@@ -34,6 +34,7 @@ import { CommandPalette } from './components/palette/CommandPalette'
 import { AddServerModal } from './components/connections/AddServerModal'
 import { RouteEditor } from './components/connections/RouteEditor'
 import { SshConfigImport } from './components/connections/SshConfigImport'
+import { DbImport } from './components/databases/DbImport'
 import { BugReportPanel } from './components/common/BugReportPanel'
 import { SshPrompt } from './components/connections/SshPrompt'
 import { VpnPromptModal } from './components/vpn/VpnPromptModal'
@@ -278,6 +279,7 @@ export default function App(): React.JSX.Element {
       {modal === 'workspaces' && <WorkspaceManager />}
       {modal === 'add-database' && <AddDatabaseModal />}
       {modal === 'import-ssh' && <SshConfigImport />}
+      {modal === 'import-db' && <DbImport />}
       {/* Not a `modal` kind: the unlock prompt can appear over any view. */}
       <WorkspaceUnlock />
       {/* Can appear during any connection attempt, including SFTP and metrics. */}

@@ -442,6 +442,7 @@ import {
   exportTransfer,
   openTransfer
 } from './services/connectionTransfer'
+import { commitDbImport, discardDbImport, scanDbImport, touchDbImport } from './services/dbImport'
 import { vaultWaiting } from './services/vaultWaiting'
 import { clearRevocation, revocationState } from './services/addy/revoke'
 import { sshAgent } from './services/sshAgent/service'
@@ -5441,6 +5442,16 @@ ipcMain.handle('transfer:commit', (_e, request: unknown) =>
   commitTransferCredentials(request, storeCredentialFromWindow)
 )
 ipcMain.handle('transfer:discard', (_e, token: unknown) => discardConnectionTransfer(token))
+
+// ---- Database import (DBeaver, HeidiSQL) ----
+// The scan reads where each app keeps its settings, or a file picked in a
+// dialog main opens; no path comes from the window. Found passwords stay here
+// until commit, which stores them as `secrets:set` stores a typed one. See
+// services/dbImport.ts.
+ipcMain.handle('dbimport:scan', (_e, request: unknown) => scanDbImport(request))
+ipcMain.handle('dbimport:commit', (_e, request: unknown) => commitDbImport(request, storeCredentialFromWindow))
+ipcMain.handle('dbimport:discard', (_e, token: unknown) => discardDbImport(token))
+ipcMain.handle('dbimport:touch', (_e, token: unknown) => touchDbImport(token))
 // Whether there is actually a backup, as opposed to whether one errored. See
 // assessBackups(): `lastRunAt` records an ATTEMPT, so a schedule whose every
 // run fails looks current through it, and only the last SUCCESSFUL report

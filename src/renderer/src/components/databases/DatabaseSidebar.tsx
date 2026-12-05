@@ -60,6 +60,7 @@ export function DatabaseSidebar(): React.JSX.Element {
   const renameFolder = useApp((s) => s.renameFolder)
   const deleteFolder = useApp((s) => s.deleteFolder)
   const moveDatabaseToFolder = useApp((s) => s.moveDatabaseToFolder)
+  const setModal = useApp((s) => s.setModal)
 
   const [ctx, setCtx] = useState<{ x: number; y: number; id: string; name: string } | null>(null)
   const [folderCtx, setFolderCtx] = useState<{ x: number; y: number; id: string } | null>(null)
@@ -231,6 +232,11 @@ export function DatabaseSidebar(): React.JSX.Element {
           compact
           title={t('databases.sidebar.emptyTitle')}
           message={t('databases.sidebar.emptyMessage')}
+          action={
+            <button className="btn sm" onClick={() => setModal('import-db')}>
+              {t('layout.sidebar.importDatabases')}
+            </button>
+          }
         />
       )}
 

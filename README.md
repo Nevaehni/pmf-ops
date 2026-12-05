@@ -13,7 +13,8 @@ agents.
 - **SSH terminal** with split panes and jump hosts, plus a local shell
 - **SFTP** to browse, edit, upload and delete files
 - **Tunnels and VPN**: port forwards, SOCKS5, WireGuard, OpenVPN, Tailscale and ngrok
-- **Databases**: PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse
+- **Databases**: PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse,
+  with your DBeaver and HeidiSQL connections imported in one go
 - **Monitoring** of CPU, memory, disk and network, with alerts
 - **Docker and Kubernetes** on a server or on this machine
 - **Vault** for passwords and keys, encrypted and backed by your OS keychain

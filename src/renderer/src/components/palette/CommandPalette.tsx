@@ -286,6 +286,17 @@ export function CommandPalette(): React.JSX.Element {
           store.setModal('import-ssh')
         }
       },
+      {
+        id: 'a-import-db',
+        group: t('palette.group.actions'),
+        title: t('palette.importDatabases'),
+        sub: t('palette.importDatabasesSub'),
+        icon: <Download size={16} />,
+        run: () => {
+          store.setActivity('databases')
+          store.setModal('import-db')
+        }
+      },
       // The same one click as the rail's bug button, for the half of this
       // audience that reaches for Ctrl+K before it reaches for a mouse. Both
       // call the one function, so neither can drift into saving or copying

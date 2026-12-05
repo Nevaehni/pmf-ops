@@ -31,6 +31,7 @@ Everything PMF Ops does, what it replaces, and the shapes of work it was built f
 | **HTTP client** | REST, WebSocket and GraphQL requests sent from this machine, through a server's SSH connection or over a VPN — a service bound to a server's loopback is one request away. Collections, environments with a production confirm, import from Postman (straight from your account), Hoppscotch, OpenAPI and cURL, export as a Postman collection, and Copy as cURL with credentials masked. [How to use it](08-user/guides/http-client.md) |
 | **Databases** | PostgreSQL, MySQL, SQL Server, MongoDB, Redis and ClickHouse — with an interactive shell per engine |
 | **Databases over SSH** | Reach a database that is only routable from a bastion |
+| **Import from DBeaver and HeidiSQL** | Every connection both apps have saved on this computer, in one list: take it all, or tick what to bring over. Passwords and SSH tunnels come along, and what can't is listed with the reason. [How it works](databases.md#import-from-dbeaver-and-heidisql) |
 | **Vault** | AES-256-GCM encrypted store for URLs, logins, API keys and free-form key/value pairs |
 | **Workspaces** | Isolated, optionally password-protected spaces per client or environment |
 | **Encrypted backup** | One passphrase-protected file containing everything, portable across machines |
