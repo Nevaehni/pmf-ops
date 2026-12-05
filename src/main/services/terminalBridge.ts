@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto'
 
 export type BridgeRequest =
   | { kind: 'list' }
-  | { kind: 'read'; terminal: string; lines: number }
+  | { kind: 'read'; terminal: string; lines: number; commands?: number }
   | { kind: 'run'; terminal: string; command: string; waitMs: number; agent: string }
   | { kind: 'open'; serverId: string; agent: string }
   | { kind: 'arrange'; action: 'focus' | 'split-right' | 'split-down' | 'close' | 'pop-out' | 'put-back'; terminal: string; agent: string }

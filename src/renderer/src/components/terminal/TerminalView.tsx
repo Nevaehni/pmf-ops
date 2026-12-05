@@ -5,6 +5,9 @@ import { RECOVERY_BUDGET_MS, type RecoveryState } from '../../hooks/useSessionRe
 import { credentialNote, type CredentialShape } from '../../../../shared/credentialShape'
 import { UnlockVaultButton } from '../common/UnlockVaultButton'
 import { TerminalSearch } from './TerminalSearch'
+import { CommandBar } from './CommandBar'
+import { DropHint, useDropUpload } from './DropUpload'
+import { PasswordFill } from './PasswordFill'
 import { ImagePasteConfirm, PasteConfirm, useTerminalPasteRequest } from './PasteConfirm'
 import { EmptyState } from '../common/EmptyState'
 import { useApp } from '../../store/app'
@@ -380,6 +383,13 @@ function RealTerminal({
   const hostRef = useRef<HTMLDivElement>(null)
   const zoom = useApp((s) => s.zoomTerminal)
   const [finding, setFinding] = useState(false)
+  // Files dropped on a shell on a server go to that server; a local shell or a
+  // container has nowhere to send them that a drop would make obvious.
+  const dropServer = useApp((s) =>
+    transport.serverShell ? s.servers.find((x) => x.id === transport.serverId && x.demo === false) : undefined
+  )
+  const dropCwd = useApp((s) => (tabId ? s.tabCwd[tabId] : undefined))
+  const drop = useDropUpload(dropServer, tabId)
 
   /**
    * The toolbar's magnifier, which used to be a button with no onClick.
@@ -419,7 +429,7 @@ function RealTerminal({
 
   const [pendingImage, setPendingImage] = useState<ClipboardImage | null>(null)
 
-  const { termRef, searchRef, dead, reconnect, recovery, cancelRecovery, pasteImage } =
+  const { termRef, searchRef, dead, reconnect, recovery, cancelRecovery, pasteImage, blocks, fillSecret } =
     useTerminalSession(
       transport,
       hostRef,
@@ -558,6 +568,7 @@ function RealTerminal({
     <div
       className="terminal-wrap"
       style={{ background }}
+      {...drop.handlers}
       // Ctrl+wheel zooms, matching every other terminal emulator.
       onWheel={(e) => {
         if (!e.ctrlKey && !e.metaKey) return
@@ -650,6 +661,14 @@ function RealTerminal({
             termRef.current?.focus()
           }}
         />
+      )}
+      {drop.over && !dead && <DropHint dir={dropCwd} />}
+      {drop.dialog}
+      {!dead && (
+        <div className="cmd-bar-wrap">
+          <PasswordFill term={termRef.current} server={dropServer} fill={fillSecret} />
+          {blocks && <CommandBar blocks={blocks} term={termRef.current} paneId={tabId} serverId={transport.serverId} />}
+        </div>
       )}
       {finding && (
         <TerminalSearch

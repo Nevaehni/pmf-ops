@@ -12,6 +12,7 @@ The terminal, the shell on this machine, the command palette and every keyboard 
 | Action | Shortcut |
 |---|---|
 | Search the scrollback | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> (<kbd>Cmd</kbd>+<kbd>F</kbd> on macOS), or the search button |
+| Previous / next command | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Down</kbd>, where the shell reports its commands |
 | Zoom in / out / reset | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>, or <kbd>Ctrl</kbd>+scroll |
 | Copy selection | Select (copy-on-select, which **Settings → Terminal** can switch off), or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> |
 | Paste | Right-click, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> |
@@ -61,6 +62,61 @@ needs neither. **Model and reasoning**, beside it, lists the models your CLI off
 CLI, so new models appear without an update) and the reasoning levels the chosen one takes;
 leave either on its default to use the CLI's own. The CLI gets no tools, no MCP servers and an empty folder: it only answers. The
 request includes the target's OS, the shell and the current folder, nothing else.
+
+**Commands as blocks.** Where the shell reports its commands, a small bar at the bottom right
+says how the last one went: still running (with a clock), done, or failed with its exit code,
+and how long it took. A failed command also gets a mark in the scrollbar. **Previous** and
+**Next**, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Up</kbd> and <kbd>Down</kbd>, jump from one
+command's prompt to the next, and the bar then describes the one you are on; **Copy** copies its
+command, its output, or both. The close button hides the bar until the next command. Shells
+report their commands with the OSC 133 marks: PMF Ops adds them to its own shells on this
+computer (zsh, bash and fish, with **Settings → Terminal → Shell integration** on), and a shell
+on a server that already sends them from its own dotfiles, as some prompt themes and terminal
+integrations do, works the same way. A server shell without them shows no bar: nothing is
+guessed from the screen. Output cannot be folded away, because the terminal does not support
+hiding rows.
+
+**Why did this fail?** On a failed command, the bar's **Why did this fail?** sends the command,
+its exit code, the current folder and the last part of its output to the same Claude Code or
+Codex CLI as the AI command helper, and shows the explanation and, when there is one, a command
+that fixes it. **Type it** puts that command at the prompt without running it: you read it and
+press Enter yourself. In a server's terminal, the server's stored secrets are redacted from
+the output before it is sent.
+
+**A server's own ports open in your browser.** A dev server on a server prints
+`http://localhost:3000`, which is the server's port 3000, not this computer's. In an SSH terminal,
+clicking such an address (`localhost`, `127.0.0.1`, `0.0.0.0` or `[::1]`, with or without
+`http://`) opens a tunnel from a free port on this computer's `127.0.0.1` to that port on the
+server, over the terminal's own connection, and opens the browser at it. Clicking the same
+address again reuses the tunnel while it runs; **Stop** on the notice closes it, and it closes
+when PMF Ops quits. Container shells and
+shells on this computer open such addresses as they are, because their `localhost` is not the
+server's.
+
+**Paths open in the editor.** In an SSH terminal, hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on macOS)
+and click a path the server printed, such as `/etc/nginx/nginx.conf`, `~/app/.env` or
+`./src/main.ts:42`, to open it in the tab's Files view, in the inline editor, where **Save**
+writes it back to the server. A `:line` after the path selects that line. A path relative to
+the shell's folder (`./`, `../`) needs the shell to have reported its folder; a folder opens in
+the Files view.
+
+**Drop files on the terminal to upload them.** Dragging files from this computer onto an SSH
+terminal uploads them to the server, into the folder the shell is in, over the same connection
+as the Files view. It always asks first, naming the folder and any file it would replace. When
+the shell has not reported its folder, they go to your home folder on the server, and the
+question says so. A file that could only be overwritten in place is left alone, with a notice;
+upload it from the Files view, which asks about that.
+
+**Password prompts from the vault.** When a program in the terminal asks for a password (sudo,
+`ssh`, `su`, `mysql -p`, a key's passphrase), a small bar offers to fill it: **Login password
+for** *user* types the server's stored login password (offered when the server signs in with a
+password, and for sudo only when sudo asks for that same account), and **From vault…** lets you
+pick any vault entry with a password, by name. It is never filled on its own, and Enter is not
+pressed: you see the prompt take it and press Enter yourself. The password is looked up and
+typed by PMF Ops's main process, so it is not shown or passed through the window, and no AI
+agent can use this: there is no MCP tool or CLI command for it. Prompts for a *new* password,
+as `passwd` asks, are not offered. A prompt is only text a program printed, so check what is
+asking before you pick an entry.
 
 **Pop out.** The pop-out button at the right of the toolbar (or **Pop out** on a tab's
 right-click menu, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) opens that terminal in its own
@@ -472,6 +528,8 @@ counts hidden workspaces is a setting.
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> or <kbd>Shift</kbd>+<kbd>Insert</kbd> | Paste | In terminals |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> | Search the scrollback | In terminals |
 | <kbd>Enter</kbd> / <kbd>Shift</kbd>+<kbd>Enter</kbd> | Next / previous match while searching | |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Down</kbd> | Jump to the previous / next command | Shells that report their commands |
+| <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+click a path | Open it in the Files view's editor | SSH terminals |
 | Right-click | Paste (PuTTY / MobaXterm style) | In terminals |
 | Select text | Copies automatically | In terminals |
 

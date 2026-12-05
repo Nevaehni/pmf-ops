@@ -103,3 +103,28 @@ export function sshHopFor(server: Server): SshHopInfo {
     hops: sshHopsFor(server)
   }
 }
+
+/**
+ * A server as an SFTP session's config, the same one the Files view opens, so
+ * that anything else using the server's SFTP channel (a file dropped on its
+ * terminal) shares that one connection rather than dialling a second.
+ */
+export function sftpConfigFor(server: Server): SshHop & {
+  sessionId: string
+  serverId: string
+  cols: number
+  rows: number
+  hops: (SshHop & { serverId?: string })[]
+} {
+  return {
+    sessionId: `sftp-${server.id}`,
+    serverId: server.id,
+    host: server.host,
+    port: server.port,
+    username: server.username,
+    auth: asAuth(server.auth),
+    cols: 80,
+    rows: 24,
+    hops: sshHopsFor(server)
+  }
+}

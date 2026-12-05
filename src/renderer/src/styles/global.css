@@ -1313,7 +1313,7 @@ button {
 .dg thead th {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: var(--z-sticky);
   background: var(--bg-panel);
   font-weight: 600;
   user-select: none;
@@ -1321,13 +1321,13 @@ button {
 .dg .dg-num {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: var(--z-raised);
   background: var(--bg-panel);
   color: var(--text-faint);
   text-align: right;
 }
 .dg thead .dg-num {
-  z-index: 3;
+  z-index: var(--z-sticky-nav);
 }
 .dg-head {
   display: flex;
@@ -1345,7 +1345,7 @@ button {
   cursor: pointer;
 }
 .dg-head:hover .dg-head-name {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .dg-head-name {
   display: inline-flex;
@@ -1360,7 +1360,7 @@ button {
   flex: none;
 }
 .dg-fk {
-  color: var(--accent);
+  color: var(--accent-ink);
   flex: none;
 }
 .dg-ellipsis {
@@ -1386,7 +1386,7 @@ button {
   width: 6px;
   height: 100%;
   cursor: col-resize;
-  z-index: 4;
+  z-index: var(--z-raised);
 }
 .dg-resize:hover {
   background: var(--accent-border);
@@ -1408,7 +1408,7 @@ button {
   cursor: pointer;
 }
 .dg-rownum:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .dg-cell {
   font-family: var(--font-mono);
@@ -1449,7 +1449,7 @@ button {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-ink);
   cursor: pointer;
   vertical-align: middle;
 }
@@ -4290,6 +4290,208 @@ body:has(.palette-scrim) .toasts:not(.in-slot) {
 .terminal-wrap {
   position: relative;
 }
+.cmd-bar-wrap {
+  position: absolute;
+  right: 18px;
+  bottom: var(--sp-2);
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  max-width: min(560px, calc(100% - 36px));
+  pointer-events: none;
+}
+.cmd-bar-wrap > * {
+  pointer-events: auto;
+}
+/* The last command's block: quiet until the pointer is on it, because it sits
+   over the terminal's own text. */
+.cmd-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--sp-1) 2px var(--sp-2);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  opacity: 0.72;
+  transition: opacity 120ms ease;
+}
+.cmd-bar:hover,
+.cmd-bar:focus-within,
+.cmd-bar.cmd-failed {
+  opacity: 1;
+}
+.cmd-bar .btn.sm {
+  height: 22px;
+}
+.cmd-state {
+  display: inline-flex;
+  color: var(--ok);
+}
+.cmd-failed .cmd-state {
+  color: var(--danger);
+}
+.cmd-running .cmd-state,
+.cmd-done .cmd-state {
+  color: var(--text-muted);
+}
+.cmd-failed {
+  border-color: var(--danger);
+}
+.cmd-summary {
+  font-family: var(--font-mono);
+  padding: 0 var(--sp-1);
+  white-space: nowrap;
+}
+.cmd-stepped {
+  color: var(--text-muted);
+  padding: 0 var(--sp-1);
+  white-space: nowrap;
+}
+.cmd-why {
+  color: var(--danger);
+}
+.cmd-explain {
+  width: min(520px, 100%);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+}
+.cmd-explain-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+}
+.cmd-explain-busy {
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+}
+.cmd-explain-error {
+  color: var(--danger);
+  white-space: pre-wrap;
+}
+.cmd-explain-text {
+  margin: 0 0 var(--sp-2);
+  white-space: pre-wrap;
+}
+.cmd-explain-fix {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-card);
+  border-radius: var(--r-sm);
+}
+.cmd-explain-fix code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cmd-explain-note {
+  margin-top: var(--sp-2);
+}
+/* A password prompt at the cursor, and the vault entries to fill it from. */
+.pw-fill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+.pw-fill-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+}
+.pw-fill-what {
+  color: var(--text);
+}
+.pw-fill-picker {
+  width: min(340px, 100%);
+  padding: var(--sp-2);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+}
+.pw-fill-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.pw-fill-search .input {
+  flex: 1;
+}
+.pw-fill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.pw-fill-entry {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.pw-fill-entry:hover,
+.pw-fill-entry:focus-visible {
+  background: var(--bg-hover);
+}
+.pw-fill-empty {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-2);
+  color: var(--text-muted);
+}
+.pw-fill-note {
+  margin-top: var(--sp-2);
+}
+
+/* Files held over a remote terminal, and the question before they go. */
+.drop-upload-hint {
+  position: absolute;
+  inset: 6px;
+  z-index: var(--z-pane-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-md);
+  background: var(--bg-scrim);
+  color: var(--text);
+  pointer-events: none;
+}
+.drop-upload-list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  max-height: 30vh;
+  overflow: auto;
+}
+.drop-upload-warn {
+  color: var(--warn);
+}
+
 .term-search {
   position: absolute;
   top: 8px;

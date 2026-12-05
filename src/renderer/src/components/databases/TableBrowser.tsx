@@ -841,7 +841,7 @@ function RowPanel({
                   )}
                 </div>
               ) : (
-                <pre className={clsx('tb-field-value mono selectable', isNull && 'faint')}>{isNull ? t('databases.grid.null') : value === undefined ? '—' : prettyValue(value, text)}</pre>
+                <pre className={clsx('tb-field-value mono selectable', isNull && 'faint')}>{isNull ? t('databases.grid.null') : value === undefined ? '' : prettyValue(value, text)}</pre>
               )}
             </div>
           )

@@ -322,6 +322,8 @@ export const COMMANDS: Command[] = [
   cmd({ id: 'term-find', nameKey: 'lib.shortcuts.termFind.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+F' }),
   cmd({ id: 'term-ai-command', nameKey: 'lib.shortcuts.termAiCommand.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+Space' }),
   cmd({ id: 'term-clear', nameKey: 'lib.shortcuts.termClear.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+K' }),
+  cmd({ id: 'term-prev-command', nameKey: 'lib.shortcuts.termPrevCommand.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+Up' }),
+  cmd({ id: 'term-next-command', nameKey: 'lib.shortcuts.termNextCommand.name', groupKey: 'lib.shortcuts.group.terminal', scope: 'terminal', keys: 'Ctrl+Shift+Down' }),
   cmd({
     id: 'term-find-alt',
     nameKey: 'lib.shortcuts.termFindAlt.name',

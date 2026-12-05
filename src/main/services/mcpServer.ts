@@ -1860,6 +1860,30 @@ function databaseConfig(db: CachedDatabase): Parameters<typeof dbQuery>[0] {
 // rows should get a readable answer and a note, not a million rows.
 const MAX_ROWS = 200
 
+interface TerminalCommand {
+  command: string
+  exit: number | null
+  running: boolean
+  ms: number | null
+  output: string
+  truncated: boolean
+}
+
+/** read_terminal's command list: one block per command, its status first. */
+export function formatTerminalCommands(list: TerminalCommand[] | undefined, redact: (t: string) => string): string {
+  if (!list) {
+    return 'Commands: this shell does not report its commands (no OSC 133 marks), so only the screen is available.'
+  }
+  if (list.length === 0) return 'Commands: none reported yet.'
+  const blocks = list.map((c) => {
+    const status = c.running ? 'still running' : c.exit === null ? 'finished, status unknown' : `exit ${c.exit}`
+    const took = c.ms === null ? '' : `, ${c.ms < 1000 ? `${c.ms} ms` : `${(c.ms / 1000).toFixed(1)} s`}`
+    const out = redact(c.output).trimEnd()
+    return [`$ ${redact(c.command) || '(command not visible)'}`, `[${status}${took}]`, out ? `${c.truncated ? '…\n' : ''}${out}` : '(no output)'].join('\n')
+  })
+  return `Commands (oldest first):\n\n${blocks.join('\n\n')}`
+}
+
 function formatQueryResult(r: Awaited<ReturnType<typeof dbQuery>>): string {
   if (r.message) return r.message
   if (r.json !== undefined) return JSON.stringify(r.json, null, 2).slice(0, 20000)
@@ -3338,11 +3362,21 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
       inputSchema: {
         terminal: z.string().describe('A terminal id from list_terminals'),
         lines: z.number().int().min(1).max(500).optional().describe('How many lines, from the bottom. Default 80.'),
+        commands: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe(
+            'Also list the last N commands the shell reported, each with its exit status, how long it took and the end of ' +
+              'its output. Only shells that report their commands (OSC 133) have this; others say so.'
+          ),
         intent: INTENT_PARAM
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false }
     },
-    async ({ terminal, lines, intent }, extra) => {
+    async ({ terminal, lines, commands, intent }, extra) => {
       const auth = authenticateExtra(extra)
       if ('error' in auth) return errorText(AUTH_MESSAGES[auth.error])
       const found = await findTerminal(auth.session, terminal)
@@ -3364,15 +3398,19 @@ function normaliseCloudTarget(raw: unknown): CloudTarget | { error: string } {
         extra
       )
       if (!gated.ok) return gated.result
-      const r = await askWindow<{ ok: boolean; text?: string; error?: string }>({ kind: 'read', terminal, lines: lines ?? 80 }).catch(
-        (err: Error) => ({ ok: false, error: err.message }) as { ok: boolean; text?: string; error?: string }
+      type ReadReply = { ok: boolean; text?: string; error?: string; commands?: TerminalCommand[] }
+      const r = await askWindow<ReadReply>({ kind: 'read', terminal, lines: lines ?? 80, commands }).catch(
+        (err: Error) => ({ ok: false, error: err.message }) as ReadReply
       )
       if (!r.ok) {
         auditError(ctx, gated.approval, r.error ?? 'unreadable')
         return errorText(r.error ?? 'The terminal could not be read.')
       }
       auditSuccess(ctx, gated.approval)
-      return text(redactOutput(r.text ?? '', knownSecretValuesForServer(s.id)) || '(the terminal is empty)')
+      const known = knownSecretValuesForServer(s.id)
+      const screen = redactOutput(r.text ?? '', known) || '(the terminal is empty)'
+      if (!commands) return text(screen)
+      return text(`${formatTerminalCommands(r.commands, (t) => redactOutput(t, known))}\n\nScreen:\n${screen}`)
     }
   )
 

@@ -1,5 +1,6 @@
 import type { Terminal } from '@xterm/xterm'
 import type { PromptState } from './clickToMove'
+import type { CommandBlocks } from './commandBlocks'
 
 /**
  * Live terminals by pane id, for what acts on a terminal from outside it: the
@@ -11,6 +12,8 @@ export interface LiveTerminal {
   /** Send to the shell, exactly as typing would. */
   write(data: string): void
   prompt(): PromptState
+  /** The commands the shell reported (OSC 133), for read_terminal's command list. */
+  blocks?(): CommandBlocks | null
   /** Fit the terminal to its container, after it moved or its window resized. */
   fit?(): void
 }

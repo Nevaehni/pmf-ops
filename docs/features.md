@@ -12,6 +12,7 @@ Everything PMF Ops does, what it replaces, and the shapes of work it was built f
 | | |
 |---|---|
 | **SSH terminal** | Full xterm terminal with GPU rendering, search, split panes, copy-on-select and configurable zoom |
+| **Smart terminal** | Commands as blocks with exit code, duration and copy; *Why did this fail?* with a fix typed but never run; a server's `localhost:3000` opened in your browser through a tunnel; Ctrl+click a path to edit it; drop files to upload into the shell's folder; password prompts filled from the vault on a click |
 | **Local terminal** | Your own zsh, bash, PowerShell, Git Bash, MSYS2 or WSL in a tab beside the SSH ones — discovered per platform, a login shell on macOS, and reachable by no AI agent |
 | **Jump hosts / bastions** | Unlimited chained hops per server, each with its own credentials |
 | **Cloud servers** | Google Cloud, AWS and Azure machines as ordinary servers — through the `gcloud`, `aws` or `az` you already have, signed in as you already are. No cloud credential is stored, and the result is a real SSH session, so files, monitoring and the rest work against it |

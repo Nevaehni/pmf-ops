@@ -1,4 +1,5 @@
 import { forwardSourceOf, type SshAuth, type SshCloseInfo } from '../../../shared/ssh'
+import type { FillSource } from '../../../shared/passwordPrompt'
 import type { LocalCloseInfo, LocalShell } from '../../../shared/local'
 import type { Server } from '../types'
 import { sshHopsFor } from './ssh'
@@ -47,11 +48,18 @@ export interface TerminalTransport {
   // offer that would be meaningless for a local shell. Absent means "there is
   // nothing to edit", not "we did not look".
   serverId?: string
+  // True when the shell runs on that server itself: an SSH session, not a
+  // container on it. Then the shell's localhost and its file paths are the
+  // server's, so a clicked port opens through a tunnel to the server and a
+  // clicked path opens in its Files view. A container's are its own.
+  serverShell?: boolean
   // Where typed commands are recorded for the History view
   // (shared/commandHistory.ts). Absent means none are, as for a container.
   historyTarget?: string
   connect(sessionId: string, cols: number, rows: number): Promise<void>
   write(sessionId: string, data: string): void
+  /** Type a stored secret at a password prompt; main writes it. Absent where there is no session to write to. */
+  fillSecret?(sessionId: string, source: FillSource): Promise<{ ok: boolean; error?: string }>
   resize(sessionId: string, cols: number, rows: number): void
   close(sessionId: string): void
   // Called once per chunk after xterm has parsed it, counted in UTF-16 code
@@ -147,6 +155,7 @@ export function sshTransport(
     subtitle: `${server.username}@${server.host}:${server.port}`,
     endpoint: `${server.host}:${server.port}`,
     serverId: server.id,
+    serverShell: true,
     historyTarget: `server:${server.id}`,
     connect: (sessionId, cols, rows) =>
       // A credential kept in the vault is unreadable while the vault is
@@ -177,6 +186,7 @@ export function sshTransport(
         )
       }),
     write: (id, d) => api()?.write(id, d),
+    fillSecret: async (id, source) => (await api()?.fillSecret(id, source)) ?? { ok: false },
     resize: (id, c, r) => api()?.resize(id, c, r),
     close: (id) => api()?.close(id),
     onData: (id, cb) => api()?.onData(id, cb) ?? ((): void => {}),
@@ -331,6 +341,7 @@ export function localTransport(shell: LocalShell, cwd?: string): TerminalTranspo
     connect: (sessionId, cols, rows) =>
       Promise.resolve(api()?.connect({ sessionId, shellId: shell.id, cwd, cols, rows })),
     write: (id, d) => api()?.write(id, d),
+    fillSecret: async (id, source) => (await api()?.fillSecret(id, source)) ?? { ok: false },
     // Code units, never bytes. Main counts UTF-16 code units on the way out,
     // and mixing the two accrues a deficit that never repays: past the
     // high-water mark the pty stays paused forever on any non-ASCII output.

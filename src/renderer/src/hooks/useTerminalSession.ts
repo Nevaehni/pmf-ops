@@ -17,6 +17,10 @@ import { parseOsc52 } from '../../../shared/osc52'
 import { NO_PROMPT, applyMark, movementFor, isClickNotDrag, type PromptState } from '../lib/clickToMove'
 import { commandAtCursor, isBarePrompt, recordCommand, recordOutput, type ScreenRows } from '../lib/commandCapture'
 import { registerTerminal, rowsText } from '../lib/terminalRegistry'
+import { CommandBlocks, blockState, stepCommand, type CommandBlock } from '../lib/commandBlocks'
+import { findPathLinks, findPortLinks, portLinkFromUrl } from '../../../shared/terminalLinks'
+import { openServerPath, openServerPort } from '../lib/terminalActions'
+import type { FillSource } from '../../../shared/passwordPrompt'
 import type { TerminalTransport } from '../lib/transport'
 import type { ClipboardImage } from '../../../shared/ssh'
 import { toast } from '../store/toast'
@@ -190,7 +194,9 @@ export function createTerm(
   schemeId?: string,
   custom?: TerminalScheme[],
   fontFamily?: string,
-  cursorBlink?: boolean
+  cursorBlink?: boolean,
+  /** Where a clicked URL goes. Absent: the browser, as the addon does by default. */
+  onUrl?: (uri: string) => void
 ): { term: Terminal; fit: FitAddon; search: SearchAddon } {
   const term = new Terminal({
     // The setting, or the app's stack when it is empty. This read the CSS
@@ -204,6 +210,9 @@ export function createTerm(
     allowProposedApi: true,
     theme: themeFromCss(schemeId, custom) as never,
     scrollback: 10000,
+    // Room on the scrollbar for the marks of failed commands (command blocks),
+    // so a failure far up the scrollback can be seen.
+    overviewRulerWidth: 8,
     // A program that captures the mouse — Claude Code, vim, htop — gets every
     // drag, so the terminal never selects. Elsewhere Shift-drag overrides
     // that; on macOS xterm.js has NO override unless this is on, so a Mac
@@ -224,7 +233,7 @@ export function createTerm(
   const fit = new FitAddon()
   const search = new SearchAddon()
   term.loadAddon(fit)
-  term.loadAddon(new WebLinksAddon())
+  term.loadAddon(new WebLinksAddon(onUrl ? (_e, uri) => onUrl(uri) : undefined))
   term.loadAddon(search)
   term.open(host)
 
@@ -264,7 +273,9 @@ export function setupTerminalUX(
    */
   onImage?: () => Promise<boolean>,
   /** The pane this terminal belongs to, so a copy can say where it came from. */
-  paneId?: string
+  paneId?: string,
+  /** Stepping between commands, where the shell reports them (command blocks). */
+  commands?: { prev: () => void; next: () => void }
 ): () => void {
   const copySel = (): void => {
     const sel = term.getSelection()
@@ -353,7 +364,16 @@ export function setupTerminalUX(
     // even inside a terminal — resolves through the user's shortcut map.
     // The 'terminal' context is what leaves shell control keys (Ctrl+K,
     // Ctrl+W, Ctrl+L …) untouched, so they still reach the remote host.
-    if (runShortcut(e, 'terminal', { copy: copySel, paste, find: onFind, clear: () => term.clear() })) {
+    if (
+      runShortcut(e, 'terminal', {
+        copy: copySel,
+        paste,
+        find: onFind,
+        clear: () => term.clear(),
+        prevCommand: commands?.prev,
+        nextCommand: commands?.next
+      })
+    ) {
       e.preventDefault()
       return false
     }
@@ -432,6 +452,10 @@ export function useTerminalSession(
   cancelRecovery: () => void
   /** Copy a confirmed image to the server and paste its path. */
   pasteImage: (png: Uint8Array) => Promise<void>
+  /** This terminal's commands, from the shell's OSC 133 marks. Null until it is built. */
+  blocks: CommandBlocks | null
+  /** Type a stored secret at a password prompt; main looks it up and writes it. */
+  fillSecret: (source: FillSource) => Promise<{ ok: boolean; error?: string }>
 } {
   const setTabSession = useApp((s) => s.setTabSession)
   const setTabCwd = useApp((s) => s.setTabCwd)
@@ -458,6 +482,8 @@ export function useTerminalSession(
   const termRef = useRef<Terminal | null>(null)
   // Where the shell says its editable input begins, from the OSC 133 marks.
   const promptRef = useRef<PromptState>(NO_PROMPT)
+  const [blocks, setBlocks] = useState<CommandBlocks | null>(null)
+  const blocksRef = useRef<CommandBlocks | null>(null)
   // Read through a ref so toggling the setting reaches the live listener
   // without rebuilding the terminal and dropping the session.
   const clickToMove = useApp((s) => s.settings.terminalClickToMove === true)
@@ -495,6 +521,8 @@ export function useTerminalSession(
 
   // The terminal is built once per pane. Rebuilding it on a reconnect would
   // throw away the scrollback, so it deliberately outlives the session.
+  const serverShell = transport.serverShell ? transport.serverId : undefined
+
   useEffect(() => {
     if (!hostRef.current) return
     const { term, fit, search } = createTerm(
@@ -503,11 +531,26 @@ export function useTerminalSession(
       schemeRef.current,
       customRef.current,
       fontFamilyRef.current,
-      cursorBlinkRef.current
+      cursorBlinkRef.current,
+      serverShell
+        ? (uri) => {
+            // The server's own localhost: through a tunnel, never this computer's.
+            const port = portLinkFromUrl(uri)
+            if (port) void openServerPort(serverShell, port)
+            else window.open(uri, '_blank')
+          }
+        : undefined
     )
     termRef.current = term
+    const disposeLinks = serverShell && tabId ? registerServerLinks(term, serverShell, tabId) : () => undefined
     fitRef.current = fit
     searchRef.current = search
+    const tracker = new CommandBlocks(
+      () => term.registerMarker(0),
+      () => term.buffer.active.cursorX
+    )
+    blocksRef.current = tracker
+    setBlocks(tracker)
     const disposeUX = setupTerminalUX(
       term,
       hostRef.current,
@@ -522,7 +565,8 @@ export function useTerminalSession(
             return true
           }
         : undefined,
-      tabId
+      tabId,
+      { prev: () => stepCommand(term, tracker, -1), next: () => stepCommand(term, tracker, 1) }
     )
 
     // Report cwd changes to the store (for SFTP follow) if the shell emits
@@ -560,6 +604,9 @@ export function useTerminalSession(
           // click handler the position is stale.
           cols: term.cols
         })
+        // Commands as blocks. Not in a full-screen program: its screen is not
+        // the scrollback, and a mark from inside it belongs to nothing there.
+        if (term.buffer.active.type === 'normal') markFailure(term, tracker.apply(mark))
       }
       // False, not true: this is an observation, and other handlers (or xterm's
       // own future support) should still see the sequence.
@@ -638,6 +685,10 @@ export function useTerminalSession(
       disposeUX()
       oscDisp.dispose()
       promptDisp.dispose()
+      tracker.dispose()
+      disposeLinks()
+      blocksRef.current = null
+      setBlocks(null)
       host.removeEventListener('mousedown', onDown)
       host.removeEventListener('mouseup', onUp)
       termRef.current = null
@@ -841,6 +892,7 @@ export function useTerminalSession(
           term,
           write: (d) => transport.write(sessionId, d),
           prompt: () => promptRef.current,
+          blocks: () => blocksRef.current,
           fit: () => {
             const f = fitRef.current
             const h = hostRef.current
@@ -993,5 +1045,75 @@ export function useTerminalSession(
     [transport]
   )
 
-  return { termRef, searchRef, dead, reconnect, recovery, cancelRecovery, pasteImage }
+  /** Type a stored secret at a password prompt in this session. Main looks it up and writes it. */
+  const fillSecret = useCallback(
+    async (source: FillSource): Promise<{ ok: boolean; error?: string }> => {
+      const id = sessionRef.current
+      if (!id || !transport.fillSecret) return { ok: false }
+      return transport.fillSecret(id, source)
+    },
+    [transport]
+  )
+
+  return { termRef, searchRef, dead, reconnect, recovery, cancelRecovery, pasteImage, blocks, fillSecret }
+}
+
+/**
+ * Links for what a remote shell prints that means something on the server:
+ * `localhost:3000` without a scheme (a URL with one is the web-links addon's,
+ * routed through the same tunnel above), and file paths, which open in the
+ * tab's Files view. A path needs Ctrl or Cmd held, as in an editor, because
+ * paths are everywhere in output and a plain click is also how text is
+ * selected and the cursor moved.
+ */
+function registerServerLinks(term: Terminal, serverId: string, paneId: string): () => void {
+  const provider = term.registerLinkProvider({
+    provideLinks(y, callback) {
+      const line = term.buffer.active.getLine(y - 1)
+      if (!line) return callback(undefined)
+      const text = line.translateToString(true)
+      const range = (start: number, end: number) => ({ start: { x: start + 1, y }, end: { x: end, y } })
+      const ports = findPortLinks(text)
+        .filter((p) => !/^https?:\/\//.test(text.slice(p.start, p.end)))
+        .map((p) => ({
+          range: range(p.start, p.end),
+          text: text.slice(p.start, p.end),
+          decorations: { underline: true, pointerCursor: true },
+          activate: () => void openServerPort(serverId, p)
+        }))
+      const taken = (start: number, end: number): boolean =>
+        ports.some((p) => start < p.range.end.x && end > p.range.start.x - 1)
+      const paths = findPathLinks(text)
+        .filter((p) => !taken(p.start, p.end))
+        .map((p) => ({
+          range: range(p.start, p.end),
+          text: text.slice(p.start, p.end),
+          decorations: { underline: false, pointerCursor: false },
+          activate: (e: MouseEvent) => {
+            if (e.ctrlKey || e.metaKey) openServerPath(paneId, p)
+          }
+        }))
+      callback([...ports, ...paths])
+    }
+  })
+  return () => provider.dispose()
+}
+
+
+/** The colour a failed command is marked with on the scrollbar. */
+function dangerColour(): string {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--danger').trim()
+  return v || '#e5484d'
+}
+
+/**
+ * A failed command's mark on the scrollbar, so a failure far up the
+ * scrollback can be found. Only failures: a mark per command would be noise.
+ */
+function markFailure(term: Terminal, block: CommandBlock | undefined): void {
+  if (!block || blockState(block) !== 'failed' || block.prompt.isDisposed) return
+  term.registerDecoration({
+    marker: block.prompt as Parameters<Terminal['registerDecoration']>[0]['marker'],
+    overviewRulerOptions: { color: dangerColour(), position: 'full' }
+  })
 }

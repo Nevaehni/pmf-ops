@@ -249,6 +249,7 @@ import type {
   DiscoveredVpnProfile
 } from '../shared/vpn'
 import type { VaultIndexResult } from '../shared/vaultIndex'
+import type { FillSource } from '../shared/passwordPrompt'
 import type { KnownHost } from '../main/services/knownhosts'
 import type { SshConfigHost } from '../shared/sshconfig'
 import type {
@@ -840,6 +841,15 @@ const api = {
     connect: (cfg: SshConnectConfig & { serverId?: string }): Promise<void> =>
       ipcRenderer.invoke('ssh:connect', cfg),
     write: (id: string, data: string): void => ipcRenderer.send('ssh:write', id, data),
+    /**
+     * Type a stored secret at a password prompt in this session. Main looks it
+     * up and writes it; the value never comes back here. No Enter is sent.
+     */
+    fillSecret: (
+      id: string,
+      source: FillSource
+    ): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('terminal:fill-secret', { via: 'ssh', sessionId: id, source }),
     resize: (id: string, cols: number, rows: number): void =>
       ipcRenderer.send('ssh:resize', id, cols, rows),
     close: (id: string): void => ipcRenderer.send('ssh:close', id),
@@ -918,6 +928,12 @@ const api = {
       ipcRenderer.invoke('local:shells', refresh),
     connect: (cfg: LocalConnectConfig): Promise<void> => ipcRenderer.invoke('local:connect', cfg),
     write: (id: string, data: string): void => ipcRenderer.send('local:write', id, data),
+    /** As ssh.fillSecret, for a shell on this machine. */
+    fillSecret: (
+      id: string,
+      source: FillSource
+    ): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('terminal:fill-secret', { via: 'local', sessionId: id, source }),
     // Reports how many UTF-16 code units the terminal has actually parsed, which
     // is what lets main stop reading the pty when the renderer falls behind.
     // Code units, not bytes: main counts the same unit on the way out, and
@@ -1033,7 +1049,25 @@ const api = {
       | { ok: false; error: string }
     > => ipcRenderer.invoke('aiCommand:models', engine, fresh),
     /** Which of the supported CLIs this computer has on its PATH. */
-    engines: (fresh?: boolean): Promise<{ claude: boolean; codex: boolean }> => ipcRenderer.invoke('aiCommand:engines', fresh)
+    engines: (fresh?: boolean): Promise<{ claude: boolean; codex: boolean }> => ipcRenderer.invoke('aiCommand:engines', fresh),
+    /**
+     * Why a command failed, and a command that might fix it. Main redacts the
+     * command and output (with the server's known secrets) before the CLI sees
+     * them. The fix is only ever shown, never run.
+     */
+    explain: (req: {
+      engine: 'claude' | 'codex'
+      command: string
+      exit: number | null
+      output: string
+      serverId?: string
+      os?: string
+      shell?: string
+      cwd?: string
+      model?: string
+      effort?: string
+    }): Promise<{ ok: true; explanation: string; fix?: string } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('aiCommand:explain', req)
   },
   /** The Chat tab: the user's own Codex. See services/codexChat.ts. */
   codexChat: {

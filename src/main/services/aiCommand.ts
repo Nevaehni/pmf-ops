@@ -147,6 +147,84 @@ export async function suggestCommand(raw: unknown): Promise<CommandResult> {
   return { ok: true, command }
 }
 
+// ---------------------------------------------------------------------------
+// Why did this command fail?
+// ---------------------------------------------------------------------------
+
+/** Constant, so it can sit on a command line safely. */
+export const EXPLAIN_SYSTEM_PROMPT =
+  'A shell command failed. You get the command, its exit status and the end of what it printed. Explain in two or ' +
+  'three short plain sentences why it most likely failed. Then write one last line that starts with FIX: and holds a ' +
+  'single shell command that fixes it or finds out more, or FIX: none when no command would help. Use placeholders ' +
+  'in capitals, such as PASSWORD, for any secret. No Markdown, no code fences.'
+
+export interface ExplainRequest {
+  command: string
+  exit: number | null
+  /** The end of the output, already redacted by the caller. */
+  output: string
+  os?: string
+  shell?: string
+  cwd?: string
+}
+
+export type ExplainResult = { ok: true; explanation: string; fix?: string } | { ok: false; error: string }
+
+/** The most output sent: the end, where the error usually is. */
+export const EXPLAIN_MAX_OUTPUT = 6000
+
+export function explainPrompt(r: ExplainRequest): string {
+  const out = r.output.length > EXPLAIN_MAX_OUTPUT ? r.output.slice(-EXPLAIN_MAX_OUTPUT) : r.output
+  const lines = [`Command: ${r.command.trim() || '(not known)'}`, `Exit status: ${r.exit ?? 'unknown'}`]
+  if (r.os) lines.push(`Target system: ${r.os}`)
+  if (r.shell) lines.push(`Shell: ${r.shell}`)
+  if (r.cwd) lines.push(`Current directory: ${r.cwd}`)
+  lines.push('Output (the end of it):', out.trim() || '(nothing)')
+  return lines.join('\n')
+}
+
+/** The explanation and the suggested command, from a reply that may not follow the format exactly. */
+export function parseExplanation(reply: string): { explanation: string; fix?: string } {
+  const lines = reply.replace(/\r/g, '').split('\n')
+  let fix: string | undefined
+  const kept: string[] = []
+  for (const line of lines) {
+    const m = /^\s*FIX:\s*(.*)$/i.exec(line)
+    if (m) {
+      const cmd = cleanReply(m[1])
+      fix = cmd && !/^none\.?$/i.test(cmd) ? cmd : undefined
+    } else kept.push(line)
+  }
+  const explanation = kept.join('\n').replace(/```[\s\S]*?```/g, '').trim()
+  return fix ? { explanation, fix } : { explanation }
+}
+
+export async function explainFailure(raw: unknown, redact: (text: string) => string = (t) => t): Promise<ExplainResult> {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const engine: CommandEngine = r.engine === 'codex' ? 'codex' : 'claude'
+  const str = (v: unknown, max: number): string | undefined =>
+    typeof v === 'string' && v.trim() ? v.slice(0, max) : undefined
+  const command = str(r.command, 4000) ?? ''
+  const output = typeof r.output === 'string' ? r.output.slice(-EXPLAIN_MAX_OUTPUT * 2) : ''
+  if (!command && !output.trim()) return { ok: false, error: 'There is nothing to explain: no command and no output.' }
+  const exit = typeof r.exit === 'number' && Number.isInteger(r.exit) ? r.exit : null
+  // Everything that leaves this machine goes through the redaction first:
+  // the command line can carry a password, and so can what it printed.
+  const req: ExplainRequest = {
+    command: redact(command),
+    exit,
+    output: redact(output),
+    os: str(r.os, 100),
+    shell: str(r.shell, 40),
+    cwd: str(r.cwd, 500)
+  }
+  const r2 = await runLocalAgent(engine, EXPLAIN_SYSTEM_PROMPT, explainPrompt(req), TIMEOUT_MS, cleanChoice(r))
+  if (!r2.ok) return r2
+  const parsed = parseExplanation(r2.reply)
+  if (!parsed.explanation && !parsed.fix) return { ok: false, error: `${engineName(engine)} returned nothing.` }
+  return { ok: true, ...parsed }
+}
+
 /**
  * Ends the CLI and everything it started. On Windows the child is cmd.exe
  * (shell: true), and killing it leaves the CLI it launched running, still

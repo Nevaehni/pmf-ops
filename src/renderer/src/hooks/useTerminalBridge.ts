@@ -4,6 +4,10 @@ import { usePopout } from '../store/popout'
 import { useAgentActivity } from '../store/agentActivity'
 import { liveTerminal, runVisibly, screenText } from '../lib/terminalRegistry'
 import { panePosition } from '../../../shared/panePosition'
+import { blockState, blockText } from '../lib/commandBlocks'
+
+/** The most output kept per command for read_terminal; the end, where errors are. */
+const COMMAND_OUTPUT_MAX = 4000
 
 /**
  * Answers main's questions about terminals, for the MCP terminal tools.
@@ -14,7 +18,7 @@ import { panePosition } from '../../../shared/panePosition'
  */
 type Request =
   | { kind: 'list' }
-  | { kind: 'read'; terminal: string; lines: number }
+  | { kind: 'read'; terminal: string; lines: number; commands?: number }
   | { kind: 'run'; terminal: string; command: string; waitMs: number; agent: string }
   | { kind: 'open'; serverId: string; agent: string }
   | { kind: 'arrange'; action: string; terminal: string; agent: string }
@@ -71,7 +75,26 @@ export async function handleBridgeRequest(req: Request): Promise<unknown> {
       if (!findPane(req.terminal)) return { ok: false, error: 'No such terminal.' }
       const t = liveTerminal(req.terminal)
       if (!t) return { ok: false, error: 'That terminal is not connected.' }
-      return { ok: true, text: screenText(t.term, req.lines) }
+      if (!req.commands) return { ok: true, text: screenText(t.term, req.lines) }
+      // The commands the shell reported (OSC 133), newest last. Absent, not
+      // empty, when the shell reports none: "no commands" would be untrue.
+      const tracker = t.blocks?.()
+      const all = tracker?.commands() ?? []
+      const commands = tracker && all.length
+        ? all.slice(-req.commands).map((b) => {
+            const { command, output } = blockText(t.term, b)
+            const state = blockState(b)
+            return {
+              command,
+              exit: b.exit ?? null,
+              running: state === 'running',
+              ms: b.startedAt !== undefined && b.endedAt !== undefined ? b.endedAt - b.startedAt : null,
+              output: output.length > COMMAND_OUTPUT_MAX ? output.slice(-COMMAND_OUTPUT_MAX) : output,
+              truncated: output.length > COMMAND_OUTPUT_MAX
+            }
+          })
+        : undefined
+      return { ok: true, text: screenText(t.term, req.lines), commands }
     }
     case 'run': {
       const where = findPane(req.terminal)

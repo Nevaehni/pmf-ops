@@ -21,19 +21,19 @@ import { Modal } from '../common/Modal'
 import { toast } from '../../store/toast'
 import { useApp } from '../../store/app'
 import { bytes, clsx } from '../../lib/format'
-import { sshHopsFor } from '../../lib/ssh'
+import { sftpConfigFor } from '../../lib/ssh'
 import { LOCAL_TARGET } from '../../../../shared/execTarget'
 import { REMOTE_CWD_BOOTSTRAP, cdLine } from '../../../../shared/shellIntegration'
 import { withVaultUnlock } from '../../lib/withVaultUnlock'
 import { classifyConnectionError, errorText } from '../../lib/connectionError'
 import { openSettings } from '../../store/nav'
 import type { Server } from '../../types'
-import type { SftpEntry, SftpProgress, SftpResult, SftpUploadSummary, SshAuth } from '../../../../shared/ssh'
+import type { SftpEntry, SftpProgress, SftpResult, SftpUploadSummary } from '../../../../shared/ssh'
 import { bridgeOn } from '../../lib/bridge'
 import { EmptyState } from '../common/EmptyState'
+import { useFileOpen } from '../../lib/terminalActions'
+import { resolveRemotePath } from '../../../../shared/terminalLinks'
 import { t as tr, useT } from '../../lib/i18n'
-
-const asAuth = (a: string): SshAuth => (a === 'password' || a === 'agent' ? a : 'key')
 
 function join(dir: string, name: string): string {
   return dir === '/' ? `/${name}` : `${dir}/${name}`
@@ -175,7 +175,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [editor, setEditor] = useState<{ path: string; content: string } | null>(null)
+  const [editor, setEditor] = useState<{ path: string; content: string; line?: number } | null>(null)
   const [progress, setProgress] = useState<SftpProgress | null>(null)
   const [queue, setQueue] = useState<Transfer[]>([])
   const [running, setRunning] = useState<Transfer | null>(null)
@@ -213,6 +213,8 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
   // opening this tab beside Claude Code on a server typed it into Claude Code.
   const [linked, setLinked] = useState(local)
   const connectedRef = useRef(false)
+  // The SFTP home, for a `~/…` path clicked in the terminal.
+  const homeRef = useRef<string | undefined>(undefined)
 
   // Sync with the terminal: follow its cwd (via OSC 7).
   //
@@ -338,17 +340,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
     () =>
       server === undefined
         ? LOCAL_TARGET
-        : {
-            sessionId: `sftp-${server.id}`,
-            serverId: server.id,
-            host: server.host,
-            port: server.port,
-            username: server.username,
-            auth: asAuth(server.auth),
-            cols: 80,
-            rows: 24,
-            hops: sshHopsFor(server)
-          },
+        : sftpConfigFor(server),
     [server]
   )
 
@@ -457,6 +449,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
       if (!alive()) return
       if (res?.ok) {
         connectedRef.current = true
+        homeRef.current = res.data?.home
         // Start where the terminal is, if known; otherwise the SFTP home.
         await list(termCwd || res.data?.home || '/')
         return
@@ -518,6 +511,40 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [termCwd, linked, loading])
+
+  // A path Ctrl-clicked in this tab's terminal: open it in the editor, and
+  // list the folder it is in behind it. Waits for the channel, since the click
+  // is what brought this view up.
+  const fileRequest = useFileOpen((s) => (s.request && s.request.tabId === tabId ? s.request : null))
+  useEffect(() => {
+    if (!fileRequest || local || !connectedRef.current || loading) return
+    useFileOpen.getState().done()
+    const abs = resolveRemotePath(fileRequest.path, fileRequest.cwd, homeRef.current)
+    if (!abs) {
+      toast(t('terminal.path.noCwd', { path: fileRequest.path }), 'error')
+      return
+    }
+    const dir = abs.slice(0, abs.lastIndexOf('/')) || '/'
+    const name = abs.slice(dir.length).replace(/^\//, '') || abs
+    void (async () => {
+      const st = await window.pmfOps?.sftp.list(key, dir)
+      const entry = st?.ok ? st.data?.find((e) => e.name === name) : undefined
+      if (st?.ok && !entry) {
+        toast(t('terminal.path.missing', { path: abs }), 'error')
+        return
+      }
+      if (dir !== path) await list(dir)
+      if (entry?.dir) return void list(abs)
+      if (entry && entry.size > 2_000_000) {
+        toast(t('panel.files.tooLarge', { name, size: bytes(entry.size) }), 'error')
+        return
+      }
+      const res = await window.pmfOps?.sftp.read(key, abs)
+      if (res?.ok) setEditor({ path: abs, content: res.data ?? '', line: fileRequest.line })
+      else toast(fileFailure('read', name, dir, res?.error), 'error')
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileRequest?.nonce, loading])
 
   const open = (e: SftpEntry): void => {
     if (e.dir) void list(join(path, e.name))
@@ -1278,6 +1305,7 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
         <FileEditor
           path={editor.path}
           initial={editor.content}
+          line={editor.line}
           onClose={() => setEditor(null)}
           onSave={saveFile}
         />
@@ -1289,16 +1317,37 @@ function RealSftp({ server, tabId }: { server?: Server; tabId?: string }): React
 function FileEditor({
   path,
   initial,
+  line,
   onClose,
   onSave
 }: {
   path: string
   initial: string
+  /** Put the cursor on this line, as a compiler's `file:12` asked. */
+  line?: number
   onClose: () => void
   onSave: (c: string) => void
 }): React.JSX.Element {
   const t = useT()
   const [content, setContent] = useState(initial)
+  const area = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = area.current
+    if (!el || !line || line < 1) return
+    let at = 0
+    for (let n = 1; n < line; n++) {
+      const nl = initial.indexOf('\n', at)
+      if (nl < 0) return
+      at = nl + 1
+    }
+    const end = initial.indexOf('\n', at)
+    el.focus()
+    el.setSelectionRange(at, end < 0 ? initial.length : end)
+    const lh = parseFloat(getComputedStyle(el).lineHeight) || 18
+    el.scrollTop = Math.max(0, (line - 4) * lh)
+    // Only where the editor opened, not on every edit after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const dirty = content !== initial
   return (
     <Modal
@@ -1322,6 +1371,7 @@ function FileEditor({
       }
     >
       <textarea
+        ref={area}
         className="textarea"
         style={{ minHeight: '52vh', fontSize: 12 }}
         value={content}

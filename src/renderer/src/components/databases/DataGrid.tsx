@@ -316,7 +316,8 @@ export function DataGrid({
                       {value === null ? (
                         <span className="dg-null">{t('databases.grid.null')}</span>
                       ) : value === undefined ? (
-                        <span className="dg-null">—</span>
+                        // Not in this row at all (a document without the field): blank, not NULL.
+                        <span className="dg-null" />
                       ) : (
                         <span className="dg-value">
                           {c.references && onFollow && !changed ? (

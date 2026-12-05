@@ -36,6 +36,11 @@ rotates, and carried inside an encrypted backup to another machine.
 | **Database connection string** | The whole URI, which carries its own password inside it |
 | CI/CD API token, VPN and tunnel secrets, S3 backup keys, the scheduled-backup passphrase | Vault-only; these were never anywhere else |
 
+Any entry with a password can also answer a password prompt in a terminal (sudo, `su`,
+`mysql -p`, a key's passphrase): the terminal offers it when a prompt appears, and types it
+only when you pick it, without pressing Enter. See
+[Password prompts from the vault](terminal.md#terminal).
+
 If you skip vault setup, new SSH and database credentials use your operating system’s
 secure storage by default. To choose that default even with a vault, turn off
 **Save new connection credentials to the vault** under **Settings → Vault**.

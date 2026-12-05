@@ -257,6 +257,7 @@ import {
   setVaultWindowsSession,
   vaultWindowsSessionStatus
 } from './services/vaultWindowsSession'
+import { isFillSource, secretForFill } from './services/promptFill'
 import { VAULT_LOCKED, VAULT_PIN_MAX, VAULT_PIN_MIN, vaultPinValid } from '../shared/vault'
 import { wsLockIds, wsLockSet, wsLockVerify, wsLockRemove, wsLockDelete } from './services/wslock'
 import { tunnelStart, tunnelStop, tunnelList, tunnelDisposeAll } from './services/tunnel'
@@ -266,7 +267,7 @@ import type { TunnelConfig, TunnelSshConfig } from '../shared/tunnel'
 import { knownHostList, knownHostForget } from './services/knownhosts'
 import { askToUseDatabase, askToUseRecord, confirmRecord, confirmSecretOwner, heldRecords, pendingWorkspace, seedLinkMarks } from './services/syncTrust'
 import { keychainOnly, moveCredentialsToVault } from './services/credentialMove'
-import { credentialToStore, vaultLinkOf } from './services/credentialLink'
+import { credentialToStore, storedCredential, vaultLinkOf } from './services/credentialLink'
 import {
   setVpnPrompter,
   vpnAttachRenderer,
@@ -362,7 +363,7 @@ import {
   pruneCommandHistory,
   setCommandOutput
 } from './services/commandHistory'
-import { draftBugReport, installedEngines, listModels, suggestCommand } from './services/aiCommand'
+import { draftBugReport, explainFailure, installedEngines, listModels, suggestCommand } from './services/aiCommand'
 import { redactOutput } from './services/secretRedaction'
 import { setTerminalBridgeSender, windowAnswered } from './services/terminalBridge'
 import { wsClose, wsCloseForOwner, wsOpen, wsSend } from './services/wsClient'
@@ -484,6 +485,7 @@ import { loadData, saveData } from './services/store'
 import type { SshConnectConfig } from '../shared/ssh'
 import {
   isVaultLockedError,
+  knownSecretValuesForServer,
   resolveDbSecrets,
   credentialResolvable,
   credentialShapeForServer,
@@ -1644,6 +1646,21 @@ ipcMain.on('local:write', (e, id: unknown, data: unknown) => {
   if (!isValidSessionId(id) || typeof data !== 'string') return
   localWrite(e.sender.id, id, data)
 })
+// A password prompt filled from the vault on a person's click. The renderer
+// names the secret and the session; the value is looked up and written here
+// and never sent back. No Enter: see services/promptFill.ts.
+ipcMain.handle('terminal:fill-secret', (e, req: unknown) => {
+  const r = req as { via?: unknown; sessionId?: unknown; source?: unknown } | null
+  if (!r || (r.via !== 'ssh' && r.via !== 'local') || !isValidSessionId(r.sessionId) || !isFillSource(r.source))
+    return { ok: false, error: 'Nothing to fill.' }
+  const found = secretForFill(r.source, vaultEntriesForResolve(), storedCredential)
+  if (!found.ok) return { ok: false, error: found.locked ? `${VAULT_LOCKED}: ${found.error}` : found.error }
+  if (r.via === 'local') {
+    if (!isLocalTerminalEnabled()) return { ok: false, error: 'Local terminals are turned off.' }
+    localWrite(e.sender.id, r.sessionId, found.value)
+  } else sshWrite(r.sessionId, found.value)
+  return { ok: true }
+})
 ipcMain.on('local:ack', (e, id: unknown, units: unknown) => {
   if (!isValidSessionId(id) || typeof units !== 'number') return
   localAck(e.sender.id, id, units)
@@ -1709,6 +1726,14 @@ ipcMain.handle('commandHistory:sealed', () => commandHistorySealed())
 // The terminal's AI command helper: the user's own Claude Code or Codex, run
 // tool-less in an empty folder; see services/aiCommand.ts.
 ipcMain.handle('aiCommand:suggest', (_e, req: unknown) => suggestCommand(req))
+// "Why did this fail?" on a failed command. The command and its output are
+// redacted here, in main, with every secret PMF Ops knows for that server
+// (and the generic patterns), before any of it reaches the user's CLI.
+ipcMain.handle('aiCommand:explain', (_e, req: unknown) => {
+  const serverId = typeof (req as { serverId?: unknown })?.serverId === 'string' ? (req as { serverId: string }).serverId : null
+  const known = serverId ? knownSecretValuesForServer(serverId) : []
+  return explainFailure(req, (text) => redactOutput(text, known))
+})
 ipcMain.handle('aiCommand:models', (_e, engine: unknown, fresh: unknown) => listModels(engine, fresh === true))
 ipcMain.handle('aiCommand:engines', (_e, fresh: unknown) => installedEngines(fresh === true))
 

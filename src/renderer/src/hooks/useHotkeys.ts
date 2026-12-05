@@ -17,6 +17,9 @@ export interface TerminalActions {
   paste: () => void
   find?: () => void
   clear?: () => void
+  /** Scroll to the previous / next command (command blocks). Absent without OSC 133. */
+  prevCommand?: () => void
+  nextCommand?: () => void
 }
 
 // What each command does. Returning false means "not applicable right now"
@@ -109,6 +112,8 @@ const RUNNERS: Record<string, (s: Store, term?: TerminalActions) => boolean> = {
   'term-find-alt': (_s, term) => (term?.find ? (term.find(), true) : false),
   'term-ai-command': () => (useAiCommand.getState().toggle(), true),
   'term-clear': (_s, term) => (term?.clear ? (term.clear(), true) : false),
+  'term-prev-command': (_s, term) => (term?.prevCommand ? (term.prevCommand(), true) : false),
+  'term-next-command': (_s, term) => (term?.nextCommand ? (term.nextCommand(), true) : false),
   'open-terminal-view': (s) => terminalTabView(s, 'terminal'),
   'open-history': (s) => terminalTabView(s, 'history'),
   'pop-out-terminal': (s) => {
