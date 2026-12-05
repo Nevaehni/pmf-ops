@@ -136,6 +136,8 @@ export const useCodexChat = create<CodexChatState>((set, get) => {
       set({ commands: e.commands })
       return
     }
+    // The rings have their own store (codexUsage.ts).
+    if (e.kind === 'usage') return
     if (e.kind === 'request') {
       const params = (typeof e.params === 'object' && e.params !== null ? e.params : {}) as Record<string, unknown>
       const threadId = typeof params.threadId === 'string' ? params.threadId : null

@@ -290,6 +290,7 @@ const SETTING_INDEX: SettingEntry[] = [
   },
   { section: 'terminal', titleKey: 'settingsPage.terminal.aiModel.title', descKey: 'settingsPage.terminal.aiModel.desc', aliases: 'model reasoning effort thinking claude codex' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.aiEngine.title', descKey: 'settingsPage.terminal.aiEngine.desc', aliases: 'ai command helper claude code codex suggest' },
+  { section: 'terminal', titleKey: 'settingsPage.terminal.codexWarmup.title', descKey: 'settingsPage.terminal.codexWarmup.desc', aliases: 'codex chat background start preload fast instant warm' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.history.title', descKey: 'settingsPage.terminal.history.desc', aliases: 'commands history record log typed' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyOutput.title', descKey: 'settingsPage.terminal.historyOutput.desc', aliases: 'command output history record' },
   { section: 'terminal', titleKey: 'settingsPage.terminal.historyLimit.title', descKey: 'settingsPage.terminal.historyLimit.desc', aliases: 'history limit entries keep maximum clipboard query oldest size' },
@@ -1245,6 +1246,12 @@ export function Settings(): React.JSX.Element {
                 <AiEngineSelect />
               </div>
               <AiModelPicker />
+              <SettingSwitch
+                label={t('settingsPage.terminal.codexWarmup.title')}
+                desc={t('settingsPage.terminal.codexWarmup.desc')}
+                checked={settings.codexWarmup !== false}
+                onChange={(v) => setSettings({ codexWarmup: v })}
+              />
               <SettingSwitch
                 label={t('settingsPage.terminal.history.title')}
                 desc={t('settingsPage.terminal.history.desc')}

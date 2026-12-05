@@ -168,6 +168,8 @@ export interface AppSettings {
   aiCommandEngine?: 'claude' | 'codex'
   /** The model and reasoning effort asked of each CLI; absent means its default. */
   aiCommandChoice?: { claude?: { model?: string; effort?: string }; codex?: { model?: string; effort?: string } }
+  /** Start Codex a few seconds after launch, so Chat and the helper answer at once. On unless false. */
+  codexWarmup?: boolean
   /** Record commands typed at a terminal prompt for the History view. On unless false. */
   commandHistory?: boolean
   /**

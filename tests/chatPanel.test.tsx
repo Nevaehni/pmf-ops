@@ -12,7 +12,10 @@ import { useApp } from '../src/renderer/src/store/app'
 // The Chat tab as the user sees it: what stands in front of a conversation
 // (no Codex, no sign-in), sending, and answering Codex's questions.
 
-let emit: (e: ChatEvent) => void = () => {}
+const listeners = new Set<(e: ChatEvent) => void>()
+const emit = (e: ChatEvent): void => {
+  for (const l of [...listeners]) l(e)
+}
 const calls: ChatCall[] = []
 const respond = vi.fn(async () => true)
 
@@ -37,9 +40,10 @@ function bridge(
       restart: async () => status,
       respond,
       setMode: async (mode: string) => ({ ok: true, mode }),
+      // Every listener, as the real preload: the usage ring listens too.
       onEvent: (fn: (e: ChatEvent) => void) => {
-        emit = fn
-        return () => {}
+        listeners.add(fn)
+        return () => void listeners.delete(fn)
       },
       call: async (c: ChatCall) => {
         calls.push(c)

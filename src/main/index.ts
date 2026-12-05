@@ -613,7 +613,15 @@ import {
 import { CodexChat } from './services/codexChat'
 import { ChatCommandCatalog } from './services/chatCommands'
 import { isBuiltinMethod, readCodexSkills } from '../shared/chatCommands'
-import { isChatSessionMode, isMethodNotFound, DEFAULT_CHAT_SESSION_MODE, type ChatEvent, type ChatSessionMode } from '../shared/codexChat'
+import {
+  isChatSessionMode,
+  isMethodNotFound,
+  readUsage,
+  DEFAULT_CHAT_SESSION_MODE,
+  type ChatEvent,
+  type ChatSessionMode,
+  type ChatUsage
+} from '../shared/codexChat'
 import { MCP_SERVER_KEY, LEGACY_MCP_SERVER_KEYS } from '../shared/mcpClientKeys'
 import {
   setAgentServerCreator,
@@ -1780,6 +1788,13 @@ function initialChatMode(): ChatSessionMode {
 }
 let chatModeCache: ChatSessionMode | null = null
 const chatModeNow = (): ChatSessionMode => (chatModeCache ??= initialChatMode())
+/** What the chat may reach: every workspace not locked, or unlocked this run. */
+function chatWorkspaces(): { id: string; name: string }[] {
+  const locked = wsLockIds()
+  return listCachedWorkspaces()
+    .filter((w) => !locked.includes(w.id) || wsUnlockedThisRun.has(w.id))
+    .map((w) => ({ id: w.id, name: w.name }))
+}
 const codexChat = new CodexChat({
   cwd: join(app.getPath('userData'), 'chat'),
   resolvePath: resolveLoginPath,
@@ -1799,10 +1814,7 @@ const codexChat = new CodexChat({
     }
     const port = mcpServerStatus().port
     if (!port) return { error: 'The MCP server did not start.' }
-    const locked = wsLockIds()
-    const workspaces = listCachedWorkspaces()
-      .filter((w) => !locked.includes(w.id) || wsUnlockedThisRun.has(w.id))
-      .map((w) => ({ id: w.id, name: w.name }))
+    const workspaces = chatWorkspaces()
     const { session, token } = createSession({
       agentName: CHAT_AGENT_NAME,
       workspaces,
@@ -1820,6 +1832,11 @@ const codexChat = new CodexChat({
   },
   emit: (e) => {
     sendChatEvent(e)
+    // Usage: read when Codex is up and after each answer; taken as pushed
+    // when Codex sends it on its own.
+    if (e.kind === 'status' && e.status.state === 'ready') void refreshCodexUsage()
+    if (e.kind === 'notification' && e.method === 'turn/completed') void refreshCodexUsage()
+    if (e.kind === 'notification' && e.method === 'account/rateLimits/updated') setCodexUsage(readUsage(e.params))
     // The "/" menu: read once Codex is up (when the cached list is stale), and
     // again when Codex says the user's skills changed.
     if (e.kind === 'status' && e.status.state === 'ready') void chatCommands.refreshIfStale()
@@ -1832,6 +1849,54 @@ const codexChat = new CodexChat({
 function sendChatEvent(e: ChatEvent): void {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('codexChat:event', e)
 }
+
+// Codex's usage, for the rings in the status bar, the Chat tab and the command
+// helper. Only what Codex reported: null until it has, and never a guess.
+let codexUsage: ChatUsage | null = null
+let usageReading: Promise<void> | null = null
+function setCodexUsage(u: ChatUsage): void {
+  // A push with nothing in it does not wipe a good reading.
+  if (u.limits.length === 0 && codexUsage) return
+  codexUsage = u
+  sendChatEvent({ kind: 'usage', usage: u })
+}
+function refreshCodexUsage(): Promise<void> {
+  if (codexChat.getStatus().state !== 'ready') return Promise.resolve()
+  usageReading ??= codexChat
+    .call({ method: 'account/rateLimits/read' })
+    .then((r) => {
+      if (r.ok) setCodexUsage(readUsage(r.result))
+    })
+    .finally(() => {
+      usageReading = null
+    })
+  return usageReading
+}
+// Every five minutes while Codex runs and a window has focus: the windows
+// move without any turn of ours (Codex used elsewhere, a reset).
+setInterval(
+  () => {
+    if (BrowserWindow.getFocusedWindow()) void refreshCodexUsage()
+  },
+  5 * 60_000
+).unref()
+ipcMain.handle('codexChat:usage', async (_e, fresh: unknown) => {
+  if (fresh === true) await refreshCodexUsage()
+  return codexUsage
+})
+// Starting Codex before the Chat tab is opened, so it answers at once. Only
+// when it is installed and the MCP server is already on: warming up never
+// switches the MCP server on, which the first real use of Chat does.
+ipcMain.handle('codexChat:canWarmUp', async () => {
+  if (!getMcpConfig().enabled) return false
+  const state = codexChat.getStatus().state
+  if (state === 'ready' || state === 'starting') return false
+  try {
+    return (await installedEngines()).codex
+  } catch {
+    return false
+  }
+})
 // The chat's "/" menu: Codex's skills, cached on disk per Codex version; see
 // services/chatCommands.ts.
 const chatCommandsFile = (): string => join(app.getPath('userData'), 'pmf-ops-chat-commands.json')
@@ -6743,7 +6808,16 @@ ipcMain.handle('wslock:ids', () => wsLockIds())
 const wsUnlockedThisRun = new Set<string>()
 ipcMain.handle('wslock:verify', async (_e, id: string, password: string) => {
   const ok = await wsLockVerify(id, password)
-  if (ok) wsUnlockedThisRun.add(id)
+  if (ok) {
+    wsUnlockedThisRun.add(id)
+    // A chat started before the unlock reaches what it would have if it had
+    // started after it: warming Codex up early changes nothing it can reach.
+    const chat = codexChat.sessionId()
+    const held = chat ? listSessions().find((x) => x.id === chat)?.workspaces : undefined
+    if (chat && held && !held.some((w) => w.id === id)) {
+      setSessionWorkspaces(chat, [...held.map((w) => w.id), id], listCachedWorkspaces(), [])
+    }
+  }
   return ok
 })
 ipcMain.handle('wslock:set', (_e, id: string, password: string, current?: string) =>

@@ -14,6 +14,7 @@ import { openMonitor, openSettings, openTunnels } from '../../store/nav'
 import { resumeApprovals, startApprovalQueue, useApprovalFuse, useApprovalQueue } from '../../store/approvalQueue'
 import { colorVar } from './WorkspaceSwitcher'
 import { UpdateIndicator } from './UpdateIndicator'
+import { UsageRing } from '../chat/UsageRing'
 import { useT } from '../../lib/i18n'
 import type { MessageKey } from '../../../../shared/i18n'
 
@@ -355,6 +356,7 @@ export function StatusBar(): React.JSX.Element {
         </button>
       )
       )}
+      <UsageRing className="item" />
       <UpdateIndicator />
       <ConnectivityChips />
       <NetworkChip />

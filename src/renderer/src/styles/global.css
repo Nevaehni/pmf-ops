@@ -8629,3 +8629,49 @@ body.popout-window {
 .db-library-row.failed .db-library-text {
   color: var(--text-muted);
 }
+
+/* Codex usage ring (chat/UsageRing.tsx): outer arc the 5-hour window, inner
+   arc the weekly one. */
+.usage-ring {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.usage-ring:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.usage-ring svg {
+  display: block;
+  flex: none;
+}
+.usage-ring-track {
+  fill: none;
+  stroke: var(--border-strong);
+}
+.usage-ring-fill {
+  fill: none;
+  stroke: var(--codex-ink);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s ease;
+}
+.usage-ring-arc.lvl-warn .usage-ring-fill {
+  stroke: var(--warn);
+}
+.usage-ring-arc.lvl-danger .usage-ring-fill {
+  stroke: var(--danger);
+}
+.usage-ring.unread .usage-ring-track {
+  stroke: var(--border);
+}
+.usage-ring-num {
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.usage-ring-md {
+  height: 28px;
+}

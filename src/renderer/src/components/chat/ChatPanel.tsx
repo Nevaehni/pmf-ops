@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { UsageRing } from './UsageRing'
 import { dialogHoldsFocus } from '../../lib/dialogFocus'
 import {
   Archive,
@@ -465,6 +466,7 @@ function Composer({ files, setFiles, onPick }: { files: PendingFile[]; setFiles:
         </button>
         <AccessPicker />
         <ModelPicker />
+        <UsageRing size="md" className="chat-usage-ring" />
         <span className="chat-header-spacer" />
         {running ? (
           <button type="button" className="chat-send stop" onClick={() => void interrupt()} title={t('chat.stop')} aria-label={t('chat.stop')}>

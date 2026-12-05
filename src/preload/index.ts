@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ChatCommandsSnapshot } from '../shared/chatCommands'
-import type { ChatApprovalDecision, ChatElicitationAnswer, ChatUserInputAnswer, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus } from '../shared/codexChat'
+import type { ChatApprovalDecision, ChatElicitationAnswer, ChatUserInputAnswer, ChatCall, ChatCallResult, ChatEvent, ChatSessionMode, ChatStatus, ChatUsage } from '../shared/codexChat'
 import type { HandoffRequest, HandoffResult } from '../shared/agentHandoff'
 import type { AddyLink } from '../shared/addyLink'
 import type {
@@ -1076,6 +1076,10 @@ const api = {
     /** The "/" menu's commands, from the cache; a fresh list follows as a 'commands' event. */
     commands: (): Promise<ChatCommandsSnapshot> => ipcRenderer.invoke('codexChat:commands'),
     start: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:start'),
+    /** Codex's usage as last read, or read again first with `fresh`. Null until Codex has reported it. */
+    usage: (fresh?: boolean): Promise<ChatUsage | null> => ipcRenderer.invoke('codexChat:usage', fresh === true),
+    /** Whether starting Codex early would do any good: installed, MCP already on, not running. */
+    canWarmUp: (): Promise<boolean> => ipcRenderer.invoke('codexChat:canWarmUp'),
     restart: (): Promise<ChatStatus> => ipcRenderer.invoke('codexChat:restart'),
     call: (call: ChatCall): Promise<ChatCallResult> => ipcRenderer.invoke('codexChat:call', call),
     respond: (id: number | string, decision: ChatApprovalDecision | ChatElicitationAnswer | ChatUserInputAnswer): Promise<boolean> =>

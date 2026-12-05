@@ -34,6 +34,8 @@ export type ChatEvent =
   | { kind: 'request'; id: number | string; method: string; params: unknown }
   /** The "/" menu's list changed, or started or stopped being refreshed. */
   | { kind: 'commands'; commands: ChatCommandsSnapshot }
+  /** Codex's usage, read again or pushed by Codex. */
+  | { kind: 'usage'; usage: ChatUsage }
 
 /** The requests the window may make. Main fills in everything else. */
 export type ChatCall =
@@ -491,4 +493,18 @@ export function readModels(raw: unknown): ChatModel[] {
       }
     })
     .filter((m) => /^[A-Za-z0-9._:/-]{1,100}$/.test(m.id))
+}
+
+/** Where a usage ring stands: below 70% used, from 70%, from 90%. */
+export type UsageLevel = 'ok' | 'warn' | 'danger'
+export const usageLevel = (usedPercent: number): UsageLevel =>
+  usedPercent >= 90 ? 'danger' : usedPercent >= 70 ? 'warn' : 'ok'
+
+/**
+ * The limit a ring shows: Codex's own when it lists several, else the first.
+ * The 5-hour window is `primary`, the weekly one `secondary`.
+ */
+export function ringLimit(u: ChatUsage | null): ChatUsageLimit | null {
+  if (!u || u.limits.length === 0) return null
+  return u.limits.find((l) => l.id === 'codex') ?? u.limits.find((l) => l.primary || l.secondary) ?? u.limits[0]
 }

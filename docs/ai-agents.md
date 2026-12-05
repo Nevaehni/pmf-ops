@@ -287,8 +287,26 @@ ChatGPT account. PMF Ops never asks for or stores an API key.
 - **Its own shell is read-only.** Codex runs in a read-only sandbox in a folder of its own under
   PMF Ops's data folder, and asks before running anything that needs more. It reaches your
   servers through PMF Ops's tools, not through that shell.
-- **Locked workspaces stay out.** The session covers the workspaces unlocked when the chat
-  started. Unlock another one later and restart the chat for it to be included.
+- **Locked workspaces stay out.** The session covers the workspaces that are not locked, and
+  the ones you have unlocked since PMF Ops started. Unlocking one while the chat runs adds it
+  to the chat's session at once. Locking it again in the window does not take it away from a
+  running chat; restart the chat for that.
+
+**Started in the background.** Once the Chat has been used, PMF Ops starts Codex five seconds
+after it opens, so the Chat tab and the terminal's command helper answer at once instead of
+starting Codex first. It does nothing to how fast PMF Ops itself starts, and it only happens
+when Codex is installed and the MCP server is already on: starting in the background never
+turns the MCP server on. Turn it off under **Settings → Terminal → Start Codex in the
+background**.
+
+**Usage at a glance.** While Codex runs, a small ring in the status bar (left of the version),
+beside the model picker in the Chat and in the command helper shows how much of your Codex
+plan is used: the outer arc is the 5-hour window, the inner arc the weekly one. It is drawn in
+Codex's colour, turns amber from 70% and red from 90%. Hovering shows each window's percentage
+and when it resets, plus your plan and credits; clicking opens the full `/usage` card in the
+Chat. The numbers are only what Codex reports (`account/rateLimits/read`, read when Codex
+starts, after each answer, and every five minutes while PMF Ops has focus): the ring is grey
+while the first reading is on its way, and absent when Codex is not running.
 
 The model and reasoning effort are chosen next to the message box. Images can be attached with
 the paperclip, by drag and drop or by pasting; text files are added to the message as text.

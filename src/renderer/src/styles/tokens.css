@@ -28,6 +28,10 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
+  /* Codex's own colour, for its usage rings: near-white on a dark theme,
+     near-black on a light one. Follows each theme's text colour. */
+  --codex-ink: var(--text);
+
   /* Background hierarchy — subtle depth, never pure black */
   /* Chart series, in fixed order: slot N is the Nth server on a chart. Checked
      for colour-blind separation against --bg-card in both modes. */

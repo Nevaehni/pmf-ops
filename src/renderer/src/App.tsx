@@ -5,6 +5,7 @@ import { RevokedScreen } from './components/addy/RevokedScreen'
 import { AgentApprovalWatcher } from './components/sshAgent/AgentApprovalWatcher'
 import { ConflictChooser } from './components/addy/ConflictChooser'
 import type { AddyRevocation } from '../../preload'
+import { scheduleCodexWarmup } from './lib/codexWarmup'
 import { startBackupRunWatch } from './store/backupRuns'
 import { startAddyLinkWatch } from './store/addy'
 import { clsx } from './lib/format'
@@ -201,6 +202,9 @@ export default function App(): React.JSX.Element {
     })
     return () => cancelIdleCallback(id)
   }, [])
+
+  // Codex, a few seconds after launch, so Chat answers at once (lib/codexWarmup.ts).
+  useEffect(() => scheduleCodexWarmup(), [])
 
   // App level, not inside the Vault view. Whatever is on screen when the vault
   // secures or locks, the decrypted entries this renderer is holding have to
